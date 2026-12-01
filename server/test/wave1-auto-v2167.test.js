@@ -132,7 +132,7 @@ test("owner endpoints: owner only (403 member, 401 guest); status; ban needs a r
   }
   assert.equal((await db().get("SELECT status FROM users WHERE id=$1", [b.id])).status, "active", "member attempts changed nothing");
   clear(); const st = await owner.req("GET", "/api/owner/status"); assert.equal(st.status, 200, st.error);
-  assert.equal(st.version, "2.167.0"); assert.equal(st.network, "testnet"); assert.equal(st.plus.periodDays, 30); assert.equal(st.plus.autoRenew, false);
+  assert.equal(st.version, require("../../package.json").version); // v2.168.0: the running app version, not a frozen number assert.equal(st.network, "testnet"); assert.equal(st.plus.periodDays, 30); assert.equal(st.plus.autoRenew, false);
   assert.ok(st.autoRules.rules.holdReleaseHours === 72); assert.ok(st.counts.users >= 3);
   assert.ok(st.dbSize && st.dbSize.bytes > 0, "database size in bytes"); assert.ok(st.dbSize.tables.length > 0 && st.dbSize.tables[0].rows >= st.dbSize.tables[st.dbSize.tables.length - 1].rows, "largest tables by rows");
   const victim = await mk("w1_victim"); const vp = await post(victim, "منشور يبقى بعد الإيقاف");
