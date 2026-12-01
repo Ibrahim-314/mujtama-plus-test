@@ -243,6 +243,7 @@ body.cm-chat .topbar{display:none}
 .cm-head .cm-act{border-radius:var(--r-sm)}
 .cm-search{min-height:var(--h-md);padding-inline:44px 16px}
 .cm-tabs{margin:var(--s2) 0 var(--s3)}
+.cm-tab[aria-selected=true]{background:var(--elev)}
 .cm-list,.cm-wrap>.cm-li,.cm-req{border-radius:var(--r)}
 .cm-list>.cm-row{border-radius:var(--r-sm)}
 .cm-row .av,.cm-row .cm-gav{border-radius:50%}
