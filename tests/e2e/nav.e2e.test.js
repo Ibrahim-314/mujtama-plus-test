@@ -210,7 +210,7 @@ test("every registered route is reachable from the hub (or is a content page tha
   assert.deepEqual(missing, [], "routes with no way in from the hub");
   for (const h of r.hub) { const top = h.split("?")[0].split("/")[0]; assert.ok(keys.includes(top), "hub entry " + h + " is a registered route"); }
   for (const h of r.hub) assert.ok(r.hrefs.includes("#/" + h) || r.inHub.includes(h) || r.pi.includes(h), "#/" + h + " is a link in the hub page, a tab of its hub, or a Pi screen (hidden while Pi is off)"); // v2.168
-  assert.ok(r.hub.length >= 140, "hub size " + r.hub.length);
+  assert.ok(r.hub.length >= 126, "hub size " + r.hub.length); // v2.168.0: 118 member rows + owner + 7 staff tools (v2.167 removed ~35 admin pages together with their routes, so the old ≥ 140 floor no longer applies)
   assert.equal(new Set(r.hub).size, r.hub.length, "each entry once");
 });
 

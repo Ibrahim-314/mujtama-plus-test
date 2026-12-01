@@ -20,3 +20,12 @@ test("seven member sections, each showing at most six core rows; the rest sit un
   for (const r of ["messages", "notifications", "wallet", "market", "settings", "security", "help", "urgent", "jobs", "courses"]) assert.equal(items.find((x) => x.r === r).x, false, r + " stays visible");
   assert.equal(items.find((x) => x.r === "wallet").pi, true, "Pi rows keep their «غير مفعّل بعد» flag");
 });
+
+test("v2.168.0: the staff screens that still have a route are listed for staff only, folded under «أدوات المشرفين»; #/rewards is an alias of #/mjt", () => {
+  const m = load(), staff = m.items().filter((x) => x.staff);
+  assert.deepEqual([...staff.filter((x) => !x.x).map((x) => x.r)], ["owner"], "the owner panel stays the one core admin row");
+  assert.deepEqual([...staff.filter((x) => x.x).map((x) => x.r)], ["admin", "staff", "safety-cases", "investigations", "trust", "compliance", "status"]);
+  assert.ok(staff.every((x) => x.cat === "admin"), "only in the admin category");
+  assert.equal(m.items().filter((x) => !x.staff && ["admin", "staff", "status", "trust"].includes(x.r)).length, 0, "never in a member section");
+  assert.equal(m.aliases().rewards, "mjt");
+});
