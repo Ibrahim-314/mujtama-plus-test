@@ -49,6 +49,7 @@
   ROUTES.creation = ["studio", "rooms", "room"]; // v2.42: studio + live rooms screens (creation-ui.js) with creation.css
   // v2.51: chunks that used to arrive only through the eager preload now also load when their own route opens (guests no longer preload them)
   ROUTES.cadmin = ["cadmin", "cappeal"]; // v2.57: community admin panel (cadmin-ui.js + cadmin.css), after the communities chunk (hosts its screens)
+  ROUTES.hubs = ["mjt", "wallet", "transfers", "statement", "earnings", "supporting", "studio", "analytics", "drafts", "scheduled", "series", "collabs", "creator-program", "fund", "jobs", "cv", "talent", "contracts", "teams", "reviews", "biz", "courses", "mentors", "knowledge", "study", "exams", "certificates", "security", "privacy", "protection", "mydata", "my-reports", "account-log", "wellbeing", "help", "faq", "tickets", "policies", "legal", "about", "menu"]; // v2.168: the hub tab row (hubs-ui.js) on every screen of a hub + «المزيد» (loads after the screen's own chunk)
   ROUTES.menu = ["menu"]; // v2.52: «المزيد» hub (menu-ui.js + menu.css), after the feat chunk for its icons
   ROUTES.aihub = ["aihub", "admin/aihub"]; // v2.77: «مركز الذكاء» — link your own AI account (aihub-ui.js + aihub.css), after the feat chunk for its icons
   ROUTES.nabd = ["city"]; // v2.105 «نبض النواة»: the Godot game (nabd/nabd-ui.js) owns bare #/city; #/city/<name> stays nearby

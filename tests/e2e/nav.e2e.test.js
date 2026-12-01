@@ -1,4 +1,4 @@
-/* global MPChunks, MPRoutes, MPMenu, MPPrefs, __ls:writable, __maxW:writable */
+/* global MPChunks, MPRoutes, MPMenu, MPHubs, MPPrefs, __ls:writable, __maxW:writable */
 /* v2.52 navigation e2e against the real server (production build, 390 px Arabic RTL, touch):
  * tab bar (5 destinations, labels, icons, 44 px targets, active + owner state, aria-current, badges, re-tap → top),
  * top app bar (brand + avatar on tab roots; back button + title on deep screens, title appears once the heading scrolls away),
@@ -57,7 +57,7 @@ test("tab bar: five labelled destinations, 44 px targets, active + aria-current,
   }
   // a deep screen keeps the tab it was opened from (owner), without aria-current
   await p.click('.bottomnav a[data-r="menu"]'); await until(() => location.hash === "#/menu"); await p.waitForSelector("#mn-q");
-  await p.click('details.mn-cat[data-cat="create"] summary'); await p.click('details.mn-cat[data-cat="create"] a[href="#/jobs"]');
+  await p.click('details.mn-cat[data-cat="work"] summary'); await p.click('details.mn-cat[data-cat="work"] a[href="#/jobs"]');
   await until(() => location.hash === "#/jobs"); await settle();
   assert.deepEqual(await p.evaluate(() => { const a = document.querySelector(".bottomnav a.active"); return [a?.dataset.r, a?.classList.contains("owner"), !!document.querySelector(".bottomnav a[aria-current=page]")]; }), ["menu", true, false]);
   // re-tapping the active tab scrolls back to the top
@@ -137,16 +137,17 @@ test("«المزيد» hub: profile card, shortcuts, disclosures by keyboard, se
     cats: [...document.querySelectorAll("details.mn-cat")].map((d) => d.dataset.cat), tiles: [...document.querySelectorAll(".mn-tile, details.mn-cat > summary")].map((e) => e.getBoundingClientRect().height) }));
   assert.equal(hub.h2, "المزيد"); assert.equal(hub.me, "#/me");
   assert.deepEqual(hub.short, ["#/messages", "#/library", "#/mjt", "#/events", "#/studio", "#/jobs", "#/courses", "#/settings"]);
-  assert.deepEqual(hub.cats, ["you", "connect", "discover", "create", "money", "settings", "admin"]);
+  assert.deepEqual(hub.cats, ["you", "connect", "discover", "create", "work", "money", "settings", "admin"]); // v2.168
   assert.ok(hub.tiles.every((h) => h >= 44));
   // keyboard: focus a category, Enter opens it, Enter again closes it
   await p.evaluate(() => sessionStorage.removeItem("mp.menu.open")); await p.reload(); await p.waitForSelector("#mn-q"); await settle();
-  await p.focus('details.mn-cat[data-cat="create"] summary'); await p.keyboard.press("Enter");
-  assert.equal(await p.evaluate(() => document.querySelector('details.mn-cat[data-cat="create"]').open), true);
-  assert.ok(await p.evaluate(() => !!document.querySelector('details.mn-cat[data-cat="create"] a[href="#/courses"]').offsetParent));
-  await p.keyboard.press("Enter"); assert.equal(await p.evaluate(() => document.querySelector('details.mn-cat[data-cat="create"]').open), false);
-  // Pi entries carry «غير مفعّل بعد» while Pi payments are off
-  await until(() => document.querySelector('#mn-hub a[href="#/wallet"] .mn-tag')?.textContent === "غير مفعّل بعد");
+  await p.focus('details.mn-cat[data-cat="work"] summary'); await p.keyboard.press("Enter");
+  assert.equal(await p.evaluate(() => document.querySelector('details.mn-cat[data-cat="work"]').open), true);
+  assert.ok(await p.evaluate(() => !!document.querySelector('details.mn-cat[data-cat="work"] a[href="#/courses"]').offsetParent));
+  await p.keyboard.press("Enter"); assert.equal(await p.evaluate(() => document.querySelector('details.mn-cat[data-cat="work"]').open), false);
+  // v2.168: Pi entries are hidden from the sections while Pi payments are off; search still finds them, tagged «غير مفعّل بعد»
+  await until(() => document.querySelector("#mn-hub[data-full]") && !document.querySelector('#mn-hub a[href="#/wallet"]'));
+  await p.fill("#mn-q", "محفظة Pi"); await until(() => document.querySelector('#mn-find a[href="#/wallet"] .mn-tag')?.textContent === "غير مفعّل بعد"); await p.fill("#mn-q", "");
   assert.equal(await p.evaluate(() => !!document.querySelector('#mn-hub a[href="#/mjt"] .mn-tag')), false, "MJT is live, no tag");
   // search: hamza / ta marbuta normalised, English alias, live count
   await p.fill("#mn-q", "محفظه");
@@ -201,14 +202,14 @@ test("every registered route is reachable from the hub (or is a content page tha
   await go("#/menu"); await p.waitForSelector("#mn-hub[data-full]");
   const r = await p.evaluate(async () => {
     for (const n of Object.keys(window.__CHUNKS || {})) { try { await MPChunks.load(n); } catch { /* optional */ } }
-    return { keys: Object.keys(MPRoutes.table("", "")), hub: MPMenu.items().map((x) => x.r), aliases: MPMenu.aliases(), hrefs: [...document.querySelectorAll("#mn-hub a[href^='#/']")].map((a) => a.getAttribute("href")) };
+    return { keys: Object.keys(MPRoutes.table("", "")), hub: MPMenu.items().map((x) => x.r), aliases: MPMenu.aliases(), hrefs: [...document.querySelectorAll("#mn-hub a[href^='#/']")].map((a) => a.getAttribute("href")), inHub: MPMenu.items().map((x) => x.r).filter((x) => window.MPHubs && MPHubs.hubFor(x)), pi: MPMenu.items().filter((x) => x.pi).map((x) => x.r) };
   });
   const keys = [...new Set([...CORE, ...r.keys])];
   const reach = new Set(["home", "menu", ...r.hub.map((h) => h.split("?")[0].split("/")[0]), ...Object.keys(r.aliases)]);
   const missing = keys.filter((k) => !PARAM.has(k) && !reach.has(k));
   assert.deepEqual(missing, [], "routes with no way in from the hub");
   for (const h of r.hub) { const top = h.split("?")[0].split("/")[0]; assert.ok(keys.includes(top), "hub entry " + h + " is a registered route"); }
-  for (const h of r.hub) assert.ok(r.hrefs.includes("#/" + h), "#/" + h + " is a link in the hub page");
+  for (const h of r.hub) assert.ok(r.hrefs.includes("#/" + h) || r.inHub.includes(h) || r.pi.includes(h), "#/" + h + " is a link in the hub page, a tab of its hub, or a Pi screen (hidden while Pi is off)"); // v2.168
   assert.ok(r.hub.length >= 140, "hub size " + r.hub.length);
   assert.equal(new Set(r.hub).size, r.hub.length, "each entry once");
 });
