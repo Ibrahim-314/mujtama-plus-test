@@ -238,6 +238,19 @@ body.cm-chat .topbar{display:none}
 .cm-chat-head .who .av,.cm-chat-head .who .cm-gav{width:42px;height:42px;border-radius:14px}
 .cm-chat-head .who b,.cm-chat-head .who strong{font-size:16px}
 .cm-chat-head .cm-ib{color:var(--accent-ink);width:40px;min-width:40px}
+/* v2.169.0 phase 2 visual refresh — messages list on the design tokens: 18 px cards, 12 px icon tiles, round avatars like
+ * the rest of the app, tabular times, the search keeps the app-wide icon (start side) with room for it */
+.cm-head .cm-act{border-radius:var(--r-sm)}
+.cm-search{min-height:var(--h-md);padding-inline:44px 16px}
+.cm-tabs{margin:var(--s2) 0 var(--s3)}
+.cm-tab[aria-selected=true]{background:var(--elev)}
+.cm-list,.cm-wrap>.cm-li,.cm-req{border-radius:var(--r)}
+.cm-list>.cm-row{border-radius:var(--r-sm)}
+.cm-row .av,.cm-row .cm-gav{border-radius:50%}
+.cm-list>.cm-row+.cm-row::before{inset-inline:76px var(--s3)}
+.cm-name{font-size:var(--fs-md)}
+.cm-prev{font-size:var(--fs-sm);margin-top:2px}
+.cm-side>time{font-variant-numeric:tabular-nums}
 .cm-chat-head .cm-ib:first-child{color:var(--text)}
 .cm-day{box-shadow:none;border:1px solid var(--card-bd,var(--line));border-radius:var(--r-pill,999px);color:var(--muted)}
 .cm-ta{border-color:var(--card-bd,var(--line-2));background:var(--bg-2)}

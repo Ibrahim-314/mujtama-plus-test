@@ -21,6 +21,10 @@ const styles = [...html.matchAll(/<link rel="stylesheet" href="((?:[\w-]+\/)*[\w
 const cssChunks = group([...html.matchAll(/<link rel="stylesheet" href="((?:[\w-]+\/)*[\w.-]+\.css)" data-chunk="([\w-]+)">/g)].map(m => ({ file: m[1], name: m[2] })));
 function group(list) { const m = new Map(); for (const c of list) (m.get(c.name) || m.set(c.name, { name: c.name, files: [] }).get(c.name)).files.push(c.file); return [...m.values()]; }
 const hash = s => crypto.createHash("sha256").update(s).digest("base64url").slice(0, 10);
+/* v2.169.0: lazy chunk file names use 8 hash characters (48 bits, ample for cache busting). Their URLs sit in the core bundle's
+ * window.__CHUNKS / __CSS map as incompressible text, so 2 fewer characters per chunk give the core JS budget ~150 B of slack
+ * (it was 17 B under 90 KB, and any chunk edit moved it by ±50 B). The core app-*.js / app-*.css names keep 10. */
+const chash = s => hash(s).slice(0, 8);
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(path.join(DIST, "assets"), { recursive: true });
 
@@ -30,18 +34,18 @@ const subs = [...html.matchAll(/<script src="((?:[\w-]+\/)*[\w.-]+\.js)" data-ch
 const subMap = {};
 for (const c of subs) {
   const code = (await transform(fs.readFileSync(path.join(ROOT, c.file), "utf8").replaceAll("__APP_VERSION__", APP_VER), { loader: "js", minify: !process.env.NOMIN, target: "es2020", legalComments: "none", charset: "utf8" })).code;
-  const name = `assets/chunk-${c.name}-${hash(code)}.js`; fs.writeFileSync(path.join(DIST, name), code); (subMap[c.parent] ||= {})[c.name] = "/" + name;
+  const name = `assets/chunk-${c.name}-${chash(code)}.js`; fs.writeFileSync(path.join(DIST, name), code); (subMap[c.parent] ||= {})[c.name] = "/" + name;
 }
 const chunkMap = {};
 for (const c of chunks) {
   let code = (await transform(c.files.map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n;\n").replaceAll("__APP_VERSION__", APP_VER), { loader: "js", minify: !process.env.NOMIN, target: "es2020", legalComments: "none", charset: "utf8" })).code;
   if (subMap[c.name]) code = `Object.assign(window.__CHUNKS||(window.__CHUNKS={}),${JSON.stringify(subMap[c.name])});` + code;
-  const name = `assets/chunk-${c.name}-${hash(code)}.js`; fs.writeFileSync(path.join(DIST, name), code); chunkMap[c.name] = "/" + name;
+  const name = `assets/chunk-${c.name}-${chash(code)}.js`; fs.writeFileSync(path.join(DIST, name), code); chunkMap[c.name] = "/" + name;
 }
 const cssMap = {};
 for (const c of cssChunks) {
   const code = (await transform(c.files.map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n"), { loader: "css", minify: true, target: ["chrome90", "safari15"], charset: "utf8" })).code;
-  const name = `assets/chunk-${c.name}-${hash(code)}.css`; fs.writeFileSync(path.join(DIST, name), code); cssMap[c.name] = "/" + name;
+  const name = `assets/chunk-${c.name}-${chash(code)}.css`; fs.writeFileSync(path.join(DIST, name), code); cssMap[c.name] = "/" + name;
 }
 const jsSrc = `window.__CHUNKS=${JSON.stringify(chunkMap)};window.__CSS=${JSON.stringify(cssMap)};\n` + scripts.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(ROOT, f), "utf8").replaceAll("__APP_VERSION__", APP_VER)).join("\n;\n");
 const js = (await transform(jsSrc, { loader: "js", minify: !process.env.NOMIN, target: "es2020", legalComments: "none", charset: "utf8" })).code;

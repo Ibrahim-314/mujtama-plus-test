@@ -108,3 +108,17 @@ form.fx-host>label{font-size:0;gap:0}form.fx-host>label input{font-size:var(--fs
 .rep-lvl .grow{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 .rep-lvl-b{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--accent2);color:var(--accent)}
 .rep-lvl progress,.rp-lv progress{width:100%;height:8px;accent-color:var(--accent)}
+/* v2.169.0 phase 2 visual refresh — Profile: bigger name, one stats card (hairline + --sh-1, xl tabular numbers), cards on
+ * the 18 px radius, chip rail that fades at its end edge (RTL/LTR) so a cut-off chip reads as «more», taller tabs. */
+.pv3 .profile-top>h2{font-size:var(--fs-2xl);font-weight:800;line-height:1.3}
+.pv3-stats{border-color:var(--card-bd,var(--line));border-radius:var(--r);box-shadow:var(--sh-1);padding:var(--s3) 0;margin-top:var(--s3)}
+.pv3-c b{font-size:var(--fs-xl);font-variant-numeric:tabular-nums}
+.pv3-c small{margin-top:2px}
+.pv3 .profile-top>.chips{margin-top:var(--s3);padding-inline-end:var(--s7);-webkit-mask-image:linear-gradient(to left,transparent,black var(--s7));mask-image:linear-gradient(to left,transparent,black var(--s7))}
+[dir=ltr] .pv3 .profile-top>.chips{-webkit-mask-image:linear-gradient(to right,transparent,black var(--s7));mask-image:linear-gradient(to right,transparent,black var(--s7))}
+.pv3 .profile-top>.card{border-radius:var(--r);margin-block:var(--s3) 0}
+.pv3-addbio{border-radius:var(--r);border-color:var(--line-2)}
+.pv3-card{border-radius:var(--r);border-color:var(--card-bd,var(--line))}
+.pv3 .wrap>.tabs{margin-top:var(--s4)}
+.pv3 .wrap>.tabs .tab{height:48px;font-size:var(--fs-md)}
+.pv3 .complete .bar{background:var(--line-2)} /* the track was --bg-2, invisible on the dark card */

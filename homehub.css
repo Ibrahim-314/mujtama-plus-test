@@ -69,3 +69,18 @@
 @media (min-width:720px){.hb-pc{flex-basis:300px}.hb-cc{flex-basis:180px}.hb-qa{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.hb-q:active{transform:none}}
 #hub-st:empty{display:none}
+/* v2.169.0 phase 2 visual refresh — Home: one rhythm (sections s4 apart, headings fs-lg/800), every hub surface a card
+ * (hairline --card-bd + --sh-1), pill search, roomier hero. Tokens only; lives in this lazy chunk (core CSS is at its budget). */
+.hub{gap:var(--s4)}
+.hb-search{border-radius:var(--r-pill);border-color:var(--card-bd,var(--line-2))}
+.hb-hi{padding:var(--s4);box-shadow:var(--sh-2)}
+.hb-hi-g{font-size:var(--fs-xl);font-weight:800;line-height:1.35}
+.hb-sh{margin-bottom:var(--s3)}
+.hb-sh h2{font-size:var(--fs-lg);font-weight:800;letter-spacing:-.01em}
+.hb-more{display:inline-flex;align-items:center;min-height:44px;padding-inline:var(--s2);font-weight:700}
+.hb-q,.hb-pc,.hb-cc,.hb-list a,.hb-card{border-color:var(--card-bd,var(--line));box-shadow:var(--sh-1)}
+.hb-q{min-height:88px}
+.hb-qi{width:40px;height:40px}
+.hb-pc,.hb-cc{padding:var(--s4)}
+.hb-cust{border-radius:var(--r-pill)}
+.hb-feedh{margin-top:var(--s4)}
