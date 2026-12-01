@@ -342,3 +342,11 @@
   body:has(.c-posts) .fab { width: 48px; height: 48px; border-radius: 16px; }
   body:has(.c-posts) .fab .ic { width: 22px; height: 22px; }
 }
+/* v2.169.0 phase 2 visual refresh — community page: tokens for the stat numbers and the composer, pill search, and a tab
+ * strip that fades at its end edge (RTL: left, LTR: right) with room to scroll the last tab clear of the fade. */
+.c-page .c-desc { margin-top: var(--s3); }
+.c-page .c-stats dd { font-size: var(--fs-xl); }
+.c-page .c-search input { border-radius: var(--r-pill); }
+.c-page .tabs.c-tabs { padding-inline-end: var(--s7); -webkit-mask-image: linear-gradient(to left, transparent, black var(--s7)); mask-image: linear-gradient(to left, transparent, black var(--s7)); }
+[dir=ltr] .c-page .tabs.c-tabs { -webkit-mask-image: linear-gradient(to right, transparent, black var(--s7)); mask-image: linear-gradient(to right, transparent, black var(--s7)); }
+.c-page .c-compose { border-radius: var(--r); }

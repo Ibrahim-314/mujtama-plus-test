@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.169.0 — 2026-12-01 (phase 2 visual refresh: Home, Profile, Community page, Messages — look only)
+- Purely visual: no feature, route, text or behaviour changed. Every rule uses DESIGN.md tokens and lives in the screen's own lazy chunk (core JS and app CSS untouched: core CSS is at its 16 KB budget).
+- Home (`homehub.css`): sections `--s4` apart, section headings `--fs-lg`/800, «المزيد» links with a 44 px target, every hub surface (shortcuts, «يستحق اهتمامك», communities, lists) on hairline `--card-bd` + `--sh-1`, pill search, hero `--s4` padding + `--sh-2`, greeting `--fs-xl`/800.
+- Profile (`feat.css`, `.pv3`): name `--fs-2xl`/800, one stats card (hairline + `--sh-1`, `--fs-xl` tabular numbers), cards on `--r`, chip rail fades at its end edge (RTL left / LTR right) with end padding so the last chip scrolls clear, profile tabs 48 px / `--fs-md`, profile-completion track `--line-2` (was invisible on the dark card).
+- Community page (`communities.css`, `.c-page`): tab strip fades at its end edge (direction-aware) with room to scroll the last tab clear, stat numbers `--fs-xl`, pill search, composer `--r`.
+- Messages (`comms-ui.js` injected styles): round avatars like the rest of the app, list / e2ee / request cards on `--r`, rows `--r-sm`, header action tiles `--r-sm`, search 44 px with room for the app-wide icon, names `--fs-md`, previews `--fs-sm`, tabular times.
+- Screenshots before/after at 390 px Arabic, light and dark (not committed). DESIGN.md: new «تحديث المظهر — المرحلة 2» section.
+- Build (tools/build.mjs): lazy chunk file names use 8 hash characters instead of 10 (core app-*.js / app-*.css keep 10). The chunk URL map is embedded in the core bundle as incompressible text; main was 17 B under the 90 KB core budget and any chunk edit moved it by ±50 B. This frees ~130 B br. The server's immutable-cache rule already accepts ≥ 8 characters.
+- Tests: server/test/wave1-auto-v2167.test.js reads the version from package.json.
+
 ## 2.167.0 — 2026-11-27 (wave 1 «التطبيق يشتغل تلقائياً»: every feature ON, no admin approvals or switches, one owner page)
 - Owner rule: nothing a member has is hidden or removed; every feature and service is ON and runs by itself. No member data, balance, membership, purchase or table is deleted (old settings rows stay in the database, unread). Testnet only.
 - New server/config/app-defaults.js: the ONE place every former admin setting is read from (Plus price 10 Pi / 30 days via env `PLUS_PRICE_PI`, no auto-renew; MJT caps 50 / 250 / 800 with daily cap by level 30 / 40 / 50; the 13 earn sources; service prices; every spend is burned; all legacy MJT paths ON). Changing a value = a pull request.
