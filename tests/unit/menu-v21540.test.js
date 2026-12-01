@@ -12,10 +12,10 @@ test("every destination listed before stays in the hub (moved, never removed), o
   assert.equal(member.length, 118); // v2.156.0: + membership; v2.160.0: + rewards; v2.161.0: + mjt/services; v2.164.0: − rewards (now #/mjt), + mjt/earn, + mjt/terms
 });
 
-test("six member sections, each showing at most six core rows; the rest sit under «أدوات أخرى»", () => {
+test("seven member sections, each showing at most six core rows; the rest sit under «أدوات أخرى»", () => {
   const m = load(), cats = m.categories().filter((c) => !c.staff), items = m.items().filter((x) => !x.staff);
-  assert.deepEqual([...cats.map((c) => String(c.id))], ["you", "connect", "discover", "create", "money", "settings"]);
-  for (const c of cats) { const core = items.filter((x) => x.cat === c.id && !x.x); assert.ok(core.length >= 5 && core.length <= 6, c.id + " core " + core.length); }
+  assert.deepEqual([...cats.map((c) => String(c.id))], ["you", "connect", "discover", "create", "work", "money", "settings"]); // v2.168: «العمل والتعلّم» split from «الإبداع والنشر»
+  for (const c of cats) { const core = items.filter((x) => x.cat === c.id && !x.x); assert.ok(core.length >= 4 && core.length <= 6, c.id + " core " + core.length); }
   assert.ok(items.filter((x) => !x.x).length <= 40);
   for (const r of ["messages", "notifications", "wallet", "market", "settings", "security", "help", "urgent", "jobs", "courses"]) assert.equal(items.find((x) => x.r === r).x, false, r + " stays visible");
   assert.equal(items.find((x) => x.r === "wallet").pi, true, "Pi rows keep their «غير مفعّل بعد» flag");
