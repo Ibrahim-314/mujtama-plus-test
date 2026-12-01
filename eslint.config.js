@@ -3,7 +3,7 @@
 const js = require("@eslint/js"); const globals = require("globals");
 const shared = { "no-unused-vars": ["warn", { args: "none", caughtErrors: "none", varsIgnorePattern: "^_" }], "no-empty": ["error", { allowEmptyCatch: true }], "no-cond-assign": ["error", "except-parens"], eqeqeq: ["error", "smart"], "no-var": "error", "prefer-const": ["warn", { destructuring: "all" }] };
 module.exports = [
-  { ignores: ["dist/**", "node_modules/**", "server/node_modules/**", "vendor/**", "server/storage/**", "roadmap/**", "tests/visual/**", "nabd/engine/**"] },
+  { ignores: ["dist/**", "node_modules/**", "server/node_modules/**", "vendor/**", "server/storage/**", "docs/roadmap/**", "tests/visual/**", "nabd/engine/**"] },
   js.configs.recommended,
   // client classic scripts: a top-level declaration IS the cross-file API (PiAdapter, Cmd, Search…), so only locals are checked for "unused"
   { files: ["*.js", "video/**/*.js", "nabd/*.js"], ignores: ["eslint.config.js", "sw.js"], languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: { ...globals.browser, Pi: "readonly", qrcode: "readonly" } }, rules: { ...shared, "no-unused-vars": ["warn", { vars: "local", args: "none", caughtErrors: "none", varsIgnorePattern: "^_" }], "no-undef": "off", "no-redeclare": "off", "no-func-assign": "off", "no-global-assign": "off" } },
