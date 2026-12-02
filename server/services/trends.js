@@ -8,7 +8,9 @@
  * • Every trend ships an extractive summary of what people are saying, with citations to post ids.
  * • Follow a topic or a hashtag (feeds the ranking service and the chronological feed).
  * • Curated topic pages (title, description, colour, emoji, featured posts/communities) with defaults.
- * • /api/explore: the payload for the magazine-style explore page. */
+ * • /api/explore: the payload for the magazine-style explore page.
+ * • v2.171 «ألبوم مشرق»: GET /api/explore/cover, the album (GET /api/explore/foryou?album=1) and the pioneer guide live in
+ *   services/explore-album.js; topics carry their 24-hour count (`fresh`) and the key of their generated cover (`img`). */
 const { E, str, now, TOPICS, canonTag, normalizeTag } = require("../lib/core");
 const A = require("../lib/arabic");
 const geo = require("../lib/geo");
@@ -63,6 +65,7 @@ module.exports = (ctx) => {
   const content = () => ctx.services.content;
   const ph = (a) => a.map((_, i) => "$" + (i + 1)).join(",");
   let lastTop = new Set();
+  const Album = require("./explore-album")(ctx);
 
   async function compute() {
     const since = new Date(Date.now() - WINDOW_H * 3600e3).toISOString(), six = Date.now() - 6 * 3600e3, day = Date.now() - 24 * 3600e3;
@@ -216,9 +219,10 @@ module.exports = (ctx) => {
     const follows = viewer ? await myFollows(viewer.id) : { topics: [], tags: [] };
     const week = new Date(Date.now() - 7 * 864e5).toISOString();
     const counts = Object.fromEntries((await db.read.all("SELECT topic, COUNT(*) n FROM posts WHERE status='published' AND created_at > $1 AND topic IS NOT NULL GROUP BY topic", [week])).map(r => [r.topic, r.n]));
+    const fresh = Object.fromEntries((await db.read.all("SELECT topic, COUNT(*) n FROM posts WHERE status='published' AND visibility='public' AND created_at > $1 AND topic IS NOT NULL GROUP BY topic", [new Date(Date.now() - 864e5).toISOString()])).map(r => [r.topic, Number(r.n)]));
     const fcounts = Object.fromEntries((await db.read.all("SELECT ref, COUNT(*) n FROM topic_follows WHERE kind='topic' GROUP BY ref")).map(r => [r.ref, r.n]));
     const topics = [];
-    for (const t of TOPICS) { const m = await topicMeta(t.slug); topics.push({ slug: t.slug, title: m.title, emoji: m.emoji, color: m.color, descr: m.descr, posts7d: counts[t.slug] || 0, followers: fcounts[t.slug] || 0, following: follows.topics.includes(t.slug) }); }
+    for (const t of TOPICS) { const m = await topicMeta(t.slug); topics.push({ slug: t.slug, title: m.title, emoji: m.emoji, color: m.color, descr: m.descr, posts7d: counts[t.slug] || 0, fresh: fresh[t.slug] || 0, img: Album.TOPIC_IMG[t.slug] || null, followers: fcounts[t.slug] || 0, following: follows.topics.includes(t.slug) }); }
     topics.sort((a, b) => Number(b.following) - Number(a.following) || b.posts7d - a.posts7d);
     const articles = await content().filterVisible(await db.read.all("SELECT p.*, (SELECT COUNT(*) FROM comments c WHERE c.post=p.id) * 3 + (SELECT COUNT(*) FROM reactions r WHERE r.target=p.id) eng FROM posts p WHERE p.type IN ('article','discussion') AND p.status='published' AND p.visibility='public' ORDER BY eng DESC, p.created_at DESC LIMIT 12"), viewer?.id);
     const comms = await db.read.all("SELECT c.*, (SELECT COUNT(*) FROM memberships m WHERE m.community=c.id AND m.role NOT IN ('pending','banned')) members FROM communities c WHERE c.type='public' ORDER BY members DESC LIMIT 8");
@@ -301,7 +305,9 @@ module.exports = (ctx) => {
     if (ctx.services.paid) await ctx.services.paid.annotate(rows, viewer?.id);
     const byId = Object.fromEntries(rows.map(r => [r.id, r]));
     const posts = page.filter(x => byId[x.id]).map(x => ({ ...content().toClient(byId[x.id], viewer?.id), why: x.why || undefined }));
-    return { posts, users: await R.authors(posts), nextCursor: cursor + limit < list.length ? String(cursor + limit) : null };
+    /* v2.171: ?album=1 on the first page adds the «ألبوم اليوم» bento (services/explore-album.js) */
+    const album = q.album === "1" && cursor === 0 ? await Album.album(viewer) : undefined;
+    return { posts, users: await R.authors(posts), nextCursor: cursor + limit < list.length ? String(cursor + limit) : null, ...(album ? { album } : {}) };
   }
 
   const r = ctx.router, AU = ctx.requireUser;

@@ -150,16 +150,17 @@ test.before(async () => {
 });
 test.after(async () => { await S.close(); assert.deepEqual(errors, [], "no uncaught page errors"); });
 
-test("lazy chunk: market-ui is its own chunk, not in core (core ≤ 90 KB br); «السوق» entry on #/explore", async () => {
+test("lazy chunk: market-ui is its own chunk, not in core (core ≤ 90 KB br); «السوق» entry in the menu", async () => {
   const r = await P.evaluate(() => ({ src: (window.__CHUNKS || {}).market, loaded: !!window.MPChunks.loaded.market }));
   assert.match(r.src, /^\/assets\/chunk-market-.+\.js$/);
   assert.equal(r.loaded, false, "not loaded before a market route");
   const b = JSON.parse(fs.readFileSync(path.join(ROOT, "dist", "build.json"), "utf8")), core = b.files.find(f => /^assets\/app-.*\.js$/.test(f.file));
   assert.ok(!/MPMarket|mk-grid|\/api\/market\//.test(fs.readFileSync(path.join(ROOT, "dist", core.file), "utf8")), "market code is not in the core bundle");
   assert.ok(core.br <= 90 * 1024, "core ≤ 90 KB br: " + core.br);
-  await go("#/explore"); await P.waitForSelector("#mk-ex", { timeout: 15000 });
-  assert.equal(await P.getAttribute("#mk-ex", "href"), "#/market");
-  await P.click("#mk-ex"); await P.waitForSelector("#mk-grid .mk-item");
+  // v2.171: Explore («ألبوم مشرق») no longer carries the «السوق» shortcut chip (#mk-ex); the menu's «المحفظة والسوق» group is the entry
+  await go("#/menu"); await P.waitForSelector('#view a[href="#/market"]', { state: "attached", timeout: 15000 });
+  assert.match(await P.$eval('#view a[href="#/market"]', (a) => a.textContent), /السوق/);
+  await P.$eval('#view a[href="#/market"]', (a) => a.click()); await P.waitForSelector("#mk-grid .mk-item");
   assert.ok(await P.evaluate(() => window.MPChunks.loaded.market && !!window.MPMarket));
 });
 

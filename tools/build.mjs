@@ -96,6 +96,8 @@ fs.cpSync(path.join(ROOT, "vendor"), path.join(DIST, "vendor"), { recursive: tru
   }
   fs.writeFileSync(path.join(ED, "index.html"), fs.readFileSync(path.join(E, "index.html"), "utf8"));
 }
+/* v2.171 «استكشف — ألبوم مشرق»: the album's static photos (webp) and fonts (woff2), fetched only by the explore chunk */
+if (fs.existsSync(path.join(ROOT, "assets", "explore"))) fs.cpSync(path.join(ROOT, "assets", "explore"), path.join(DIST, "assets", "explore"), { recursive: true });
 /* public/: plain static files copied verbatim to the dist root (e.g. /pi-app-validation.txt for Pi App Studio).
  * Not compressed, not hashed, not rewritten; served as ordinary static files before the SPA fallback. */
 const PUBLIC = path.join(ROOT, "public");

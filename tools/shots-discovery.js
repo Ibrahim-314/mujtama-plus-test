@@ -13,7 +13,7 @@ const { seedDiscovery } = require("../tests/e2e/discovery-seed");
   await onboard(p, S.base, "noura_jed", "نورة");
   const world = await seedDiscovery(S.app.ctx, p);
   const shot = async (name, file) => { await p.waitForTimeout(500); if (file) await p.screenshot({ path: file }); else if (extra) { fs.mkdirSync(extra, { recursive: true }); await p.screenshot({ path: path.join(extra, name + ".png") }); } };
-  await p.evaluate(() => refresh()); await p.goto(S.base + "/?nosw#/explore"); await p.waitForSelector(".x-hero"); await shot("explore", explorePng);
+  await p.evaluate(() => refresh()); await p.goto(S.base + "/?nosw#/explore"); await p.waitForSelector(".xb #xb-q"); await shot("explore", explorePng);
   await p.goto(S.base + "/?nosw#/search/" + encodeURIComponent("المطورين")); await p.waitForSelector(".s-sec"); await p.waitForTimeout(300);
   await p.click("#sq2"); await p.fill("#sq2", "الذكا"); await p.waitForSelector(".s-sugg:not([hidden]) .s-opt"); await shot("search", searchPng);
   if (extra) {
