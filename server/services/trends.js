@@ -46,6 +46,13 @@ function manipulation(posts, { at = Date.now(), baselineFresh = 0 } = {}) {
   if (closed) reasons.push("التفاعل يأتي من دائرة مغلقة من الحسابات");
   return { flagged: reasons.length > 0, reasons, signals: { topShare: +top.toFixed(2), newAccounts: +fresh.toFixed(2), baselineNew: +baselineFresh.toFixed(2), duplicates: +dup.toFixed(2), uniqueReactors } };
 }
+/** v2.170: last 3 hours against the 9 before them (per hour), from the 12 hourly sparkline buckets; 1 = steady, >1 = rising */
+function momentum(spark) {
+  if (!Array.isArray(spark) || spark.length < 4) return 1;
+  const recent = spark.slice(-3).reduce((a, b) => a + b, 0) / 3, before = spark.slice(0, -3).reduce((a, b) => a + b, 0) / (spark.length - 3);
+  return Math.round((recent + 0.5) / (before + 0.5) * 10) / 10;
+}
+const SPARK_H = 12;
 function trendScore(t) {
   const velocity = t.last6 / Math.max(1, t.prev);
   return (t.unique * 3 + t.last6 * 2 + Math.log2(1 + t.eng)) * (1 + Math.min(velocity, 4) * 0.25);
@@ -73,15 +80,19 @@ module.exports = (ctx) => {
       const loc = geo.resolve(r.location || r.ulocation, r.ucountry);
       const keys = ["global|"]; if (loc.country) keys.push("country|" + loc.country); if (loc.city) keys.push("city|" + loc.city);
       for (const k of keys) {
-        const t = ((scopes[k] ||= {})[r.tag] ||= { tag: r.tag, posts: [], users: new Set(), last6: 0, prev: 0, eng: 0 });
+        const t = ((scopes[k] ||= {})[r.tag] ||= { tag: r.tag, posts: [], users: new Set(), last6: 0, prev: 0, eng: 0, spark: new Array(SPARK_H).fill(0) });
         t.posts.push({ id: r.id, author: r.author, uname: r.uname, text: `${r.title || ""} ${r.text}`, created_at: r.created_at, authorCreated: r.ucreated, reactors: reactors[r.id] || [], eng: (reactors[r.id] || []).length + (eng[r.id] || 0) });
         t.users.add(r.author); t.eng += (reactors[r.id] || []).length + (eng[r.id] || 0);
         const ts = Date.parse(r.created_at); if (ts > six) t.last6++; else if (ts > day) t.prev++;
+        const b = SPARK_H - 1 - Math.floor((Date.now() - ts) / 3600e3); if (b >= 0 && b < SPARK_H) t.spark[b]++; // v2.170: hourly buckets, oldest first
       }
     }
     const isFresh = (r) => r.ucreated && Date.now() - Date.parse(r.ucreated) < 3 * 864e5;
     const baselineFresh = ids.length ? new Set(rows.filter(isFresh).map(r => r.id)).size / ids.length : 0;
     const at = now(), out = [];
+    /* v2.170 «المجلة الحية»: the ranks of the snapshot being replaced, so every row knows how many places it moved (or that it is
+     * new) since the last run — the explore page slides its cards by this delta. No previous snapshot (first run) → no delta. */
+    const prevRanks = new Map((await db.all("SELECT scope, key, tag, rank, brief FROM trend_snapshots WHERE flagged=0")).map(r => [`${r.scope}|${r.key}|${r.tag}`, r.brief?.pubRank || r.rank]));
     for (const [k, tags] of Object.entries(scopes)) {
       const [scope, key] = k.split("|");
       const list = Object.values(tags).filter(t => t.posts.length >= 2).map(t => {
@@ -91,9 +102,11 @@ module.exports = (ctx) => {
         const top = [...t.posts].sort((a, b) => b.eng - a.eng).slice(0, 8);
         const names = Object.fromEntries(t.posts.map(p => [p.id, p.uname]));
         const pts = extractive({ sources: top.map(p => ({ id: p.id, text: p.text.replace(/#[\p{L}\p{N}_]+/gu, "").trim(), weight: p.eng })), maxPoints: 3 }).points;
-        const brief = { ai: true, provider: "extractive", points: pts.map(x => ({ text: x.text, cites: x.cites.map(id => ({ id, kind: "post", author: names[id] || null })) })), signals: m.signals, reasons: m.reasons };
+        const brief = { ai: true, provider: "extractive", points: pts.map(x => ({ text: x.text, cites: x.cites.map(id => ({ id, kind: "post", author: names[id] || null })) })), signals: m.signals, reasons: m.reasons, spark: t.spark, momentum: momentum(t.spark) };
         return { ...base, score, velocity: t.last6 / Math.max(1, t.prev), flagged: m.flagged, reason: m.reasons.join("، ") || null, brief };
       }).sort((a, b) => b.score - a.score).slice(0, 25);
+      let pos = 0; // rank among the PUBLIC rows (flagged ones are hidden from the public lists)
+      for (const x of list) if (!x.flagged) { pos++; x.brief.prevRank = prevRanks.size ? prevRanks.get(`${scope}|${key}|${x.tag}`) || 0 : undefined; x.brief.pubRank = pos; }
       if (scope !== "global" && list.filter(x => !x.flagged).length === 0) continue;
       out.push({ scope, key, list });
     }
@@ -112,7 +125,10 @@ module.exports = (ctx) => {
   ctx.scheduler.every("trendsCompute", 5 * 60e3, compute);
   const ensure = async () => { if (!(await db.get("SELECT 1 x FROM trend_snapshots LIMIT 1"))) await ctx.scheduler.runOnce("trendsCompute", compute, 60e3); };
 
+  /* v2.170: + spark (12 hourly counts, oldest first), momentum, and the move since the previous snapshot: delta (>0 = up) and isNew */
+  const moved = (r) => { const b = r.brief || {}, pr = b.prevRank, rk = b.pubRank || r.rank; return pr === undefined || pr === null ? { delta: 0, isNew: false } : { delta: pr ? pr - rk : 0, isNew: pr === 0 }; };
   const trendClient = (r, admin) => ({ tag: r.tag, rank: r.rank, posts: r.posts, unique: r.uniq, velocity: Math.round(r.velocity * 10) / 10, score: Math.round(r.score * 10) / 10,
+    spark: Array.isArray(r.brief?.spark) ? r.brief.spark : null, momentum: r.brief?.momentum ?? null, ...moved(r),
     summary: r.brief ? { ai: true, provider: r.brief.provider, label: "ملخص مولّد آلياً من المنشورات", points: r.brief.points } : null,
     ...(admin ? { flagged: !!r.flagged, reason: r.reason, signals: r.brief?.signals } : {}), computedAt: r.computed_at });
   async function list({ scope = "global", key = "", admin = false, flagged = false } = {}) {
@@ -206,9 +222,86 @@ module.exports = (ctx) => {
     topics.sort((a, b) => Number(b.following) - Number(a.following) || b.posts7d - a.posts7d);
     const articles = await content().filterVisible(await db.read.all("SELECT p.*, (SELECT COUNT(*) FROM comments c WHERE c.post=p.id) * 3 + (SELECT COUNT(*) FROM reactions r WHERE r.target=p.id) eng FROM posts p WHERE p.type IN ('article','discussion') AND p.status='published' AND p.visibility='public' ORDER BY eng DESC, p.created_at DESC LIMIT 12"), viewer?.id);
     const comms = await db.read.all("SELECT c.*, (SELECT COUNT(*) FROM memberships m WHERE m.community=c.id AND m.role NOT IN ('pending','banned')) members FROM communities c WHERE c.type='public' ORDER BY members DESC LIMIT 8");
-    const rising = [...tr.trends].filter(t => t.velocity > 1).sort((a, b) => b.velocity - a.velocity).slice(0, 5);
+    const rising = risingOf(tr.trends);
+    /* v2.170 «المجلة الحية»: the hero rotates through the top 3, each with the people talking about it; communities carry how many
+     * members were active today; live rooms + the newest article feed the «الآن في …» ticker */
+    const heroes = tr.trends.slice(0, 3), vo = await voices(heroes.map(t => t.tag)), activeBy = await activeIn(comms.map(c => c.id));
+    for (const t of heroes) t.voices = vo[t.tag] || [];
     return { location: { scope: tr.scope, key: tr.key, label: tr.label, mine }, places: all, hero: tr.trends[0] || null, trends: tr.trends.slice(0, 10), rising, topics, followedTags: follows.tags,
-      articles: articles.slice(0, 6).map(p => content().toClient(p, viewer?.id)), users: await ctx.services.ranking.authors(articles.slice(0, 6)), communities: comms.map(c => ({ ...ctx.services.communities.toClient(c), members: c.members })), computedAt: tr.computedAt };
+      articles: articles.slice(0, 6).map(p => content().toClient(p, viewer?.id)), users: await ctx.services.ranking.authors(articles.slice(0, 6)), communities: comms.map(c => ({ ...ctx.services.communities.toClient(c), members: c.members, active: activeBy[c.id] || 0 })), heroes, live: await liveNow(viewer), computedAt: tr.computedAt };
+  }
+
+  /* ---------- v2.170 «المجلة الحية»: rising, voices, live pulse, «لك» ---------- */
+  /** rising = public trends that accelerate (velocity > 1 or momentum > 1), fastest first; topped up by momentum so the rail is never empty */
+  const risingOf = (trends) => {
+    const up = trends.filter(t => t.velocity > 1 || (t.momentum || 0) > 1).sort((a, b) => Math.max(b.velocity, b.momentum || 0) - Math.max(a.velocity, a.momentum || 0));
+    return up.length >= 3 ? up.slice(0, 6) : [...up, ...trends.filter(t => !up.includes(t)).sort((a, b) => (b.momentum || 0) - (a.momentum || 0))].slice(0, 6);
+  };
+  /** up to 5 recent public authors per tag (the «يتحدثون الآن» avatars) */
+  async function voices(tags) {
+    if (!tags.length) return {};
+    const since = new Date(Date.now() - WINDOW_H * 3600e3).toISOString();
+    const rows = await db.read.all(`SELECT h.tag, p.author, MAX(p.created_at) at FROM post_hashtags h JOIN posts p ON p.id=h.post_id WHERE h.tag IN (${ph(tags)}) AND p.status='published' AND p.visibility='public' AND h.created_at > $${tags.length + 1} GROUP BY h.tag, p.author ORDER BY at DESC`, [...tags, since]);
+    const want = {}; for (const r of rows) if ((want[r.tag] ||= []).length < 5) want[r.tag].push(r.author);
+    const ids = [...new Set(Object.values(want).flat())]; if (!ids.length) return {};
+    const users = Object.fromEntries((await db.read.all(`SELECT * FROM users WHERE id IN (${ph(ids)})`, ids)).map(u => [u.id, ctx.services.users.pub(u)]));
+    return Object.fromEntries(Object.entries(want).map(([t, a]) => [t, a.map(id => users[id]).filter(Boolean).map(u => ({ id: u.id, name: u.name, handle: u.handle, color: u.color, avatar: u.avatar }))]));
+  }
+  /** members who posted in each community during the last 24 h */
+  async function activeIn(ids) {
+    if (!ids.length) return {};
+    const rows = await db.read.all(`SELECT community, COUNT(DISTINCT author) n FROM posts WHERE community IN (${ph(ids)}) AND status='published' AND created_at > $${ids.length + 1} GROUP BY community`, [...ids, new Date(Date.now() - 864e5).toISOString()]);
+    return Object.fromEntries(rows.map(r => [r.community, Number(r.n)]));
+  }
+  /** live audio rooms (the same public list as GET /api/rooms: no study / mentoring rooms) and the newest public article */
+  async function liveNow(viewer) {
+    const shared = await cache.wrap("xlive:", 20e3, async () => {
+      const rooms = await db.read.all("SELECT r.id, r.title, r.started_at, (SELECT COUNT(*) FROM room_members m WHERE m.room=r.id AND m.left_at IS NULL) n FROM rooms r WHERE r.status='live' AND NOT EXISTS (SELECT 1 FROM study_sessions s WHERE s.room_id=r.id) AND NOT EXISTS (SELECT 1 FROM mentor_sessions ms WHERE ms.room_id=r.id) ORDER BY n DESC, r.started_at DESC LIMIT 20").catch(() => []);
+      const art = await db.read.all("SELECT * FROM posts WHERE type='article' AND status='published' AND visibility='public' ORDER BY created_at DESC LIMIT 5");
+      return { rooms, art };
+    });
+    const art = (await content().filterVisible(shared.art, viewer?.id))[0];
+    const top = shared.rooms[0];
+    return { rooms: shared.rooms.length, room: viewer && top ? { id: top.id, title: top.title, listeners: Number(top.n) } : null, article: art ? { id: art.id, title: String(art.title || art.text || "").replace(/\s+/g, " ").trim().slice(0, 90) } : null };
+  }
+  /** GET /api/explore/pulse — the light «heartbeat» the explore page polls (every 30 s while visible, sooner on a «changed» stream
+   * event): live post / participant counts of the top 3 tags (straight from post_hashtags, not the 5-minute snapshot), the ranked
+   * list with each row's move since the previous snapshot, rising tags, live rooms and the newest article. */
+  async function pulse(viewer, q = {}) {
+    const me = viewer && !q.key ? await db.get("SELECT location, country FROM users WHERE id=$1", [viewer.id]) : null;
+    const mine = me ? geo.resolve(me.location, me.country) : { city: null, country: null };
+    const scope = ["country", "city"].includes(q.scope) ? q.scope : "global", key = scope === "global" ? "" : q.key || (scope === "city" ? mine.city : mine.country) || "";
+    const base = await cache.wrap(`xpulse:${scope}:${key}`, 15e3, async () => {
+      const tr = await list({ scope, key }), top = tr.trends.slice(0, 3).map(t => t.tag), since = new Date(Date.now() - WINDOW_H * 3600e3).toISOString();
+      const rows = top.length ? await db.read.all(`SELECT h.tag, COUNT(*) n, COUNT(DISTINCT p.author) u FROM post_hashtags h JOIN posts p ON p.id=h.post_id WHERE h.tag IN (${ph(top)}) AND p.status='published' AND p.visibility='public' AND h.created_at > $${top.length + 1} GROUP BY h.tag`, [...top, since]) : [];
+      const counters = Object.fromEntries(rows.map(r => [r.tag, { posts: Number(r.n), unique: Number(r.u) }]));
+      const slim = (t) => ({ tag: t.tag, rank: t.rank, posts: t.posts, unique: t.unique, velocity: t.velocity, momentum: t.momentum, spark: t.spark, delta: t.delta, isNew: t.isNew });
+      return { scope: tr.scope, key: tr.key, computedAt: tr.computedAt, counters, trends: tr.trends.slice(0, 10).map(slim), rising: risingOf(tr.trends).map(slim), newEntries: tr.trends.filter(t => t.isNew).map(t => t.tag) };
+    });
+    return { ...base, live: await liveNow(viewer), at: now() };
+  }
+  /** GET /api/explore/foryou?cursor=&limit= — «لك» on explore: the ranking service's «explore» mode (followed topics & tags, meaningful
+   * engagement, recency; not the people you follow — Home has them), with the same hard filters as every feed (blocks, mutes, muted
+   * words, privacy via content.filterVisible) and its diversity pass (never the same author twice in a row). Guests get public posts
+   * ranked by engagement and recency. Cursor = offset into the cached ranking. */
+  async function foryou(viewer, q = {}) {
+    const limit = Math.min(Math.max(parseInt(q.limit, 10) || 10, 1), 30), cursor = Math.max(parseInt(q.cursor, 10) || 0, 0);
+    const R = ctx.services.ranking;
+    const list = viewer ? await R.ranked(viewer, "explore") : await cache.wrap("xfy:guest", 60e3, async () => {
+      const rows = await content().filterVisible(await db.read.all("SELECT * FROM posts WHERE status='published' AND visibility='public' AND type<>'story' AND sponsored=0 AND created_at > $1 ORDER BY created_at DESC LIMIT 400", [new Date(Date.now() - 14 * 864e5).toISOString()]), null);
+      const eng = {}; const ids = rows.map(p => p.id);
+      for (let i = 0; i < ids.length; i += 400) { const part = ids.slice(i, i + 400);
+        for (const r of await db.read.all(`SELECT target, COUNT(*) n FROM reactions WHERE target IN (${ph(part)}) GROUP BY target`, part)) eng[r.target] = (eng[r.target] || 0) + Number(r.n);
+        for (const r of await db.read.all(`SELECT post, COUNT(*) n FROM comments WHERE post IN (${ph(part)}) AND status='published' GROUP BY post`, part)) eng[r.post] = (eng[r.post] || 0) + 3 * Number(r.n); }
+      const score = (p) => Math.log2(1 + (eng[p.id] || 0)) * 2 + 6 / (1 + Math.max(0, Date.now() - Date.parse(p.created_at)) / 216e5);
+      return require("./ranking").diversify([...rows].sort((a, b) => score(b) - score(a))).map(p => ({ id: p.id, at: p.created_at, why: null }));
+    });
+    const page = list.slice(cursor, cursor + limit), ids = page.map(x => x.id);
+    const rows = ids.length ? await db.read.all(`SELECT * FROM posts WHERE id IN (${ph(ids)})`, ids) : [];
+    if (ctx.services.paid) await ctx.services.paid.annotate(rows, viewer?.id);
+    const byId = Object.fromEntries(rows.map(r => [r.id, r]));
+    const posts = page.filter(x => byId[x.id]).map(x => ({ ...content().toClient(byId[x.id], viewer?.id), why: x.why || undefined }));
+    return { posts, users: await R.authors(posts), nextCursor: cursor + limit < list.length ? String(cursor + limit) : null };
   }
 
   const r = ctx.router, AU = ctx.requireUser;
@@ -217,11 +310,13 @@ module.exports = (ctx) => {
   r.get("/api/trending/tag/:tag", async (req) => detail(req.user, req.params.tag));
   r.post("/api/admin/trends/recompute", AU(async (req) => { if (req.user.role !== "admin") throw E.forbid(); return compute(); }));
   r.get("/api/explore", async (req) => explore(req.user, req.query));
+  r.get("/api/explore/pulse", async (req) => pulse(req.user, req.query));
+  r.get("/api/explore/foryou", async (req) => foryou(req.user, req.query));
   r.get("/api/topics/:slug/page", async (req) => topicPage(req.user, req.params.slug));
   r.put("/api/topics/:slug/page", AU(async (req) => ({ topic: await curate(req.user, req.params.slug, req.body) })));
   r.get("/api/follows/topics", AU(async (req) => myFollows(req.user.id)));
   r.put("/api/follows/:kind/:ref", AU(async (req) => follow(req.user.id, req.params.kind, req.params.ref, true)));
   r.del("/api/follows/:kind/:ref", AU(async (req) => follow(req.user.id, req.params.kind, req.params.ref, false)));
-  return { compute, list, places, detail, follow, topicPage, explore };
+  return { compute, list, places, detail, follow, topicPage, explore, pulse, foryou };
 };
-Object.assign(module.exports, { manipulation, trendScore, PRESETS });
+Object.assign(module.exports, { manipulation, trendScore, momentum, PRESETS });

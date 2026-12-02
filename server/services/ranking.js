@@ -182,7 +182,7 @@ function factory(ctx) {
     }
     if (kind === "topic") return db.read.all(`SELECT * FROM posts WHERE ${base} AND topic=$1 ORDER BY created_at DESC LIMIT 300`, [ref]);
     if (kind === "tag") return db.read.all(`SELECT p.* FROM posts p JOIN post_hashtags h ON h.post_id=p.id AND h.tag=$1 WHERE p.${base.replace(/ AND /g, " AND p.")} ORDER BY p.created_at DESC LIMIT 300`, [ref]);
-    if (!["for", "discover", "latest"].includes(kind)) throw E.bad("نمط خلاصة غير معروف");
+    if (!["for", "discover", "latest", "explore"].includes(kind)) throw E.bad("نمط خلاصة غير معروف"); // v2.170: + explore («لك» on #/explore)
     return db.read.all(`SELECT * FROM posts WHERE ${base} AND (created_at > $1 OR author=$2) ORDER BY created_at DESC LIMIT 800`, [since, viewer.id]);
   }
   async function context(viewer, posts) {
@@ -227,6 +227,8 @@ function factory(ctx) {
       const c = await context(viewer, visible);
       let list = visible.map(p => { const s = scorePost(p, c); return { p, s: s.score, top: s.factors.filter(f => f.w > 0 && f.code !== "recency").sort((a, b) => b.w - a.w)[0] }; }).filter(x => x.s > -50);
       if (kind === "discover") list = list.filter(x => !c.following.has(x.p.author) && !c.interests.includes(x.p.topic) && x.p.author !== viewer.id);
+      /* v2.170 explore «لك»: followed topics & tags, engagement and recency lead — following a person is Home's job, and your own posts stay out */
+      if (kind === "explore") list = list.filter(x => x.p.author !== viewer.id).map(x => { const s = scorePost(x.p, c), fw = (s.factors.find(f => f.code === "following") || {}).w || 0; return { ...x, s: x.s - fw }; });
       list.sort((a, b) => b.s - a.s);
       const top = new Map(list.map(x => [x.p.id, x.top ? x.top.label : null]));
       return diversify(list.map(x => x.p)).map(p => ({ id: p.id, at: p.created_at, why: top.get(p.id) }));
