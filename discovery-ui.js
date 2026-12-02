@@ -1010,6 +1010,19 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
     const cell = (t) => { const bg = thumbBg(t.media); return bg ? `<div class="g" style="background:${h(bg)}">${bg.startsWith("linear") ? `<span>${h(t.title.slice(0, 60))}</span>` : ""}</div>` : `<div class="t" style="background:color-mix(in srgb,${h(tint)} 9%,var(--card))"><span>${h(t.title.slice(0, 90))}</span></div>`; };
     return `<div class="col-mosaic n${n}" aria-hidden="true">${cov.slice(0, 4).map(cell).join("")}</div>`;
   }
+  /* v2.171: «تابع المشاهدة» (videos and ≥20 s clips left part-way, window.MPResume) — the row lived on Explore until its video tab
+   * was retired; it now opens «المحفوظات», above the sections. Nothing to resume → nothing shown. */
+  function resumeRow() {
+    const R = window.MPResume, list = (R?.list?.() || []).map((r) => ({ r, p: S.post(r.id) })).filter((x) => x.p && x.p.type === "video" && x.p.status === "published").slice(0, 6);
+    if (!list.length || !window.MPVideoSources) return;
+    const dur = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.round(s || 0) % 60).padStart(2, "0")}`;
+    const head = view.querySelector(".page-head") || view.querySelector(".wrap > *");
+    head?.insertAdjacentHTML("afterend", `<section class="x-clips x-res" id="x-res" aria-labelledby="x-res-h"><div class="x-h"><h2 id="x-res-h">${ic("play", "sm")}<span>تابع المشاهدة</span></h2></div><div class="x-clip-row">${list.map(({ r, p }) => {
+      const v = p.video || {}, po = MPVideoSources.poster(v), cap = postText(p).slice(0, 60), pct = Math.max(2, Math.min(100, Math.round(r.t / (r.d || 1) * 100)));
+      return `<a class="x-clip" href="${v.short ? "#/clips?start=" + enc(p.id) : "#/post/" + enc(p.id)}">${po ? `<img src="${h(po)}" alt="" loading="lazy" decoding="async" width="180" height="320">` : `<span class="x-clip-ph" aria-hidden="true">${ic("play", "lg")}</span>`}<span class="d-sr">تابع المشاهدة</span>${cap ? `<span class="x-clip-cap"><bdi>${h(cap)}</bdi></span>` : ""}<span class="x-clip-dur"><bdi>${dur(r.t)} / ${dur(r.d)}</bdi></span><span class="x-res-bar" aria-hidden="true"><i data-w="${pct}"></i></span></a>`;
+    }).join("")}</div></section>`);
+    view.querySelectorAll("#x-res .x-res-bar i[data-w]").forEach((e) => (e.style.width = e.dataset.w + "%"));
+  }
   async function libraryView(tab) {
     if (!online()) return Views.library();
     tab = tab || view._dlib || "folders"; view._dlib = tab;
@@ -1017,6 +1030,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
       <form class="s-box lib-search" role="search" id="lib-sf"><span class="s-ic">${ic("search", "sm")}</span><input type="search" name="q" enterkeyhint="search" autocomplete="off" placeholder="ابحث في محفوظاتك" aria-label="ابحث في محفوظاتك"></form>
       <div class="seg" role="group" aria-label="أقسام المحفوظات">${[["folders", "المجموعات"], ["later", "اقرأ لاحقاً"], ["lists", "القوائم"]].map(([k, l]) => `<button class="grow ${tab === k ? "on" : ""}" data-lt="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</div><div id="lib-body">${'<div class="skel"></div>'.repeat(2)}</div></div>`;
     view.querySelectorAll("[data-lt]").forEach(b => b.onclick = () => libraryView(b.dataset.lt));
+    resumeRow(); // v2.171: «تابع المشاهدة» moved here from Explore (its video tab was retired)
     $("#lib-sf").onsubmit = (e) => { e.preventDefault(); const v = e.target.q.value.trim(); location.hash = "#/search/" + encodeURIComponent(("filter:saved " + v).trim()); }; // v2.130: filter:saved
     const body = $("#lib-body");
     if (tab === "lists") return listsBody(body);

@@ -1,485 +1,326 @@
 /* =====================================================================
- * مجتمع بلس — v2.170 «استكشف — المجلة الحية» (explore-ui.js + explore.css), the lazy sub-chunk «explore» of «discovery».
+ * مجتمع بلس — v2.171 «استكشف — ألبوم مشرق» (explore-ui.js + explore.css), the lazy sub-chunk «explore» of «discovery».
  * Its URLs are registered by the discovery chunk (tools/build.mjs data-parent), so it costs 0 bytes in the core bundle; it reuses
- * the discovery helpers (MPDiscovery.kit). Layout (mockup B, «المجلة الذكية»):
- *   sticky top: inline search (instant suggestions + recent searches on this device) · location · tabs لك · رائج · فيديو · مواضيع · مجتمعات
- *   «الآن في …» ticker · shortcut chips (فيديوتك، غرف صوتية، فاتك اليوم، السوق)
- *   لك (magazine): rotating hero (top 3, AI summary, «ما الذي يدور؟») · «يصعد الآن» (velocity + sparkline) · فيديوتك + تابع المشاهدة ·
- *     مقالات تستحق القراءة · مجتمعات نشطة (انضم / عضو) · «لك» posts, endless (GET /api/explore/foryou)
- *   رائج: full ranked list + rising · فيديو: clips grid · مواضيع: follow in one tap · مجتمعات: join in one tap
- * Live: GET /api/explore/pulse every 30 s while the page is visible (sooner when the realtime stream says something changed).
- * Motion: transform / opacity only (Web Animations + CSS), paused offscreen (IntersectionObserver) and when the tab is hidden;
- * «تقليل الحركة» gives a static page where everything still works. Offline: the device-only Views.explore().
+ * the discovery helpers (MPDiscovery.kit). Layout = Explore phase-1 mockup B «ألبوم مشرق»:
+ *   sticky rainbow-border search (instant suggestions + recent searches on this device; turns solid on scroll) + your avatar
+ *   «غلاف اليوم»: 3–5 cover stories (GET /api/explore/cover) — photo, kicker, headline with a highlighted last word, excerpt, author,
+ *     read time, «اقرأ», progress bars + dots, «غلاف اليوم» and issue-number stickers; auto-advance and swipe
+ *   «حلقات المواضيع»: rainbow rings for topics (generated cover per topic slug) and trending tags, coloured badges, «جديد» stickers
+ *   «ألبوم اليوم» bento (GET /api/explore/foryou?album=1): lead story · «رائد مميز» · «دليل الرائد» (progress per member) ·
+ *     small story · «مجتمع مقترح لك» · two tall photo stories · photo post with coloured action pills · «خلّصت ألبوم اليوم!»
+ * The communities / video tabs and the shortcut chips of v2.170 are gone from here (those features keep their own pages).
+ * Icons: the album's own duotone set (27 symbols, `xbi-*`), injected once from this chunk. Fonts (Lalezar, Cairo — Arabic + Latin
+ * subsets, woff2) load only here (explore.css, font-display: swap). Images: assets/explore/img/*.webp, lazy except the first cover.
+ * Motion animates transform and opacity only, pauses offscreen (IntersectionObserver) and when the tab is hidden; «تقليل الحركة»
+ * (system or the a11y setting) gives a still page where everything still works. Offline: the device-only Views.explore().
  * ===================================================================== */
-(function ExploreLive() {
+(function ExploreAlbum() {
   const K = window.MPDiscovery && MPDiscovery.kit;
   if (!K || window.MPExplore) return;
-  const { ic, h, enc, nf, api, live } = K;
-  const RM = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const saveData = () => !!(navigator.connection && navigator.connection.saveData) || !!(window.MP && MP.dataSaver && MP.dataSaver());
-  const EASE = "cubic-bezier(.2,.8,.2,1)";
-  const anim = (el, kf, o) => { try { return el && el.animate ? el.animate(kf, { easing: EASE, ...o }) : null; } catch { return null; } };
-  const isHere = () => /^#\/explore(\?|$|\/)/.test(location.hash || "") || (location.hash || "") === "#/explore";
+  const { h, enc, api } = K;
+  const RM = () => !!((window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || / reduce-motion /.test(" " + (document.documentElement.dataset.a11y || "") + " "));
+  const isHere = () => /^#\/explore(\?|$|\/)/.test(location.hash || "");
+  const rtl = () => document.documentElement.dir !== "ltr";
+  const EN = () => typeof DB !== "undefined" && DB.settings && DB.settings.lang === "en"; // «العدد» (issue) — the catalogue has it as "Count"
   const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
-  /* icons this screen needs that the shared sprite may not have yet (Lucide, 24×24) */
-  (function addIcons() {
-    const sp = document.querySelector("svg[aria-hidden] symbol")?.parentNode; if (!sp) return;
-    const I = { play: '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>', radio: '<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>' };
-    sp.insertAdjacentHTML("beforeend", Object.entries(I).filter(([k]) => !document.getElementById("i-" + k)).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`).join(""));
-  })();
 
-  const TABS = [["mag", "لك"], ["trend", "رائج"], ["video", "فيديو"], ["topics", "مواضيع"], ["comms", "مجتمعات"]];
-  const X = { tab: "mag", scope: null, key: null, d: null, at: 0, root: null, off: [], io: [], fy: null, order: {}, seen: new Set(), pulseAt: 0 };
-  const qs = () => (X.scope ? `?scope=${X.scope}&key=${enc(X.key || "")}` : "");
+  /* ---------- the album icon set (duotone: --i1 line, --i2 tint, --io tint opacity) ---------- */
+  (function sprite() {
+    if (document.getElementById("xbi-sprite")) return;
+    const svg = `<symbol id="xbi-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" class="xf"/><circle cx="10.5" cy="10.5" r="6.5" class="xs"/><path d="M15.4 15.4 20 20" class="xs"/><path d="M8.00 9.43Q10.50 8.85 13.00 9.25M9.45 9.20L9.05 12.93M11.40 9.10V11.85Q11.40 12.95 12.55 12.50" class="xs xs16"/></symbol><symbol id="xbi-home" viewBox="0 0 24 24"><path d="M4.5 10.2 12 4.2l7.5 6V19a1.3 1.3 0 0 1-1.3 1.3H5.8A1.3 1.3 0 0 1 4.5 19z" class="xf"/><path d="M4.5 10.2 12 4.2l7.5 6V19a1.3 1.3 0 0 1-1.3 1.3H5.8A1.3 1.3 0 0 1 4.5 19z" class="xs"/><path d="M9.40 13.17Q12.00 12.57 14.60 12.99M10.91 12.94L10.49 16.81M12.94 12.83V15.69Q12.94 16.84 14.13 16.37" class="xs xs16"/></symbol><symbol id="xbi-explore" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7" class="xf"/><circle cx="12" cy="12" r="8.7" class="xs"/><path d="M15.8 8.2 13.4 13.4 8.2 15.8 10.6 10.6z" class="xs"/><circle cx="12" cy="12" r="1.2" class="xg"/><path d="M12 1.8v1.4M12 20.8v1.4M1.8 12h1.4M20.8 12h1.4" class="xs"/></symbol><symbol id="xbi-communities" viewBox="0 0 24 24"><path d="M12 5a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 12 5zM5.5 19.5c.6-3.4 3.3-5.3 6.5-5.3s5.9 1.9 6.5 5.3z" class="xf"/><circle cx="12" cy="8.2" r="3.2" class="xs"/><path d="M5.5 19.5c.6-3.4 3.3-5.3 6.5-5.3s5.9 1.9 6.5 5.3z" class="xs"/><path d="M5.6 11.4a2.4 2.4 0 1 1 .9-4.4M18.4 11.4a2.4 2.4 0 1 0-.9-4.4M2.4 17.4c.3-1.7 1.3-2.9 2.8-3.4M21.6 17.4c-.3-1.7-1.3-2.9-2.8-3.4" class="xs"/></symbol><symbol id="xbi-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.1H4.4z" class="xf"/><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.1H4.4z" class="xs"/><path d="M10 20.6a2.2 2.2 0 0 0 4 0" class="xs"/><circle cx="18.3" cy="5.6" r="2" class="xg"/></symbol><symbol id="xbi-more" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 13h7v7h-7z" class="xf"/><path d="M6 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM15 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z" class="xs"/><path d="M13.60 6.00Q16.50 5.34 19.40 5.80M15.28 5.74L14.82 10.06M17.54 5.63V8.82Q17.54 10.09 18.88 9.57" class="xs xs16"/></symbol><symbol id="xbi-apps" viewBox="0 0 24 24"><path d="M9 2.8h6a3 3 0 0 1 3 3v12.4a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5.8a3 3 0 0 1 3-3z" class="xf"/><path d="M9 2.8h6a3 3 0 0 1 3 3v12.4a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5.8a3 3 0 0 1 3-3z" class="xs"/><path d="M10.6 18.3h2.8" class="xs"/><path d="M8.90 8.89Q12.00 8.18 15.10 8.68M10.70 8.62L10.20 13.23M13.12 8.49V11.90Q13.12 13.27 14.54 12.71" class="xs xs16"/><circle cx="19.8" cy="4.2" r="1.3" class="xg"/><circle cx="3.9" cy="15.2" r="0.9" class="xg"/></symbol><symbol id="xbi-success" viewBox="0 0 24 24"><path d="M7 4.5h10v4.5a5 5 0 0 1-10 0z" class="xf"/><path d="M7 4.5h10v4.5a5 5 0 0 1-10 0zM7 6.5H4.6a3 3 0 0 0 3 3.6M17 6.5h2.4a3 3 0 0 1-3 3.6M12 14v3.2M9.3 17.2h5.4l.6 3H8.7z" class="xs"/><path d="M10.20 7.41Q12.00 7.00 13.80 7.28M11.24 7.25L10.96 9.93M12.65 7.18V9.16Q12.65 9.95 13.48 9.62" class="xs xs16"/></symbol><symbol id="xbi-guide" viewBox="0 0 24 24"><path d="M3.5 5.5c2.8-1 5.6-.8 8.5.9v13c-2.9-1.7-5.7-1.9-8.5-.9z" class="xf"/><path d="M20.5 5.5c-2.8-1-5.6-.8-8.5.9v13c2.9-1.7 5.7-1.9 8.5-.9z" class="xf xf35"/><path d="M3.5 5.5c2.8-1 5.6-.8 8.5.9 2.9-1.7 5.7-1.9 8.5-.9v13c-2.8-1-5.6-.8-8.5.9-2.9-1.7-5.7-1.9-8.5-.9zM12 6.4v13" class="xs"/><path d="M14.20 10.25Q16.30 9.76 18.40 10.10M15.42 10.06L15.08 13.19M17.06 9.97V12.28Q17.06 13.21 18.02 12.83" class="xs xs16"/><path d="M5.8 10h3.4M5.8 13h2.6" class="xs"/></symbol><symbol id="xbi-merchants" viewBox="0 0 24 24"><path d="M4 4h16l1.2 5H2.8z" class="xf"/><path d="M4 4h16l1.2 5H2.8zM8.6 4l-.8 5M15.4 4l.8 5M5 11v8.5h14V11M10 19.5V15h4v4.5" class="xs"/><path d="M2.8 9a2.5 2.5 0 0 0 5 0 2.1 2.1 0 0 0 4.2 0 2.1 2.1 0 0 0 4.2 0 2.5 2.5 0 0 0 5 0" class="xs"/></symbol><symbol id="xbi-events" viewBox="0 0 24 24"><path d="M6.3 5h11.4a2.5 2.5 0 0 1 2.5 2.5v2H3.8v-2A2.5 2.5 0 0 1 6.3 5z" class="xf"/><path d="M3.8 9.5h16.4V17.5a2.5 2.5 0 0 1-2.5 2.5H6.3a2.5 2.5 0 0 1-2.5-2.5z" class="xf xf30"/><path d="M6.3 5h11.4a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H6.3a2.5 2.5 0 0 1-2.5-2.5v-10A2.5 2.5 0 0 1 6.3 5zM3.8 9.5h16.4M8 3v4M16 3v4" class="xs"/><path d="M9.40 13.37Q12.00 12.77 14.60 13.19M10.91 13.14L10.49 17.01M12.94 13.03V15.89Q12.94 17.04 14.13 16.57" class="xs xs16"/></symbol><symbol id="xbi-tech" viewBox="0 0 24 24"><path d="M8.5 6.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" class="xf"/><path d="M8.5 6.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3" class="xs"/><path d="M9.70 10.93Q12.00 10.41 14.30 10.77M11.03 10.73L10.67 14.15M12.83 10.64V13.17Q12.83 14.18 13.89 13.76" class="xs xs16"/></symbol><symbol id="xbi-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" class="xf"/><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" class="xs"/><path d="M8 9.6a2 2 0 0 1 1.8-1.3" class="xs"/></symbol><symbol id="xbi-comment" viewBox="0 0 24 24"><path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10.2l-4.7 3.6v-3.6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" class="xf"/><path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10.2l-4.7 3.6v-3.6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" class="xs"/><circle cx="8.5" cy="10.5" r="1" class="xg"/><circle cx="12" cy="10.5" r="1" class="xg"/><circle cx="15.5" cy="10.5" r="1" class="xg"/></symbol><symbol id="xbi-bookmark" viewBox="0 0 24 24"><path d="M6.5 3.8h11v16.4L12 16.3l-5.5 3.9z" class="xf"/><path d="M6.5 3.8h11v16.4L12 16.3l-5.5 3.9z" class="xs"/><path d="M10.00 8.10Q12.00 7.64 14.00 7.96M11.16 7.92L10.84 10.90M12.72 7.84V10.04Q12.72 10.92 13.64 10.56" class="xs xs16"/></symbol><symbol id="xbi-share" viewBox="0 0 24 24"><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12z" class="xf"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12M12 15V4M7.8 8.2 12 4l4.2 4.2" class="xs"/></symbol><symbol id="xbi-verified" viewBox="0 0 24 24"><path d="M12 2.6l2.3 1.7 2.8-.3 1.1 2.6 2.6 1.1-.3 2.8 1.8 2.3-1.8 2.3.3 2.8-2.6 1.1-1.1 2.6-2.8-.3L12 21.4l-2.3-1.7-2.8.3-1.1-2.6-2.6-1.1.3-2.8L1.7 12l1.8-2.3-.3-2.8 2.6-1.1 1.1-2.6 2.8.3z" class="xf xf1"/><path d="M8.70 10.49Q12.00 9.73 15.30 10.25M10.61 10.19L10.09 15.11M13.19 10.06V13.69Q13.19 15.14 14.71 14.54" class="xs xs19"/></symbol><symbol id="xbi-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" class="xf"/><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" class="xs"/><path d="M9.80 8.99Q12.00 8.48 14.20 8.84M11.08 8.79L10.72 12.07M12.79 8.70V11.12Q12.79 12.09 13.80 11.70" class="xs xs16"/></symbol><symbol id="xbi-sparkle" viewBox="0 0 24 24"><path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z" class="xf"/><path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z" class="xs"/><path d="M18.6 16.4v4M16.6 18.4h4" class="xs"/><circle cx="5.2" cy="18.6" r="1.1" class="xg"/></symbol><symbol id="xbi-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" class="xf"/><circle cx="12" cy="12" r="9" class="xs"/><path d="M10 8.4v7.2l6.1-3.6z" class="xg"/></symbol><symbol id="xbi-arrow" viewBox="0 0 24 24"><path d="M19 12H5.5M10.8 6.5 5.3 12l5.5 5.5" class="xs"/><circle cx="19.5" cy="12" r="1.4" class="xg"/></symbol><symbol id="xbi-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" class="xf"/><circle cx="12" cy="12" r="8.5" class="xs"/><path d="M12 7.5V12l3 2" class="xs"/></symbol><symbol id="xbi-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" class="xf"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" class="xs"/><circle cx="12" cy="12" r="2.8" class="xg"/></symbol><symbol id="xbi-fire" viewBox="0 0 24 24"><path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4.5-4-6.5-4.5-11-2.5 1.8-4.2 4.5-4 7.5-1.2-.8-1.8-2-2-3.3C6.6 9.4 5.5 11.6 5.5 14.5A6.5 6.5 0 0 0 12 21z" class="xf"/><path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4.5-4-6.5-4.5-11-2.5 1.8-4.2 4.5-4 7.5-1.2-.8-1.8-2-2-3.3C6.6 9.4 5.5 11.6 5.5 14.5A6.5 6.5 0 0 0 12 21z" class="xs"/><path d="M10.00 14.50Q12.00 14.04 14.00 14.36M11.16 14.32L10.84 17.30M12.72 14.24V16.44Q12.72 17.32 13.64 16.96" class="xs xs16"/></symbol><symbol id="xbi-join" viewBox="0 0 24 24"><circle cx="9.5" cy="8.2" r="3.2" class="xf"/><circle cx="9.5" cy="8.2" r="3.2" class="xs"/><path d="M3 19.5c.6-3.4 3.3-5.3 6.5-5.3 1.6 0 3.1.5 4.2 1.4" class="xf"/><path d="M3 19.5c.6-3.4 3.3-5.3 6.5-5.3 1.6 0 3.1.5 4.2 1.4M18 13.5v6M15 16.5h6" class="xs"/></symbol><symbol id="xbi-pi" viewBox="0 0 24 24"><path d="M3.80 7.89Q12.00 6.00 20.20 7.32M8.56 7.15L7.24 19.37M14.95 6.82V15.84Q14.95 19.45 18.72 17.98" class="xs xs22"/></symbol><symbol id="xbi-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" class="xf"/><path d="M8 12.3l2.7 2.7L16.2 9.4" class="xs"/></symbol>`;
+    document.body.insertAdjacentHTML("afterbegin", `<svg id="xbi-sprite" class="xb-sprite" width="0" height="0" aria-hidden="true" focusable="false">${svg}</svg>`);
+  })();
+  const ic = (n, c = "") => `<svg class="xbi${c ? " " + c : ""}" aria-hidden="true" focusable="false"><use href="#xbi-${n}"/></svg>`;
+  const SQ = `<svg class="sq" viewBox="0 0 90 10" aria-hidden="true" focusable="false"><path d="M2 6c8-6 14 6 22 0s14 6 22 0 14 6 22 0 14 6 20 0"/></svg>`;
+
+  /* ---------- numbers & words (Arabic-Indic digits in the Arabic UI like the design — an approved exception, see DESIGN.md; Latin digits in English) ---------- */
+  const NFC = {}; const NF = (o, id) => ({ format: (n) => { const loc = EN() ? "en-US" : "ar-SA", k = loc + id; try { return (NFC[k] ||= new Intl.NumberFormat(loc, o)).format(n); } catch { return String(n); } } });
+  const nInt = NF({ maximumFractionDigits: 0 }, "i"), nCompact = NF({ notation: "compact", maximumFractionDigits: 1 }, "c");
+  const num = (n) => (+n || 0) >= 1000 ? nCompact.format(+n) : nInt.format(+n || 0);
+  const readTime = (m) => { m = Math.max(1, Math.round(+m || 1)); return m === 1 ? "قراءة دقيقة" : m === 2 ? "قراءة دقيقتان" : m <= 10 ? `قراءة ${num(m)} دقائق` : `قراءة ${num(m)} دقيقة`; };
+  const STORY = "قصة";
+  const IMG = "/assets/explore/img/";
+  const TOPIC_ICON = { ai: "tech", dev: "tech", startups: "success", invest: "merchants", pi: "apps", design: "sparkle", games: "play", learn: "guide" };
+  const BADGE = ["#8f55e8", "#ff4f8b", "#13c4a3", "#ff8a3d", "#3da5ff", "#24123a"];
+  /** <img> for a server picture: {key} = a static album photo (sizes s/m/l), {src} = a real upload */
+  function pic(p, size, cls = "", eager = false) {
+    if (!p) return "";
+    const at = `class="${cls}" alt="" decoding="async"${eager ? ' fetchpriority="high"' : ' loading="lazy"'}`;
+    if (p.src) return `<img ${at} src="${h(p.src)}">`;
+    const k = h(p.key);
+    if (size === "s") return `<img ${at} src="${IMG}${k}-s.webp" width="240">`;
+    return `<img ${at} src="${IMG}${k}-m.webp" srcset="${IMG}${k}-m.webp 600w, ${IMG}${k}-l.webp 1080w" sizes="${size === "l" ? "100vw" : size === "w" ? "(max-width: 640px) 100vw, 600px" : "(max-width: 640px) 50vw, 300px"}">`;
+  }
+  const avUrl = (u) => { const a = u && u.avatar; return !a ? "" : typeof a === "string" ? a : a["200"] || a["64"] || a["400"] || ""; };
+  const face = (u, cls = "av") => { const s = avUrl(u); return s ? `<img class="${cls}" src="${h(s)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} mono" style="--c:${h(u?.color || "#8f55e8")}" aria-hidden="true">${h(((u && u.name) || "?").trim()[0] || "?")}</span>`; };
+  const badge = (u) => (u && (u.verified || u.badge) ? `<span class="vf" role="img" aria-label="موثّق">${ic("verified")}</span>` : "");
+  /** the headline with the design's yellow marker on its last word */
+  const marked = (t) => { t = String(t || "").trim(); const i = t.lastIndexOf(" "); return i < 0 ? `<mark>${h(t)}</mark>` : `${h(t.slice(0, i))} <mark>${h(t.slice(i + 1))}</mark>`; };
+  const tagged = (t) => h(t).replace(/#[\p{L}\p{N}_]+/gu, (m) => `<em>${m}</em>`);
+
+  const X = { root: null, off: [], io: [], d: null, at: 0 };
   const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); X.off.push(() => t.removeEventListener(ev, fn, o)); };
-  const every = (ms, fn) => { const i = setInterval(fn, ms); X.off.push(() => clearInterval(i)); };
-  const observe = (els, fn, o) => { if (!("IntersectionObserver" in window)) { els.forEach((e) => fn({ isIntersecting: true, target: e })); return null; } const io = new IntersectionObserver((es) => es.forEach(fn), o); els.forEach((e) => e && io.observe(e)); X.io.push(io); return io; };
+  const observe = (els, fn, o) => { els = els.filter(Boolean); if (!("IntersectionObserver" in window)) { els.forEach((e) => fn({ isIntersecting: true, target: e })); return null; } const io = new IntersectionObserver((es) => es.forEach(fn), o); els.forEach((e) => io.observe(e)); X.io.push(io); return io; };
   const visible = () => !document.hidden && isHere() && !!X.root?.isConnected;
 
-  /* ---------- small pieces ---------- */
-  const mono = (u, cls = "") => `<span class="xl-av ${cls}" data-c="${h(u.color || "")}" aria-hidden="true">${u.avatar && (u.avatar["64"] || u.avatar["200"]) ? `<img src="${h(u.avatar["64"] || u.avatar["200"])}" alt="" loading="lazy" decoding="async">` : h((u.name || "?").trim()[0] || "?")}</span>`;
-  const unit = (n, w) => `<span class="xl-u" data-i18n-n="${+n || 0}"> ${w}</span>`;
-  const num = (n, k) => `<span class="xl-n" data-n="${+n || 0}"${k ? ` data-k="${k}"` : ""}>${nf(+n || 0)}</span>`;
-  function spark(pts) {
-    const a = Array.isArray(pts) && pts.length > 1 ? pts : null; if (!a) return "";
-    const mx = Math.max(1, ...a), W = 56, H = 18, st = W / (a.length - 1);
-    const p = a.map((v, i) => `${(i * st).toFixed(1)},${(H - 2 - (v / mx) * (H - 4)).toFixed(1)}`).join(" ");
-    return `<span class="xl-sw" aria-hidden="true"><svg class="xl-spk" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${p}"/></svg><i class="xl-cov"></i></span>`;
-  }
-  const velOf = (t) => Math.max(+t.velocity || 0, +t.momentum || 0);
-  const velTxt = (t) => { const v = velOf(t); return v >= 10 ? "×9+" : "×" + Math.round(v * 10) / 10; }; // a brand-new tag (nothing the day before) reads ×9+, not ×40
-  const vel = (t) => velOf(t) > 1 ? `<span class="xl-vb">${ic("arrowUp", "xs")}<bdi dir="ltr">${velTxt(t)}</bdi></span>` : "";
-  const move = (mv, isNew) => isNew ? `<span class="xl-new">جديد</span>` : mv ? `<span class="xl-mv ${mv > 0 ? "up" : "down"}" aria-label="${mv > 0 ? "صعد" : "نزل"} ${Math.abs(mv)}">${ic("arrowUp", "xs")}<bdi>${Math.abs(mv)}</bdi></span>` : "";
-  const sec = (id, icon, title, link, body, cls = "") => `<section class="xl-sec ${cls}" id="${id}" aria-labelledby="${id}-h"><div class="x-h"><h2 id="${id}-h">${ic(icon, "sm")}<span>${title}</span></h2>${link || ""}</div>${body}</section>`;
-  const paintColors = (root) => root.querySelectorAll("[data-c]").forEach((e) => { if (e.dataset.c) e.style.setProperty("--c", e.dataset.c); });
-
-  /* ---------- skeleton (shimmer while loading) ---------- */
-  const skeleton = () => `<div class="wrap xl xl-skel" aria-busy="true" aria-label="جارٍ التحميل…"><div class="xl-top"><div class="xl-row"><span class="xl-sk xl-sk-in"></span><span class="xl-sk xl-sk-loc"></span></div><div class="xl-tabs">${TABS.map(() => `<span class="xl-sk xl-sk-tab"></span>`).join("")}</div></div>
-    <div class="xl-pad"><span class="xl-sk xl-sk-chips"></span><span class="xl-sk xl-sk-hero"></span><span class="xl-sk xl-sk-h"></span><div class="xl-rail">${'<span class="xl-sk xl-sk-card"></span>'.repeat(3)}</div></div></div>`;
-
-  /* ---------- header: search, location, tabs ---------- */
-  function header(d) {
-    const cur = d.location, locs = [{ scope: "global", key: "", label: "العالم العربي" }, ...d.places.filter((p) => p.scope === "country"), ...d.places.filter((p) => p.scope === "city")];
-    const sel = (l) => cur.scope === l.scope && (cur.key || "") === (l.key || "");
-    return `<header class="xl-top" id="xl-top"><div class="xl-row">
-        <form class="x-search" id="xl-sf" role="search" aria-label="بحث"><span class="xl-si">${ic("search", "sm")}</span><input id="xl-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="120" placeholder="ابحث في مجتمع بلس…" aria-label="ابحث في مجتمع بلس" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="xl-sg">
-          <div class="xl-sg" id="xl-sg" role="listbox" aria-label="اقتراحات البحث" hidden></div></form>
-        <button class="xl-loc" id="xl-loc" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="xl-locs">${ic("mapPin", "sm")}<span class="xl-loc-t">${h(cur.label)}</span></button></div>
-      <div class="x-locs xl-locs" id="xl-locs" role="group" aria-label="الرائج حسب المكان" hidden>${locs.map((l) => `<button class="tab ${sel(l) ? "on" : ""}" type="button" data-sc="${h(l.scope)}" data-k="${h(l.key)}" aria-pressed="${sel(l)}">${l.scope === "city" ? ic("mapPin", "xs") : ""}${h(l.label)}</button>`).join("")}</div>
-      <div class="xl-tabs" role="tablist" aria-label="أقسام الاستكشاف">${TABS.map(([k, l]) => `<button class="xl-tab" type="button" role="tab" id="xl-t-${k}" data-tab="${k}" aria-selected="${X.tab === k}" aria-controls="xl-body" tabindex="${X.tab === k ? 0 : -1}">${l}</button>`).join("")}</div></header>`;
+  /* ---------- header: search (same behaviour as before: suggestions, recent searches, keyboard) + your avatar ---------- */
+  function header() {
+    const me = typeof S !== "undefined" && typeof DB !== "undefined" ? S.user(DB.me) : null;
+    return `<header class="xb-hdr" id="xb-hdr"><form class="xb-srch" id="xb-sf" role="search" aria-label="بحث">
+        <input id="xb-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="120" placeholder="ابحث عن قصة، موضوع، رائد…" aria-label="ابحث عن قصة، موضوع، رائد" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="xb-sg">
+        <button class="go" type="submit" aria-label="بحث">${ic("search")}</button>
+        <div class="xb-sg" id="xb-sg" role="listbox" aria-label="اقتراحات البحث" hidden></div></form>
+      <a class="xb-me" href="#/me" aria-label="ملفك الشخصي">${face(me || { name: "؟" }, "mi")}</a></header>`;
   }
   const RECENT = "mp.xrecent";
   const recent = () => (ls(RECENT) || []).filter((x) => typeof x === "string").slice(0, 8);
   const remember = (q) => { q = q.trim(); if (!q) return; ls(RECENT, [q, ...recent().filter((x) => x !== q)].slice(0, 8)); };
   function bindSearch() {
-    const f = X.root.querySelector("#xl-sf"), inp = f.querySelector("#xl-q"), box = f.querySelector("#xl-sg");
+    const f = X.root.querySelector("#xb-sf"), inp = f.querySelector("#xb-q"), box = f.querySelector("#xb-sg");
     let seq = 0, tm = 0, act = -1;
     const opts = () => [...box.querySelectorAll("[role=option]")];
     const close = () => { box.hidden = true; inp.setAttribute("aria-expanded", "false"); inp.removeAttribute("aria-activedescendant"); act = -1; };
     const show = (html) => { box.innerHTML = html; box.hidden = !html; inp.setAttribute("aria-expanded", String(!!html)); act = -1; };
-    const opt = (i, href, icon, label, sub, q) => `<a class="xl-opt" role="option" id="xl-o${i}" href="${href}"${q ? ` data-q="${h(q)}"` : ""} aria-selected="false">${ic(icon, "sm")}<span class="u-mw0"><bdi>${h(label)}</bdi>${sub ? `<small>${sub}</small>` : ""}</span></a>`;
-    const paintRecent = () => { const r = recent(); show(r.length ? `<div class="xl-sg-h"><b>عمليات بحثك الأخيرة</b><button type="button" class="xl-sg-x" id="xl-sg-x">مسح</button></div>${r.map((q, i) => opt(i, "#/search/" + enc(q), "clock", q, "", q)).join("")}` : ""); };
+    const opt = (i, href, icon, label, sub, q) => `<a class="xb-opt" role="option" id="xb-o${i}" href="${href}"${q ? ` data-q="${h(q)}"` : ""} aria-selected="false">${K.ic(icon, "sm")}<span class="u-mw0"><bdi>${h(label)}</bdi>${sub ? `<small>${sub}</small>` : ""}</span></a>`;
+    const paintRecent = () => { const r = recent(); show(r.length ? `<div class="xb-sg-h"><b>عمليات بحثك الأخيرة</b><button type="button" class="xb-sg-x" id="xb-sg-x">مسح</button></div>${r.map((q, i) => opt(i, "#/search/" + enc(q), "clock", q, "", q)).join("")}` : ""); };
     const paint = (s) => {
       let i = 0; const rows = [];
-      for (const t of (s.hashtags || []).slice(0, 3)) rows.push(opt(i++, "#/tag/" + enc(t.tag), "hash", "#" + t.tag, t.posts ? `${nf(t.posts)} منشور` : "", "#" + t.tag));
+      for (const t of (s.hashtags || []).slice(0, 3)) rows.push(opt(i++, "#/tag/" + enc(t.tag), "hash", "#" + t.tag, t.posts ? `${K.nf(t.posts)} منشور` : "", "#" + t.tag));
       for (const u of (s.people || []).slice(0, 3)) rows.push(opt(i++, "#/u/" + enc(u.handle), "user", u.name, "@" + h(u.handle), u.name));
       for (const c of (s.communities || []).slice(0, 2)) rows.push(opt(i++, "#/c/" + enc(c.id), "users", c.name, "مجتمع", c.name));
       for (const t of (s.terms || []).slice(0, 3)) rows.push(opt(i++, "#/search/" + enc(t), "search", t, "", t));
-      show(rows.length ? rows.join("") + `<a class="xl-opt xl-all" role="option" id="xl-o${i}" href="#/search/${enc(inp.value.trim())}" data-q="${h(inp.value.trim())}" aria-selected="false">${ic("search", "sm")}<span>كل النتائج لـ «<bdi>${h(inp.value.trim())}</bdi>»</span></a>` : "");
+      show(rows.length ? rows.join("") + `<a class="xb-opt xb-all" role="option" id="xb-o${i}" href="#/search/${enc(inp.value.trim())}" data-q="${h(inp.value.trim())}" aria-selected="false">${K.ic("search", "sm")}<span>كل النتائج لـ «<bdi>${h(inp.value.trim())}</bdi>»</span></a>` : "");
     };
     on(inp, "focus", () => { if (!inp.value.trim()) paintRecent(); });
     on(inp, "input", () => {
       clearTimeout(tm); const v = inp.value.trim(); if (!v) return paintRecent();
-      const my = ++seq; tm = setTimeout(async () => { try { const s = await api("GET", "/api/search/suggest?q=" + enc(v)); if (my === seq && inp.value.trim() === v) paint(s); } catch { close(); } }, 140);
+      const my = ++seq; tm = setTimeout(async () => { try { const s = await api("GET", "/api/search/suggest?q=" + enc(v)); if (my === seq && inp.value.trim() === v) paint(s); } catch { if (my === seq) close(); } }, 140);
     });
     on(inp, "keydown", (e) => {
-      const o = opts(); if (e.key === "Escape") return close();
+      const o = opts(); if (e.key === "Escape") { e.preventDefault(); clearTimeout(tm); seq++; close(); return; } // Escape closes the list (and drops a pending one) but keeps what you typed, so Enter still searches it
       if (!o.length || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
       e.preventDefault(); act = (act + (e.key === "ArrowDown" ? 1 : -1) + o.length) % o.length;
       o.forEach((x, i) => x.setAttribute("aria-selected", String(i === act))); inp.setAttribute("aria-activedescendant", o[act].id); o[act].scrollIntoView({ block: "nearest" });
     });
     on(f, "submit", (e) => { e.preventDefault(); const o = opts()[act]; if (o) { if (o.dataset.q) remember(o.dataset.q); location.hash = o.getAttribute("href"); return; } const v = inp.value.trim(); remember(v); location.hash = v ? "#/search/" + enc(v) : "#/search"; });
-    on(box, "click", (e) => { if (e.target.closest("#xl-sg-x")) { e.preventDefault(); ls(RECENT, []); close(); inp.focus(); return; } const a = e.target.closest("a[data-q]"); if (a) remember(a.dataset.q); });
+    on(box, "click", (e) => { if (e.target.closest("#xb-sg-x")) { e.preventDefault(); ls(RECENT, []); close(); inp.focus(); return; } const a = e.target.closest("a[data-q]"); if (a) remember(a.dataset.q); });
     on(document, "pointerdown", (e) => { if (!f.contains(e.target)) close(); });
   }
-  function bindLocs() {
-    const b = X.root.querySelector("#xl-loc"), pop = X.root.querySelector("#xl-locs");
-    const set = (open) => { pop.hidden = !open; b.setAttribute("aria-expanded", String(open)); if (open) { anim(pop, [{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: RM() ? 0 : 200 }); pop.querySelector('[aria-pressed="true"]')?.focus(); } };
-    on(b, "click", () => set(pop.hidden));
-    on(pop, "keydown", (e) => { if (e.key === "Escape") { set(false); b.focus(); } });
-    on(document, "pointerdown", (e) => { if (!pop.hidden && !pop.contains(e.target) && !b.contains(e.target)) set(false); });
-    pop.querySelectorAll("[data-sc]").forEach((x) => (x.onclick = () => { X.scope = x.dataset.sc === "global" ? null : x.dataset.sc; X.key = x.dataset.k; X.d = null; set(false); reload(); }));
-  }
-  function bindTabs() {
-    const list = X.root.querySelector(".xl-tabs"), tabs = [...list.querySelectorAll("[role=tab]")];
-    const go = (k, focus) => {
-      if (k === X.tab) return; X.tab = k;
-      tabs.forEach((t) => { const onT = t.dataset.tab === k; t.setAttribute("aria-selected", String(onT)); t.tabIndex = onT ? 0 : -1; if (onT && focus) t.focus(); });
-      X.root.dataset.tab = k; paintBody(true);
-      const top = X.root.querySelector("#xl-body").getBoundingClientRect().top + scrollY - (X.root.querySelector("#xl-top").offsetHeight + 60);
-      if (scrollY > top) scrollTo({ top: Math.max(0, top), behavior: RM() ? "auto" : "smooth" });
-    };
-    tabs.forEach((t) => (t.onclick = () => go(t.dataset.tab)));
-    on(list, "keydown", (e) => { const i = tabs.findIndex((t) => t.dataset.tab === X.tab), rtl = document.documentElement.dir !== "ltr";
-      const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, Home: -99, End: 99 }[e.key]; if (step === undefined) return; e.preventDefault();
-      const j = step === -99 ? 0 : step === 99 ? tabs.length - 1 : (i + step + tabs.length) % tabs.length; go(tabs[j].dataset.tab, true); });
-    X.goTab = go;
-  }
 
-  /* ---------- «الآن في …» ticker + shortcut chips ---------- */
-  function tickerItems(d) {
-    const out = [], lv = d.live || {}, r = (d.rising || [])[0] || (d.trends || [])[0];
-    if (r) out.push(`<a class="xl-ti" href="#/tag/${enc(r.tag)}"><span class="xl-tl up">${ic("trendUp", "xs")}<span>يصعد</span></span><bdi>#${h(r.tag)}</bdi></a>`);
-    if (lv.room) out.push(`<a class="xl-ti" href="#/room/${enc(lv.room.id)}"><span class="xl-tl live"><i class="xl-dot" aria-hidden="true"></i><span>مباشر</span></span><bdi>${h(lv.room.title)}</bdi></a>`);
-    else if (lv.rooms) out.push(`<a class="xl-ti" href="#/rooms"><span class="xl-tl live"><i class="xl-dot" aria-hidden="true"></i><span>مباشر</span></span><span>${num(lv.rooms, "rooms")}<span> غرف صوتية الآن</span></span></a>`);
-    if (lv.article) out.push(`<a class="xl-ti" href="#/post/${enc(lv.article.id)}"><span class="xl-tl">${ic("book", "xs")}<span>مقال جديد</span></span><bdi>${h(lv.article.title)}</bdi></a>`);
-    return out;
+  /* ---------- «غلاف اليوم» ---------- */
+  const DUR = 6000;
+  const C = { i: 0, n: 0, t: 0, t0: 0, left: DUR, user: false, vis: true };
+  function cover(cv) {
+    const st = (cv && cv.stories) || []; C.n = st.length; C.i = 0;
+    if (!st.length) return "";
+    const slides = st.map((s, k) => `<div class="slide${k ? "" : " on"}"><div class="ph">${pic(s.img, "l", "", k === 0)}</div></div>`).join("");
+    const cards = st.map((s, k) => `<div class="cin${k ? "" : " on"}"${k ? ' aria-hidden="true"' : ""}><span class="chip">${ic(s.icon || "sparkle")}<span class="ct"><span>${k === 0 ? "قصة الغلاف" : "غلاف اليوم"}</span>${s.topicName ? ` · <bdi>${h(s.topicName)}</bdi>` : ""}</span></span>
+      <h2 class="ctitle" dir="auto"><a href="#/post/${enc(s.id)}"${k ? ' tabindex="-1"' : ""}>${marked(s.headline || s.title)}</a></h2>${s.excerpt ? `<p class="dek" dir="auto">${h(s.excerpt)}</p>` : ""}
+      <div class="byline">${face(s.author, "av")}<div class="who"><b><bdi>${h(s.author?.name || "")}</bdi>${badge(s.author)}</b><small>${readTime(s.readMin)}</small></div>
+      <a class="readbtn" href="#/post/${enc(s.id)}"${k ? ' tabindex="-1"' : ""}><span>اقرأ</span>${ic("arrow", "flip")}</a></div></div>`).join("");
+    return `<section class="xb-cover${RM() ? " still" : ""}" id="xb-cover" aria-roledescription="شرائح" aria-label="غلاف اليوم">
+      <div class="photo" aria-hidden="true">${slides}</div>
+      <div class="segs" aria-hidden="true">${st.map(() => `<span class="seg"><i></i></span>`).join("")}</div>
+      <span class="sticker st-1" aria-hidden="true">${ic("sparkle")}<span>غلاف اليوم</span></span>
+      <span class="sticker st-2"><span>${nInt.format(cv.issue || 1)}</span><small data-noi18n>${EN() ? "Issue" : "العدد"}</small></span>
+      <div class="pager" aria-hidden="true">${st.map((_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div>
+      <div class="card" aria-live="polite">${cards}</div>
+      ${st.length > 1 ? `<div class="xb-cnav"><button type="button" class="xb-sr" data-cv="-1">القصة السابقة</button><button type="button" class="xb-sr" data-cv="pause" aria-pressed="false">إيقاف التقليب مؤقتاً</button><button type="button" class="xb-sr" data-cv="1">القصة التالية</button></div>` : ""}</section>`;
   }
-  const ticker = (d) => { const it = tickerItems(d), place = h(d.location.label); return it.length ? `<div class="xl-tick${RM() ? " rm" : ""}" id="xl-tick" role="region" aria-label="الآن في ${place}"><span class="xl-tk-h"><i class="xl-dot" aria-hidden="true"></i><span>الآن في ${place}</span></span><div class="xl-tk-v">${it.map((x, i) => x.replace('class="xl-ti"', `class="xl-ti${i ? "" : " on"}"${i && !RM() ? ' aria-hidden="true" tabindex="-1"' : ""}`)).join("")}</div></div>` : ""; };
-  function runTicker() {
-    const v = X.root.querySelector("#xl-tick .xl-tk-v"); if (!v || RM()) return; const items = () => [...v.querySelectorAll(".xl-ti")]; let shown = true;
-    observe([v], (e) => (shown = e.isIntersecting));
-    every(4200, () => {
-      const it = items(); if (it.length < 2 || !shown || !visible() || v.contains(document.activeElement)) return;
-      const i = it.findIndex((x) => x.classList.contains("on")), a = it[i], b = it[(i + 1) % it.length];
-      const out = anim(a, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-100%)" }], { duration: 380 });
-      const done = () => { a.classList.remove("on"); a.setAttribute("aria-hidden", "true"); a.tabIndex = -1; };
-      if (out) out.onfinish = done; else done();
-      b.classList.add("on"); b.removeAttribute("aria-hidden"); b.removeAttribute("tabindex");
-      anim(b, [{ opacity: 0, transform: "translateY(100%)" }, { opacity: 1, transform: "none" }], { duration: 380 });
-    });
+  function coverGo(n) {
+    const el = X.root?.querySelector("#xb-cover"); if (!el || C.n < 1) return;
+    C.i = (n + C.n) % C.n;
+    el.querySelectorAll(".slide").forEach((s, k) => s.classList.toggle("on", k === C.i));
+    el.querySelectorAll(".cin").forEach((s, k) => { const onK = k === C.i; s.classList.toggle("on", onK); s.toggleAttribute("aria-hidden", !onK); s.querySelectorAll("a").forEach((a) => (onK ? a.removeAttribute("tabindex") : a.setAttribute("tabindex", "-1"))); });
+    el.querySelectorAll(".pager i").forEach((d, k) => d.classList.toggle("on", k === C.i));
+    el.querySelectorAll(".seg").forEach((s, k) => { s.classList.remove("on"); s.classList.toggle("done", k < C.i); });
+    const seg = el.querySelectorAll(".seg")[C.i]; void el.offsetWidth; seg?.classList.add("on");
+    C.left = DUR; coverRun();
   }
-  const chips = (d) => `<nav class="explore-shortcuts xl-chips" aria-label="اختصارات"><a href="#/shorts">${ic("play", "sm")} فيديوتك</a><a href="#/rooms" id="xl-rooms">${ic("mic", "sm")}<span>غرف صوتية</span>${roomsBadge(d.live?.rooms)}</a><a href="#/digest">${ic("sparkle", "sm")} فاتك اليوم</a><a href="#/market" id="mk-ex">${ic("bag", "sm")} السوق</a></nav>`;
-  const roomsBadge = (n) => n ? `<span class="xl-live" data-live><i class="xl-dot" aria-hidden="true"></i>${num(n, "rooms")}<span class="d-sr"> مباشر</span></span>` : "";
-
-  /* ---------- hero: the top 3, story-style ---------- */
-  const HERO = { i: 0, list: [], a: null, user: false, vis: true, cyc: 0 };
-  function heroSlide(t, label) {
-    const s = t.summary;
-    return `<div class="xl-hs" data-tag="${h(t.tag)}"><span class="xl-kick">${ic("fire", "xs")}<span>الأكثر تداولاً · ${h(label)}</span></span>
-      <h2 id="x-hero-t"><bdi>#${h(t.tag)}</bdi></h2>
-      <div class="x-meta"><span>${num(t.posts, "posts")}${unit(t.posts, "منشور")}</span><span aria-hidden="true">·</span><span>${num(t.unique, "unique")}${unit(t.unique, "مشارك")}</span>${velOf(t) > 1 ? `<span class="xl-hv">${ic("arrowUp", "xs")}<span>يتسارع</span> <bdi dir="ltr">${velTxt(t)}</bdi></span>` : ""}</div>
-      ${s?.points?.length ? `<div class="xl-sum">${K.aiLabel(s)}${K.points({ points: s.points.slice(0, 3) })}</div>` : ""}
-      <div class="xl-hf">${(t.voices || []).length ? `<div class="xl-talk"><span class="xl-avs" aria-hidden="true">${t.voices.slice(0, 3).map((u) => mono(u)).join("")}</span><span>${num(t.unique, "unique")}<span> يتحدثون الآن</span></span></div>` : "<span></span>"}
-        <a class="x-go" href="#/tag/${enc(t.tag)}">ما الذي يدور؟ ←</a></div></div>`;
+  function coverRun() {
+    clearTimeout(C.t); const el = X.root?.querySelector("#xb-cover"); if (!el) return;
+    const stop = RM() || C.user || !C.vis || !visible() || C.n < 2;
+    el.classList.toggle("paused", stop);
+    if (stop) return;
+    C.t0 = Date.now(); C.t = setTimeout(() => coverGo(C.i + 1), C.left);
   }
-  function hero(d) {
-    HERO.list = (d.heroes && d.heroes.length ? d.heroes : d.hero ? [d.hero] : []).slice(0, 3); HERO.i = Math.min(HERO.i, Math.max(0, HERO.list.length - 1));
-    if (!HERO.list.length) return `<div class="card discover xl-empty"><b>${ic("fire", "sm")}<span>لا رائج هنا بعد</span></b><p class="u-m0 u-mt6 muted">عندما يتحدث الناس عن وسم واحد من أماكن مختلفة سيظهر هنا، مع ملخص لما يدور.</p></div>`;
-    const n = HERO.list.length;
-    return `<section class="x-hero${RM() ? " rm" : ""}" id="xl-hero" aria-roledescription="شرائح" aria-label="الأكثر تداولاً">
-      ${n > 1 ? `<div class="xl-bars">${HERO.list.map((t, i) => `<button type="button" class="xl-bar${i < HERO.i ? " done" : ""}" data-go="${i}" aria-label="الوسم ${i + 1}: #${h(t.tag)}" aria-current="${i === HERO.i}"><i></i></button>`).join("")}${RM() ? "" : `<button type="button" class="xl-pp" id="xl-pp" aria-pressed="false" aria-label="إيقاف التقليب مؤقتاً">${ic("pause", "xs")}</button>`}</div>` : ""}
-      <div class="xl-hc" id="xl-hc">${heroSlide(HERO.list[HERO.i], d.location.label)}</div></section>`;
-  }
-  function heroBind() {
-    const el = X.root.querySelector("#xl-hero"); if (!el || !HERO.list.length) return;
-    paintColors(el); citeBind(el); revealPoints(el);
-    if (HERO.list.length < 2) return;
-    el.querySelectorAll("[data-go]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); heroGo(+b.dataset.go); }));
-    const pp = el.querySelector("#xl-pp"); if (pp) pp.onclick = (e) => { e.stopPropagation(); HERO.user = !HERO.user; heroSync(); };
-    // swipe = next / previous; a plain tap on the card (not on a link or button) pauses / resumes
-    let x0 = null, y0 = 0, moved = false;
-    on(el, "pointerdown", (e) => { if (e.target.closest("a,button")) return (x0 = null); x0 = e.clientX; y0 = e.clientY; moved = false; });
-    on(el, "pointermove", (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 8) moved = true; });
+  function coverPause() { if (C.t) { clearTimeout(C.t); C.t = 0; C.left = Math.max(400, C.left - (Date.now() - C.t0)); } coverRun(); }
+  function bindCover() {
+    const el = X.root.querySelector("#xb-cover"); if (!el) return;
+    C.user = false; C.left = DUR; C.vis = true;
+    el.style.setProperty("--dur", DUR + "ms");
+    el.querySelector(".seg")?.classList.add("on");
+    // swipe (RTL: drag towards the reading direction = next); a plain tap on the photo pauses / resumes
+    let x0 = null, y0 = 0;
+    on(el, "pointerdown", (e) => { if (e.target.closest("a,button")) return (x0 = null); x0 = e.clientX; y0 = e.clientY; });
     on(el, "pointerup", (e) => {
       if (x0 === null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { const fwd = document.documentElement.dir === "ltr" ? dx < 0 : dx > 0; heroGo(HERO.i + (fwd ? 1 : -1), fwd ? 1 : -1); }
-      else if (!moved && Math.abs(dy) < 10) { HERO.user = !HERO.user; heroSync(); }
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { const fwd = rtl() ? dx > 0 : dx < 0; coverGo(C.i + (fwd ? 1 : -1)); }
+      else if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && !e.target.closest(".card")) { C.user = !C.user; syncPauseBtn(); coverPause(); }
     });
-    observe([el], (e) => { HERO.vis = e.isIntersecting; heroSync(); }, { threshold: 0.35 });
-    heroRun();
-    HERO.cyc = 0; every(2600, () => { if (RM() || !HERO.vis || !visible() || HERO.user) return; cycleVoices(el); });
+    on(el, "keydown", (e) => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const fwd = (e.key === "ArrowLeft") === rtl(); coverGo(C.i + (fwd ? 1 : -1)); });
+    on(el, "focusin", () => { C.user = true; syncPauseBtn(); coverPause(); });
+    el.querySelectorAll("[data-cv]").forEach((b) => on(b, "click", () => { const v = b.dataset.cv; if (v === "pause") { C.user = !C.user; syncPauseBtn(); coverPause(); } else coverGo(C.i + +v); }));
+    observe([el], (e) => { C.vis = e.isIntersecting; coverPause(); }, { threshold: 0.25 });
+    on(document, "visibilitychange", coverPause);
+    coverRun();
   }
-  function heroRun() {
-    const el = X.root?.querySelector("#xl-hero"); HERO.a?.cancel(); HERO.a = null; if (!el || RM() || HERO.list.length < 2) return;
-    const bar = el.querySelector(`.xl-bar[data-go="${HERO.i}"] i`); if (!bar) return;
-    HERO.a = anim(bar, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 6000, easing: "linear", fill: "forwards" });
-    if (HERO.a) HERO.a.onfinish = () => heroGo(HERO.i + 1, 1);
-    heroSync();
-  }
-  function heroSync() {
-    const el = X.root?.querySelector("#xl-hero"); if (!el) return;
-    const stop = HERO.user || !HERO.vis || !visible();
-    el.classList.toggle("paused", stop);
-    const pp = el.querySelector("#xl-pp"); if (pp) { pp.setAttribute("aria-pressed", String(HERO.user)); pp.setAttribute("aria-label", HERO.user ? "متابعة التقليب" : "إيقاف التقليب مؤقتاً"); pp.innerHTML = ic(HERO.user ? "play" : "pause", "xs"); }
-    if (HERO.a) stop ? HERO.a.pause() : HERO.a.play();
-  }
-  function heroGo(i, dir = 1) {
-    const el = X.root?.querySelector("#xl-hero"), n = HERO.list.length; if (!el || n < 2) return;
-    i = (i + n) % n; if (i === HERO.i && HERO.a) return heroRun(); HERO.i = i;
-    el.querySelectorAll(".xl-bar").forEach((b, k) => { b.classList.toggle("done", k < i); b.setAttribute("aria-current", String(k === i)); const bi = b.querySelector("i"); bi.getAnimations?.().forEach((a) => a.cancel()); });
-    const box = el.querySelector("#xl-hc"), rtl = document.documentElement.dir !== "ltr", sx = (dir > 0 ? 1 : -1) * (rtl ? -1 : 1) * 24;
-    const swap = () => { box.innerHTML = heroSlide(HERO.list[i], X.d.location.label); paintColors(box); citeBind(box); revealPoints(box); anim(box, [{ opacity: 0, transform: `translateX(${sx}px)` }, { opacity: 1, transform: "none" }], { duration: RM() ? 0 : 340 }); };
-    const out = RM() ? null : anim(box, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${-sx}px)` }], { duration: 200, fill: "forwards" });
-    if (out) out.onfinish = () => { swap(); out.cancel(); }; else swap();
-    heroRun();
-  }
-  function revealPoints(root) { // the AI summary points arrive one by one — the first time a tag is shown only
-    const s = root.querySelector(".xl-hs"); if (!s || RM()) return; const tag = s.dataset.tag; if (X.seen.has(tag)) return; X.seen.add(tag);
-    s.querySelectorAll(".d-points li").forEach((li, i) => anim(li, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 260 + i * 240, fill: "backwards" }));
-  }
-  function cycleVoices(el) { // «يتحدثون الآن»: the avatars take turns
-    const t = HERO.list[HERO.i], vs = t?.voices || [], box = el.querySelector(".xl-avs"); if (!box || vs.length < 2) return;
-    HERO.cyc = (HERO.cyc + 1) % vs.length; const shown = [0, 1, 2].slice(0, Math.min(3, vs.length)).map((k) => vs[(HERO.cyc + k) % vs.length]);
-    box.innerHTML = shown.map((u) => mono(u)).join(""); paintColors(box);
-    anim(box.firstElementChild, [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "none" }], { duration: 360 });
-  }
-  const citeBind = (root) => root.querySelectorAll("[data-cite]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); location.hash = "#/post/" + b.dataset.cite; }));
+  function syncPauseBtn() { const b = X.root?.querySelector('[data-cv="pause"]'); if (!b) return; b.setAttribute("aria-pressed", String(C.user)); b.textContent = C.user ? "متابعة التقليب" : "إيقاف التقليب مؤقتاً"; }
 
-  /* ---------- «يصعد الآن» + the ranked list ---------- */
-  const risingList = (d) => { const r = (d.rising || []).slice(0, 6); if (r.length >= 3) return r; const seen = new Set(r.map((t) => t.tag)); return [...r, ...(d.trends || []).filter((t) => !seen.has(t.tag)).sort((a, b) => velOf(b) - velOf(a))].slice(0, 6); };
-  const mvOf = (key, t, i) => { const was = X.order[key]?.[t.tag]; return was !== undefined && was !== i ? was - i : t.delta || 0; };
-  const riRow = (t, i, key) => `<li><a class="xl-ri" data-tag="${h(t.tag)}" href="#/tag/${enc(t.tag)}"><span class="xl-rn" aria-hidden="true">${i + 1}</span><span class="xl-rt"><b><bdi>#${h(t.tag)}</bdi></b><small>${num(t.posts, "posts")}${unit(t.posts, "منشور")}</small></span><span class="xl-rv"><span class="xl-bd">${move(mvOf(key, t, i), t.isNew)}${vel(t)}</span>${spark(t.spark)}</span></a></li>`;
-  function risingRail(d) {
-    const list = risingList(d); if (!list.length) return "";
-    const pages = []; for (let i = 0; i < list.length; i += 3) pages.push(list.slice(i, i + 3));
-    return `<div class="xl-rail xl-rk-rail" id="xl-rk" data-key="rise">${pages.map((p, k) => `<ol class="xl-rk card" start="${k * 3 + 1}">${p.map((t, j) => riRow(t, k * 3 + j, "rise")).join("")}</ol>`).join("")}</div>`;
+  /* ---------- «حلقات المواضيع» ---------- */
+  const SEEN = "mp.xseen";
+  const seenAt = (k) => (ls(SEEN) || {})[k] || 0;
+  const markSeen = (k) => { const m = ls(SEEN) || {}; m[k] = Date.now(); ls(SEEN, Object.fromEntries(Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 40))); };
+  function ringsOf(d) {
+    const topics = (d?.topics || []).map((t) => ({ key: "t:" + t.slug, href: "#/topic/" + enc(t.slug), name: t.title, img: t.img ? { key: t.img } : null, icon: TOPIC_ICON[t.slug] || "sparkle", fresh: +t.fresh || 0 }));
+    const tags = (d?.rising?.length ? d.rising : d?.trends || []).slice(0, 3).map((t) => ({ key: "h:" + t.tag, href: "#/tag/" + enc(t.tag), name: "#" + t.tag, img: null, icon: "fire", fresh: t.isNew || t.delta > 0 ? 1 : 0 }));
+    const out = []; topics.forEach((t, i) => { out.push(t); if (i % 3 === 1 && tags.length) out.push(tags.shift()); }); return [...out, ...tags];
   }
-  const trRow = (t, i) => `<li><a class="x-tr" data-tag="${h(t.tag)}" href="#/tag/${enc(t.tag)}"><span class="x-rank" aria-hidden="true">${i + 1}</span><span class="u-mw0 xl-rt"><span class="x-tag"><bdi>#${h(t.tag)}</bdi></span><span class="x-sub">${num(t.posts, "posts")}${unit(t.posts, "منشور")} · ${num(t.unique, "unique")}${unit(t.unique, "مشارك")}</span></span><span class="xl-rv"><span class="xl-bd">${move(mvOf("list", t, i), t.isNew)}${vel(t)}</span>${spark(t.spark)}</span></a></li>`;
-  const fullList = (d) => d.trends.length ? `<ol class="x-list" id="xl-list" data-key="list">${d.trends.map(trRow).join("")}</ol>` : `<div class="card discover xl-empty"><b>${ic("fire", "sm")}<span>لا رائج هنا بعد</span></b></div>`;
-  const remember_order = (key, list) => { X.order[key] = Object.fromEntries(list.map((t, i) => [t.tag, i])); };
-  /** FLIP: re-render a ranked box, then slide every row from where it was to where it is now; new rows pop in */
-  function flip(box, html) {
-    if (!box) return; const before = new Map([...box.querySelectorAll("[data-tag]")].map((e) => [e.dataset.tag, e.getBoundingClientRect()]));
-    const tmp = document.createElement("div"); tmp.innerHTML = html; const nb = tmp.firstElementChild; if (!nb) return; box.replaceWith(nb); paintColors(nb);
-    if (RM()) return;
-    nb.querySelectorAll("[data-tag]").forEach((e) => {
-      const r0 = before.get(e.dataset.tag), r1 = e.getBoundingClientRect();
-      if (!r0) { anim(e, [{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }], { duration: 420 }); return; }
-      const dx = r0.left - r1.left, dy = r0.top - r1.top; if (Math.abs(dx) + Math.abs(dy) < 1) return;
-      anim(e, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 560 });
+  function rings(d) {
+    const list = ringsOf(d); if (!list.length) return "";
+    const day = 864e5;
+    return `<div class="xb-sh"><h2>${ic("fire")}<span>حلقات المواضيع</span>${SQ}</h2><a href="#/trends"><span>الكل</span>${ic("arrow", "flip")}</a></div>
+      <div class="xb-rings" id="xb-rings" role="list">${list.map((r, k) => {
+        const seen = Date.now() - seenAt(r.key) < day, isNew = r.fresh > 0 && !seen;
+        return `<a class="ring${seen ? " seen" : ""}" role="listitem" href="${r.href}" data-seen="${h(r.key)}">${isNew ? `<b class="new">جديد</b>` : ""}<span class="rw"><span class="in">${r.img ? pic(r.img, "s") : `<span class="ph" style="--c:${BADGE[k % BADGE.length]}">${ic(r.icon)}</span>`}</span><i class="badge" style="background:${BADGE[k % BADGE.length]}">${ic(r.icon)}</i></span><span class="rl"><bdi>${h(r.name)}</bdi></span></a>`;
+      }).join("")}</div>`;
+  }
+
+  /* ---------- «ألبوم اليوم» bento ---------- */
+  const isNewPost = (s) => s && Date.now() - Date.parse(s.createdAt || 0) < 864e5;
+  function lead(s) {
+    if (!s) return "";
+    return `<a class="b lead s2 shade" href="#/post/${enc(s.id)}">${pic(s.img, "w", "imgfill px")}<span class="tilt">قصة اليوم!</span>
+      <span class="bt">${s.topicName ? `<span class="pill">${ic(s.icon)}<bdi>${h(s.topicName)}</bdi></span>` : ""}<h3 dir="auto">${h(s.title)}</h3>
+      <span class="meta"><span>${ic("clock")}<span>${num(s.readMin)} د</span></span>${s.views ? `<span>${ic("eye")}${num(s.views)}</span>` : ""}<span>${ic("heart")}${num(s.likes)}</span></span></span></a>`;
+  }
+  function spot(u) {
+    if (!u) return "";
+    const big = u.avatar ? (u.avatar["400"] || u.avatar["200"] || u.avatar["64"]) : null;
+    return `<section class="b spot r2" aria-label="رائد مميز"><span class="tilt">${ic("verified")}<span>رائد مميز</span></span>
+      <a class="blob" href="#/u/${enc(u.handle)}" tabindex="-1" aria-hidden="true">${big ? `<img src="${h(big)}" alt="" loading="lazy" decoding="async">` : u.img ? pic(u.img, "m") : `<span class="mono" style="--c:${h(u.color || "#8f55e8")}">${h((u.name || "?")[0])}</span>`}</a>
+      <h3><a href="#/u/${enc(u.handle)}"><bdi>${h(u.name)}</bdi></a>${u.verified || u.badge ? ic("verified") : ""}</h3><p>${[u.badge, u.place].filter(Boolean).map((x) => `<bdi>${h(x)}</bdi>`).join(" · ") || `@<bdi>${h(u.handle)}</bdi>`}</p>
+      ${u.bio ? `<p class="q">«<bdi>${h(u.bio)}</bdi>»</p>` : ""}
+      <div class="nums"><span>${nInt.format(u.posts)} منشور</span><span>${num(u.followers)} متابع</span></div>
+      <button type="button" class="fbtn" data-xfollow="${h(u.id)}" aria-pressed="${!!u.following}">${ic(u.following ? "check" : "join")}<span>${u.following ? "تتابعه" : "تابِع"}</span></button></section>`;
+  }
+  function guideCard(g) {
+    if (!g) g = { done: 0, total: 5, next: "profile", steps: [{ key: "profile", title: "أضف صورتك ونبذة عنك", href: "#/me" }] };
+    const step = g.steps.find((s) => s.key === g.next), idx = step ? g.steps.indexOf(step) + 1 : g.total, pct = Math.round(g.done / (g.total || 1) * 100);
+    return `<a class="b guide" href="${h(step ? step.href : "#/help")}" data-guide="${h(g.next || "")}"><span class="gl">${ic("guide", "big")}<span class="prog" style="--p:${pct}%" role="img" aria-label="${nInt.format(g.done)} من ${nInt.format(g.total)}"><span>${nInt.format(g.done)}/${nInt.format(g.total)}</span></span></span>
+      <h4>${h(step ? step.title : "أكملت دليل الرائد!")}</h4><small>${ic("check")}<span>دليل الرائد · الخطوة ${num(idx)}</span></small></a>`;
+  }
+  function mini(s) {
+    if (!s) return "";
+    return `<a class="b mini shade" href="#/post/${enc(s.id)}">${pic(s.img, "m", "imgfill")}<span class="tilt">${isNewPost(s) ? "جديد" : s.topicName ? `<bdi>${h(s.topicName)}</bdi>` : STORY}</span><span class="bt"><h4 dir="auto">${h(s.title)}</h4></span></a>`;
+  }
+  function comm(c) {
+    if (!c) return "";
+    return `<section class="b comm s2" aria-label="مجتمع مقترح لك"><span class="tilt">${ic("communities")}<span>مقترح لك</span></span>
+      <a class="cimg" href="#/c/${enc(c.id)}" tabindex="-1" aria-hidden="true">${pic(c.img, "m")}</a>
+      <div class="ctx"><h3><a href="#/c/${enc(c.id)}"><bdi>${h(c.name)}</bdi></a></h3>${c.descr ? `<p dir="auto">${h(c.descr)}</p>` : ""}
+      <div class="cf">${c.faces?.length ? `<span class="stack" aria-hidden="true">${c.faces.map((u) => face(u, "fc")).join("")}</span>` : ""}<small>${num(c.members)} عضو</small>
+      <button type="button" class="jbtn" data-xjoin="${h(c.id)}"${c.rulesRequired ? ' data-rules="1"' : ""}>${ic("join")}<span>انضم</span></button></div></div></section>`;
+  }
+  function tall(s) {
+    if (!s) return "";
+    return `<a class="b tall shade" href="#/post/${enc(s.id)}">${pic(s.img, "m", "imgfill")}<span class="tilt">${s.topicName ? `<bdi>${h(s.topicName)}</bdi>` : STORY}</span><span class="bt"><h4 dir="auto">${h(s.title)}</h4><span class="meta"><span>${ic("clock")}<span>${num(s.readMin)} د</span></span></span></span></a>`;
+  }
+  function post(p) {
+    if (!p) return "";
+    const local = typeof S !== "undefined" && S.post(p.id), liked = local && DB.reactions?.some((r) => r.target === p.id && r.user === DB.me);
+    return `<article class="b post s2"><div class="ph2">${face(p.author, "av")}<div class="who"><b><a href="#/u/${enc(p.author?.handle || "")}"><bdi>${h(p.author?.name || "")}</bdi></a>${badge(p.author)}</b><small>${p.topicName ? `<bdi>${h(p.topicName)}</bdi> · ` : ""}${h(K.ago(p.createdAt))}</small></div></div>
+      <a class="pi" href="#/post/${enc(p.id)}" tabindex="-1" aria-hidden="true">${pic(p.img, "w", "imgfill px")}${p.topicName ? `<span class="tilt">${ic(p.icon)}<bdi>${h(p.topicName)}</bdi></span>` : ""}</a>
+      <p class="pt" dir="auto"><a href="#/post/${enc(p.id)}">${tagged(p.text || p.title)}</a></p>
+      <div class="acts">${local ? `<button type="button" class="h" data-react="${h(p.id)}" aria-pressed="${!!liked}" aria-label="أعجبني">` : `<a class="h" href="#/post/${enc(p.id)}" aria-label="أعجبني">`}${ic("heart")}<span>${num(p.likes)}</span>${local ? "</button>" : "</a>"}
+        <a class="c" href="#/post/${enc(p.id)}" aria-label="التعليقات">${ic("comment")}<span>${num(p.comments)}</span></a>
+        ${local ? `<button type="button" class="s" data-share="${h(p.id)}" aria-label="مشاركة">${ic("share")}</button><button type="button" class="end" data-save="${h(p.id)}" aria-label="حفظ">${ic("bookmark")}</button>` : ""}</div></article>`;
+  }
+  function bento(a) {
+    if (!a) return "";
+    const parts = [lead(a.lead), spot(a.pioneer), guideCard(a.guide), mini(a.mini), comm(a.community), ...(a.tall || []).map(tall), post(a.post)].join("");
+    return parts ? `<div class="xb-sh"><h2>${ic("sparkle")}<span>ألبوم اليوم</span>${SQ}</h2></div><div class="bento" id="xb-bento">${parts}</div>` : "";
+  }
+  const endNote = () => `<div class="xb-end"><span class="stk">${ic("sparkle")}<span>خلّصت ألبوم اليوم!</span></span><p>ألبوم جديد كل صباح</p></div>`;
+
+  function bindAlbum() {
+    const b = X.root.querySelector("#xb-bento");
+    X.root.querySelectorAll("[data-seen]").forEach((a) => on(a, "click", () => markSeen(a.dataset.seen)));
+    if (!b) return;
+    const f = b.querySelector("[data-xfollow]");
+    if (f) on(f, "click", () => {
+      const id = f.dataset.xfollow; if (typeof Cmd === "undefined" || !DB.me || DB.me === "u0") { location.hash = "#/u/" + enc(X.d?.album?.pioneer?.handle || ""); return; }
+      if (!S.user(id) && X.d?.album?.pioneer) K.ensureUsers([X.d.album.pioneer]);
+      Cmd.toggleFollow(id); const onF = !!S.follows(DB.me, id);
+      f.setAttribute("aria-pressed", String(onF)); f.innerHTML = `${ic(onF ? "check" : "join")}<span>${onF ? "تتابعه" : "تابِع"}</span>`;
+      if (!RM()) f.animate?.([{ transform: "scale(.9)" }, { transform: "scale(1.05)" }, { transform: "none" }], { duration: 360 });
+      K.live(onF ? "تمت المتابعة" : "أُلغيت المتابعة");
     });
-    drawSparks(nb, true);
-  }
-  function drawSparks(root, now) { // the sparkline draws itself (a card-coloured cover slides away) when its row enters
-    if (RM()) return; const covs = [...root.querySelectorAll(".xl-cov")]; if (!covs.length) return;
-    const go = (c, i) => anim(c, [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 900, delay: 120 + i * 90, fill: "backwards" });
-    if (now) return covs.forEach(go);
-    const io = observe(covs, (e) => { if (!e.isIntersecting) return; io?.unobserve(e.target); go(e.target, covs.indexOf(e.target) % 3); }, { threshold: 0.6 });
-  }
-
-  /* ---------- فيديوتك + تابع المشاهدة (same rows and endpoint as v2.71/v2.73) ---------- */
-  const CL = { items: null, at: 0 };
-  const clDur = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.round(s || 0) % 60).padStart(2, "0")}`;
-  const clTile = (c) => { const v = c.video || {}, po = MPVideoSources.poster(v), cap = K.postText(c).slice(0, 60), d = +v.duration || 0;
-    return `<a class="x-clip" href="#/clips?start=${enc(c.id)}" data-clip="${h(c.id)}">${po ? `<img src="${h(po)}" alt="" loading="lazy" decoding="async" width="180" height="320">` : `<span class="x-clip-ph" aria-hidden="true">${ic("play", "lg")}</span>`}
-      <span class="d-sr">لقطة</span>${cap ? `<span class="x-clip-cap"><bdi>${h(cap)}</bdi></span>` : ""}${d > 0 ? `<span class="x-clip-dur"><bdi>${clDur(d)}</bdi></span>` : ""}${c.views > 0 ? `<span class="x-clip-v">${ic("eye", "xs")}<bdi>${nf(c.views)}</bdi> <span>مشاهدة</span></span>` : ""}</a>`; };
-  const clipsSec = (grid) => CL.items && !CL.items.length ? "" : `<section class="x-clips xl-sec${grid ? " xl-grid" : ""}" id="x-clips" aria-labelledby="x-clips-h"${CL.items ? "" : ` aria-busy="true"`}><div class="x-h"><h2 id="x-clips-h">${ic("film", "sm")}<span>فيديوتك</span></h2><a href="#/clips">عرض الكل</a></div>
-      <div class="x-clip-row">${CL.items ? CL.items.map(clTile).join("") : `<span class="x-clip skel" aria-hidden="true"></span>`.repeat(4)}</div></section>`;
-  const resumeSec = () => {
-    const list = (window.MPResume?.list?.() || []).map((r) => ({ r, p: S.post(r.id) })).filter((x) => x.p && x.p.type === "video" && x.p.status === "published").slice(0, 6);
-    if (!list.length) return "";
-    return `<section class="x-clips x-res xl-sec" id="x-res" aria-labelledby="x-res-h"><div class="x-h"><h2 id="x-res-h">${ic("play", "sm")}<span>تابع المشاهدة</span></h2></div><div class="x-clip-row">${list.map(({ r, p }) => {
-      const v = p.video || {}, po = MPVideoSources.poster(v), cap = K.postText(p).slice(0, 60), pct = Math.max(2, Math.min(100, Math.round(r.t / (r.d || 1) * 100)));
-      return `<a class="x-clip" href="${v.short ? "#/clips?start=" + enc(p.id) : "#/post/" + enc(p.id)}">${po ? `<img src="${h(po)}" alt="" loading="lazy" decoding="async" width="180" height="320">` : `<span class="x-clip-ph" aria-hidden="true">${ic("play", "lg")}</span>`}<span class="d-sr">تابع المشاهدة</span>${cap ? `<span class="x-clip-cap"><bdi>${h(cap)}</bdi></span>` : ""}<span class="x-clip-dur"><bdi>${clDur(r.t)} / ${clDur(r.d)}</bdi></span><span class="x-res-bar" aria-hidden="true"><i data-w="${pct}"></i></span></a>`;
-    }).join("")}</div></section>`;
-  };
-  async function fillClips() {
-    const sec = X.root?.querySelector("#x-clips"); if (!sec) return;
-    if (!CL.items || Date.now() - CL.at > 120e3) {
-      try { const r = await api("GET", "/api/clips/feed?tab=foryou&limit=6"); CL.items = (r.items || []).slice(0, 6); CL.at = Date.now(); }
-      catch { if (!CL.items) { sec.remove(); return; } }
-    }
-    const cur = X.root?.querySelector("#x-clips"); if (!cur) return;
-    if (!CL.items.length) { cur.remove(); return; }
-    const grid = cur.classList.contains("xl-grid"); cur.outerHTML = clipsSec(grid); autoplay();
-  }
-  /** the clip nearest the middle of the screen plays muted, one at a time; never with data saver or reduced motion */
-  function autoplay() {
-    const sec = X.root?.querySelector("#x-clips"); if (!sec || RM() || saveData() || !window.MPVideoSources) return;
-    const row = sec.querySelector(".x-clip-row"); let inView = false, raf = 0, cur = null;
-    const stop = () => { if (!cur) return; const v = cur.querySelector("video.xl-pv"); if (v) { v.pause(); v.remove(); } cur.classList.remove("playing"); cur = null; };
-    const srcOf = (id) => { const c = (CL.items || []).find((x) => x.id === id), v = c?.video || {}; try { const p = MPVideoSources.pick(v.variants || v); return p.srcs.find((u) => !/\.m3u8(\?|$)/.test(u)) || null; } catch { return null; } };
-    const pick = () => {
-      raf = 0; if (!inView || !visible()) return stop();
-      const mid = innerWidth / 2, midY = innerHeight / 2; let best = null, bd = 1e9;
-      row.querySelectorAll("a.x-clip[data-clip]").forEach((a) => { const r = a.getBoundingClientRect(); if (r.right < 0 || r.left > innerWidth) return; const dd = Math.abs((r.left + r.right) / 2 - mid) + Math.abs((r.top + r.bottom) / 2 - midY) * 0.2; if (dd < bd) { bd = dd; best = a; } });
-      if (best === cur) return; stop(); if (!best) return; const src = srcOf(best.dataset.clip); if (!src) return;
-      cur = best; const v = document.createElement("video"); Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "metadata", src }); v.className = "xl-pv"; v.setAttribute("aria-hidden", "true"); v.tabIndex = -1; v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
-      v.addEventListener("playing", () => best.classList.add("playing"), { once: true }); best.appendChild(v); v.play().catch(() => stop());
-    };
-    const ask = () => { if (!raf) raf = requestAnimationFrame(pick); };
-    observe([sec], (e) => { inView = e.isIntersecting && e.intersectionRatio > 0.5; ask(); }, { threshold: [0, 0.5, 0.8] });
-    on(row, "scroll", ask, { passive: true }); on(window, "scroll", ask, { passive: true });
-    X.off.push(stop); X.stopClip = stop;
-  }
-
-  /* ---------- articles, communities, topics ---------- */
-  function articles(d) {
-    if (!d.articles.length) return "";
-    const tn = Object.fromEntries((d.topics || []).map((t) => [t.slug, t.title]));
-    return sec("xl-arts", "book", "مقالات تستحق القراءة", "", `<div class="xl-rail">${d.articles.map((a) => { const cov = K.thumbBg(a.cover || a.media), u = S.user(a.author);
-      return `<a class="x-art" href="#/post/${h(a.id)}"><span class="x-cover"${cov ? ` data-bg="${h(cov)}"` : ""} aria-hidden="true"></span><span class="x-body">${a.topic && tn[a.topic] ? `<span class="xl-ak">${h(tn[a.topic])}</span>` : ""}<b>${h(a.title || K.postText(a).slice(0, 80))}</b><small>${u ? mono(u, "sm") : ""}<span>${h(u?.name || "")}${u ? " · " : ""}${h(K.ago(a.createdAt))}</span></small></span></a>`; }).join("")}</div>`);
-  }
-  const role = (c) => (window.S && S.membership ? S.membership(c.id)?.role : null) || null;
-  const joinBtn = (c) => { const r = role(c), mem = r && r !== "pending";
-    return `<button type="button" class="xl-join${mem ? " on" : ""}" data-join="${h(c.id)}" aria-pressed="${!!mem}" aria-label="${mem ? "عضو في" : r === "pending" ? "بانتظار الموافقة على" : "انضم إلى"} ${h(c.name)}">${mem ? `${ic("check", "xs")}<span>عضو</span>` : r === "pending" ? `<span>بانتظار الموافقة</span>` : `${ic("plus", "xs")}<span>انضم</span>`}</button>`; };
-  const commCard = (c) => `<div class="xl-cm" data-c="${h(c.accent || c.color || "")}"><span class="xl-cv" aria-hidden="true"></span><span class="xl-ct" aria-hidden="true">${h((c.icon || c.name || "?").trim()[0] || "?")}</span>
-    <a class="xl-cl" href="#/c/${h(c.id)}"><b>${h(c.name)}</b></a><small>${num(c.members, "members")}${unit(c.members, "عضو")}</small>${c.active ? `<span class="xl-act"><i class="xl-dot" aria-hidden="true"></i>${num(c.active)}<span> نشط اليوم</span></span>` : ""}${joinBtn(c)}</div>`;
-  const comms = (d, grid) => d.communities.length ? sec("xl-comms", "users", "مجتمعات نشطة", `<a href="#/communities">الدليل</a>`, `<div class="${grid ? "xl-cgrid" : "xl-rail"}">${d.communities.map(commCard).join("")}</div>`) : "";
-  function joinBind(root) {
-    root.querySelectorAll("[data-join]").forEach((b) => (b.onclick = async () => {
-      const id = b.dataset.join, c = X.d.communities.find((x) => x.id === id), r = role(c || { id });
-      if (r) { location.hash = "#/c/" + id; return; }
-      if (c && c.rulesRequired && (c.rules || []).length) { location.hash = "#/c/" + id; return; } // the community page asks to accept its rules first
-      b.disabled = true;
+    const j = b.querySelector("[data-xjoin]");
+    if (j) on(j, "click", async () => {
+      const id = j.dataset.xjoin; if (j.dataset.rules) { location.hash = "#/c/" + enc(id); return; }
+      j.disabled = true;
       try {
-        const res = await api("POST", `/api/communities/${enc(id)}/join`, { acceptRules: true });
-        const ok = res.role && res.role !== "pending";
-        b.classList.toggle("on", ok); b.setAttribute("aria-pressed", String(ok)); b.setAttribute("aria-label", `${ok ? "عضو في" : "بانتظار الموافقة على"} ${c?.name || ""}`);
-        b.innerHTML = ok ? `${ic("check", "xs")}<span>عضو</span>` : `<span>بانتظار الموافقة</span>`;
-        anim(b, [{ transform: "scale(.86)" }, { transform: "scale(1.06)" }, { transform: "none" }], { duration: RM() ? 0 : 420 });
-        try { navigator.vibrate && navigator.vibrate(10); } catch { /* no haptics */ }
-        live(ok ? "انضممت إلى المجتمع" : "أُرسل طلبك إلى المشرفين");
+        const r = await api("POST", `/api/communities/${enc(id)}/join`, { acceptRules: true }); const ok = r.role && r.role !== "pending";
+        j.innerHTML = ok ? `${ic("check")}<span>عضو</span>` : `<span>بانتظار الموافقة</span>`; j.classList.add("on");
+        if (!RM()) j.animate?.([{ transform: "scale(.9)" }, { transform: "scale(1.05)" }, { transform: "none" }], { duration: 360 });
+        K.live(ok ? "انضممت إلى المجتمع" : "أُرسل طلبك إلى المشرفين");
         if (typeof refresh === "function") refresh().catch?.(() => { });
-      } catch (e) { toast(e.message); } finally { b.disabled = false; }
-    }));
+      } catch (e) { j.disabled = false; if (typeof toast === "function") toast(e.message); }
+    });
+    const g = b.querySelector("[data-guide]");
+    if (g && g.dataset.guide === "security") on(g, "click", () => { api("PUT", "/api/explore/guide/security").catch(() => { }); });
+    // stickers bob and photos drift only while the album is on screen
+    observe([...b.children], (e) => e.target.classList.toggle("off", !e.isIntersecting), { rootMargin: "60px 0px" });
   }
-  const topicCard = (t, i) => `<div class="x-topic ${i === 0 ? "wide" : ""}" data-c="${h(t.color)}"><span class="x-emo" aria-hidden="true">${K.topicGlyph(t.slug, t.emoji)}</span>
-      <a class="xl-tlk" href="#/topic/${h(t.slug)}"><b>${h(t.title)}</b><small>${t.posts7d ? nf(t.posts7d) + " منشور هذا الأسبوع" : h(t.descr)}</small></a>
-      <button type="button" class="x-follow" data-ft="${h(t.slug)}" aria-pressed="${!!t.following}" aria-label="${t.following ? "إلغاء متابعة" : "متابعة"} ${h(t.title)}">${t.following ? "✓ تتابعه" : "+ تابع"}</button></div>`;
-  function topicsBind(root) {
-    root.querySelectorAll("[data-ft]").forEach((b) => (b.onclick = async (e) => {
-      e.preventDefault(); const onF = b.getAttribute("aria-pressed") !== "true", t = X.d.topics.find((x) => x.slug === b.dataset.ft);
-      try {
-        await api(onF ? "PUT" : "DELETE", "/api/follows/topic/" + b.dataset.ft);
-        if (t) t.following = onF; b.setAttribute("aria-pressed", String(onF)); b.textContent = onF ? "✓ تتابعه" : "+ تابع"; b.setAttribute("aria-label", `${onF ? "إلغاء متابعة" : "متابعة"} ${t?.title || ""}`);
-        anim(b, [{ transform: "scale(.86)" }, { transform: "scale(1.06)" }, { transform: "none" }], { duration: RM() ? 0 : 380 });
-        try { onF && navigator.vibrate && navigator.vibrate(10); } catch { /* no haptics */ }
-        live(onF ? "تمت المتابعة" : "أُلغيت المتابعة"); K.loadFollows(); K.resetRanked(); X.fy = null;
-      } catch (er) { toast(er.message); }
-    }));
-  }
+  function bindRings() { const r = X.root.querySelector("#xb-rings"); if (r) observe([r], (e) => r.classList.toggle("off", !e.isIntersecting)); }
 
-  /* ---------- «لك»: endless cards from GET /api/explore/foryou ---------- */
-  const fySec = () => `<section class="xl-sec xl-fy" id="xl-fy" aria-labelledby="xl-fy-h"><div class="x-h"><h2 id="xl-fy-h">${ic("sparkle", "sm")}<span>لك</span></h2></div><div class="xl-fy-l" id="xl-fy-l"></div><div class="xl-fy-s" id="xl-fy-s"><span class="xl-sk xl-sk-post" aria-hidden="true"></span></div></section>`;
-  async function fyMore() {
-    const F = (X.fy ||= { cursor: "0", done: false, busy: false, posts: [] }); const l = X.root?.querySelector("#xl-fy-l"); if (!l || F.busy || F.done) return;
-    if (F.posts.length && !l.childElementCount) { l.innerHTML = F.posts.map(K.card).join(""); return; } // came back to the tab
-    F.busy = true;
-    try {
-      const r = await api("GET", `/api/explore/foryou?limit=8&cursor=${enc(F.cursor)}`); K.ensureUsers(r.users);
-      const cur = X.root?.querySelector("#xl-fy-l"); if (!cur) return;
-      const html = r.posts.map(K.card).join(""); F.posts.push(...r.posts); F.cursor = r.nextCursor; F.done = !r.nextCursor;
-      const n0 = cur.childElementCount; cur.insertAdjacentHTML("beforeend", html);
-      if (!RM()) [...cur.children].slice(n0, n0 + 4).forEach((c, i) => anim(c, [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: i * 70, fill: "backwards" }));
-      if (F.done) { const s = X.root.querySelector("#xl-fy-s"); if (s) s.innerHTML = F.posts.length ? `<p class="xl-end muted"><span>وصلت للنهاية</span> · <a href="#/home">الرئيسية</a></p>` : `<p class="xl-end muted">تابع مواضيع ووسوماً لتمتلئ «لك».</p>`; }
-    } catch { const s = X.root?.querySelector("#xl-fy-s"); if (s) s.innerHTML = `<button type="button" class="btn ghost sm" id="xl-fy-r">${ic("refresh", "sm")} إعادة المحاولة</button>`; X.root?.querySelector("#xl-fy-r")?.addEventListener("click", () => { s.innerHTML = '<span class="xl-sk xl-sk-post" aria-hidden="true"></span>'; fyMore(); }); }
-    finally { F.busy = false; }
-  }
-  function fyBind() { const s = X.root.querySelector("#xl-fy-s"); if (!s) return; observe([s], (e) => { if (e.isIntersecting) fyMore().then(() => { const r = s.getBoundingClientRect(); if (!X.fy?.done && r.top < innerHeight + 600) fyMore(); }); }, { rootMargin: "0px 0px 700px 0px" }); }
-
-  /* ---------- body per tab ---------- */
-  function bodyHtml(d) {
-    switch (X.tab) {
-      case "trend": return `${sec("xl-all", "fire", `الرائج في ${h(d.location.label)}`, "", fullList(d))}${sec("xl-rise", "trendUp", "يصعد الآن", "", risingRail(d))}`;
-      case "video": return `${clipsSec(true)}${resumeSec()}`;
-      case "topics": return sec("xl-topics", "compass", "مواضيع لك", `<a href="#/search">كل المواضيع</a>`, `<div class="x-topics">${d.topics.map(topicCard).join("")}</div>`);
-      case "comms": return comms(d, true) || `<div class="empty"><span>لا مجتمعات عامة بعد</span> · <a href="#/communities">الدليل</a></div>`;
-      default: return `${hero(d)}${risingList(d).length ? sec("xl-rise", "trendUp", "يصعد الآن", `<button type="button" class="xl-link" data-to="trend">الرائج كله</button>`, risingRail(d)) : ""}${clipsSec()}${resumeSec()}${articles(d)}${comms(d)}${fySec()}`;
-    }
-  }
-  function paintBody(fade) {
-    const b = X.root?.querySelector("#xl-body"); if (!b) return;
-    HERO.a?.cancel(); HERO.a = null; X.stopClip?.(); X.stopClip = null;
-    b.setAttribute("aria-labelledby", "xl-t-" + X.tab); b.innerHTML = bodyHtml(X.d); paintColors(b);
-    b.querySelectorAll("[data-bg]").forEach((e) => (e.style.background = e.dataset.bg)); b.querySelectorAll(".x-res-bar i[data-w]").forEach((e) => (e.style.width = e.dataset.w + "%"));
-    remember_order("rise", risingList(X.d)); remember_order("list", X.d.trends);
-    heroBind(); joinBind(b); topicsBind(b); drawSparks(b);
-    b.querySelectorAll("[data-to]").forEach((x) => (x.onclick = () => X.goTab?.(x.dataset.to)));
-    if (b.querySelector("#x-clips")) fillClips().then(autoplay); 
-    if (b.querySelector("#xl-fy")) { if (X.fy && X.fy.posts.length) { b.querySelector("#xl-fy-l").innerHTML = X.fy.posts.map(K.card).join(""); } fyBind(); }
-    stagger(b);
-    if (fade && !RM()) anim(b, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260 });
-  }
-  /** rails and sections ease in, item by item, the first time they scroll into view */
-  function stagger(b) {
-    if (RM()) return; const secs = [...b.querySelectorAll(".xl-sec")];
-    const io = observe(secs, (e) => {
-      if (!e.isIntersecting) return; io?.unobserve(e.target);
-      const items = [...e.target.querySelectorAll(":scope .xl-rail > *, :scope .x-clip-row > *, :scope .x-topics > *, :scope .xl-cgrid > *, :scope .x-list > li")].slice(0, 8);
-      items.forEach((it, i) => anim(it, [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 460, delay: i * 70, fill: "backwards" }));
-    }, { threshold: 0.12 });
-  }
-
-  /* ---------- live pulse ---------- */
-  function tickNum(el, to) {
-    const from = +el.dataset.n || 0; to = +to || 0; if (from === to) return; el.dataset.n = to;
-    if (RM() || !visible()) { el.textContent = nf(to); return; }
-    const t0 = performance.now(), D = 900;
-    const step = (t) => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = nf(Math.round(from + (to - from) * e)); if (k < 1 && el.isConnected) requestAnimationFrame(step); };
-    requestAnimationFrame(step); anim(el.parentElement, [{ transform: "none" }, { transform: "scale(1.06)" }, { transform: "none" }], { duration: 500 });
-  }
-  async function pulseNow() {
-    if (!visible() || !X.d) return; X.pulseAt = Date.now();
-    let p; try { p = await api("GET", "/api/explore/pulse" + qs()); } catch { return; }
-    if (!visible() || !X.d) return; const d = X.d;
-    const byTag = Object.fromEntries(p.trends.map((t) => [t.tag, t]));
-    const merge = (t) => Object.assign(t, byTag[t.tag] ? { posts: byTag[t.tag].posts, unique: byTag[t.tag].unique, velocity: byTag[t.tag].velocity, momentum: byTag[t.tag].momentum, spark: byTag[t.tag].spark, delta: byTag[t.tag].delta, isNew: byTag[t.tag].isNew } : {}, p.counters[t.tag] || {});
-    (d.heroes || []).forEach(merge); d.hero && merge(d.hero);
-    const keep = new Map(d.trends.map((t) => [t.tag, t]));
-    d.trends = p.trends.map((t) => Object.assign(keep.get(t.tag) || {}, t));
-    d.rising = p.rising.map((t) => Object.assign(keep.get(t.tag) || {}, t)); d.live = p.live;
-    // the hero on screen: its numbers tick to the new values
-    const hs = X.root.querySelector("#xl-hero .xl-hs"); if (hs) { const t = HERO.list.find((x) => x.tag === hs.dataset.tag); if (t) hs.querySelectorAll(".xl-n[data-k]").forEach((e) => tickNum(e, t[e.dataset.k])); }
-    // ranked boxes slide to their new order (FLIP)
-    const rk = X.root.querySelector("#xl-rk"); if (rk) { flip(rk, risingRail(d)); remember_order("rise", risingList(d)); }
-    const ls_ = X.root.querySelector("#xl-list"); if (ls_) { flip(ls_, fullList(d)); remember_order("list", d.trends); }
-    // rooms badge + ticker
-    const rb = X.root.querySelector("#xl-rooms"); if (rb) { const cur = rb.querySelector(".xl-n"); if (cur && p.live.rooms) tickNum(cur, p.live.rooms); else if (!!cur !== !!p.live.rooms) { rb.querySelector(".xl-live")?.remove(); if (p.live.rooms) rb.insertAdjacentHTML("beforeend", roomsBadge(p.live.rooms)); } }
-    const tk = X.root.querySelector("#xl-tick"); if (tk && !tk.contains(document.activeElement)) { const tmp = document.createElement("div"); tmp.innerHTML = ticker(d); const nt = tmp.firstElementChild; if (nt) { tk.replaceWith(nt); runTicker(); } }
-  }
-  function startPulse() {
-    every(30e3, () => { if (visible()) pulseNow(); });
-    on(document, "visibilitychange", () => { heroSync(); if (!document.hidden && Date.now() - X.pulseAt > 25e3) pulseNow(); if (document.hidden) X.stopClip?.(); });
-    // the realtime stream (SSE) already tells every page when something was published: pulse sooner then (at most every 10 s)
-    const es = window.Remote && Remote.es; let deb = 0;
-    if (es && es.addEventListener) on(es, "changed", () => { clearTimeout(deb); deb = setTimeout(() => { if (Date.now() - X.pulseAt > 10e3) pulseNow(); }, 1500); });
-  }
-
-  /* ---------- scroll: header shrinks; custom pull-to-refresh ---------- */
+  /* ---------- scroll: the header turns solid past the cover; the cover photo and two album photos drift (parallax) ---------- */
   function bindScroll() {
-    const top = X.root.querySelector("#xl-top"); let raf = 0;
-    on(window, "scroll", () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; top.classList.toggle("sm", scrollY > 24); }); }, { passive: true });
-    const ptr = X.root.querySelector(".xl-ptr"); let y0 = null, pulled = 0;
-    on(window, "touchstart", (e) => { y0 = scrollY <= 0 && !document.body.classList.contains("ob") && e.touches.length === 1 && !e.target.closest(".xl-rail,.x-clip-row,#xl-hero") ? e.touches[0].clientY : null; pulled = 0; }, { passive: true });
-    on(window, "touchmove", (e) => { if (y0 === null) return; pulled = Math.min(130, Math.max(0, e.touches[0].clientY - y0)); if (pulled > 6) { ptr.style.opacity = Math.min(1, pulled / 80); ptr.style.transform = `translateY(${pulled * 0.55}px) rotate(${pulled * 3}deg)`; } }, { passive: true });
-    on(window, "touchend", async () => {
-      if (y0 === null) return; y0 = null; const go = pulled > 80; pulled = 0;
-      if (!go) { anim(ptr, [{ opacity: ptr.style.opacity || 0 }, { opacity: 0 }], { duration: 160 }); ptr.style.opacity = 0; ptr.style.transform = ""; return; }
-      ptr.classList.add("spin"); try { navigator.vibrate && navigator.vibrate(10); } catch { /* no haptics */ }
-      try { await reload(true); } finally { ptr.classList.remove("spin"); ptr.style.opacity = 0; ptr.style.transform = ""; }
-    }, { passive: true });
+    const hdr = X.root.querySelector("#xb-hdr"), cov = X.root.querySelector("#xb-cover"); let raf = 0;
+    const ph = cov ? [...cov.querySelectorAll(".slide .ph")] : [], px = [...X.root.querySelectorAll("img.px")];
+    const paint = () => {
+      raf = 0; if (!X.root?.isConnected) return; const y = scrollY;
+      hdr.classList.toggle("solid", y > (cov ? cov.offsetHeight - 140 : 8));
+      if (RM()) return;
+      if (cov && y < cov.offsetHeight + 100) ph.forEach((e) => (e.style.transform = `translate3d(0,${(y * 0.38).toFixed(1)}px,0)`));
+      const H = innerHeight;
+      px.forEach((e) => { const r = e.parentElement.getBoundingClientRect(); if (r.bottom < -50 || r.top > H + 50) return; const t = Math.max(-18, Math.min(18, (r.top + r.height / 2 - H / 2) * -0.06)); e.style.transform = `translate3d(0,${t.toFixed(1)}px,0) scale(1.18)`; });
+    };
+    on(window, "scroll", () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
+    paint();
   }
 
   /* ---------- lifecycle ---------- */
+  const skeleton = () => `<div class="xb xb-skel" aria-busy="true" aria-label="جارٍ التحميل…"><div class="xb-hdr"><span class="xb-srch"></span><span class="xb-me"></span></div><div class="xb-cover"><div class="photo"></div><div class="card"></div></div></div>`;
   function teardown() {
     X.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); X.io.splice(0).forEach((o) => o.disconnect());
-    HERO.a?.cancel(); HERO.a = null; X.stopClip = null; document.documentElement.classList.remove("xl-on");
+    clearTimeout(C.t); C.t = 0; document.documentElement.classList.remove("xb-on");
   }
   addEventListener("hashchange", () => { if (!isHere() && X.root) { teardown(); X.root = null; } });
-  async function reload(keepTab) {
-    let d; try { d = await api("GET", "/api/explore" + qs()); } catch (e) { if (!keepTab) toast(e.message); return; }
-    if (!isHere()) return; X.d = d; X.at = Date.now(); K.ensureUsers(d.users); X.fy = null; CL.at = 0; render(false);
-  }
-  function render(first) {
+  function render() {
     teardown(); const d = X.d;
-    view.innerHTML = `<div class="wrap xl" data-tab="${X.tab}"><div class="xl-ptr" aria-hidden="true">${ic("refresh")}</div>${header(d)}<div class="xl-pad">${ticker(d)}${chips(d)}<div id="xl-body" role="tabpanel" aria-labelledby="xl-t-${X.tab}"></div></div></div>`;
-    X.root = view.firstElementChild; document.documentElement.classList.add("xl-on");
-    bindSearch(); bindLocs(); bindTabs(); paintBody(false); runTicker(); bindScroll(); startPulse();
-    if (first && !RM()) anim(X.root.querySelector(".xl-pad"), [{ opacity: 0 }, { opacity: 1 }], { duration: 240 });
+    view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${cover(d.cover)}${rings(d.explore)}${bento(d.album)}${endNote()}</div>`;
+    X.root = view.firstElementChild; document.documentElement.classList.add("xb-on");
+    bindSearch(); bindCover(); bindRings(); bindAlbum(); bindScroll();
+  }
+  async function load() {
+    const [cv, ex, fy] = await Promise.all([api("GET", "/api/explore/cover").catch(() => null), api("GET", "/api/explore").catch(() => null), api("GET", "/api/explore/foryou?album=1&limit=1").catch(() => null)]);
+    if (!cv && !ex && !fy) throw new Error("تعذّر تحميل استكشف");
+    const users = [...(cv?.stories || []).map((s) => s.author), ...(ex?.users || []), ...(fy?.users || [])].filter(Boolean);
+    K.ensureUsers(users.filter((u) => u.id && u.handle));
+    return { cover: cv, explore: ex, album: fy?.album || null };
   }
   async function view_() {
     if (!K.online()) return Views.explore();
-    // the same page re-rendered by a store refresh (realtime «changed», the core pull-to-refresh): keep the live page, pulse it
-    if (X.root && X.root.isConnected && view.contains(X.root) && X.d) { pulseNow(); return; }
-    if (X.d && Date.now() - X.at < 90e3) { render(false); if (Date.now() - X.pulseAt > 15e3) pulseNow(); return; } // back from a tag / post: instant
-    view.innerHTML = skeleton();
-    let d; try { d = await api("GET", "/api/explore" + qs()); } catch (e) { if (!isHere()) return; view.innerHTML = `<div class="wrap">${K.errBox(e.message, true)}</div>`; return K.bindRetry(view_); }
+    if (X.root && X.root.isConnected && view.contains(X.root) && X.d) return; // the same page re-rendered by a store refresh: keep it
+    if (X.d && Date.now() - X.at < 90e3) { render(); return; } // back from a story: instant
+    view.innerHTML = skeleton(); document.documentElement.classList.add("xb-on");
+    let d; try { d = await load(); } catch (e) { if (!isHere()) return; document.documentElement.classList.remove("xb-on"); view.innerHTML = `<div class="wrap">${K.errBox(e.message, true)}</div>`; return K.bindRetry(view_); }
     if (!isHere()) return;
-    X.d = d; X.at = Date.now(); X.pulseAt = Date.now(); K.ensureUsers(d.users); render(true);
+    X.d = d; X.at = Date.now(); render();
   }
 
   MPRoutes.extend(() => ({ explore: () => view_() }));
-  window.MPExplore = { view: view_, state: () => ({ tab: X.tab, scope: X.scope, data: X.d, hero: HERO.i }), pulse: () => pulseNow(), tab: (k) => X.goTab?.(k) };
+  window.MPExplore = { view: view_, state: () => ({ cover: C.i, stories: C.n, paused: C.user, data: X.d }), go: (n) => coverGo(n), reload: () => { X.d = null; X.root = null; return view_(); } };
 })();
