@@ -11,6 +11,19 @@ function loadClientSeed(root) {
   return ctx.__seed;
 }
 
+/* v2.171 «ألبوم مشرق»: the demo world gets the album photos (assets/explore/img, generated, no logos) — a face for the demo
+ * members and a picture for some demo posts, so Explore looks like its design. Runs only inside this seed, i.e. only when
+ * SEED_DEMO is on (never in production, lib/prod-guard.js); real content falls back to the generated topic covers instead. */
+const DEMO_FACES = { u1: "sara", u2: "fahad", u3: "nora", u4: "salman", u5: "reem", u6: "khaled", u8: "omar", u9: "haya" };
+const DEMO_PICS = { p5: "cafe", p10: "phone", p8: "ai", p4: "design", p7: "games", p14: "market", p15: "mentor", p2: "dev", p19: "picafe", p22: "desert", p9: "meetup", p21: "street" };
+async function demoAlbum(t, uid) {
+  for (const [u, k] of Object.entries(DEMO_FACES)) { const src = `/assets/explore/img/av-${k}.webp`; await t.run("UPDATE users SET avatar=$1 WHERE id=$2 AND avatar IS NULL", [{ 64: src, 200: src, 400: src }, uid(u)]); }
+  for (const [p, k] of Object.entries(DEMO_PICS)) {
+    const row = await t.get("SELECT data FROM posts WHERE id=$1", [p]); if (!row) continue;
+    await t.run("UPDATE posts SET data=$1 WHERE id=$2", [{ ...(row.data || {}), cover: `/assets/explore/img/${k}-m.webp` }, p]);
+  }
+}
+
 module.exports = async function seed(ctx, root) {
   const { db } = ctx;
   if ((await db.get("SELECT COUNT(*) n FROM posts")).n > 0) return false;
@@ -37,6 +50,7 @@ module.exports = async function seed(ctx, root) {
     for (const c of S.comments) if (uid(c.author)) await t.run("INSERT INTO comments(id,post,author,parent,text,created_at) VALUES($1,$2,$3,$4,$5,$6)", [c.id, c.post, uid(c.author), c.parent, c.text, c.createdAt]);
     for (const f of S.follows) if (uid(f.from) && uid(f.to)) await t.run("INSERT INTO follows(src,dst,at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", [uid(f.from), uid(f.to), f.at]);
     for (const r of S.reactions) if (uid(r.user)) await t.run("INSERT INTO reactions(target,user_id,type,at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", [r.target, uid(r.user), r.type, r.at]);
+    await demoAlbum(t, uid);
   });
   return true;
 };
