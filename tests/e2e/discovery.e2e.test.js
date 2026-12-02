@@ -103,10 +103,14 @@ test("search: Arabic normalisation, typeahead listbox, grouped results, type and
 
 test("explore: magazine page with location trends and AI summary; hashtag page follow; topic page follow", async () => {
   await go("#/explore", ".x-hero");
+  // v2.170 «المجلة الحية»: topics live in the «مواضيع» tab, places behind the location button — still one tap away
+  await P.click('.xl-tabs [data-tab="topics"]'); await P.waitForSelector('#xl-t-topics[aria-selected="true"]');
   assert.ok((await P.$$(".x-topic")).length >= 4, "coloured topic cards");
+  await P.click('.xl-tabs [data-tab="mag"]'); await P.waitForSelector(".x-hero");
   assert.ok((await P.$$(".x-locs [data-sc]")).length >= 2, "global + places");
+  await P.click("#xl-loc"); await P.waitForSelector(".x-locs:not([hidden]) [data-sc]");
   const city = await P.$('.x-locs [data-sc="city"][data-k="جدة"]');
-  if (city) { await city.click(); await P.waitForSelector('.x-locs [data-k="جدة"][aria-pressed="true"]'); await P.waitForSelector(".x-hero, .discover"); }
+  if (city) { await city.click(); await P.waitForSelector('.x-locs [data-k="جدة"][aria-pressed="true"]', { state: "attached" }); await P.waitForSelector(".x-hero, .discover"); }
   // hashtag page: summary + follow
   await go("#/tag/" + encodeURIComponent("ورشة_جدة"), "#tg-f");
   assert.match(await P.textContent(".tp-head h2"), /#ورشة_جدة/);

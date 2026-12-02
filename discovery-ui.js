@@ -112,57 +112,10 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
 .d-sum-h b{font-size:15.5px;display:flex;gap:7px;align-items:center}
 .d-sum-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:var(--fs-xs);color:var(--muted)}
 .d-flash{animation:dflash 1.6s var(--ease)}@keyframes dflash{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
-.x-search{display:flex;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:13px 16px;color:var(--muted);font-weight:600;box-shadow:var(--sh-1);margin-bottom:14px}
-.x-search:hover{border-color:var(--accent)}
-.x-kicker{font-size:var(--fs-xs);font-weight:800;letter-spacing:.3px;color:var(--accent-ink);text-transform:uppercase}
-.x-clips{margin-bottom:6px}.x-clips .x-h{margin-top:14px}.x-clips h2{display:flex;align-items:center;gap:7px}.x-clips h2 .ic{color:var(--accent)}
-.x-clip-row{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 20px)/2.6);gap:10px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px;scroll-snap-type:x mandatory;scrollbar-width:none}.x-clip-row::-webkit-scrollbar{display:none}
-@media (min-width:720px){.x-clip-row{grid-auto-flow:row;grid-template-columns:repeat(6,1fr);grid-auto-columns:auto;overflow:visible}}
-.x-clip{position:relative;display:block;aspect-ratio:9/16;min-height:44px;border-radius:18px;overflow:hidden;background:linear-gradient(160deg,color-mix(in srgb,var(--brand-1) 45%,black),black);box-shadow:var(--sh-1);scroll-snap-align:start;color:white;margin:0;height:auto}
-.x-clip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.x-clip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.x-clip::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgb(0 0 0 / .7));pointer-events:none}
-.x-clip-ph{position:absolute;inset:0;display:grid;place-items:center;color:rgb(255 255 255 / .85)}
-.x-clip-cap{position:absolute;z-index:1;inset-inline:8px;bottom:28px;font-size:var(--fs-xs);font-weight:750;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;text-shadow:0 1px 3px black}
-.x-clip-dur{position:absolute;z-index:1;top:8px;inset-inline-end:8px;font-size:11.5px;font-weight:800;background:rgb(0 0 0 / .65);border-radius:999px;padding:2px 8px}
-.x-res-bar{position:absolute;z-index:2;inset-inline:0;bottom:0;height:4px;background:rgb(255 255 255 / .3)}.x-res-bar i{display:block;height:100%;background:var(--accent)}
-.x-clip-v{position:absolute;z-index:1;bottom:8px;inset-inline-start:8px;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:750;max-width:calc(100% - 16px);overflow:hidden;white-space:nowrap;text-shadow:0 1px 3px black}
-@media (min-width:720px){.x-clip-v>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 .x-h{display:flex;align-items:baseline;justify-content:space-between;margin:22px 2px 10px}
 .x-h h2{font-size:19px;font-weight:850;letter-spacing:-.2px;margin:0}
 .x-h a{font-size:13px;font-weight:700;color:var(--accent-ink)}
-.x-locs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin:0 -2px;scrollbar-width:none}.x-locs::-webkit-scrollbar{display:none}
-.x-locs button{flex:none;display:inline-flex;align-items:center;gap:6px}
-.x-hero{position:relative;border-radius:26px;padding:22px 20px 18px;color:var(--white);background:radial-gradient(120% 90% at 100% 0%,#8b5cf6 0%,transparent 55%),linear-gradient(150deg,#1e1145 0%,#3b1d8f 55%,#6d28d9 100%);box-shadow:var(--sh-2);overflow:hidden}
-.x-hero::after{content:"";position:absolute;inset:auto -40px -60px auto;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,#ff7ab633,transparent 70%);pointer-events:none}
-.x-hero>*{position:relative;z-index:1}
-.x-hero .x-kicker{color:#e9ddff}
-.x-hero h2{font-size:27px;font-weight:900;margin:6px 0 4px;letter-spacing:-.4px;word-break:break-word}
-.x-hero .x-meta{color:#e4dcff;font-size:13.5px;font-weight:600}
-.x-hero .d-points li{font-size:14.5px;color:#fff}.x-hero .d-points li::before{background:#ffb4d9}
-.x-hero .d-ai{background:#ffffff26;color:var(--white)}
-.x-hero a.x-go{display:inline-flex;align-items:center;gap:6px;margin-top:12px;font-weight:800;color:var(--white);background:#ffffff1f;border-radius:999px;padding:8px 14px}
-.x-topics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.x-topic{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:132px;border-radius:22px;padding:14px;color:var(--white);overflow:hidden;box-shadow:var(--sh-1);isolation:isolate;transition:transform .2s var(--ease)}
-.x-topic:hover{transform:translateY(-2px)}
-.x-topic::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,transparent 30%,#0000002e)}
-.x-topic .x-emo{font-size:30px;line-height:1;filter:drop-shadow(0 4px 8px #0003)}
-.x-topic b{display:block;font-size:16px;font-weight:850;line-height:1.35;margin-top:8px}
-.x-topic small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;color:#fff;opacity:.92;font-size:12px;font-weight:650;margin-top:2px}
-.x-topic .x-follow{position:absolute;top:10px;inset-inline-end:10px;border-radius:999px;padding:5px 11px;font-size:var(--fs-xs);font-weight:800;background:#00000038;color:var(--white)}
-.x-topic .x-follow[aria-pressed=true]{background:#fff;color:var(--tc)}
-.x-topic.wide{grid-column:span 2;min-height:118px}
-.x-list{background:var(--card);border-radius:var(--r);box-shadow:var(--sh-1);padding:4px 14px}
-.x-tr{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.x-tr:last-child{border-bottom:0}
-.x-tr .x-rank{width:28px;font-size:var(--fs-xl);font-weight:900;color:var(--line-2);font-variant-numeric:tabular-nums;text-align:center}
-.x-tr .x-tag{font-weight:800;font-size:var(--fs-md);color:var(--text)}
-.x-tr .x-sub{font-size:12.5px;color:var(--muted);font-weight:600}
-.x-up{margin-inline-start:auto;color:var(--ok-ink);font-size:var(--fs-xs);font-weight:800;background:color-mix(in srgb,var(--ok) 12%,transparent);padding:3px 8px;border-radius:999px;white-space:nowrap}
 .x-row{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px;scroll-snap-type:x mandatory;scrollbar-width:none}.x-row::-webkit-scrollbar{display:none}
-.x-art{flex:0 0 74%;scroll-snap-align:start;background:var(--card);border-radius:20px;box-shadow:var(--sh-1);overflow:hidden;display:flex;flex-direction:column}
-.x-art .x-cover{height:104px;background:var(--grad)}
-.x-art div.x-body{padding:12px 14px}.x-art b{display:block;font-size:15px;line-height:1.5;font-weight:800;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.x-art small{color:var(--muted);font-weight:600}
 .x-comm{flex:0 0 46%;scroll-snap-align:start;background:var(--card);border-radius:20px;box-shadow:var(--sh-1);padding:14px;display:flex;flex-direction:column;gap:6px}
 .x-comm .x-cav{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--white);font-weight:900;font-size:18px}
 .x-comm b{font-size:14.5px;line-height:1.4}.x-comm small{color:var(--muted);font-weight:600}
@@ -243,8 +196,8 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
 .tp-follow[aria-pressed=true]{background:#00000038;color:#fff}
 .pl-card{display:flex;gap:12px;align-items:center}
 .pl-av{display:flex}.pl-av .av{margin-inline-start:-10px;border:2px solid var(--card)}.pl-av .av:first-child{margin-inline-start:0}
-@media (min-width:700px){.x-topics{grid-template-columns:repeat(3,1fr)}.col-grid{grid-template-columns:repeat(3,1fr)}.x-art{flex-basis:44%}.x-comm{flex-basis:30%}}
-@media (prefers-reduced-motion:reduce){.x-topic,.col-tile,.d-flash{transition:none;animation:none}}`;
+@media (min-width:700px){.col-grid{grid-template-columns:repeat(3,1fr)}.x-comm{flex-basis:30%}}
+@media (prefers-reduced-motion:reduce){.col-tile,.d-flash{transition:none;animation:none}}`;
   if (!document.getElementById("d-css")) { const st = document.createElement("style"); st.id = "d-css"; st.textContent = STYLES; document.head.appendChild(st); }
   if (!document.getElementById("d-live")) document.body.insertAdjacentHTML("beforeend", `<div id="d-live" class="d-sr" aria-live="polite"></div>`);
 
@@ -693,6 +646,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
     const g = r.groups, sec = (key, title, inner) => g[key] && g[key].total ? `<section aria-label="${title}"><div class="s-sec"><h3>${title} <span>${nf(g[key].total)}</span></h3>${SR.type === "all" && g[key].total > (key === "posts" ? 20 : 3) ? `<button data-more-type="${key}">عرض الكل</button>` : ""}</div>${inner}</section>` : "";
     const lim = (arr, n) => SR.type === "all" ? arr.slice(0, n) : arr;
     const savedList = (await api("GET", "/api/search/saved").catch(() => ({ saved: [] }))).saved, isSaved = savedList.find(s => s.q === q);
+    if (!body.isConnected) return; // v2.170: the reader left the search screen while it loaded (its buttons are gone)
     body.innerHTML = `${r.corrected ? `<div class="s-note" role="status">عرضنا نتائج «${h(r.corrected)}». <button id="s-orig">ابحث عن «${h(q)}» بدلاً من ذلك</button></div>` : ""}
       ${r.didYouMean ? `<div class="s-note" role="status">هل تقصد: <button id="s-dym">${h(r.didYouMean)}</button>؟</div>` : ""}
       ${opsHtml(r.ops)}
@@ -756,74 +710,12 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
     finally { box.removeAttribute("aria-busy"); }
   }
 
-  /* =================== Phase 23 — explore (magazine), topic & hashtag pages =================== */
-  const EX = { scope: null, key: null };
-  async function exploreView() {
-    if (!online()) return Views.explore();
-    const re = loading(3);
-    let x; try { x = await api("GET", `/api/explore${EX.scope ? `?scope=${EX.scope}&key=${enc(EX.key || "")}` : ""}`); } catch (e) { view.innerHTML = `<div class="wrap">${errBox(e.message, true)}</div>`; return bindRetry(exploreView); }
-    if (!/explore/.test(location.hash)) return;
-    ensureUsers(x.users);
-    const locs = [{ scope: "global", key: "", label: "العالم العربي" }, ...x.places.filter(p => p.scope === "country"), ...x.places.filter(p => p.scope === "city")];
-    const cur = x.location;
-    const topic = (t, i) => `<a class="x-topic ${i === 0 ? "wide" : ""}" href="#/topic/${t.slug}" style="background:linear-gradient(150deg,${t.color},color-mix(in srgb,${t.color} 70%,#000));--tc:${t.color}">
-        <span class="x-emo" aria-hidden="true">${topicGlyph(t.slug, t.emoji)}</span><span><b>${h(t.title)}</b><small>${t.posts7d ? nf(t.posts7d) + " منشور هذا الأسبوع" : h(t.descr)}</small></span>
-        <button class="x-follow" data-ft="${t.slug}" aria-pressed="${t.following}" aria-label="${t.following ? "إلغاء متابعة" : "متابعة"} ${h(t.title)}">${t.following ? "✓ تتابعه" : "+ تابع"}</button></a>`;
-    const hero = x.hero;
-    view.innerHTML = `<div class="wrap">
-      <a class="x-search" href="#/search">${ic("search", "sm")} ابحث في مجتمع بلس…</a>
-      ${content_shortcuts()}
-      ${clipsSec()}${resumeSec()}
-      <div class="x-locs" role="group" aria-label="الرائج حسب المكان">${locs.map(l => `<button class="tab ${cur.scope === l.scope && (cur.key || "") === (l.key || "") ? "on" : ""}" data-sc="${l.scope}" data-k="${h(l.key)}" aria-pressed="${cur.scope === l.scope && (cur.key || "") === (l.key || "")}">${l.scope === "city" ? ic("mapPin", "xs") : ""}${h(l.label)}</button>`).join("")}</div>
-      ${hero ? `<article class="x-hero" aria-labelledby="x-hero-t"><div class="x-kicker">${ic("fire", "xs")} الأكثر تداولاً · ${h(cur.label)}</div>
-        <h2 id="x-hero-t"><bdi>#${h(hero.tag)}</bdi></h2><div class="x-meta">${nf(hero.posts)} منشور · ${nf(hero.unique)} مشارك${hero.velocity > 1 ? ` · يتسارع ×${hero.velocity}` : ""}</div>
-        ${hero.summary?.points?.length ? `<div class="u-mt10">${aiLabel(hero.summary)}</div>${points({ points: hero.summary.points.slice(0, 3) })}` : ""}
-        <a class="x-go" href="#/tag/${enc(hero.tag)}">ما الذي يدور؟ ←</a></article>` : `<div class="card discover"><b>${ic("fire", "sm")} لا رائج هنا بعد</b><p class="u-m0 u-mt6 muted">عندما يتحدث الناس عن وسم واحد من أماكن مختلفة سيظهر هنا، مع ملخص لما يدور.</p></div>`}
-      <div class="x-h"><h2>مواضيع لك</h2><a href="#/search">كل المواضيع</a></div>
-      <div class="x-topics">${x.topics.map(topic).join("")}</div>
-      ${x.trends.length > 1 ? `<div class="x-h"><h2>الرائج في ${h(cur.label)}</h2></div><div class="x-list">${x.trends.slice(hero ? 1 : 0, 9).map((t, i) => `<a class="x-tr" href="#/tag/${enc(t.tag)}"><span class="x-rank" aria-hidden="true">${i + (hero ? 2 : 1)}</span><span class="u-mw0"><span class="x-tag"><bdi>#${h(t.tag)}</bdi></span><div class="x-sub">${nf(t.posts)} منشور · ${nf(t.unique)} مشارك</div></span>${t.velocity > 1 ? `<span class="x-up">${ic("arrowUp", "xs")} ×${t.velocity}</span>` : ""}</a>`).join("")}</div>` : ""}
-      ${x.articles.length ? `<div class="x-h"><h2>مقالات ونقاشات تستحق القراءة</h2></div><div class="x-row">${x.articles.map(a => { const cov = thumbBg(a.cover || a.media); const u = S.user(a.author); return `<a class="x-art" href="#/post/${h(a.id)}"><div class="x-cover" style="${cov ? `background:${h(cov)}` : ""}"></div><div class="x-body"><b>${h(a.title || postText(a).slice(0, 80))}</b><small>${h(u?.name || "")} · ${h(ago(a.createdAt))}</small></div></a>`; }).join("")}</div>` : ""}
-      ${x.communities.length ? `<div class="x-h"><h2>مجتمعات نشطة</h2><a href="#/communities">الدليل</a></div><div class="x-row">${x.communities.map(c => `<a class="x-comm" href="#/c/${h(c.id)}"><span class="x-cav" style="background:${h(c.accent || c.color || "var(--accent)")}" aria-hidden="true">${h(c.icon || c.name[0])}</span><b>${h(c.name)}</b><small>${nf(c.members)} عضو</small></a>`).join("")}</div>` : ""}
-      <div style="height:20px"></div></div>`;
-    painted(re);
-    fillClips();
-    view.querySelectorAll("[data-sc]").forEach(b => b.onclick = () => { EX.scope = b.dataset.sc === "global" ? null : b.dataset.sc; EX.key = b.dataset.k; exploreView(); });
-    view.querySelectorAll("[data-ft]").forEach(b => b.onclick = async (e) => {
-      e.preventDefault(); e.stopPropagation(); const on = b.getAttribute("aria-pressed") !== "true";
-      try { await api(on ? "PUT" : "DELETE", "/api/follows/topic/" + b.dataset.ft); b.setAttribute("aria-pressed", on); b.textContent = on ? "✓ تتابعه" : "+ تابع"; live(on ? "تمت المتابعة" : "أُلغيت المتابعة"); loadFollows(); FD.ranked = {}; } catch (er) { toast(er.message); }
-    });
-    view.querySelectorAll(".x-hero [data-cite]").forEach(b => b.onclick = () => (location.hash = "#/post/" + b.dataset.cite));
-  }
-  /* v2.71 — «لقطات» row on explore: first page of GET /api/clips/feed?tab=foryou (≤6 tiles, 9:16), skeleton while loading,
-   * removed when empty/offline/failed. Tiles open #/clips?start=<id> (the clips view may ignore start for now). Cached 2 min. */
-  const CL = { items: null, at: 0 };
-  const clDur = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.round(s || 0) % 60).padStart(2, "0")}`;
-  const clTile = (c) => { const v = c.video || {}, po = MPVideoSources.poster(v), cap = postText(c).slice(0, 60), d = +v.duration || 0;
-    return `<a class="x-clip" href="#/clips?start=${enc(c.id)}">${po ? `<img src="${h(po)}" alt="" loading="lazy" decoding="async" width="180" height="320">` : `<span class="x-clip-ph" aria-hidden="true">${ic("play", "lg")}</span>`}
-      <span class="d-sr">لقطة</span>${cap ? `<span class="x-clip-cap"><bdi>${h(cap)}</bdi></span>` : ""}${d > 0 ? `<span class="x-clip-dur"><bdi>${clDur(d)}</bdi></span>` : ""}${c.views > 0 ? `<span class="x-clip-v">${ic("eye", "xs")}<bdi>${nf(c.views)}</bdi> <span>مشاهدة</span></span>` : ""}</a>`; };
-  const clipsSec = () => CL.items && !CL.items.length ? "" : `<section class="x-clips" id="x-clips" aria-labelledby="x-clips-h"${CL.items ? "" : ` aria-busy="true"`}><div class="x-h"><h2 id="x-clips-h">${ic("film", "sm")} فيديوتك</h2><a href="#/clips">عرض الكل</a></div>
-      <div class="x-clip-row">${CL.items ? CL.items.map(clTile).join("") : `<span class="x-clip skel" aria-hidden="true"></span>`.repeat(4)}</div></section>`;
-  /* v2.73 «تابع المشاهدة»: videos left part-way on this device (window.MPResume, local only), ≤6 tiles with a progress bar;
-   * hidden when there is nothing to resume. A clip resumes in the clips viewer, a long video on its post page. */
-  const resumeSec = () => {
-    const list = (window.MPResume?.list?.() || []).map((r) => ({ r, p: S.post(r.id) })).filter((x) => x.p && x.p.type === "video" && x.p.status === "published").slice(0, 6);
-    if (!list.length) return "";
-    return `<section class="x-clips x-res" id="x-res" aria-labelledby="x-res-h"><div class="x-h"><h2 id="x-res-h">${ic("play", "sm")} تابع المشاهدة</h2></div><div class="x-clip-row">${list.map(({ r, p }) => {
-      const v = p.video || {}, po = MPVideoSources.poster(v), cap = postText(p).slice(0, 60), pct = Math.max(2, Math.min(100, Math.round(r.t / (r.d || 1) * 100)));
-      return `<a class="x-clip" href="${v.short ? "#/clips?start=" + enc(p.id) : "#/post/" + enc(p.id)}">${po ? `<img src="${h(po)}" alt="" loading="lazy" decoding="async" width="180" height="320">` : `<span class="x-clip-ph" aria-hidden="true">${ic("play", "lg")}</span>`}<span class="d-sr">تابع المشاهدة</span>${cap ? `<span class="x-clip-cap"><bdi>${h(cap)}</bdi></span>` : ""}<span class="x-clip-dur"><bdi>${clDur(r.t)} / ${clDur(r.d)}</bdi></span><span class="x-res-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></a>`;
-    }).join("")}</div></section>`;
-  };
-  async function fillClips() {
-    const sec = view.querySelector("#x-clips"); if (!sec) return;
-    if (!CL.items || Date.now() - CL.at > 120e3) {
-      try { const r = await api("GET", "/api/clips/feed?tab=foryou&limit=6"); CL.items = (r.items || []).slice(0, 6); CL.at = Date.now(); }
-      catch { if (!CL.items) { sec.remove(); return; } }
-    }
-    const cur = view.querySelector("#x-clips"); if (!cur) return;
-    if (!CL.items.length) { cur.remove(); return; }
-    cur.outerHTML = clipsSec();
-  }
-  const content_shortcuts = () => `<div class="explore-shortcuts"><a href="#/shorts">${ic("play", "sm")} فيديوتك</a><a href="#/rooms">${ic("mic", "sm")} غرف صوتية</a><a href="#/digest">${ic("sparkle", "sm")} فاتك اليوم</a><a href="#/market" id="mk-ex">${ic("bag", "sm")} السوق</a></div>`;
+  /* =================== Phase 23 — topic & hashtag pages =================== */
+  /* v2.170: the explore page («المجلة الحية») left this chunk for its own lazy sub-chunk «explore» (explore-ui.js + explore.css),
+   * fetched after this one (its URLs ride on this chunk, not on the core bundle). Until it lands — or when it cannot — the route
+   * falls back to the device-only explore screen. */
+  const exploreView = () => window.MPExplore ? MPExplore.view() : !online() || !window.MPChunks ? Views.explore()
+    : (view.innerHTML = skel(3), MPChunks.load("explore").then(() => /explore/.test(location.hash) && (window.MPExplore ? MPExplore.view() : Views.explore()), () => /explore/.test(location.hash) && Views.explore()));
 
   async function topicView(slug) {
     if (!online()) return Views.topic(slug);
@@ -1280,7 +1172,11 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
   MPSettings.add(function () { if (online() && !view.querySelector("#d-fp-link")) view.querySelector(".wrap")?.insertAdjacentHTML("beforeend", `<a href="#/feedprefs" id="d-fp-link" class="u-dflex card row">${ic("sliders")}<div class="grow"><b>الخلاصة والملخصات</b><div class="muted">الترتيب الزمني، التبويبات، «أكثر/أقل»، النشرة الأسبوعية</div></div><span class="muted">←</span></a>`); });
 
   /* ---------- boot ---------- */
-  window.MPDiscovery = { syncNow, fetchRanked, loadPrefs, state: () => ({ FD, SV }) };
+  window.MPDiscovery = { syncNow, fetchRanked, loadPrefs, state: () => ({ FD, SV }),
+    // v2.170: shared helpers for the explore sub-chunk (explore-ui.js)
+    kit: { ic, h, enc, nf, api, online, live, ensureUsers, card, points, aiLabel, topicGlyph, thumbBg, postText, ago, errBox, bindRetry, loadFollows, followed: () => followedTopics, resetRanked: () => { FD.ranked = {}; } } };
+  // v2.170: warm the explore sub-chunk once the browser is idle, so the first tap on «استكشف» is instant
+  (window.requestIdleCallback || ((f) => setTimeout(f, 2000)))(() => window.MPChunks?.load("explore").catch(() => { }));
   /* boot once the app is talking to the server (the chunk can load before or after sign-in) */
   let booted = null, bootedFor = null;
   const authed = () => online() && !!Remote.snap && !!DB.me;

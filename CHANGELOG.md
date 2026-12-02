@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.170.0 — 2026-12-02 (Explore «المجلة الحية»: a live magazine page)
+- New `explore-ui.js` + `explore.css`, a lazy **sub-chunk `explore` of `discovery`** (registered by the discovery chunk via `data-parent`, so 0 B in core). It reuses the discovery helpers (`MPDiscovery.kit`); the old explore renderer moved out of `discovery-ui.js`. No route, screen or feature removed: topics live in the «مواضيع» tab, places behind the location button.
+- Layout: sticky top with inline search (instant suggestions + recent searches kept on this device), location and tabs لك · رائج · فيديو · مواضيع · مجتمعات; «الآن في …» ticker; shortcut chips (فيديوتك، غرف صوتية، فاتك اليوم، السوق). «لك»: rotating hero (top 3, AI summary, pause button), «يصعد الآن» (velocity + sparkline, rank moves, «جديد»), clips + continue watching, articles worth reading, active communities (join in one tap), then endless «لك» posts.
+- Live: `GET /api/explore/pulse` (sparkline, momentum, previous/current rank, new entries, heroes with voices, live audio rooms, newest article) polled every 30 s while the page is visible, sooner on a realtime «changed» event. `GET /api/explore/foryou?cursor=&limit=` (ranking service «explore» mode: followed topics & tags first, never the same author twice in a row; blocks, mutes, muted words, private and own posts excluded).
+- Motion: transform / opacity only (Web Animations + CSS), paused offscreen and when the tab is hidden; «تقليل الحركة» gives a static page where everything works. Offline falls back to the device-only explore screen.
+- Build (`tools/build.mjs`): a sub-chunk can bring its own stylesheet (`<link … data-chunk data-parent>`), registered in `window.__CSS` by the parent chunk. `chunks.js` unchanged. Budgets (br): core JS 91,980 / 92,160 B, app CSS 16,379 / 16,384 B, explore chunk JS 11,378 B + CSS 4,299 B.
+- Reduced motion: the static ticker lets its first item use the full width (no ellipsis on a short hashtag), the rest scroll sideways.
+- i18n-en: English for every new label. Tests: new server/test/explore-live.test.js, tests/e2e/explore-live-v2170.e2e.test.js; tests/e2e/discovery.e2e.test.js opens the «مواضيع» tab and the location button before checking topics and places.
+
 ## 2.169.0 — 2026-12-01 (phase 2 visual refresh: Home, Profile, Community page, Messages — look only)
 - Purely visual: no feature, route, text or behaviour changed. Every rule uses DESIGN.md tokens and lives in the screen's own lazy chunk (core JS and app CSS untouched: core CSS is at its 16 KB budget).
 - Home (`homehub.css`): sections `--s4` apart, section headings `--fs-lg`/800, «المزيد» links with a 44 px target, every hub surface (shortcuts, «يستحق اهتمامك», communities, lists) on hairline `--card-bd` + `--sh-1`, pill search, hero `--s4` padding + `--sh-2`, greeting `--fs-xl`/800.

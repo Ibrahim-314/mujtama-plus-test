@@ -36,10 +36,20 @@ for (const c of subs) {
   const code = (await transform(fs.readFileSync(path.join(ROOT, c.file), "utf8").replaceAll("__APP_VERSION__", APP_VER), { loader: "js", minify: !process.env.NOMIN, target: "es2020", legalComments: "none", charset: "utf8" })).code;
   const name = `assets/chunk-${c.name}-${chash(code)}.js`; fs.writeFileSync(path.join(DIST, name), code); (subMap[c.parent] ||= {})[c.name] = "/" + name;
 }
+/* v2.170: a sub-chunk may bring its own stylesheet — <link rel="stylesheet" href="x.css" data-chunk="name" data-parent="p"> — registered
+ * (window.__CSS) by the parent chunk like its script, so it costs 0 bytes in core; chunks.js fetches it together with the script. */
+const cssSubs = group([...html.matchAll(/<link rel="stylesheet" href="((?:[\w-]+\/)*[\w.-]+\.css)" data-chunk="([\w-]+)" data-parent="([\w-]+)">/g)].map(m => ({ file: m[1], name: m[2], parent: m[3] })));
+const subCss = {}, cssSubParent = Object.fromEntries([...html.matchAll(/data-chunk="([\w-]+)" data-parent="([\w-]+)">/g)].map(m => [m[1], m[2]]));
+for (const c of cssSubs) {
+  const code = (await transform(c.files.map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n"), { loader: "css", minify: true, target: ["chrome90", "safari15"], charset: "utf8" })).code;
+  const parent = cssSubParent[c.name];
+  const name = `assets/chunk-${c.name}-${chash(code)}.css`; fs.writeFileSync(path.join(DIST, name), code); (subCss[parent] ||= {})[c.name] = "/" + name;
+}
 const chunkMap = {};
 for (const c of chunks) {
   let code = (await transform(c.files.map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n;\n").replaceAll("__APP_VERSION__", APP_VER), { loader: "js", minify: !process.env.NOMIN, target: "es2020", legalComments: "none", charset: "utf8" })).code;
   if (subMap[c.name]) code = `Object.assign(window.__CHUNKS||(window.__CHUNKS={}),${JSON.stringify(subMap[c.name])});` + code;
+  if (subCss[c.name]) code = `Object.assign(window.__CSS||(window.__CSS={}),${JSON.stringify(subCss[c.name])});` + code;
   const name = `assets/chunk-${c.name}-${chash(code)}.js`; fs.writeFileSync(path.join(DIST, name), code); chunkMap[c.name] = "/" + name;
 }
 const cssMap = {};
@@ -56,7 +66,7 @@ const jsName = `assets/app-${hash(js)}.js`,
 fs.writeFileSync(path.join(DIST, jsName), js);
 fs.writeFileSync(path.join(DIST, cssName), css);
 
-let out = html.replace(/<link rel="stylesheet" href="(?:[\w-]+\/)*[\w.-]+\.css"( data-chunk="[\w-]+")?>\n?/g, "").replace(/<script src="(?:[\w-]+\/)*[\w.-]+\.js"( data-chunk="[\w-]+")?( data-parent="[\w-]+")?><\/script>\n?/g, "");
+let out = html.replace(/<link rel="stylesheet" href="(?:[\w-]+\/)*[\w.-]+\.css"( data-chunk="[\w-]+")?( data-parent="[\w-]+")?>\n?/g, "").replace(/<script src="(?:[\w-]+\/)*[\w.-]+\.js"( data-chunk="[\w-]+")?( data-parent="[\w-]+")?><\/script>\n?/g, "");
 out = out.replace("</head>", `<link rel="stylesheet" href="/${cssName}">\n</head>`).replace("</body>", `<script src="/${jsName}" defer></script>\n</body>`);
 // deferred bundle runs after parsing; keep the inline deferRoute flag ahead of it
 fs.writeFileSync(path.join(DIST, "index.html"), out);
@@ -95,7 +105,7 @@ if (fs.existsSync(PUBLIC)) {
   if (fs.existsSync(v) && /\s$|^\s/.test(fs.readFileSync(v, "utf8"))) throw new Error("public/pi-app-validation.txt must have no leading/trailing whitespace or newline");
 }
 if (fs.existsSync(path.join(ROOT, "gallery.html"))) fs.copyFileSync(path.join(ROOT, "gallery.html"), path.join(DIST, "gallery.html"));
-for (const f of ["theme.css", "ui.js", ...cssChunks.flatMap(c => c.files)]) { fs.mkdirSync(path.dirname(path.join(DIST, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(DIST, f)); } // gallery uses the raw design tokens
+for (const f of ["theme.css", "ui.js", ...cssChunks.flatMap(c => c.files), ...cssSubs.flatMap(c => c.files)]) { fs.mkdirSync(path.dirname(path.join(DIST, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(DIST, f)); } // gallery uses the raw design tokens
 
 const report = [];
 (function walk(d) {
