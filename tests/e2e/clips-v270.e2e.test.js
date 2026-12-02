@@ -36,7 +36,7 @@ const layoutOk = async (p) => {
   assert.ok(r.inFeed, "info/actions inside the clip"); { const [R, G, B] = r.bodyBg.match(/\d+/g).map(Number); assert.ok(R + G + B < 60, "dark page background, got " + r.bodyBg); } assert.equal(r.padTop, "0px"); assert.ok(!r.overflowX, "no horizontal overflow");
 };
 const open = async (p, hash) => { await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForSelector(".shorts .short"); await p.waitForTimeout(400); };
-test("390 light: «لقطات» page, ≤3 players while scrolling through 10 clips, menu + explore labels, axe", async () => {
+test("390 light: «لقطات» page, ≤3 players while scrolling through 10 clips, menu label (v2.171: no explore chip), axe", async () => {
   const c = await S.browser.newContext({ ...MOBILE, timezoneId: "Asia/Riyadh" }); const p = await c.newPage();
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await onboard(p, S.base, "clips_a", "صانع اللقطات"); await seed(p);
@@ -58,9 +58,9 @@ test("390 light: «لقطات» page, ≤3 players while scrolling through 10 cl
   await p.evaluate(() => { document.documentElement.dataset.theme = "dark"; }); await p.waitForTimeout(200); await layoutOk(p);
   if (SHOTS) await p.screenshot({ path: SHOTS + "/clips-390-dark.png" });
   await p.evaluate(() => { document.documentElement.dataset.theme = "light"; });
-  await p.evaluate(() => { location.hash = "#/explore"; }); await p.waitForSelector('.explore-shortcuts a[href="#/shorts"]');
-  assert.match(await p.textContent('.explore-shortcuts a[href="#/shorts"]'), /فيديوتك/);
-  await p.evaluate(() => { location.hash = "#/menu"; }); await p.waitForTimeout(600);
+  // v2.171: Explore lost its «فيديوتك» shortcut chip; the menu entry (#/shorts) is how you get there
+  await p.evaluate(() => { location.hash = "#/menu"; }); await p.waitForSelector('#view a[href="#/shorts"]', { state: "attached" });
+  assert.match(await p.$eval('#view a[href="#/shorts"]', (a) => a.textContent), /فيديوتك/);
   assert.ok(await p.evaluate(() => document.getElementById("view").textContent.includes("فيديوتك")), "menu entry renamed (v2.75: فيديوتك)");
   assert.deepEqual(errs, []);
   await c.close();
@@ -84,8 +84,8 @@ test("LTR English: shows “Clips”, axe", async () => {
   await onboard(p, S.base, "clips_c", "Clip Viewer");
   await p.evaluate(() => window.MPI18n.setLang("en")); await p.waitForFunction(() => document.documentElement.dir === "ltr");
   await p.waitForTimeout(1500); await seed(p); // setLang re-syncs the store; seed after it settles
-  await p.evaluate(() => { location.hash = "#/explore"; }); await p.waitForSelector('.explore-shortcuts a[href="#/shorts"]'); await p.waitForTimeout(500);
-  assert.match(await p.textContent('.explore-shortcuts a[href="#/shorts"]'), /Vidtik/);
+  await p.evaluate(() => { location.hash = "#/menu"; }); await p.waitForSelector('#view a[href="#/shorts"]', { state: "attached" }); await p.waitForTimeout(500); // v2.171: the menu entry (Explore lost its chip)
+  assert.match(await p.$eval('#view a[href="#/shorts"]', (a) => a.textContent), /Vidtik/);
   await open(p, "#/clips"); await p.waitForTimeout(300);
   assert.equal(await p.getAttribute(".shorts", "aria-label"), "Vidtik");
   if (process.env.CLIPS_DEBUG) console.log("DBG", await p.evaluate(() => document.querySelector(".shorts").outerHTML.slice(0, 600)));

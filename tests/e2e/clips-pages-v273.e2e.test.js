@@ -152,7 +152,7 @@ test("series: 1440 dark sheet + 390 LTR English ribbon/sheet, axe", async () => 
   assert.deepEqual(errs, []); await q.context().close(); await c.close();
 });
 
-test("resume watching: MPResume rules + «تابع المشاهدة» row on explore (clip → viewer, long video → post)", async () => {
+test("resume watching: MPResume rules + «تابع المشاهدة» row in «المحفوظات» (v2.171; was on explore) (clip → viewer, long video → post)", async () => {
   const c = await S.browser.newContext({ ...MOBILE, timezoneId: "Asia/Riyadh" }); const p = await c.newPage();
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await onboard(p, S.base, "clpg_c", "مشاهد متابع");
@@ -170,7 +170,7 @@ test("resume watching: MPResume rules + «تابع المشاهدة» row on exp
     DB.posts.push({ id: "rz_long", author: DB.me, type: "video", status: "published", visibility: "public", text: "محاضرة طويلة", createdAt: new Date().toISOString(), video: { duration: 600, variants: { "360p": "/media/l.mp4" } } });
     DB.posts.push({ id: "rz_clip", author: DB.me, type: "video", status: "published", visibility: "public", text: "لقطة طويلة", createdAt: new Date().toISOString(), video: { short: true, duration: 45, variants: { "360p": "/media/c.mp4" } } });
     window.MPResume.set("rz_long", 125, 600); window.MPResume.set("rz_clip", 20, 45);
-    location.hash = "#/explore";
+    location.hash = "#/library"; // v2.171: «تابع المشاهدة» moved from Explore to «المحفوظات»
   });
   await p.waitForSelector("#x-res .x-clip", { timeout: 10000 });
   const row = await p.evaluate(() => [...document.querySelectorAll("#x-res a.x-clip")].map(a => [a.getAttribute("href"), a.querySelector(".x-clip-dur").textContent, a.querySelector(".x-res-bar i").style.width]));

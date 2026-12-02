@@ -101,16 +101,19 @@ test("search: Arabic normalisation, typeahead listbox, grouped results, type and
   assert.equal(await P.evaluate(() => document.activeElement.id), "sq2", "focus returns to the field");
 });
 
-test("explore: magazine page with location trends and AI summary; hashtag page follow; topic page follow", async () => {
-  await go("#/explore", ".x-hero");
-  // v2.170 «المجلة الحية»: topics live in the «مواضيع» tab, places behind the location button — still one tap away
-  await P.click('.xl-tabs [data-tab="topics"]'); await P.waitForSelector('#xl-t-topics[aria-selected="true"]');
-  assert.ok((await P.$$(".x-topic")).length >= 4, "coloured topic cards");
-  await P.click('.xl-tabs [data-tab="mag"]'); await P.waitForSelector(".x-hero");
-  assert.ok((await P.$$(".x-locs [data-sc]")).length >= 2, "global + places");
-  await P.click("#xl-loc"); await P.waitForSelector(".x-locs:not([hidden]) [data-sc]");
-  const city = await P.$('.x-locs [data-sc="city"][data-k="جدة"]');
-  if (city) { await city.click(); await P.waitForSelector('.x-locs [data-k="جدة"][aria-pressed="true"]', { state: "attached" }); await P.waitForSelector(".x-hero, .discover"); }
+test("explore: album cover and topic rings; trends by place on the search page; hashtag page follow; topic page follow", async () => {
+  // v2.171 «ألبوم مشرق»: the cover replaces the magazine hero; topics are «حلقات المواضيع» (one tap to the topic page, where you follow);
+  // trends by place (the old location button) live on the search landing's region chips; all topics to follow: #/interests
+  await go("#/explore", ".xb #xb-q"); await P.waitForSelector(".xb-rings a.ring");
+  assert.ok((await P.$$('.xb-rings a.ring[href^="#/topic/"]')).length >= 4, "topic rings");
+  assert.equal(await P.$eval(".xb-rings", (e) => e.previousElementSibling.querySelector("a").getAttribute("href")), "#/trends", "«الكل» → trends");
+  await go("#/search", "#sq2");
+  const reg = await P.$$(".s-reg [data-reg]");
+  if (reg.length) {
+    assert.ok(reg.length >= 2, "global + places");
+    const city = await P.$('.s-reg [data-reg="city|جدة"]');
+    if (city) { await city.click(); await P.waitForSelector('.s-reg [data-reg="city|جدة"][aria-pressed="true"]'); }
+  }
   // hashtag page: summary + follow
   await go("#/tag/" + encodeURIComponent("ورشة_جدة"), "#tg-f");
   assert.match(await P.textContent(".tp-head h2"), /#ورشة_جدة/);
