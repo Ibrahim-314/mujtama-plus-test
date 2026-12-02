@@ -56,7 +56,7 @@ html.xl-on #ptr { display: none; }
 .xl-tl.up { color: var(--ok-ink); }
 .xl-tl.live { color: var(--danger-ink, var(--like)); }
 .xl-tick.rm .xl-tk-v { display: flex; gap: var(--s4); overflow-x: auto; scrollbar-width: none; }
-.xl-tick.rm .xl-ti { position: static; visibility: visible; flex: none; max-width: 80%; }
+.xl-tick.rm .xl-ti { position: static; visibility: visible; flex: none; max-width: 100%; }
 .xl-dot { position: relative; display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--like); }
 .xl-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: xl-ping 1.6s var(--ease) infinite; }
 @keyframes xl-ping { 0% { transform: scale(1); opacity: .7; } 80%, 100% { transform: scale(2.8); opacity: 0; } }
