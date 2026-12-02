@@ -291,6 +291,10 @@
     paint();
   }
 
+  /* ---------- the bottom bar wears the album's icons on this page (B's tab bar; explore.css shows them only while html.xb-on) ---------- */
+  const NAV = { home: "home", explore: "explore", communities: "communities", notifications: "bell", menu: "more" };
+  function navIcons() { document.querySelectorAll(".bottomnav a[data-r]").forEach((a) => { const k = NAV[a.dataset.r], sp = a.querySelector(":scope > span"); if (k && sp && !sp.querySelector(".xb-nic")) sp.insertAdjacentHTML("afterbegin", ic(k, "xb-nic")); }); }
+
   /* ---------- lifecycle ---------- */
   const skeleton = () => `<div class="xb xb-skel" aria-busy="true" aria-label="جارٍ التحميل…"><div class="xb-hdr"><span class="xb-srch"></span><span class="xb-me"></span></div><div class="xb-cover"><div class="photo"></div><div class="card"></div></div></div>`;
   function teardown() {
@@ -301,7 +305,7 @@
   function render() {
     teardown(); const d = X.d;
     view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${cover(d.cover)}${rings(d.explore)}${bento(d.album)}${endNote()}</div>`;
-    X.root = view.firstElementChild; document.documentElement.classList.add("xb-on");
+    X.root = view.firstElementChild; document.documentElement.classList.add("xb-on"); navIcons();
     bindSearch(); bindCover(); bindRings(); bindAlbum(); bindScroll();
   }
   async function load() {

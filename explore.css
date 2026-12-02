@@ -6,7 +6,7 @@
 @font-face { font-family: "XB Cairo"; src: url(/assets/explore/fonts/cairo.woff2) format("woff2"); font-weight: 600 900; font-display: swap; }
 
 :root { /* the album palette (mockup B), Explore only — tokens, so the rules below carry no raw hex */
-  --xp-bg: #fff6ec; --xp-bg-d: #140f1c; --xp-card-d: #221a2e; --xp-comment-d: #13304a; --xp-gold: #f5b82e; --xp-gold-ink: #a26b00; --xp-heart-d: #47192c; --xp-ink: #24123a; --xp-ink-d: #f4ecff; --xp-ink2: #5a4a6e; --xp-ink2-d: #d2c4e6; --xp-lilac: #d9c7ef; --xp-lilac-d: #d9c6ff; --xp-line: #e5dcef; --xp-link-d: #cdb5ff; --xp-mute: #6f6181; --xp-mute-d: #a596bb; --xp-orange: #ff8a3d; --xp-orange-x: #c74f00; --xp-pink: #ff4f8b; --xp-pink-d: #ff8fb6; --xp-pink-deep: #d0245f; --xp-pink-soft: #ffe3ee; --xp-pink-x: #d92a68; --xp-plum: #6b3fa0; --xp-plum-d: #7b4cc0; --xp-plum-deep: #4b2380; --xp-plum-ink: #4a2775; --xp-save-d: #3d3214; --xp-seen-d: #4a3d5e; --xp-sky: #3da5ff; --xp-sky-d: #8fcbff; --xp-sky-deep: #1677c9; --xp-sky-soft: #e3f6ff; --xp-soft: #f1e8ff; --xp-soft-d: #33264a; --xp-sun: #ffd447; --xp-sun-soft: #fff4d6; --xp-teal: #13c4a3; --xp-teal-ink: #0a7c78; --xp-teal-x: #0d836d; --xp-vio: #8f55e8; --xp-white: #fff;
+  --xp-bg: #fff6ec; --xp-nav-i1: #9a8bab; --xp-nav-i2: #d9cfe6; --xp-bg-d: #140f1c; --xp-card-d: #221a2e; --xp-comment-d: #13304a; --xp-gold: #f5b82e; --xp-gold-ink: #a26b00; --xp-heart-d: #47192c; --xp-ink: #24123a; --xp-ink-d: #f4ecff; --xp-ink2: #5a4a6e; --xp-ink2-d: #d2c4e6; --xp-lilac: #d9c7ef; --xp-lilac-d: #d9c6ff; --xp-line: #e5dcef; --xp-link-d: #cdb5ff; --xp-mute: #6f6181; --xp-mute-d: #a596bb; --xp-orange: #ff8a3d; --xp-orange-x: #c74f00; --xp-pink: #ff4f8b; --xp-pink-d: #ff8fb6; --xp-pink-deep: #d0245f; --xp-pink-soft: #ffe3ee; --xp-pink-x: #d92a68; --xp-plum: #6b3fa0; --xp-plum-d: #7b4cc0; --xp-plum-deep: #4b2380; --xp-plum-ink: #4a2775; --xp-save-d: #3d3214; --xp-seen-d: #4a3d5e; --xp-sky: #3da5ff; --xp-sky-d: #8fcbff; --xp-sky-deep: #1677c9; --xp-sky-soft: #e3f6ff; --xp-soft: #f1e8ff; --xp-soft-d: #33264a; --xp-sun: #ffd447; --xp-sun-soft: #fff4d6; --xp-teal: #13c4a3; --xp-teal-ink: #0a7c78; --xp-teal-x: #0d836d; --xp-vio: #8f55e8; --xp-white: #fff;
 }
 /* the album icon set (explore-ui.js sprite): duotone — --i1 line, --i2 tint at --io opacity */
 .xb-sprite { position: absolute; }
@@ -17,9 +17,23 @@
 html.xb-on { --xb-bg: var(--xp-bg); --xb-dot: rgba(107, 63, 160, .09); background: var(--xb-bg); overscroll-behavior-y: contain; }
 html.xb-on body { background-color: var(--xb-bg); background-image: radial-gradient(var(--xb-dot) 1.2px, transparent 1.3px); background-size: 18px 18px; }
 html.xb-on #ptr { display: none; }
+.xb-nic { display: none; }
 @media (max-width: 759px) {
   html.xb-on body { padding-top: 0; }
   html.xb-on .topbar { display: none; } /* the album's own header (search + your avatar) takes its place, like the design */
+  /* B's tab bar: full width, rounded top, the album's duotone icons, plum on the current tab */
+  html.xb-on .bottomnav { inset-inline: 0; bottom: 0; max-width: none; height: calc(84px + env(safe-area-inset-bottom)); padding: 8px 8px calc(22px + env(safe-area-inset-bottom)); border: 0; border-radius: 26px 26px 0 0; background: rgb(255 255 255 / .95); box-shadow: 0 -6px 24px rgba(36, 18, 58, .08); }
+  html.xb-on .bottomnav a { justify-content: flex-start; gap: 2px; color: var(--xp-mute); --i1: var(--xp-nav-i1); --i2: var(--xp-nav-i2); --io: 1; }
+  html.xb-on .bottomnav a small { font: 800 11px "XB Cairo", var(--font), sans-serif; }
+  html.xb-on .bottomnav a .ic { display: none; }
+  html.xb-on .bottomnav .xb-nic { display: block; width: 26px; height: 26px; }
+  html.xb-on .bottomnav a > span { width: 44px; height: 26px; background: none; }
+  html.xb-on .bottomnav a.active { color: var(--xp-plum); --i1: var(--xp-plum); --i2: var(--xp-sun); }
+  html.xb-on .bottomnav a.active > span { height: 30px; background: var(--xp-soft); transform: none; }
+  html.xb-on[data-theme=dark] .bottomnav { background: rgb(34 26 46 / .95); box-shadow: 0 -6px 24px rgba(0, 0, 0, .35); }
+  html.xb-on[data-theme=dark] .bottomnav a { color: var(--xp-mute-d); }
+  html.xb-on[data-theme=dark] .bottomnav a.active { color: var(--xp-link-d); --i1: var(--xp-link-d); }
+  html.xb-on[data-theme=dark] .bottomnav a.active > span { background: var(--xp-soft-d); }
 }
 .xb {
   --ink: var(--xp-ink); --ink2: var(--xp-ink2); --mute: var(--xp-mute); --plum: var(--xp-plum); --vio: var(--xp-vio); --gold: var(--xp-gold); --sun: var(--xp-sun); --pink: var(--xp-pink); --orange: var(--xp-orange);
@@ -262,3 +276,6 @@ html[data-theme=dark] .xb mark { background: linear-gradient(180deg, transparent
   .xb .xb-cover .seg.on i { transform: none; }
 }
 @media (forced-colors: active) { .xb-srch { border-color: CanvasText; } .xb .tilt, .xb .sticker { border: 1px solid CanvasText; } }
+/* «تباين عالٍ» (a11y setting) recolours every <small> to the page's muted colour; on the album's own coloured cards keep the card's ink */
+html[data-a11y~=contrast] .xb .guide small { color: var(--xp-ink) !important; }
+html[data-a11y~=contrast] .xb :is(.spot, .comm, .bt, .st-2) small { color: var(--xp-white) !important; }
