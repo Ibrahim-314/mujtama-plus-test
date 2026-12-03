@@ -117,6 +117,8 @@ const LIMITS = {
   mjt_wallet: [60, 60e3], // v2.160: member MJT rewards wallet reads per member per minute
   mjt_admin: [120, 60e3], // v2.160: admin MJT rewards actions per admin per minute
   mjt_services: [20, 60e3], // v2.161: MJT service purchases per member per minute
+  explore_read: [60, 60e3], // v2.172: Explore deck / galaxy / topic reads per member per minute
+  explore_swipe: [60, 60e3], // v2.172: deck answers and topic pin/hide per member per minute
   default: [120, 60e3]
 };
 class RateLimiter {

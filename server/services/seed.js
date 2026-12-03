@@ -23,6 +23,38 @@ async function demoAlbum(t, uid) {
     await t.run("UPDATE posts SET data=$1 WHERE id=$2", [{ ...(row.data || {}), cover: `/assets/explore/img/${k}-m.webp` }, p]);
   }
 }
+/* v2.172 «بطاقات الاكتشاف»: two demo pioneers with a profile cover and a demo community with its cover (the deck draws big
+ * photo cards), a profile cover on some demo members, and eight older demo stories with community hashtags (the galaxy's tag
+ * bubbles) — SEED_DEMO only, like demoAlbum. Every new post is 8–12 days old, so the day's cover and album picks are unchanged. */
+const IMG = (k, s = "l") => `/assets/explore/img/${k}-${s}.webp`;
+async function demoDeck(t, uid) {
+  const at = (d) => new Date(Date.now() - d * 864e5).toISOString();
+  const people = [
+    { id: "u_demo0101", handle: "majid_lens", name: "ماجد الشهري", bio: "يوثّق لقاءات الرواد بين الصخور والنجوم.", badge: "مصوّر رحلات", color: "#ff4f8b", place: "العُلا", cover: "photographer", topics: ["pi", "design"], post: "صوّرت لقاء رواد العُلا تحت النجوم، عشرون رائداً وفكرة واحدة #تصميم" },
+    { id: "u_demo0102", handle: "lama_bakes", name: "لمى العنزي", bio: "حوّلت مطبخها إلى متجر صغير.", badge: "حلويات منزلية", color: "#ff8a3d", place: "حائل", cover: "baker", topics: ["startups", "invest"], post: "من مطبخ البيت إلى أول مئة طلب، هذه قصتي مع المتجر الصغير #ريادة" }
+  ];
+  for (const u of people) {
+    await t.run("INSERT INTO users(id,handle,name,bio,color,badge,role,prefs,created_at) VALUES($1,$2,$3,$4,$5,$6,'user',$7,$8) ON CONFLICT DO NOTHING", [u.id, u.handle, u.name, u.bio, u.color, u.badge, { onboarded: true, interests: u.topics }, at(40)]);
+    await t.run("UPDATE users SET cover=$1, location=$2, avatar=$3 WHERE id=$4", [IMG(u.cover), u.place, { 64: IMG(u.cover, "s"), 200: IMG(u.cover, "s"), 400: IMG(u.cover, "m") }, u.id]);
+    await t.run("INSERT INTO posts(id,author,type,title,text,topic,lang,visibility,status,data,created_at) VALUES($1,$2,'post',NULL,$3,$4,'ar','public','published',$5,$6) ON CONFLICT DO NOTHING", ["p_demo_" + u.handle, u.id, u.post, u.topics[1], { cover: IMG(u.cover, "m") }, at(10)]);
+  }
+  // demo members get a profile cover (the deck draws them full-bleed); a few demo stories carry community hashtags
+  for (const [u, k] of Object.entries({ u1: "ai", u2: "cafe", u3: "design", u4: "market", u6: "games" })) if (uid(u)) await t.run("UPDATE users SET cover=$1 WHERE id=$2 AND cover IS NULL", [IMG(k), uid(u)]);
+  const tagged = [["u1", "لقاء الرواد الشهري في جدة كان مليئاً بالأفكار #فعاليات", 8], ["u9", "من يحضر أمسية الخميس؟ نلتقي على الكورنيش #فعاليات", 9], ["u5", "جولة مسائية في شوارع الرياض القديمة مع الرواد #مدن_الرواد", 10], ["u8", "أين يلتقي الرواد في مدينتك؟ شاركونا الأماكن #مدن_الرواد", 11],
+    ["u3", "لقطات من رحلة العُلا، الضوء هناك مختلف #تصوير", 9], ["u6", "نصيحة سريعة لتصوير المنتجات بالجوال #تصوير", 12], ["u9", "كعكة اليوم من مطبخ صغير في حائل #مطابخ_منزلية", 10], ["u5", "كيف تبدأ متجراً من مطبخ البيت؟ #مطابخ_منزلية", 12]];
+  const tags = require("../lib/core").Classifier.hashtags;
+  for (const [i, [u, text, d]] of tagged.entries()) {
+    if (!uid(u)) continue; const id = "p_demo_tag" + i;
+    await t.run("INSERT INTO posts(id,author,type,title,text,topic,lang,visibility,status,data,created_at) VALUES($1,$2,'post',NULL,$3,NULL,'ar','public','published',$4,$5) ON CONFLICT DO NOTHING", [id, uid(u), text, {}, at(d)]);
+    for (const tag of tags(text)) await t.run("INSERT INTO post_hashtags(post_id,tag,created_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", [id, tag, at(d)]);
+  }
+  const owner = uid("u5");
+  if (owner) {
+    await t.run("INSERT INTO communities(id,name,descr,topic,type,color,owner,rules,settings,location,created_at) VALUES($1,$2,$3,$4,'public',$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING",
+      ["m_east", "رواد الشرقية", "جلسة كل خميس على الكورنيش لتبادل الأفكار.", "startups", "#13c4a3", owner, [], { cover: IMG("khobar") }, "الخبر", at(60)]);
+    for (const [u, r] of [["u5", "owner"], ["u1", "member"], ["u2", "member"], ["u4", "member"], ["u9", "member"]]) if (uid(u)) await t.run("INSERT INTO memberships(community,user_id,role,joined_at) VALUES('m_east',$1,$2,$3) ON CONFLICT DO NOTHING", [uid(u), r, at(30)]);
+  }
+}
 
 module.exports = async function seed(ctx, root) {
   const { db } = ctx;
@@ -51,6 +83,7 @@ module.exports = async function seed(ctx, root) {
     for (const f of S.follows) if (uid(f.from) && uid(f.to)) await t.run("INSERT INTO follows(src,dst,at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", [uid(f.from), uid(f.to), f.at]);
     for (const r of S.reactions) if (uid(r.user)) await t.run("INSERT INTO reactions(target,user_id,type,at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", [r.target, uid(r.user), r.type, r.at]);
     await demoAlbum(t, uid);
+    await demoDeck(t, uid);
   });
   return true;
 };

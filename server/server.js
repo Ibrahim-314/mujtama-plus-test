@@ -104,6 +104,7 @@ async function createApp(overrides = {}) {
   ctx.services.ranking = require("./services/ranking")(ctx);
   ctx.services.search = require("./services/search")(ctx);
   ctx.services.trends = require("./services/trends")(ctx);
+  ctx.services.exploreDiscover = require("./services/explore-discover")(ctx); // v2.172: Explore deck («بطاقات الاكتشاف»), topic galaxy, zoomed topic page (096)
   ctx.services.clips = require("./services/clips")(ctx);         // v2.70: خلاصة اللقطات — ranked/following video feed + watch progress (clip_watch, 070)
   ctx.services.challenges = require("./services/challenges")(ctx); // v2.78: «تحدي الأسبوع» — weekly Vidtik hashtag challenges (clip_challenges, 077)
   ctx.services.clipstudio = require("./services/clipstudio")(ctx); // v2.80: «أدوات صانع فيديوتك» — drafts, per-clip stats, best time (clip_drafts, 078)
