@@ -32,10 +32,6 @@ fs.mkdirSync(path.join(DIST, "assets"), { recursive: true });
  * chunk (prepended to its code), not by the core bundle, so a new lazy screen costs 0 bytes in core */
 const subs = [...html.matchAll(/<script src="((?:[\w-]+\/)*[\w.-]+\.js)" data-chunk="([\w-]+)" data-parent="([\w-]+)"><\/script>/g)].map(m => ({ file: m[1], name: m[2], parent: m[3] }));
 const subMap = {};
-for (const c of subs) {
-  const code = (await transform(fs.readFileSync(path.join(ROOT, c.file), "utf8").replaceAll("__APP_VERSION__", APP_VER), { loader: "js", minify: !process.env.NOMIN, target: "es2020", legalComments: "none", charset: "utf8" })).code;
-  const name = `assets/chunk-${c.name}-${chash(code)}.js`; fs.writeFileSync(path.join(DIST, name), code); (subMap[c.parent] ||= {})[c.name] = "/" + name;
-}
 /* v2.170: a sub-chunk may bring its own stylesheet — <link rel="stylesheet" href="x.css" data-chunk="name" data-parent="p"> — registered
  * (window.__CSS) by the parent chunk like its script, so it costs 0 bytes in core; chunks.js fetches it together with the script. */
 const cssSubs = group([...html.matchAll(/<link rel="stylesheet" href="((?:[\w-]+\/)*[\w.-]+\.css)" data-chunk="([\w-]+)" data-parent="([\w-]+)">/g)].map(m => ({ file: m[1], name: m[2], parent: m[3] })));
@@ -44,6 +40,15 @@ for (const c of cssSubs) {
   const code = (await transform(c.files.map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n"), { loader: "css", minify: true, target: ["chrome90", "safari15"], charset: "utf8" })).code;
   const parent = cssSubParent[c.name];
   const name = `assets/chunk-${c.name}-${chash(code)}.css`; fs.writeFileSync(path.join(DIST, name), code); (subCss[parent] ||= {})[c.name] = "/" + name;
+}
+/* v2.172: a sub-chunk may itself be the parent of another (galaxy → explore → discovery): children are built first and the
+ * parent sub-chunk registers their URLs, exactly like a top-level chunk does for its own sub-chunks */
+const hasKids = (c) => subs.some((x) => x.parent === c.name);
+for (const c of [...subs.filter((x) => !hasKids(x)), ...subs.filter(hasKids)]) {
+  let code = (await transform(fs.readFileSync(path.join(ROOT, c.file), "utf8").replaceAll("__APP_VERSION__", APP_VER), { loader: "js", minify: !process.env.NOMIN, target: "es2020", legalComments: "none", charset: "utf8" })).code;
+  if (subMap[c.name]) code = `Object.assign(window.__CHUNKS||(window.__CHUNKS={}),${JSON.stringify(subMap[c.name])});` + code;
+  if (subCss[c.name]) code = `Object.assign(window.__CSS||(window.__CSS={}),${JSON.stringify(subCss[c.name])});` + code;
+  const name = `assets/chunk-${c.name}-${chash(code)}.js`; fs.writeFileSync(path.join(DIST, name), code); (subMap[c.parent] ||= {})[c.name] = "/" + name;
 }
 const chunkMap = {};
 for (const c of chunks) {

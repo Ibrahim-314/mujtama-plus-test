@@ -19,7 +19,8 @@
   if (!K || window.MPExplore) return;
   const { h, enc, api } = K;
   const RM = () => !!((window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) || / reduce-motion /.test(" " + (document.documentElement.dataset.a11y || "") + " "));
-  const isHere = () => /^#\/explore(\?|$|\/)/.test(location.hash || "");
+  const isHere = () => /^#\/explore(\?|$)/.test(location.hash || ""); // the album page (#/explore/galaxy and #/explore/topic/… are the galaxy chunk's)
+  const T = (ar, en) => (EN() ? en : ar); // v2.172: strings that carry numbers or server words are written in both languages (data-noi18n)
   const rtl = () => document.documentElement.dir !== "ltr";
   const EN = () => typeof DB !== "undefined" && DB.settings && DB.settings.lang === "en"; // «العدد» (issue) — the catalogue has it as "Count"
   const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
@@ -27,7 +28,7 @@
   /* ---------- the album icon set (duotone: --i1 line, --i2 tint, --io tint opacity) ---------- */
   (function sprite() {
     if (document.getElementById("xbi-sprite")) return;
-    const svg = `<symbol id="xbi-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" class="xf"/><circle cx="10.5" cy="10.5" r="6.5" class="xs"/><path d="M15.4 15.4 20 20" class="xs"/><path d="M8.00 9.43Q10.50 8.85 13.00 9.25M9.45 9.20L9.05 12.93M11.40 9.10V11.85Q11.40 12.95 12.55 12.50" class="xs xs16"/></symbol><symbol id="xbi-home" viewBox="0 0 24 24"><path d="M4.5 10.2 12 4.2l7.5 6V19a1.3 1.3 0 0 1-1.3 1.3H5.8A1.3 1.3 0 0 1 4.5 19z" class="xf"/><path d="M4.5 10.2 12 4.2l7.5 6V19a1.3 1.3 0 0 1-1.3 1.3H5.8A1.3 1.3 0 0 1 4.5 19z" class="xs"/><path d="M9.40 13.17Q12.00 12.57 14.60 12.99M10.91 12.94L10.49 16.81M12.94 12.83V15.69Q12.94 16.84 14.13 16.37" class="xs xs16"/></symbol><symbol id="xbi-explore" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7" class="xf"/><circle cx="12" cy="12" r="8.7" class="xs"/><path d="M15.8 8.2 13.4 13.4 8.2 15.8 10.6 10.6z" class="xs"/><circle cx="12" cy="12" r="1.2" class="xg"/><path d="M12 1.8v1.4M12 20.8v1.4M1.8 12h1.4M20.8 12h1.4" class="xs"/></symbol><symbol id="xbi-communities" viewBox="0 0 24 24"><path d="M12 5a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 12 5zM5.5 19.5c.6-3.4 3.3-5.3 6.5-5.3s5.9 1.9 6.5 5.3z" class="xf"/><circle cx="12" cy="8.2" r="3.2" class="xs"/><path d="M5.5 19.5c.6-3.4 3.3-5.3 6.5-5.3s5.9 1.9 6.5 5.3z" class="xs"/><path d="M5.6 11.4a2.4 2.4 0 1 1 .9-4.4M18.4 11.4a2.4 2.4 0 1 0-.9-4.4M2.4 17.4c.3-1.7 1.3-2.9 2.8-3.4M21.6 17.4c-.3-1.7-1.3-2.9-2.8-3.4" class="xs"/></symbol><symbol id="xbi-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.1H4.4z" class="xf"/><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.1H4.4z" class="xs"/><path d="M10 20.6a2.2 2.2 0 0 0 4 0" class="xs"/><circle cx="18.3" cy="5.6" r="2" class="xg"/></symbol><symbol id="xbi-more" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 13h7v7h-7z" class="xf"/><path d="M6 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM15 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z" class="xs"/><path d="M13.60 6.00Q16.50 5.34 19.40 5.80M15.28 5.74L14.82 10.06M17.54 5.63V8.82Q17.54 10.09 18.88 9.57" class="xs xs16"/></symbol><symbol id="xbi-apps" viewBox="0 0 24 24"><path d="M9 2.8h6a3 3 0 0 1 3 3v12.4a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5.8a3 3 0 0 1 3-3z" class="xf"/><path d="M9 2.8h6a3 3 0 0 1 3 3v12.4a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5.8a3 3 0 0 1 3-3z" class="xs"/><path d="M10.6 18.3h2.8" class="xs"/><path d="M8.90 8.89Q12.00 8.18 15.10 8.68M10.70 8.62L10.20 13.23M13.12 8.49V11.90Q13.12 13.27 14.54 12.71" class="xs xs16"/><circle cx="19.8" cy="4.2" r="1.3" class="xg"/><circle cx="3.9" cy="15.2" r="0.9" class="xg"/></symbol><symbol id="xbi-success" viewBox="0 0 24 24"><path d="M7 4.5h10v4.5a5 5 0 0 1-10 0z" class="xf"/><path d="M7 4.5h10v4.5a5 5 0 0 1-10 0zM7 6.5H4.6a3 3 0 0 0 3 3.6M17 6.5h2.4a3 3 0 0 1-3 3.6M12 14v3.2M9.3 17.2h5.4l.6 3H8.7z" class="xs"/><path d="M10.20 7.41Q12.00 7.00 13.80 7.28M11.24 7.25L10.96 9.93M12.65 7.18V9.16Q12.65 9.95 13.48 9.62" class="xs xs16"/></symbol><symbol id="xbi-guide" viewBox="0 0 24 24"><path d="M3.5 5.5c2.8-1 5.6-.8 8.5.9v13c-2.9-1.7-5.7-1.9-8.5-.9z" class="xf"/><path d="M20.5 5.5c-2.8-1-5.6-.8-8.5.9v13c2.9-1.7 5.7-1.9 8.5-.9z" class="xf xf35"/><path d="M3.5 5.5c2.8-1 5.6-.8 8.5.9 2.9-1.7 5.7-1.9 8.5-.9v13c-2.8-1-5.6-.8-8.5.9-2.9-1.7-5.7-1.9-8.5-.9zM12 6.4v13" class="xs"/><path d="M14.20 10.25Q16.30 9.76 18.40 10.10M15.42 10.06L15.08 13.19M17.06 9.97V12.28Q17.06 13.21 18.02 12.83" class="xs xs16"/><path d="M5.8 10h3.4M5.8 13h2.6" class="xs"/></symbol><symbol id="xbi-merchants" viewBox="0 0 24 24"><path d="M4 4h16l1.2 5H2.8z" class="xf"/><path d="M4 4h16l1.2 5H2.8zM8.6 4l-.8 5M15.4 4l.8 5M5 11v8.5h14V11M10 19.5V15h4v4.5" class="xs"/><path d="M2.8 9a2.5 2.5 0 0 0 5 0 2.1 2.1 0 0 0 4.2 0 2.1 2.1 0 0 0 4.2 0 2.5 2.5 0 0 0 5 0" class="xs"/></symbol><symbol id="xbi-events" viewBox="0 0 24 24"><path d="M6.3 5h11.4a2.5 2.5 0 0 1 2.5 2.5v2H3.8v-2A2.5 2.5 0 0 1 6.3 5z" class="xf"/><path d="M3.8 9.5h16.4V17.5a2.5 2.5 0 0 1-2.5 2.5H6.3a2.5 2.5 0 0 1-2.5-2.5z" class="xf xf30"/><path d="M6.3 5h11.4a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H6.3a2.5 2.5 0 0 1-2.5-2.5v-10A2.5 2.5 0 0 1 6.3 5zM3.8 9.5h16.4M8 3v4M16 3v4" class="xs"/><path d="M9.40 13.37Q12.00 12.77 14.60 13.19M10.91 13.14L10.49 17.01M12.94 13.03V15.89Q12.94 17.04 14.13 16.57" class="xs xs16"/></symbol><symbol id="xbi-tech" viewBox="0 0 24 24"><path d="M8.5 6.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" class="xf"/><path d="M8.5 6.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3" class="xs"/><path d="M9.70 10.93Q12.00 10.41 14.30 10.77M11.03 10.73L10.67 14.15M12.83 10.64V13.17Q12.83 14.18 13.89 13.76" class="xs xs16"/></symbol><symbol id="xbi-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" class="xf"/><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" class="xs"/><path d="M8 9.6a2 2 0 0 1 1.8-1.3" class="xs"/></symbol><symbol id="xbi-comment" viewBox="0 0 24 24"><path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10.2l-4.7 3.6v-3.6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" class="xf"/><path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10.2l-4.7 3.6v-3.6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" class="xs"/><circle cx="8.5" cy="10.5" r="1" class="xg"/><circle cx="12" cy="10.5" r="1" class="xg"/><circle cx="15.5" cy="10.5" r="1" class="xg"/></symbol><symbol id="xbi-bookmark" viewBox="0 0 24 24"><path d="M6.5 3.8h11v16.4L12 16.3l-5.5 3.9z" class="xf"/><path d="M6.5 3.8h11v16.4L12 16.3l-5.5 3.9z" class="xs"/><path d="M10.00 8.10Q12.00 7.64 14.00 7.96M11.16 7.92L10.84 10.90M12.72 7.84V10.04Q12.72 10.92 13.64 10.56" class="xs xs16"/></symbol><symbol id="xbi-share" viewBox="0 0 24 24"><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12z" class="xf"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12M12 15V4M7.8 8.2 12 4l4.2 4.2" class="xs"/></symbol><symbol id="xbi-verified" viewBox="0 0 24 24"><path d="M12 2.6l2.3 1.7 2.8-.3 1.1 2.6 2.6 1.1-.3 2.8 1.8 2.3-1.8 2.3.3 2.8-2.6 1.1-1.1 2.6-2.8-.3L12 21.4l-2.3-1.7-2.8.3-1.1-2.6-2.6-1.1.3-2.8L1.7 12l1.8-2.3-.3-2.8 2.6-1.1 1.1-2.6 2.8.3z" class="xf xf1"/><path d="M8.70 10.49Q12.00 9.73 15.30 10.25M10.61 10.19L10.09 15.11M13.19 10.06V13.69Q13.19 15.14 14.71 14.54" class="xs xs19"/></symbol><symbol id="xbi-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" class="xf"/><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" class="xs"/><path d="M9.80 8.99Q12.00 8.48 14.20 8.84M11.08 8.79L10.72 12.07M12.79 8.70V11.12Q12.79 12.09 13.80 11.70" class="xs xs16"/></symbol><symbol id="xbi-sparkle" viewBox="0 0 24 24"><path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z" class="xf"/><path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z" class="xs"/><path d="M18.6 16.4v4M16.6 18.4h4" class="xs"/><circle cx="5.2" cy="18.6" r="1.1" class="xg"/></symbol><symbol id="xbi-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" class="xf"/><circle cx="12" cy="12" r="9" class="xs"/><path d="M10 8.4v7.2l6.1-3.6z" class="xg"/></symbol><symbol id="xbi-arrow" viewBox="0 0 24 24"><path d="M19 12H5.5M10.8 6.5 5.3 12l5.5 5.5" class="xs"/><circle cx="19.5" cy="12" r="1.4" class="xg"/></symbol><symbol id="xbi-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" class="xf"/><circle cx="12" cy="12" r="8.5" class="xs"/><path d="M12 7.5V12l3 2" class="xs"/></symbol><symbol id="xbi-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" class="xf"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" class="xs"/><circle cx="12" cy="12" r="2.8" class="xg"/></symbol><symbol id="xbi-fire" viewBox="0 0 24 24"><path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4.5-4-6.5-4.5-11-2.5 1.8-4.2 4.5-4 7.5-1.2-.8-1.8-2-2-3.3C6.6 9.4 5.5 11.6 5.5 14.5A6.5 6.5 0 0 0 12 21z" class="xf"/><path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4.5-4-6.5-4.5-11-2.5 1.8-4.2 4.5-4 7.5-1.2-.8-1.8-2-2-3.3C6.6 9.4 5.5 11.6 5.5 14.5A6.5 6.5 0 0 0 12 21z" class="xs"/><path d="M10.00 14.50Q12.00 14.04 14.00 14.36M11.16 14.32L10.84 17.30M12.72 14.24V16.44Q12.72 17.32 13.64 16.96" class="xs xs16"/></symbol><symbol id="xbi-join" viewBox="0 0 24 24"><circle cx="9.5" cy="8.2" r="3.2" class="xf"/><circle cx="9.5" cy="8.2" r="3.2" class="xs"/><path d="M3 19.5c.6-3.4 3.3-5.3 6.5-5.3 1.6 0 3.1.5 4.2 1.4" class="xf"/><path d="M3 19.5c.6-3.4 3.3-5.3 6.5-5.3 1.6 0 3.1.5 4.2 1.4M18 13.5v6M15 16.5h6" class="xs"/></symbol><symbol id="xbi-pi" viewBox="0 0 24 24"><path d="M3.80 7.89Q12.00 6.00 20.20 7.32M8.56 7.15L7.24 19.37M14.95 6.82V15.84Q14.95 19.45 18.72 17.98" class="xs xs22"/></symbol><symbol id="xbi-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" class="xf"/><path d="M8 12.3l2.7 2.7L16.2 9.4" class="xs"/></symbol>`;
+    const svg = `<symbol id="xbi-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" class="xf"/><circle cx="10.5" cy="10.5" r="6.5" class="xs"/><path d="M15.4 15.4 20 20" class="xs"/><path d="M8.00 9.43Q10.50 8.85 13.00 9.25M9.45 9.20L9.05 12.93M11.40 9.10V11.85Q11.40 12.95 12.55 12.50" class="xs xs16"/></symbol><symbol id="xbi-home" viewBox="0 0 24 24"><path d="M4.5 10.2 12 4.2l7.5 6V19a1.3 1.3 0 0 1-1.3 1.3H5.8A1.3 1.3 0 0 1 4.5 19z" class="xf"/><path d="M4.5 10.2 12 4.2l7.5 6V19a1.3 1.3 0 0 1-1.3 1.3H5.8A1.3 1.3 0 0 1 4.5 19z" class="xs"/><path d="M9.40 13.17Q12.00 12.57 14.60 12.99M10.91 12.94L10.49 16.81M12.94 12.83V15.69Q12.94 16.84 14.13 16.37" class="xs xs16"/></symbol><symbol id="xbi-explore" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7" class="xf"/><circle cx="12" cy="12" r="8.7" class="xs"/><path d="M15.8 8.2 13.4 13.4 8.2 15.8 10.6 10.6z" class="xs"/><circle cx="12" cy="12" r="1.2" class="xg"/><path d="M12 1.8v1.4M12 20.8v1.4M1.8 12h1.4M20.8 12h1.4" class="xs"/></symbol><symbol id="xbi-communities" viewBox="0 0 24 24"><path d="M12 5a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 12 5zM5.5 19.5c.6-3.4 3.3-5.3 6.5-5.3s5.9 1.9 6.5 5.3z" class="xf"/><circle cx="12" cy="8.2" r="3.2" class="xs"/><path d="M5.5 19.5c.6-3.4 3.3-5.3 6.5-5.3s5.9 1.9 6.5 5.3z" class="xs"/><path d="M5.6 11.4a2.4 2.4 0 1 1 .9-4.4M18.4 11.4a2.4 2.4 0 1 0-.9-4.4M2.4 17.4c.3-1.7 1.3-2.9 2.8-3.4M21.6 17.4c-.3-1.7-1.3-2.9-2.8-3.4" class="xs"/></symbol><symbol id="xbi-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.1H4.4z" class="xf"/><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.1H4.4z" class="xs"/><path d="M10 20.6a2.2 2.2 0 0 0 4 0" class="xs"/><circle cx="18.3" cy="5.6" r="2" class="xg"/></symbol><symbol id="xbi-more" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 13h7v7h-7z" class="xf"/><path d="M6 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM15 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z" class="xs"/><path d="M13.60 6.00Q16.50 5.34 19.40 5.80M15.28 5.74L14.82 10.06M17.54 5.63V8.82Q17.54 10.09 18.88 9.57" class="xs xs16"/></symbol><symbol id="xbi-apps" viewBox="0 0 24 24"><path d="M9 2.8h6a3 3 0 0 1 3 3v12.4a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5.8a3 3 0 0 1 3-3z" class="xf"/><path d="M9 2.8h6a3 3 0 0 1 3 3v12.4a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5.8a3 3 0 0 1 3-3z" class="xs"/><path d="M10.6 18.3h2.8" class="xs"/><path d="M8.90 8.89Q12.00 8.18 15.10 8.68M10.70 8.62L10.20 13.23M13.12 8.49V11.90Q13.12 13.27 14.54 12.71" class="xs xs16"/><circle cx="19.8" cy="4.2" r="1.3" class="xg"/><circle cx="3.9" cy="15.2" r="0.9" class="xg"/></symbol><symbol id="xbi-success" viewBox="0 0 24 24"><path d="M7 4.5h10v4.5a5 5 0 0 1-10 0z" class="xf"/><path d="M7 4.5h10v4.5a5 5 0 0 1-10 0zM7 6.5H4.6a3 3 0 0 0 3 3.6M17 6.5h2.4a3 3 0 0 1-3 3.6M12 14v3.2M9.3 17.2h5.4l.6 3H8.7z" class="xs"/><path d="M10.20 7.41Q12.00 7.00 13.80 7.28M11.24 7.25L10.96 9.93M12.65 7.18V9.16Q12.65 9.95 13.48 9.62" class="xs xs16"/></symbol><symbol id="xbi-guide" viewBox="0 0 24 24"><path d="M3.5 5.5c2.8-1 5.6-.8 8.5.9v13c-2.9-1.7-5.7-1.9-8.5-.9z" class="xf"/><path d="M20.5 5.5c-2.8-1-5.6-.8-8.5.9v13c2.9-1.7 5.7-1.9 8.5-.9z" class="xf xf35"/><path d="M3.5 5.5c2.8-1 5.6-.8 8.5.9 2.9-1.7 5.7-1.9 8.5-.9v13c-2.8-1-5.6-.8-8.5.9-2.9-1.7-5.7-1.9-8.5-.9zM12 6.4v13" class="xs"/><path d="M14.20 10.25Q16.30 9.76 18.40 10.10M15.42 10.06L15.08 13.19M17.06 9.97V12.28Q17.06 13.21 18.02 12.83" class="xs xs16"/><path d="M5.8 10h3.4M5.8 13h2.6" class="xs"/></symbol><symbol id="xbi-merchants" viewBox="0 0 24 24"><path d="M4 4h16l1.2 5H2.8z" class="xf"/><path d="M4 4h16l1.2 5H2.8zM8.6 4l-.8 5M15.4 4l.8 5M5 11v8.5h14V11M10 19.5V15h4v4.5" class="xs"/><path d="M2.8 9a2.5 2.5 0 0 0 5 0 2.1 2.1 0 0 0 4.2 0 2.1 2.1 0 0 0 4.2 0 2.5 2.5 0 0 0 5 0" class="xs"/></symbol><symbol id="xbi-events" viewBox="0 0 24 24"><path d="M6.3 5h11.4a2.5 2.5 0 0 1 2.5 2.5v2H3.8v-2A2.5 2.5 0 0 1 6.3 5z" class="xf"/><path d="M3.8 9.5h16.4V17.5a2.5 2.5 0 0 1-2.5 2.5H6.3a2.5 2.5 0 0 1-2.5-2.5z" class="xf xf30"/><path d="M6.3 5h11.4a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H6.3a2.5 2.5 0 0 1-2.5-2.5v-10A2.5 2.5 0 0 1 6.3 5zM3.8 9.5h16.4M8 3v4M16 3v4" class="xs"/><path d="M9.40 13.37Q12.00 12.77 14.60 13.19M10.91 13.14L10.49 17.01M12.94 13.03V15.89Q12.94 17.04 14.13 16.57" class="xs xs16"/></symbol><symbol id="xbi-tech" viewBox="0 0 24 24"><path d="M8.5 6.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" class="xf"/><path d="M8.5 6.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3" class="xs"/><path d="M9.70 10.93Q12.00 10.41 14.30 10.77M11.03 10.73L10.67 14.15M12.83 10.64V13.17Q12.83 14.18 13.89 13.76" class="xs xs16"/></symbol><symbol id="xbi-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" class="xf"/><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" class="xs"/><path d="M8 9.6a2 2 0 0 1 1.8-1.3" class="xs"/></symbol><symbol id="xbi-comment" viewBox="0 0 24 24"><path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10.2l-4.7 3.6v-3.6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" class="xf"/><path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10.2l-4.7 3.6v-3.6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" class="xs"/><circle cx="8.5" cy="10.5" r="1" class="xg"/><circle cx="12" cy="10.5" r="1" class="xg"/><circle cx="15.5" cy="10.5" r="1" class="xg"/></symbol><symbol id="xbi-bookmark" viewBox="0 0 24 24"><path d="M6.5 3.8h11v16.4L12 16.3l-5.5 3.9z" class="xf"/><path d="M6.5 3.8h11v16.4L12 16.3l-5.5 3.9z" class="xs"/><path d="M10.00 8.10Q12.00 7.64 14.00 7.96M11.16 7.92L10.84 10.90M12.72 7.84V10.04Q12.72 10.92 13.64 10.56" class="xs xs16"/></symbol><symbol id="xbi-share" viewBox="0 0 24 24"><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12z" class="xf"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12M12 15V4M7.8 8.2 12 4l4.2 4.2" class="xs"/></symbol><symbol id="xbi-verified" viewBox="0 0 24 24"><path d="M12 2.6l2.3 1.7 2.8-.3 1.1 2.6 2.6 1.1-.3 2.8 1.8 2.3-1.8 2.3.3 2.8-2.6 1.1-1.1 2.6-2.8-.3L12 21.4l-2.3-1.7-2.8.3-1.1-2.6-2.6-1.1.3-2.8L1.7 12l1.8-2.3-.3-2.8 2.6-1.1 1.1-2.6 2.8.3z" class="xf xf1"/><path d="M8.70 10.49Q12.00 9.73 15.30 10.25M10.61 10.19L10.09 15.11M13.19 10.06V13.69Q13.19 15.14 14.71 14.54" class="xs xs19"/></symbol><symbol id="xbi-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" class="xf"/><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" class="xs"/><path d="M9.80 8.99Q12.00 8.48 14.20 8.84M11.08 8.79L10.72 12.07M12.79 8.70V11.12Q12.79 12.09 13.80 11.70" class="xs xs16"/></symbol><symbol id="xbi-sparkle" viewBox="0 0 24 24"><path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z" class="xf"/><path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z" class="xs"/><path d="M18.6 16.4v4M16.6 18.4h4" class="xs"/><circle cx="5.2" cy="18.6" r="1.1" class="xg"/></symbol><symbol id="xbi-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" class="xf"/><circle cx="12" cy="12" r="9" class="xs"/><path d="M10 8.4v7.2l6.1-3.6z" class="xg"/></symbol><symbol id="xbi-arrow" viewBox="0 0 24 24"><path d="M19 12H5.5M10.8 6.5 5.3 12l5.5 5.5" class="xs"/><circle cx="19.5" cy="12" r="1.4" class="xg"/></symbol><symbol id="xbi-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" class="xf"/><circle cx="12" cy="12" r="8.5" class="xs"/><path d="M12 7.5V12l3 2" class="xs"/></symbol><symbol id="xbi-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" class="xf"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" class="xs"/><circle cx="12" cy="12" r="2.8" class="xg"/></symbol><symbol id="xbi-fire" viewBox="0 0 24 24"><path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4.5-4-6.5-4.5-11-2.5 1.8-4.2 4.5-4 7.5-1.2-.8-1.8-2-2-3.3C6.6 9.4 5.5 11.6 5.5 14.5A6.5 6.5 0 0 0 12 21z" class="xf"/><path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4.5-4-6.5-4.5-11-2.5 1.8-4.2 4.5-4 7.5-1.2-.8-1.8-2-2-3.3C6.6 9.4 5.5 11.6 5.5 14.5A6.5 6.5 0 0 0 12 21z" class="xs"/><path d="M10.00 14.50Q12.00 14.04 14.00 14.36M11.16 14.32L10.84 17.30M12.72 14.24V16.44Q12.72 17.32 13.64 16.96" class="xs xs16"/></symbol><symbol id="xbi-join" viewBox="0 0 24 24"><circle cx="9.5" cy="8.2" r="3.2" class="xf"/><circle cx="9.5" cy="8.2" r="3.2" class="xs"/><path d="M3 19.5c.6-3.4 3.3-5.3 6.5-5.3 1.6 0 3.1.5 4.2 1.4" class="xf"/><path d="M3 19.5c.6-3.4 3.3-5.3 6.5-5.3 1.6 0 3.1.5 4.2 1.4M18 13.5v6M15 16.5h6" class="xs"/></symbol><symbol id="xbi-pi" viewBox="0 0 24 24"><path d="M3.80 7.89Q12.00 6.00 20.20 7.32M8.56 7.15L7.24 19.37M14.95 6.82V15.84Q14.95 19.45 18.72 17.98" class="xs xs22"/></symbol><symbol id="xbi-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" class="xf"/><path d="M8 12.3l2.7 2.7L16.2 9.4" class="xs"/></symbol><symbol id="xbi-cards" viewBox="0 0 24 24"><path d="M8 6.2h9.5a1.6 1.6 0 0 1 1.6 1.6v11.4a1.6 1.6 0 0 1-1.6 1.6H8a1.6 1.6 0 0 1-1.6-1.6V7.8A1.6 1.6 0 0 1 8 6.2z" class="xf"/><path d="M8 6.2h9.5a1.6 1.6 0 0 1 1.6 1.6v11.4a1.6 1.6 0 0 1-1.6 1.6H8a1.6 1.6 0 0 1-1.6-1.6V7.8A1.6 1.6 0 0 1 8 6.2zM4.2 16.5V5a1.8 1.8 0 0 1 1.8-1.8h9.2" class="xs"/><path d="M10.15 12.17Q12.75 11.57 15.35 11.99M11.66 11.94L11.24 15.81M13.69 11.83V14.69Q13.69 15.84 14.88 15.37" class="xs xs16"/></symbol><symbol id="xbi-galaxy" viewBox="0 0 24 24"><circle cx="9.5" cy="10" r="5.2" class="xf"/><circle cx="9.5" cy="10" r="5.2" class="xs"/><circle cx="17.6" cy="6.4" r="2.4" class="xs"/><circle cx="16.8" cy="17" r="3.2" class="xf"/><circle cx="16.8" cy="17" r="3.2" class="xs"/><circle cx="5" cy="19.4" r="1.2" class="xg"/><circle cx="20.3" cy="12" r="0.9" class="xg"/><path d="M7.30 9.09Q9.50 8.58 11.70 8.94M8.58 8.89L8.22 12.17M10.29 8.80V11.22Q10.29 12.19 11.30 11.80" class="xs xs16"/></symbol><symbol id="xbi-tack" viewBox="0 0 24 24"><path d="M9 3.6h6l-.9 5 3.6 3.4v1.6H6.3V12l3.6-3.4z" class="xf"/><path d="M9 3.6h6l-.9 5 3.6 3.4v1.6H6.3V12l3.6-3.4zM12 13.6V21" class="xs"/></symbol><symbol id="xbi-eyeoff" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" class="xf xf50"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" class="xs"/><circle cx="12" cy="12" r="3" class="xs"/><path d="M4 4l16 16" class="xs"/></symbol><symbol id="xbi-undo" viewBox="0 0 24 24"><path d="M9 6.5 4.8 10.7 9 14.9M4.8 10.7h9.4a5 5 0 0 1 0 10H11" class="xs"/></symbol>`;
     document.body.insertAdjacentHTML("afterbegin", `<svg id="xbi-sprite" class="xb-sprite" width="0" height="0" aria-hidden="true" focusable="false">${svg}</svg>`);
   })();
   const ic = (n, c = "") => `<svg class="xbi${c ? " " + c : ""}" aria-hidden="true" focusable="false"><use href="#xbi-${n}"/></svg>`;
@@ -171,19 +172,127 @@
   const SEEN = "mp.xseen";
   const seenAt = (k) => (ls(SEEN) || {})[k] || 0;
   const markSeen = (k) => { const m = ls(SEEN) || {}; m[k] = Date.now(); ls(SEEN, Object.fromEntries(Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 40))); };
-  function ringsOf(d) {
+  const prefKey = (r) => (r.key.startsWith("h:") ? "tag:" + r.key.slice(2) : r.key.slice(2));
+  function ringsOf(d, prefs) {
     const topics = (d?.topics || []).map((t) => ({ key: "t:" + t.slug, href: "#/topic/" + enc(t.slug), name: t.title, img: t.img ? { key: t.img } : null, icon: TOPIC_ICON[t.slug] || "sparkle", fresh: +t.fresh || 0 }));
     const tags = (d?.rising?.length ? d.rising : d?.trends || []).slice(0, 3).map((t) => ({ key: "h:" + t.tag, href: "#/tag/" + enc(t.tag), name: "#" + t.tag, img: null, icon: "fire", fresh: t.isNew || t.delta > 0 ? 1 : 0 }));
-    const out = []; topics.forEach((t, i) => { out.push(t); if (i % 3 === 1 && tags.length) out.push(tags.shift()); }); return [...out, ...tags];
+    const out = []; topics.forEach((t, i) => { out.push(t); if (i % 3 === 1 && tags.length) out.push(tags.shift()); });
+    /* v2.172: topics pinned in «مجرّة المواضيع» lead (in the order pinned); hidden ones are gone */
+    const pin = (prefs && prefs.pinned) || [], hid = new Set((prefs && prefs.hidden) || []);
+    const all = [...out, ...tags].filter((r) => !hid.has(prefKey(r))), at = (r) => pin.indexOf(prefKey(r));
+    return [...all.filter((r) => at(r) >= 0).sort((a, b) => at(a) - at(b)), ...all.filter((r) => at(r) < 0)];
   }
-  function rings(d) {
-    const list = ringsOf(d); if (!list.length) return "";
+  function rings(d, prefs) {
+    const list = ringsOf(d, prefs); if (!list.length) return "";
     const day = 864e5;
-    return `<div class="xb-sh"><h2>${ic("fire")}<span>حلقات المواضيع</span>${SQ}</h2><a href="#/trends"><span>الكل</span>${ic("arrow", "flip")}</a></div>
+    return `<div class="xb-sh"><h2>${ic("fire")}<span>حلقات المواضيع</span>${SQ}</h2><a class="xb-gal" href="#/explore/galaxy">${ic("galaxy")}<span>مجرّة المواضيع</span></a></div>
       <div class="xb-rings" id="xb-rings" role="list">${list.map((r, k) => {
         const seen = Date.now() - seenAt(r.key) < day, isNew = r.fresh > 0 && !seen;
         return `<a class="ring${seen ? " seen" : ""}" role="listitem" href="${r.href}" data-seen="${h(r.key)}">${isNew ? `<b class="new">جديد</b>` : ""}<span class="rw"><span class="in">${r.img ? pic(r.img, "s") : `<span class="ph" style="--c:${BADGE[k % BADGE.length]}">${ic(r.icon)}</span>`}</span><i class="badge" style="background:${BADGE[k % BADGE.length]}">${ic(r.icon)}</i></span><span class="rl"><bdi>${h(r.name)}</bdi></span></a>`;
       }).join("")}</div>`;
+  }
+
+  /* ---------- v2.172 «بطاقات الاكتشاف» (mockup A «رزمة تحت الغلاف»): a stacked deck of big photo cards right under the rings —
+   * a pioneer, a topic or a community you do not follow yet (GET /api/explore/deck), each with a «لأنك…» reason. Drag the top
+   * card: it tilts with the finger (transform only); past the threshold, right = follow / join («تابعت!» stamp + toast), left =
+   * «بعدين». Three buttons (بعدين · مو مهتم · تابِع) and the arrow keys do the same. A light haptic when the device has one. ---------- */
+  const KIND = { user: ["رائد", "Pioneer", "verified"], community: ["مجتمع", "Community", "communities"], topic: ["موضوع", "Topic", "sparkle"] };
+  const D = { i: 0, busy: false };
+  const buzz = (ms) => { try { if (!RM()) navigator.vibrate?.(ms); } catch { /* no haptics */ } };
+  const arPl = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${nInt.format(n)} ${few}` : `${num(n)} ${many}`);
+  function deckSub(c) {
+    if (c.kind === "user") return [c.role, c.place].filter(Boolean).map((x) => `<bdi>${h(x)}</bdi>`).join(" · ") || `@<bdi>${h(c.handle)}</bdi>`;
+    if (c.kind === "community") return [T("مجتمع", "Community"), c.place ? `<bdi>${h(c.place)}</bdi>` : "", T(arPl(c.members, "عضو واحد", "عضوان", "أعضاء", "عضو"), `${num(c.members)} ${c.members === 1 ? "member" : "members"}`)].filter(Boolean).join(" · ");
+    return [T("موضوع", "Topic"), c.week ? T(`${arPl(c.week, "قصة واحدة", "قصتان", "قصص", "قصة")} هذا الأسبوع`, `${num(c.week)} ${c.week === 1 ? "story" : "stories"} this week`) : T("ابدأ أول قصة فيه", "Start its first story")].join(" · ");
+  }
+  function deckCard(c, k) {
+    const [ka, ke, kic] = KIND[c.kind] || KIND.topic, name = c.kind === "topic" && EN() && c.nameEn ? c.nameEn : c.name;
+    const why = T(c.why, c.whyEn || c.why), tone = c.kind === "user" ? (k % 2 ? "k-o" : "k-p") : c.kind === "community" ? "k-t" : k % 2 ? "k-v" : "k-s";
+    const own = c.kind !== "user" || c.cover;
+    return `<article class="dk${own ? "" : " noc"}" data-k="${k}" aria-roledescription="${T("بطاقة", "card")}" aria-label="${h(T(ka, ke))}: ${h(name)}">${pic(c.img, "m", "ph", k === 0)}${own ? "" : `<span class="dface" aria-hidden="true">${face(c, "fi")}</span>`}
+      <span class="kind ${tone}" aria-hidden="true">${ic(c.icon && c.kind === "topic" ? c.icon : kic)}<span>${T(ka, ke)}</span></span>
+      <div class="body" data-noi18n><h3><bdi>${h(name)}</bdi></h3><p class="sub">${deckSub(c)}</p><span class="why">${ic("sparkle")}<span dir="auto">${h(why)}</span></span></div>
+      <b class="stamp yes" aria-hidden="true">${c.kind === "community" ? "انضممت!" : "تابعت!"}</b><b class="stamp no" aria-hidden="true">بعدين</b></article>`;
+  }
+  function counter(dk) {
+    const pos = Math.min(dk.total, dk.done + 1), dots = Array.from({ length: dk.total }, (_, k) => `<i class="${k < pos - 1 ? "done" : k === pos - 1 ? "on" : ""}"></i>`).join("");
+    return `<span class="xb-dcount" data-noi18n><b>${T(`${nInt.format(pos)} من ${nInt.format(dk.total)}`, `${pos} of ${dk.total}`)}</b><span class="dd" aria-hidden="true">${dots}</span></span>`;
+  }
+  const deckEnd = () => `<div class="dk-end"><span class="stk">${ic("sparkle")}<span>خلّصت بطاقات اليوم!</span></span><p>بطاقات جديدة كل صباح</p><a href="#/explore/galaxy">${ic("galaxy")}<span>افتح مجرّة المواضيع</span></a></div>`;
+  function disc(dk) {
+    if (!dk || !dk.items) return "";
+    const left = dk.items;
+    return `<section class="xb-disc" id="xb-disc" aria-labelledby="xb-disc-h">
+      <div class="xb-sh"><h2 id="xb-disc-h">${ic("cards")}<span>بطاقات الاكتشاف</span>${SQ}</h2>${counter(dk)}</div>
+      <div class="xb-deckwrap"><div class="xb-deck" id="xb-deck" tabindex="0" role="group" aria-label="${T("رزمة بطاقات الاكتشاف: السهم الأيمن للمتابعة، الأيسر لبعدين", "Discovery cards: right arrow to follow, left arrow for later")}" aria-keyshortcuts="ArrowRight ArrowLeft Delete">${left.length ? left.slice(0, 4).map(deckCard).join("") : deckEnd()}</div><b class="xb-dtoast" role="status" aria-live="polite"></b></div>
+      <div class="xb-dkbtns"${left.length ? "" : " hidden"}><button type="button" class="db yes" data-xgo="follow"><i>${ic("join")}</i><span>${left[0]?.cta === "join" ? "انضم" : "تابِع"}</span></button>
+        <button type="button" class="db nah" data-xgo="not_interested"><i>${ic("eyeoff")}</i><span>مو مهتم</span></button>
+        <button type="button" class="db no" data-xgo="later"><i>${ic("clock")}</i><span>بعدين</span></button></div></section>`;
+  }
+  function bindDeck() {
+    const sec = X.root.querySelector("#xb-disc"), dk = X.d?.deck; if (!sec || !dk) return;
+    const deck = sec.querySelector("#xb-deck"), tb = sec.querySelector(".xb-dtoast"), btns = sec.querySelector(".xb-dkbtns");
+    const top = () => deck.querySelector(".dk:not(.gone)");
+    function lay() {
+      [...deck.querySelectorAll(".dk:not(.gone)")].forEach((c, k) => { c.classList.remove("p0", "p1", "p2", "p3", "drag"); c.classList.add("p" + Math.min(k, 3)); c.style.transform = ""; c.toggleAttribute("aria-hidden", k > 0); });
+      deck.style.setProperty("--pr", 0);
+      const c = dk.items[0], y = btns.querySelector(".yes span");
+      if (y && c) y.textContent = c.cta === "join" ? "انضم" : "تابِع";
+      const cnt = sec.querySelector(".xb-dcount"); if (cnt) cnt.outerHTML = counter(dk);
+      if (!c) { deck.innerHTML = deckEnd(); btns.hidden = true; }
+    }
+    function stamp(c, dx) {
+      const v = Math.max(-1, Math.min(1, dx / 75)), y = c.querySelector(".stamp.yes"), n = c.querySelector(".stamp.no");
+      y.style.opacity = Math.max(0, v); y.style.setProperty("--so", Math.max(0, v)); n.style.opacity = Math.max(0, -v); n.style.setProperty("--so", Math.max(0, -v));
+    }
+    function say(cls, html) { tb.className = "xb-dtoast " + cls; tb.innerHTML = html; void tb.offsetWidth; tb.classList.add("show"); clearTimeout(tb._t); tb._t = setTimeout(() => tb.classList.remove("show"), 1300); }
+    async function act(action) {
+      const c = top(), item = dk.items[0]; if (!c || !item || D.busy) return;
+      if (action === "follow" && item.kind === "community" && item.rulesRequired) { location.hash = item.href; return; } // its rules / questions come first, on its page
+      D.busy = true; const dir = action === "follow" ? 1 : -1;
+      c.classList.remove("drag"); deck.classList.remove("dragging"); stamp(c, action === "not_interested" ? 0 : dir * 110);
+      c.classList.add("gone"); c.style.transform = RM() ? "" : `translate(${dir * 520}px,-60px) rotate(${dir * 32}deg)`;
+      const name = item.kind === "topic" && EN() && item.nameEn ? item.nameEn : item.name;
+      if (action === "not_interested") say("x", `${ic("eyeoff")}<span>${T("لن نقترح مثلها", "We won't suggest more like this")}</span>`);
+      else if (action === "later") say("n", `${ic("clock")}<span>${T("نرجع لها بعدين", "We'll bring it back later")}</span>`);
+      else say("y", `${ic("join")}<span>${item.kind === "community" ? T("انضممت إلى", "You joined") : T("تابعت", "You follow")} <bdi>${h(name)}</bdi></span>`);
+      buzz(action === "follow" ? 18 : 10);
+      dk.items.shift(); dk.done = Math.min(dk.total, dk.done + 1);
+      const next = dk.items[3]; if (next) deck.insertAdjacentHTML("beforeend", deckCard(next, dk.done + 3));
+      setTimeout(() => c.remove(), RM() ? 0 : 650);
+      lay(); D.busy = false;
+      if (document.activeElement === document.body) deck.focus({ preventScroll: true });
+      try {
+        const r = await api("POST", `/api/explore/deck/${enc(item.kind)}/${enc(item.id)}`, { action });
+        if (action === "follow") { K.live(item.kind === "community" ? (r.state === "pending" ? "أُرسل طلبك إلى المشرفين" : "انضممت إلى المجتمع") : "تمت المتابعة"); if (typeof refresh === "function") refresh().catch?.(() => { }); }
+      } catch (e) { if (typeof toast === "function") toast(e.message); }
+    }
+    // drag: the top card follows the finger and tilts; the next card rises as it goes
+    let x0 = null, y0 = 0, cur = null, pid = null, over = false, moved = false;
+    on(deck, "pointerdown", (e) => { const c = top(); if (!c || !c.contains(e.target) || e.button > 0) return; cur = c; x0 = e.clientX; y0 = e.clientY; pid = e.pointerId; over = false; moved = false; c.classList.add("drag"); deck.classList.add("dragging"); c.setPointerCapture?.(e.pointerId); });
+    on(deck, "pointermove", (e) => {
+      if (x0 === null || e.pointerId !== pid) return; const dx = e.clientX - x0, dy = e.clientY - y0; if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+      cur.style.transform = `translate(${dx}px,${dy * 0.3}px) rotate(${RM() ? 0 : dx / 15}deg)`; stamp(cur, dx); deck.style.setProperty("--pr", Math.min(1, Math.abs(dx) / 140));
+      if (Math.abs(dx) > 90 !== over) { over = !over; if (over) buzz(8); }
+    });
+    const up = (e) => {
+      if (x0 === null || (e && e.pointerId !== pid)) return; const dx = e ? e.clientX - x0 : 0; x0 = null;
+      if (Math.abs(dx) > 90) act(dx > 0 ? "follow" : "later");
+      else { cur.classList.remove("drag"); deck.classList.remove("dragging"); cur.style.transform = ""; stamp(cur, 0); deck.style.setProperty("--pr", 0); }
+    };
+    on(deck, "pointerup", up); on(deck, "pointercancel", () => up(null));
+    on(deck, "click", (e) => { const c = e.target.closest(".dk.p0"); if (moved) { moved = false; return; } if (c && !c.classList.contains("gone") && dk.items[0]) location.hash = dk.items[0].href; }); // a tap opens the card's page; a drag never does
+    on(deck, "keydown", (e) => {
+      const k = { ArrowRight: "follow", ArrowLeft: "later", Delete: "not_interested", Backspace: "not_interested" }[e.key];
+      if (k) { e.preventDefault(); act(k); } else if (e.key === "Enter" && e.target === deck && dk.items[0]) location.hash = dk.items[0].href;
+    });
+    btns.querySelectorAll("[data-xgo]").forEach((b) => on(b, "click", () => {
+      const g = b.dataset.xgo, c = top(); if (!c || D.busy) return;
+      b.classList.add("press"); setTimeout(() => b.classList.remove("press"), 180);
+      if (g === "not_interested" || RM()) return act(g);
+      const dir = g === "follow" ? 1 : -1; c.style.transform = `translate(${dir * 40}px,0) rotate(${dir * 5}deg)`; stamp(c, dir * 110); setTimeout(() => act(g), 260);
+    }));
+    lay();
   }
 
   /* ---------- «ألبوم اليوم» bento ---------- */
@@ -299,21 +408,23 @@
   const skeleton = () => `<div class="xb xb-skel" aria-busy="true" aria-label="جارٍ التحميل…"><div class="xb-hdr"><span class="xb-srch"></span><span class="xb-me"></span></div><div class="xb-cover"><div class="photo"></div><div class="card"></div></div></div>`;
   function teardown() {
     X.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); X.io.splice(0).forEach((o) => o.disconnect());
-    clearTimeout(C.t); C.t = 0; document.documentElement.classList.remove("xb-on");
+    clearTimeout(C.t); C.t = 0; if (!/^#\/explore\//.test(location.hash || "")) document.documentElement.classList.remove("xb-on"); // the galaxy pages keep the album look
   }
   addEventListener("hashchange", () => { if (!isHere() && X.root) { teardown(); X.root = null; } });
   function render() {
     teardown(); const d = X.d;
-    view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${cover(d.cover)}${rings(d.explore)}${bento(d.album)}${endNote()}</div>`;
+    view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${bento(d.album)}${endNote()}</div>`;
     X.root = view.firstElementChild; document.documentElement.classList.add("xb-on"); navIcons();
-    bindSearch(); bindCover(); bindRings(); bindAlbum(); bindScroll();
+    bindSearch(); bindCover(); bindRings(); bindDeck(); bindAlbum(); bindScroll();
+    (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => window.MPChunks?.load("galaxy").catch(() => { })); // v2.172: warm the galaxy chunk
   }
   async function load() {
-    const [cv, ex, fy] = await Promise.all([api("GET", "/api/explore/cover").catch(() => null), api("GET", "/api/explore").catch(() => null), api("GET", "/api/explore/foryou?album=1&limit=1").catch(() => null)]);
+    const me = typeof DB !== "undefined" && DB.me && DB.me !== "u0";
+    const [cv, ex, fy, dk] = await Promise.all([api("GET", "/api/explore/cover").catch(() => null), api("GET", "/api/explore").catch(() => null), api("GET", "/api/explore/foryou?album=1&limit=1").catch(() => null), me ? api("GET", "/api/explore/deck").catch(() => null) : null]);
     if (!cv && !ex && !fy) throw new Error("تعذّر تحميل استكشف");
     const users = [...(cv?.stories || []).map((s) => s.author), ...(ex?.users || []), ...(fy?.users || [])].filter(Boolean);
     K.ensureUsers(users.filter((u) => u.id && u.handle));
-    return { cover: cv, explore: ex, album: fy?.album || null };
+    return { cover: cv, explore: ex, album: fy?.album || null, deck: dk && Array.isArray(dk.items) ? dk : null };
   }
   async function view_() {
     if (!K.online()) return Views.explore();
@@ -325,6 +436,15 @@
     X.d = d; X.at = Date.now(); render();
   }
 
-  MPRoutes.extend(() => ({ explore: () => view_() }));
-  window.MPExplore = { view: view_, state: () => ({ cover: C.i, stories: C.n, paused: C.user, data: X.d }), go: (n) => coverGo(n), reload: () => { X.d = null; X.root = null; return view_(); } };
+  /* v2.172: #/explore/galaxy («مجرّة المواضيع») and #/explore/topic/<slug> (the zoomed topic page) live in the lazy «galaxy» chunk
+   * (galaxy-ui.js + galaxy.css, a sub-chunk of this one) */
+  function sub(a, b) {
+    if (window.MPGalaxy) return MPGalaxy.show(a, b);
+    view.innerHTML = skeleton(); document.documentElement.classList.add("xb-on");
+    (window.MPChunks ? MPChunks.load("galaxy") : Promise.resolve()).then(() => { if (/^#\/explore\/(galaxy|topic)/.test(location.hash) && window.MPGalaxy) MPGalaxy.show(...location.hash.replace(/^#\/explore\//, "").split("?")[0].split("/")); }, () => { location.hash = "#/explore"; });
+  }
+  MPRoutes.extend((a, b) => ({ explore: () => (a === "galaxy" || (a === "topic" && b) ? sub(a, b) : view_()) }));
+  const setPrefs = (p) => { if (X.d?.deck) X.d.deck.prefs = p; };
+  window.MPExplore = { view: view_, state: () => ({ cover: C.i, stories: C.n, paused: C.user, data: X.d }), go: (n) => coverGo(n), reload: () => { X.d = null; X.root = null; return view_(); },
+    kit: { ic, pic, face, badge, num, nInt, arPl, T, EN, RM, SQ, buzz, skeleton, prefs: () => X.d?.deck?.prefs || null, setPrefs } };
 })();

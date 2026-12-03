@@ -106,7 +106,7 @@ test("explore: album cover and topic rings; trends by place on the search page; 
   // trends by place (the old location button) live on the search landing's region chips; all topics to follow: #/interests
   await go("#/explore", ".xb #xb-q"); await P.waitForSelector(".xb-rings a.ring");
   assert.ok((await P.$$('.xb-rings a.ring[href^="#/topic/"]')).length >= 4, "topic rings");
-  assert.equal(await P.$eval(".xb-rings", (e) => e.previousElementSibling.querySelector("a").getAttribute("href")), "#/trends", "«الكل» → trends");
+  assert.equal(await P.$eval(".xb-rings", (e) => e.previousElementSibling.querySelector("a").getAttribute("href")), "#/explore/galaxy", "«مجرّة المواضيع» → galaxy (v2.172; trends stay in «المزيد»)");
   await go("#/search", "#sq2");
   const reg = await P.$$(".s-reg [data-reg]");
   if (reg.length) {
