@@ -101,7 +101,7 @@
   const rr = {};
   // the operations row comes from /ops-ui.js (served by the API, injected by the pi chunk for admins): the hub waits for it too
   const admOps = () => (window.MPOps ? Promise.resolve() : new Promise((res) => { let s = document.getElementById("ops-js"); if (!s) { s = Object.assign(document.createElement("script"), { id: "ops-js", src: "/ops-ui.js" }); document.head.appendChild(s); } s.addEventListener("load", res); s.addEventListener("error", res); }));
-  const ADM_HUB = ["pi", "tips", "paid", "ads", "ai", "aihub", "i18n", "launch", "market", "transfers"]; let admGate = null, admDone = false;
+  const ADM_HUB = ["pi", "tips", "paid", "ads", "ai", "aihub", "i18n", "launch", "market", "transfers", "discovery"]; let admGate = null, admDone = false;
   const POST_DECOR = ["protcore", "protection", "ai", "assistant", "tips", "series", "discovery"]; let postGate = null, postDone = false; // v2.149.6: modules that decorate a post page // v2.149.5: modules that add a row to the #/admin hub
   const rerouteAfter = (n) => (rr[n] ||= load(n).then(() => { delete rr[n]; route(); }, (e) => { delete rr[n]; throw e; }));
   const _route = route;

@@ -119,6 +119,8 @@ const LIMITS = {
   mjt_services: [20, 60e3], // v2.161: MJT service purchases per member per minute
   explore_read: [60, 60e3], // v2.172: Explore deck / galaxy / topic reads per member per minute
   explore_swipe: [60, 60e3], // v2.172: deck answers and topic pin/hide per member per minute
+  explore_collect: [60, 60e3], // v2.173: collection follow / save / page reached per member per minute
+  explore_edit: [30, 60e3], // v2.173: staff collection saves («ملفات الأسبوع» editor) per staff member per minute
   default: [120, 60e3]
 };
 class RateLimiter {

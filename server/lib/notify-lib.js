@@ -158,6 +158,7 @@ const KINDS = {
   study_session_live: { tab: "communities", imp: 75, ch: { inapp: 1, push: 1, email: 0 }, v: ["بدأت جلسة مجموعتك الدراسية الآن"], label: "بدء جلسات الدراسة والحلقات", system: 1 },
   study_progress: { tab: "communities", imp: 55, ch: { inapp: 1, push: 1, email: 0 }, v: ["سجّل معلّمك تسميعاً جديداً لك في الحلقة"], label: "سجل الحفظ والتسميع", system: 1 },
   // phase 62 — series + schedule (ref = post id); phase 67 — business claims (ref = place id); phase 72 — courses (ref = course id)
+  collection_update: { tab: "follows", imp: 45, ch: { inapp: 1, push: 1, email: 0 }, v: ["أُضيفت قصص جديدة إلى ملف تتابعه"], label: "ملفات الأسبوع التي تتابعها", system: 1 }, // v2.173
   series_episode: { tab: "follows", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["نشر حلقة جديدة في سلسلة تتابعها"], label: "حلقات جديدة في السلاسل التي تتابعها", group: 1 },
   schedule_failed: { tab: "system", imp: 80, ch: { inapp: 1, push: 1, email: 0 }, v: ["تعذّر نشر منشورك المجدول؛ راجع قائمة الجدولة"], label: "تعذّر نشر منشور مجدول", system: 1 },
   biz_claim_approved: { tab: "system", imp: 70, ch: { inapp: 1, push: 1, email: 0 }, v: ["تمت الموافقة على طلب إدارة نشاطك التجاري"], label: "طلبات إدارة الأنشطة التجارية", system: 1 },
@@ -412,6 +413,7 @@ function hrefFor(n) {
   if (n.kind === "study_session_soon" || n.kind === "study_session_live") return n.ref ? `/#/study/session/${encodeURIComponent(n.ref)}` : "/#/study";
   if (n.kind === "study_assignment" || n.kind === "study_feedback") return n.ref ? `/#/study/assignment/${encodeURIComponent(n.ref)}` : "/#/study";
   if (n.kind === "study_progress") return n.ref ? `/#/study/${encodeURIComponent(n.ref)}/progress` : "/#/study";
+  if (n.kind === "collection_update") return n.ref ? `/#/explore/c/${encodeURIComponent(n.ref)}` : "/#/explore"; // v2.173
   if (n.kind === "series_episode" || n.kind === "schedule_failed") return n.kind === "schedule_failed" ? "/#/scheduled" : n.ref ? `/#/post/${encodeURIComponent(n.ref)}` : "/#/series";
   if (n.kind.startsWith("biz_")) return n.ref ? `/#/biz/${encodeURIComponent(n.ref)}` : "/#/biz";
   if (n.kind.startsWith("course_")) return n.ref ? `/#/course/${encodeURIComponent(n.ref)}` : "/#/courses";

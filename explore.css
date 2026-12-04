@@ -360,3 +360,6 @@ html[data-theme=dark] .xb mark { background: linear-gradient(180deg, transparent
 /* «تباين عالٍ» (a11y setting) recolours every <small> to the page's muted colour; on the album's own coloured cards keep the card's ink */
 html[data-a11y~=contrast] .xb .guide small { color: var(--xp-ink) !important; }
 html[data-a11y~=contrast] .xb :is(.spot, .comm, .bt, .st-2) small { color: var(--xp-white) !important; }
+/* v2.173 «ملفات الأسبوع»: room for the shelf (collections.css draws it) so nothing below jumps when the lazy chunk lands */
+.xb-mags { min-height: 470px; }
+.xb-mags:not([aria-busy]) { min-height: 0; }

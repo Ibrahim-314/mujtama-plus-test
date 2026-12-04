@@ -413,9 +413,11 @@
   addEventListener("hashchange", () => { if (!isHere() && X.root) { teardown(); X.root = null; } });
   function render() {
     teardown(); const d = X.d;
-    view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${bento(d.album)}${endNote()}</div>`;
+    view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section>` : ""}${bento(d.album)}${endNote()}</div>`;
     X.root = view.firstElementChild; document.documentElement.classList.add("xb-on"); navIcons();
     bindSearch(); bindCover(); bindRings(); bindDeck(); bindAlbum(); bindScroll();
+    const mg = X.root.querySelector("#xb-mags"); // v2.173 «ملفات الأسبوع»: the shelf lives in the lazy «collections» chunk, fetched as it nears the screen
+    if (mg) observe([mg], (e) => { if (!e.isIntersecting || mg.dataset.xl) return; mg.dataset.xl = 1; (window.MPChunks ? MPChunks.load("collections") : Promise.resolve()).then(() => window.MPCollections?.rail(mg), () => mg.remove()); }, { rootMargin: "900px 0px" });
     (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => window.MPChunks?.load("galaxy").catch(() => { })); // v2.172: warm the galaxy chunk
   }
   async function load() {
@@ -437,13 +439,16 @@
   }
 
   /* v2.172: #/explore/galaxy («مجرّة المواضيع») and #/explore/topic/<slug> (the zoomed topic page) live in the lazy «galaxy» chunk
-   * (galaxy-ui.js + galaxy.css, a sub-chunk of this one) */
+   * (galaxy-ui.js + galaxy.css, a sub-chunk of this one); v2.173: #/explore/c/<id> (the collection reader), #/explore/archive
+   * («أرشيف الأعداد») and #/explore/editor (staff) in the lazy «collections» chunk (collections-ui.js + collections.css) */
+  const SUB = { galaxy: "galaxy", topic: "galaxy", c: "collections", archive: "collections", editor: "collections" };
+  const mod = (n) => (n === "galaxy" ? window.MPGalaxy : window.MPCollections);
   function sub(a, b) {
-    if (window.MPGalaxy) return MPGalaxy.show(a, b);
+    const n = SUB[a]; if (mod(n)) return mod(n).show(a, b);
     view.innerHTML = skeleton(); document.documentElement.classList.add("xb-on");
-    (window.MPChunks ? MPChunks.load("galaxy") : Promise.resolve()).then(() => { if (/^#\/explore\/(galaxy|topic)/.test(location.hash) && window.MPGalaxy) MPGalaxy.show(...location.hash.replace(/^#\/explore\//, "").split("?")[0].split("/")); }, () => { location.hash = "#/explore"; });
+    (window.MPChunks ? MPChunks.load(n) : Promise.resolve()).then(() => { const [x, y] = location.hash.replace(/^#\/explore\//, "").split("?")[0].split("/"); if (SUB[x] === n && mod(n)) mod(n).show(x, y); }, () => { location.hash = "#/explore"; });
   }
-  MPRoutes.extend((a, b) => ({ explore: () => (a === "galaxy" || (a === "topic" && b) ? sub(a, b) : view_()) }));
+  MPRoutes.extend((a, b) => ({ explore: () => (a === "galaxy" || a === "archive" || a === "editor" || ((a === "topic" || a === "c") && b) ? sub(a, b) : view_()) }));
   const setPrefs = (p) => { if (X.d?.deck) X.d.deck.prefs = p; };
   window.MPExplore = { view: view_, state: () => ({ cover: C.i, stories: C.n, paused: C.user, data: X.d }), go: (n) => coverGo(n), reload: () => { X.d = null; X.root = null; return view_(); },
     kit: { ic, pic, face, badge, num, nInt, arPl, T, EN, RM, SQ, buzz, skeleton, prefs: () => X.d?.deck?.prefs || null, setPrefs } };
