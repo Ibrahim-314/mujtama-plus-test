@@ -121,6 +121,8 @@ const LIMITS = {
   explore_swipe: [60, 60e3], // v2.172: deck answers and topic pin/hide per member per minute
   explore_collect: [60, 60e3], // v2.173: collection follow / save / page reached per member per minute
   explore_edit: [30, 60e3], // v2.173: staff collection saves («ملفات الأسبوع» editor) per staff member per minute
+  explore_check: [20, 60e3], // v2.174: «افحص قبل ما تضغط» link / username checks per member per minute
+  explore_report: [5, 15 * 60e3], // v2.174: «بلّغ عن احتيال» reports per member per 15 minutes
   default: [120, 60e3]
 };
 class RateLimiter {

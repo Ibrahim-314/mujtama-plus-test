@@ -363,3 +363,6 @@ html[data-a11y~=contrast] .xb :is(.spot, .comm, .bt, .st-2) small { color: var(-
 /* v2.173 «ملفات الأسبوع»: room for the shelf (collections.css draws it) so nothing below jumps when the lazy chunk lands */
 .xb-mags { min-height: 470px; }
 .xb-mags:not([aria-busy]) { min-height: 0; }
+/* v2.174 «تطبيقات وتجّار»: room for the section (trust.css draws it) */
+.xb-trust { min-height: 860px; }
+.xb-trust:not([aria-busy]) { min-height: 0; }
