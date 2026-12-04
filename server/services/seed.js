@@ -111,6 +111,72 @@ async function demoCollections(t, uid) {
   for (const u of ["u1", "u2", "u3", "u4", "u5", "u6", "u8", "u9"]) if (uid(u)) await t.run("INSERT INTO explore_collection_reads(user_id,collection_id,page,at) VALUES($1,'xc_demo_success',5,$2) ON CONFLICT DO NOTHING", [uid(u), at(1)]);
 }
 
+/* v2.174 «تطبيقات وتجّار + مركز الأمان»: six Pi apps and four verified merchants from the design (what staff verified, the
+ * ratings carried over at verification, a few pioneer reviews and old reports closed after review), two merchant owners as
+ * demo members, one link on the scam list, three «تنبيهات احتيال» (fake mainnet, fake KYC, «ضاعف الباي») and this week's demo
+ * reports — SEED_DEMO only, like demoAlbum. Demo app links use the reserved `.example` domain. No prices of any kind. */
+async function demoTrust(t, uid) {
+  const at = (d) => new Date(Date.now() - d * 864e5).toISOString(), av = (k) => { const s = `/assets/explore/img/av-${k}.webp`; return { 64: s, 200: s, 400: s }; };
+  for (const u of [{ id: "u_demo0105", handle: "dar_aloud", name: "عبدالله المالكي", bio: "دار العود في الطائف: دهن عود وبخور نحضّره يدوياً منذ جيلين.", badge: "تاجر موثّق", color: "#6b3fa0", av: "abdullah", city: "الطائف" },
+    { id: "u_demo0106", handle: "wesal_coffee", name: "وصال الشهري", bio: "قهوة مختصة في أبها، وطاولة للرواد كل جمعة.", badge: "تاجرة موثّقة", color: "#ff4f8b", av: "wesal", city: "أبها" }]) {
+    await t.run("INSERT INTO users(id,handle,name,bio,color,badge,role,prefs,created_at) VALUES($1,$2,$3,$4,$5,$6,'user',$7,$8) ON CONFLICT DO NOTHING", [u.id, u.handle, u.name, u.bio, u.color, u.badge, { onboarded: true, interests: ["startups", "invest"] }, at(1500)]);
+    await t.run("UPDATE users SET avatar=$1, location=$2 WHERE id=$3", [av(u.av), u.city, u.id]);
+  }
+  const ph = (k, list) => list.map(([pos, z]) => ({ key: k, pos, z }));
+  const A = [ // id, name, en, cat, line, line_en, glyph, c1, c2, pioneers, week, since (days), dev, rating, reviews, dismissed, identity
+    ["puz", "ركن الألغاز", "Puzzle Corner", "games", "ألغاز يومية تلعبها مع أصحابك", "Daily puzzles to play with friends", "g-puzzle", "#8f55e8", "#ffd447", 12400, 1100, 1100, ["فريق ركن الألغاز", "Puzzle Corner team"], 4.8, 1840, 2, 100],
+    ["bst", "بسطة", "Basta", "trade", "دليل المحلات القريبة التي ترحّب بالرواد", "A guide to nearby shops that welcome pioneers", "g-bag", "#ff8a3d", "#ffe08a", 9600, 300, 760, ["استوديو بسطة", "Basta Studio"], 4.6, 900, 0, 100],
+    ["tlm", "تعلّم معنا", "Learn With Us", "learn", "دروس قصيرة في البرمجة والتصميم", "Short lessons in coding and design", "g-cap", "#13c4a3", "#c9fff1", 5300, 900, 20, ["أكاديمية الرواد", "Pioneers Academy"], 4.7, 210, 0, 100],
+    ["dft", "دفتر الرائد", "Pioneer Notes", "tools", "مهامك وملاحظاتك في مكان واحد", "Your tasks and notes in one place", "g-note", "#3da5ff", "#d4ecff", 8100, 200, 400, ["مطوّر مستقل", "Independent developer"], 4.4, 640, 1, 100],
+    ["swl", "سوالف", "Swalef", "social", "غرف صوتية لمجتمعات الحي", "Voice rooms for neighbourhood communities", "g-chat", "#ff4f8b", "#ffd6e5", 3200, 400, 30, ["فريق سوالف", "Swalef team"], 4.4, 150, 0, 60],
+    ["drb", "دروب", "Droub", "tools", "خريطة فعاليات الرواد حولك", "A map of pioneer events around you", "g-map", "#24123a", "#ffd447", 4700, 380, 240, ["دروب", "Droub"], 4.6, 300, 0, 100]
+  ];
+  const ABOUT = { puz: ["لغز جديد كل يوم تحلّه وحدك أو مع أصحابك، بلا إعلانات مزعجة. ترتيب أسبوعي للرواد ومستويات تزيد صعوبتها مع الوقت.", "A new puzzle every day, alone or with friends, with no annoying ads. A weekly pioneer leaderboard and levels that get harder over time."] };
+  for (const [k, a] of A.entries()) {
+    const [aid, name, en, cat, line, lineEn, glyph, c1, c2, pio, wk, since, dev, rating, n, dismissed, identity] = a;
+    const ab = ABOUT[aid] || [`${line}. تطبيق من منظومة الباي يعرّفك عليه استكشف — افتحه وجرّبه، وشاركنا رأيك.`, `${lineEn}. A Pi ecosystem app Explore introduces — open it, try it and tell us what you think.`];
+    await t.run(`INSERT INTO explore_apps(id,name,name_en,cat,line,line_en,about,about_en,glyph,c1,c2,cover,photos,url,developer_name,developer_name_en,pioneers,pioneers_week,verified,status,since,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'piapp',$12,$13,$14,$20,$15,$16,$17,'listed',$18,$18,$19) ON CONFLICT DO NOTHING`,
+      ["xa_" + aid, name, en, cat, line, lineEn, ab[0], ab[1], glyph, c1, c2, ph("piapp", [["62% 40%", 1], ["30% 50%", 1.6], ["75% 35%", 2]]), `https://${en.toLowerCase().replace(/[^a-z]+/g, "")}.pi-apps.example`, dev[0], pio, wk, identity === 100 ? 1 : 0, at(since), at(k), dev[1]]);
+    await t.run("INSERT INTO explore_trust_signals(kind,ref,signal,score,note,note_en,at) VALUES('app',$1,'identity',$2,$3,$4,$5) ON CONFLICT DO NOTHING", ["xa_" + aid, identity, identity === 100 ? "هوية المطوّر موثّقة ومراجعة يدوية للتطبيق" : "هوية المطوّر معروفة، ومراجعة التطبيق جارية", identity === 100 ? "Developer identity verified and the app reviewed by hand" : "Developer known; the app review is in progress", at(30)]);
+    await t.run("INSERT INTO explore_trust_tallies(kind,ref,reviews,stars_sum) VALUES('app',$1,$2,$3) ON CONFLICT DO NOTHING", ["xa_" + aid, n - 3, Math.round(rating * n) - 14]);
+    for (let i = 0; i < dismissed; i++) await t.run("INSERT INTO explore_scam_reports(id,ref,user_id,type,target,anon,subject_kind,subject_id,status,created_at,handled_at) VALUES($1,$2,$3,'other',$4,0,'app',$4,'dismissed',$5,$5) ON CONFLICT DO NOTHING", [`xr_demo_${aid}${i}`, 4700 + k * 3 + i, uid(["u1", "u6"][i % 2]), "xa_" + aid, at(200 + 30 * i)]);
+  }
+  const M = [ // id, name, en, owner, user, city, city_en, cat, label, label_en, cover, pos, orders, years(days), rating, reviews, dismissed, about, about_en
+    ["oud", "دار العود", "Dar Al-Oud", ["عبدالله المالكي", "Abdullah Al-Malki"], "u_demo0105", "الطائف", "Taif", "trade", "عطور وبخور", "Oud & incense", "oud", "50% 30%", 1240, 1580, 4.9, 312, 0, "دار عائلية تحضّر دهن العود والبخور يدوياً منذ جيلين. يتعامل مع الرواد في الطائف ويشحن لكل المملكة، ويرد على الرسائل خلال ساعة.", "A family house that has made oud oil and incense by hand for two generations. It deals with pioneers in Taif, ships across the Kingdom and answers messages within the hour."],
+    ["wsl", "قهوة وصال", "Wesal Coffee", ["وصال الشهري", "Wesal Al-Shehri"], "u_demo0106", "أبها", "Abha", "trade", "مقهى مختص", "Specialty café", "wesal", "55% 35%", 860, 1180, 4.8, 204, 0, "مقهى مختص صغير في أبها يحمّص حبوبه بنفسه، ويجمع رواد المدينة على طاولة واحدة كل جمعة.", "A small specialty café in Abha that roasts its own beans and brings the city's pioneers to one table every Friday."],
+    ["lma", "حلويات لمى", "Lama's Sweets", ["لمى العنزي", "Lama Al-Anazi"], "u_demo0102", "حائل", "Hail", "trade", "حلويات منزلية", "Home-made sweets", "baker", "62% 35%", 520, 1150, 4.8, 146, 1, "مطبخ بيت في حائل صار متجراً صغيراً: حلويات على الطلب، وجيران صاروا أول زبائنها.", "A home kitchen in Hail that became a small shop: sweets made to order, and neighbours who became its first customers."],
+    ["bst", "بسطة فهد", "Fahad's Stall", ["فهد الدوسري", "Fahad Al-Dosari"], null, "الأحساء", "Al-Ahsa", "trade", "تمور وبهارات", "Dates & spices", "market", "60% 40%", 2100, 2290, 4.9, 508, 2, "بسطة في السوق القديم بالأحساء: تمور خلاص ورزيز وبهارات يخلطها فهد بنفسه منذ ست سنوات.", "A stall in Al-Ahsa's old market: Khalas and Ruzeiz dates and spices Fahad has blended himself for six years."]
+  ];
+  for (const [k, m] of M.entries()) {
+    const [mid, name, en, owner, user, city, cityEn, cat, label, labelEn, cover, pos, orders, days, rating, n, dismissed, about, aboutEn] = m;
+    await t.run(`INSERT INTO explore_merchants(id,name,name_en,owner_name,owner_name_en,user_id,city,city_en,cat,cat_label,cat_label_en,about,about_en,cover,cover_pos,photos,orders,verified,status,since,created_at,updated_at) VALUES($1,$2,$3,$4,$19,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,1,'listed',$17,$17,$18) ON CONFLICT DO NOTHING`,
+      ["xm_" + mid, name, en, owner[0], user, city, cityEn, cat, label, labelEn, about, aboutEn, cover, pos, mid === "oud" ? ph("oud", [["50% 25%", 1], ["20% 78%", 2.1], ["55% 70%", 2.4], ["85% 30%", 1.9]]) : ph(cover, [[pos, 1], ["30% 70%", 1.8], ["70% 60%", 2.2]]), orders, at(days), at(k), owner[1]]);
+    await t.run("INSERT INTO explore_trust_signals(kind,ref,signal,score,note,note_en,at) VALUES('merchant',$1,'identity',100,$2,$3,$4) ON CONFLICT DO NOTHING", ["xm_" + mid, "تحقّقنا من هوية المالك والسجل التجاري", "We verified the owner's identity and the commercial record", at(60)]);
+    await t.run("INSERT INTO explore_trust_tallies(kind,ref,reviews,stars_sum) VALUES('merchant',$1,$2,$3) ON CONFLICT DO NOTHING", ["xm_" + mid, n - 3, Math.round(rating * n) - 14]);
+    for (let i = 0; i < dismissed; i++) await t.run("INSERT INTO explore_scam_reports(id,ref,user_id,type,target,anon,subject_kind,subject_id,status,created_at,handled_at) VALUES($1,$2,$3,'merchant',$4,0,'merchant',$4,'dismissed',$5,$5) ON CONFLICT DO NOTHING", [`xr_demo_${mid}${i}`, 4720 + k * 3 + i, uid(["u2", "u8"][i % 2]), "xm_" + mid, at(150 + 40 * i)]);
+  }
+  // pioneer reviews (three per subject: 5, 5, 4 stars — they complete the carried-over tallies above)
+  const RV = { m: [["u3", 5, "تعامل راقٍ والتغليف يفتح النفس. وصلني الطلب كما في الصور تماماً.", 2], ["u2", 5, "أتعامل معه من سنتين، صادق في الوصف وسريع في الرد.", 7], ["u5", 4, "ممتاز، بس ودي يكون فيه توصيل لجدة.", 14]],
+    a: [["u9", 5, "ألعب لغز اليوم مع أخواتي كل مساء، ما فيها إعلانات مزعجة.", 1], ["u4", 4, "فكرة ذكية والتصميم مرتّب. أتمنى مستويات أصعب.", 3], ["u3", 5, "المطوّر يرد على الملاحظات بسرعة، تطبيق محترم.", 7]] };
+  for (const [kind, ids, list] of [["merchant", M.map((m) => "xm_" + m[0]), RV.m], ["app", A.map((a) => "xa_" + a[0]), RV.a]])
+    for (const ref of ids) for (const [u, stars, text, d] of list) if (uid(u)) await t.run("INSERT INTO explore_trust_reviews(kind,ref,user_id,stars,text,status,created_at) VALUES($1,$2,$3,$4,$5,'shown',$6) ON CONFLICT DO NOTHING", [kind, ref, uid(u), stars, text, at(d)]);
+  // «مركز الأمان»: one link on the scam list, three alerts, this week's reports
+  await t.run("INSERT INTO explore_scam_list(target,type,verdict,reasons,source,created_at,updated_at) VALUES('pi-mainnet-claim.net','link','bad',$1,'staff',$2,$2) ON CONFLICT DO NOTHING", [[{ c: "impersonate" }, { c: "young", v: 3 }, { c: "passphrase" }], at(2)]);
+  const AL = [
+    ["mn", "نشط الآن", "«مين نت» مزيّف", "Fake “Mainnet”", "رابط يدّعي أنه ينقل رصيدك للشبكة الرئيسية، ثم يطلب عبارة المرور.", "A link that claims to move your balance to Mainnet, then asks for your passphrase.", "mainnet", "#d0245f", "link",
+      ["لا تكتب عبارة المرور خارج محفظة الباي الرسمية", "الترحيل يتم من داخل تطبيق الباي فقط", "افحص الرابط هنا قبل ما تضغط"], ["Never type your passphrase outside the official Pi wallet", "Migration happens only inside the Pi app", "Check the link here before you tap"], 1],
+    ["kyc", "يتكرّر", "توثيق KYC وهمي", "Fake KYC", "حساب يعرض «يوثّق هويتك بسرعة» ويطلب صورة هويتك وعبارة المرور.", "An account offering to “verify your identity fast” that asks for your ID photo and passphrase.", "kyc", "#0a7d6a", "kyc",
+      ["التوثيق يتم داخل تطبيق الباي فقط", "لا أحد من الفريق يراسلك أولاً", "لا ترسل صورة هويتك في المحادثات"], ["Verification happens only inside the Pi app", "Nobody from the team messages you first", "Never send your ID photo in chats"], 3],
+    ["dbl", "خطير", "«ضاعف الباي»", "“Double your Pi”", "«أرسل لنا ونرجع لك الضعف» — وعد بمضاعفة رصيدك خلال ساعة.", "“Send us some and get double back” — a promise to double your balance within the hour.", "doubler", "#6b3fa0", "doubling",
+      ["لا أحد يضاعف رصيدك، أبداً", "تجاهل الحسابات التي تعرض أرباحاً مضمونة", "بلّغ عنها حتى نحمي غيرك"], ["Nobody doubles your balance, ever", "Ignore accounts that promise guaranteed profit", "Report them so we protect others"], 5]
+  ];
+  for (const [aid, tag, title, titleEn, how, howEn, img, color, type, tips, tipsEn, d] of AL)
+    await t.run("INSERT INTO explore_scam_alerts(id,tag,title,title_en,how,how_en,tips,img,color,status,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'published',$10) ON CONFLICT DO NOTHING", ["xal_" + aid, tag, title, titleEn, how, howEn, { ar: tips, en: tipsEn, type }, img, color, at(d)]);
+  const R = [["u1", "link", "pi-mainnet-claim.net/migrate"], ["u2", "link", "pi-mainnet-claim.net/migrate"], ["u3", "link", "pi-mainnet-claim.net"], ["u5", "link", "pi-mainnet-claim.net/migrate"], ["u6", "link", "pi-mainnet-claim.net/migrate"], ["u8", "link", "pi-mainnet-claim.net"],
+    ["u9", "kyc", "@pi_kyc_fast"], ["u4", "kyc", "@pi_kyc_fast"], ["u1", "doubling", "@double_pi_now"], ["u3", "impostor", "@pi_support_team"]];
+  for (const [i, [u, type, target]] of R.entries()) if (uid(u)) await t.run("INSERT INTO explore_scam_reports(id,ref,user_id,type,target,raw,anon,status,created_at) VALUES($1,$2,$3,$4,$5,$5,$6,$7,$8) ON CONFLICT DO NOTHING", [`xr_demo_w${i}`, 4790 + i, uid(u), type, target, i % 3 === 0 ? 1 : 0, target.startsWith("pi-mainnet") ? "confirmed" : "open", at(0.2 + i * 0.4)]);
+}
+
 module.exports = async function seed(ctx, root) {
   const { db } = ctx;
   if ((await db.get("SELECT COUNT(*) n FROM posts")).n > 0) return false;
@@ -140,6 +206,7 @@ module.exports = async function seed(ctx, root) {
     await demoAlbum(t, uid);
     await demoDeck(t, uid);
     await demoCollections(t, uid);
+    await demoTrust(t, uid);
   });
   return true;
 };
