@@ -1182,6 +1182,11 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
     list: () => listView(a),
     digest: () => digestView(),
     feedprefs: () => feedPrefsView() }));
+  // v2.173: «ملفات الأسبوع» — the staff editor (#/explore/editor, in the lazy collections chunk) gets its row on the #/admin hub
+  MPRoutes.add("admin", (a, b, next) => {
+    next();
+    if (!a && DB.isAdmin) queueMicrotask(() => { if (location.hash === "#/admin" && !document.getElementById("xc-adm-link")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-db u-ci card" id="xc-adm-link" href="#/explore/editor">${ic("sparkle")} <b>ملفات الأسبوع (استكشف)</b></a>`); });
+  });
   // settings: a link to the feed & summaries page, appended below the fold (keeps the screen unchanged)
   MPSettings.add(function () { if (online() && !view.querySelector("#d-fp-link")) view.querySelector(".wrap")?.insertAdjacentHTML("beforeend", `<a href="#/feedprefs" id="d-fp-link" class="u-dflex card row">${ic("sliders")}<div class="grow"><b>الخلاصة والملخصات</b><div class="muted">الترتيب الزمني، التبويبات، «أكثر/أقل»، النشرة الأسبوعية</div></div><span class="muted">←</span></a>`); });
 
