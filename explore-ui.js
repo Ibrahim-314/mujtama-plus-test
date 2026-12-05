@@ -390,9 +390,10 @@
     const ph = cov ? [...cov.querySelectorAll(".slide .ph")] : [], px = [...X.root.querySelectorAll("img.px")];
     const paint = () => {
       raf = 0; if (!X.root?.isConnected) return; const y = scrollY;
-      hdr.classList.toggle("solid", y > (cov ? cov.offsetHeight - 140 : 8));
+      const top = cov ? cov.offsetTop : 0, yc = Math.max(0, y - top); // v2.175: «نبض الآن» may sit above the cover
+      hdr.classList.toggle("solid", y > (cov && !top ? cov.offsetHeight - 140 : 8));
       if (RM()) return;
-      if (cov && y < cov.offsetHeight + 100) ph.forEach((e) => (e.style.transform = `translate3d(0,${(y * 0.38).toFixed(1)}px,0)`));
+      if (cov && yc < cov.offsetHeight + 100) ph.forEach((e) => (e.style.transform = `translate3d(0,${(yc * 0.38).toFixed(1)}px,0)`));
       const H = innerHeight;
       px.forEach((e) => { const r = e.parentElement.getBoundingClientRect(); if (r.bottom < -50 || r.top > H + 50) return; const t = Math.max(-18, Math.min(18, (r.top + r.height / 2 - H / 2) * -0.06)); e.style.transform = `translate3d(0,${t.toFixed(1)}px,0) scale(1.18)`; });
     };
@@ -407,15 +408,16 @@
   /* ---------- lifecycle ---------- */
   const skeleton = () => `<div class="xb xb-skel" aria-busy="true" aria-label="جارٍ التحميل…"><div class="xb-hdr"><span class="xb-srch"></span><span class="xb-me"></span></div><div class="xb-cover"><div class="photo"></div><div class="card"></div></div></div>`;
   function teardown() {
-    X.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); X.io.splice(0).forEach((o) => o.disconnect());
+    X.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); X.io.splice(0).forEach((o) => o.disconnect()); window.MPPulse?.stop();
     clearTimeout(C.t); C.t = 0; if (!/^#\/explore\//.test(location.hash || "")) document.documentElement.classList.remove("xb-on"); // the galaxy pages keep the album look
   }
   addEventListener("hashchange", () => { if (!isHere() && X.root) { teardown(); X.root = null; } });
   function render() {
     teardown(); const d = X.d;
-    view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${bento(d.album)}${endNote()}</div>`;
+    view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${d.pulse && window.MPPulse ? MPPulse.html(d.pulse) : ""}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${bento(d.album)}${endNote()}</div>`;
     X.root = view.firstElementChild; document.documentElement.classList.add("xb-on"); navIcons();
     bindSearch(); bindCover(); bindRings(); bindDeck(); bindAlbum(); bindScroll();
+    if (d.pulse) window.MPPulse?.bind(X.root.querySelector("#xb-pulse")); // v2.175 «نبض الآن» (lazy «pulse» chunk, fetched with the page)
     const mg = X.root.querySelector("#xb-mags"); // v2.173 «ملفات الأسبوع»: the shelf lives in the lazy «collections» chunk, fetched as it nears the screen
     if (mg) observe([mg], (e) => { if (!e.isIntersecting || mg.dataset.xl) return; mg.dataset.xl = 1; (window.MPChunks ? MPChunks.load("collections") : Promise.resolve()).then(() => window.MPCollections?.rail(mg), () => mg.remove()); }, { rootMargin: "900px 0px" });
     const tr = X.root.querySelector("#xb-trust"); // v2.174 «تطبيقات وتجّار»: the section lives in the lazy «trust» chunk, fetched as it nears the screen
@@ -424,11 +426,12 @@
   }
   async function load() {
     const me = typeof DB !== "undefined" && DB.me && DB.me !== "u0";
-    const [cv, ex, fy, dk] = await Promise.all([api("GET", "/api/explore/cover").catch(() => null), api("GET", "/api/explore").catch(() => null), api("GET", "/api/explore/foryou?album=1&limit=1").catch(() => null), me ? api("GET", "/api/explore/deck").catch(() => null) : null]);
+    const [cv, ex, fy, dk, pl] = await Promise.all([api("GET", "/api/explore/cover").catch(() => null), api("GET", "/api/explore").catch(() => null), api("GET", "/api/explore/foryou?album=1&limit=1").catch(() => null), me ? api("GET", "/api/explore/deck").catch(() => null) : null,
+      me ? (window.MPChunks ? MPChunks.load("pulse") : Promise.resolve()).then(() => window.MPPulse?.data()).catch(() => null) : null]); // v2.175: «نبض الآن» — its chunk and data arrive with the page
     if (!cv && !ex && !fy) throw new Error("تعذّر تحميل استكشف");
     const users = [...(cv?.stories || []).map((s) => s.author), ...(ex?.users || []), ...(fy?.users || [])].filter(Boolean);
     K.ensureUsers(users.filter((u) => u.id && u.handle));
-    return { cover: cv, explore: ex, album: fy?.album || null, deck: dk && Array.isArray(dk.items) ? dk : null };
+    return { cover: cv, explore: ex, album: fy?.album || null, deck: dk && Array.isArray(dk.items) ? dk : null, pulse: pl && Array.isArray(pl.live) ? pl : null };
   }
   async function view_() {
     if (!K.online()) return Views.explore();
@@ -443,14 +446,14 @@
   /* v2.172: #/explore/galaxy («مجرّة المواضيع») and #/explore/topic/<slug> (the zoomed topic page) live in the lazy «galaxy» chunk
    * (galaxy-ui.js + galaxy.css, a sub-chunk of this one); v2.173: #/explore/c/<id> (the collection reader), #/explore/archive
    * («أرشيف الأعداد») and #/explore/editor (staff) in the lazy «collections» chunk (collections-ui.js + collections.css) */
-  const SUB = { galaxy: "galaxy", topic: "galaxy", c: "collections", archive: "collections", editor: "collections", app: "trust", merchant: "trust", safety: "trust" }; // v2.174: «trust» = apps, merchants, «مركز الأمان»
-  const mod = (n) => (n === "galaxy" ? window.MPGalaxy : n === "trust" ? window.MPTrust : window.MPCollections);
+  const SUB = { galaxy: "galaxy", topic: "galaxy", c: "collections", archive: "collections", editor: "collections", app: "trust", merchant: "trust", safety: "trust", event: "pulse" }; // v2.175: «pulse» = #/explore/event/<id> // v2.174: «trust» = apps, merchants, «مركز الأمان»
+  const mod = (n) => (n === "galaxy" ? window.MPGalaxy : n === "trust" ? window.MPTrust : n === "pulse" ? window.MPPulse : window.MPCollections);
   function sub(a, b) {
     const n = SUB[a]; if (mod(n)) return mod(n).show(a, b);
     view.innerHTML = skeleton(); document.documentElement.classList.add("xb-on");
     (window.MPChunks ? MPChunks.load(n) : Promise.resolve()).then(() => { const [x, y] = location.hash.replace(/^#\/explore\//, "").split("?")[0].split("/"); if (SUB[x] === n && mod(n)) mod(n).show(x, y); }, () => { location.hash = "#/explore"; });
   }
-  MPRoutes.extend((a, b) => ({ explore: () => (a === "galaxy" || a === "archive" || a === "editor" || a === "safety" || ((a === "topic" || a === "c" || a === "app" || a === "merchant") && b) ? sub(a, b) : view_()) }));
+  MPRoutes.extend((a, b) => ({ explore: () => (a === "galaxy" || a === "archive" || a === "editor" || a === "safety" || ((a === "topic" || a === "c" || a === "app" || a === "merchant" || a === "event") && b) ? sub(a, b) : view_()) }));
   const setPrefs = (p) => { if (X.d?.deck) X.d.deck.prefs = p; };
   window.MPExplore = { view: view_, state: () => ({ cover: C.i, stories: C.n, paused: C.user, data: X.d }), go: (n) => coverGo(n), reload: () => { X.d = null; X.root = null; return view_(); },
     kit: { ic, pic, face, badge, num, nInt, arPl, T, EN, RM, SQ, buzz, skeleton, prefs: () => X.d?.deck?.prefs || null, setPrefs } };

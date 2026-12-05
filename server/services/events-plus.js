@@ -98,8 +98,9 @@ module.exports = (ctx) => {
     for (const e of due) {
       const left = new Date(e.starts_at) - t, kind = left <= HOUR ? "1h" : left > 2 * HOUR ? "24h" : null; if (!kind) continue;
       if (ctx.services.cinsights && !(await ctx.services.cinsights.reminderOn(e.id, kind))) continue; // v2.60: the community's default reminders
+      const lead = new Map((await db.all("SELECT user_id, lead FROM explore_event_reminders WHERE event_id=$1", [e.id])).map(r => [r.user_id, r.lead])); // v2.175: the time chosen in Explore («قبل يوم / قبل ساعة / عند البدء»)
       const users = new Set([...(await db.all("SELECT user_id FROM event_tickets WHERE event=$1 AND status IN ('confirmed','checked_in')", [e.id])).map(r => r.user_id), ...(await db.all("SELECT user_id FROM event_rsvps WHERE event_id=$1 AND kind IN ('going','reminder')", [e.id])).map(r => r.user_id)]);
-      for (const u of users) { const ins = await db.run("INSERT INTO reminder_log(event,user_id,kind,sent_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", [e.id, u, kind, now()]); if (ins.changes) { sent++; await ctx.services.messaging.notify(u, kind === "1h" ? "event_1h" : "event_24h", { actor: e.organizer === u ? null : e.organizer, ref: e.id }); } }
+      for (const u of users) { if (lead.has(u) && lead.get(u) !== (kind === "1h" ? "hour" : "day")) continue; const ins = await db.run("INSERT INTO reminder_log(event,user_id,kind,sent_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", [e.id, u, kind, now()]); if (ins.changes) { sent++; await ctx.services.messaging.notify(u, kind === "1h" ? "event_1h" : "event_24h", { actor: e.organizer === u ? null : e.organizer, ref: e.id }); } }
     }
     return sent;
   }

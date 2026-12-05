@@ -177,6 +177,40 @@ async function demoTrust(t, uid) {
   for (const [i, [u, type, target]] of R.entries()) if (uid(u)) await t.run("INSERT INTO explore_scam_reports(id,ref,user_id,type,target,raw,anon,status,created_at) VALUES($1,$2,$3,$4,$5,$5,$6,$7,$8) ON CONFLICT DO NOTHING", [`xr_demo_w${i}`, 4790 + i, uid(u), type, target, i % 3 === 0 ? 1 : 0, target.startsWith("pi-mainnet") ? "confirmed" : "open", at(0.2 + i * 0.4)]);
 }
 
+/* v2.175 «نبض الآن»: three live audio rooms (with their hosts, speakers and listeners — real room members), an in-person meetup
+ * and an online session happening right now, and four upcoming events from the design (Jeddah Al-Balad night, an online shop
+ * workshop, an account-safety Q&A, a corniche coffee in Khobar) with their Explore cover, topic and agenda — SEED_DEMO only,
+ * like demoAlbum. Rooms and events are the app's own (#/rooms, #/events show them too); demo links use `.example`. No prices. */
+async function demoPulse(t, uid) {
+  const day = (d, hh, mm = 0) => { const r = new Date(Date.now() + 3 * 3600e3); r.setUTCHours(0, 0, 0, 0); return new Date(r.getTime() + d * 864e5 + (hh - 3) * 3600e3 + mm * 60e3).toISOString(); };
+  const ago = (m) => new Date(Date.now() - m * 60e3).toISOString(), U = (x) => (x.startsWith("u_") ? x : uid(x));
+  const ROOMS = [["rm_demo_swalef", "u2", "سوالف: أول محل في حيّك يقبل الباي", "startups", ["u3"], ["u1", "u5", "u6", "u8", "u9", "u_demo0101", "u_demo0102", "u_demo0103", "u_demo0105", "u_demo0106"], 38],
+    ["rm_demo_ui", "u5", "تصميم واجهات عربية جميلة", "design", ["u9"], ["u1", "u3", "u7", "u_demo0103", "u_demo0104"], 22],
+    ["rm_demo_dates", "u_demo0104", "تمور الأحساء: من البسطة للمتجر", "merchants", ["u4"], ["u2", "u6", "u_demo0105"], 12]];
+  for (const [id, host, title, topic, sp, ls, m] of ROOMS) {
+    if (!U(host)) continue;
+    await t.run("INSERT INTO rooms(id,host,title,topic,status,started_at) VALUES($1,$2,$3,$4,'live',$5) ON CONFLICT DO NOTHING", [id, U(host), title, topic, ago(m)]);
+    const all = [[host, "host"], ...sp.map((x) => [x, "speaker"]), ...ls.map((x) => [x, "listener"])];
+    for (const [k, [u, role]] of all.entries()) if (U(u)) await t.run("INSERT INTO room_members(room,user_id,role,muted,joined_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING", [id, U(u), role, role === "host" ? 0 : 1, ago(m - k)]);
+  }
+  const AG = [[0, "استقبال وقهوة عربية", "على سطح بيت نصيف", "Welcome and Arabic coffee", "On the roof of Bait Nassif"], [30, "قصص ٣ رواد من البلد", "محلات صغيرة ترحّب بالرواد", "Stories of 3 pioneers from Al-Balad", "Small shops that welcome pioneers"],
+    [75, "جولة مشي في الأزقّة", "مع دليل من أهل الحي", "A walk through the alleys", "With a guide from the neighbourhood"], [120, "تعارف حرّ", "", "Open networking", ""]]; // minutes after the start
+  const EV = [ // id, name, desc, start, end, place, organizer, community, cover, topic, going, extra
+    ["e_demo_live1", "لقاء رواد جدة · البلد", "لقاء مفتوح الآن في البلد: قهوة، تعارف، وقصص محلات ترحّب بالرواد.", ago(60), ago(-120), "جدة", "u3", "m2", "crowd", "events", ["u1", "u2", "u5", "u9", "u_demo0103", "u_demo0104"], { address: "ساحة البلد، جدة", lat: 21.4858, lng: 39.1862 }],
+    ["e_demo_live2", "اسأل المطوّر: بناء تطبيقك الأول على الباي", "جلسة مباشرة أونلاين: أسئلة وأجوبة عن أول تطبيق على منظومة الباي.", ago(25), ago(-65), "أونلاين", "u_demo0101", null, "host", "dev", ["u1", "u2", "u4", "u6", "u8", "u9", "u_demo0102"], { online: "https://meet.example/ask-dev" }],
+    ["e_demo_balad", "ليلة الرواد في البلد", "أمسية للرواد بين بيوت البلد القديمة: قهوة عربية على سطح بيت نصيف، قصص ثلاثة رواد من محلات الحي، وجولة مشي في الأزقّة.", day(6, 20), day(6, 22, 30), "جدة", "u3", "m2", "balad", "events", ["u1", "u2", "u4", "u5", "u9", "u_demo0101", "u_demo0103", "u_demo0104"], { address: "بيت نصيف · البلد", lat: 21.4847, lng: 39.1873, agenda: AG }],
+    ["e_demo_shop", "ورشة: افتح متجرك على الباي", "ورشة عملية أونلاين: من فكرة المتجر إلى أول طلب، خطوة بخطوة.", day(8, 19, 30), day(8, 21), "أونلاين", "u5", null, "workshop", "merchants", ["u3", "u4", "u9", "u_demo0102", "u_demo0105"], { online: "https://meet.example/pi-shop" }],
+    ["e_demo_safe", "جلسة أسئلة: أمان حسابك", "كيف تحمي عبارة المرور، وكيف تكشف الروابط المزيّفة قبل ما تضغط.", day(3, 21), day(3, 22), "أونلاين", "u_demo0101", null, "host", "dev", ["u1", "u2", "u6", "u8"], { online: "https://meet.example/safety" }],
+    ["e_demo_corniche", "قهوة الرواد على الكورنيش", "جلسة الخميس المعتادة على كورنيش الخبر، تعال بفكرتك.", day(7, 17), day(7, 19), "الخبر", "u2", "m_east", "khobar", "cities", ["u1", "u4", "u9"], { address: "كورنيش الخبر", lat: 26.2945, lng: 50.2187 }]];
+  for (const [id, name, desc, start, end, place, org, comm, cover, topic, going, x] of EV) {
+    if (!U(org)) continue;
+    await t.run("INSERT INTO events(id,name,descr,starts_at,place,organizer,community,color,status,created_at,ends_at,lat,lng,address,online_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'upcoming',$9,$10,$11,$12,$13,$14) ON CONFLICT DO NOTHING",
+      [id, name, desc, start, place, U(org), comm, "linear-gradient(135deg,#8f55e8,#ff4f8b)", ago(7 * 1440), end, x.lat ?? null, x.lng ?? null, x.address || null, x.online || null]);
+    for (const [k, g] of going.entries()) if (U(g)) await t.run("INSERT INTO event_rsvps(event_id,user_id,kind,at) VALUES($1,$2,'going',$3) ON CONFLICT DO NOTHING", [id, U(g), ago(3000 - k * 60)]);
+    await t.run("INSERT INTO explore_event_art(event_id,cover,topic,agenda,updated_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING", [id, cover, topic, (x.agenda || []).map(([m, title, sub, titleEn, subEn]) => ({ m, title, sub, titleEn, subEn })), ago(0)]);
+  }
+}
+
 module.exports = async function seed(ctx, root) {
   const { db } = ctx;
   if ((await db.get("SELECT COUNT(*) n FROM posts")).n > 0) return false;
@@ -207,6 +241,7 @@ module.exports = async function seed(ctx, root) {
     await demoDeck(t, uid);
     await demoCollections(t, uid);
     await demoTrust(t, uid);
+    await demoPulse(t, uid);
   });
   return true;
 };

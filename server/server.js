@@ -106,6 +106,7 @@ async function createApp(overrides = {}) {
   ctx.services.trends = require("./services/trends")(ctx);
   ctx.services.exploreDiscover = require("./services/explore-discover")(ctx); // v2.172: Explore deck («بطاقات الاكتشاف»), topic galaxy, zoomed topic page (096)
   ctx.services.exploreCollections = require("./services/explore-collections")(ctx); // v2.173: Explore «ملفات الأسبوع» — weekly magazine collections, reader, archive, staff editor (097)
+  ctx.services.explorePulse = require("./services/explore-pulse")(ctx); // v2.175: Explore «نبض الآن» — live rooms + pioneer events on Explore, «صمّم استكشافك», «ذكّرني» (099)
   ctx.services.exploreTrust = require("./services/explore-trust")(ctx); // v2.174: Explore «تطبيقات وتجّار» + «مركز الأمان» — apps, verified merchants, trust, link checker, scam reports (098)
   ctx.services.clips = require("./services/clips")(ctx);         // v2.70: خلاصة اللقطات — ranked/following video feed + watch progress (clip_watch, 070)
   ctx.services.challenges = require("./services/challenges")(ctx); // v2.78: «تحدي الأسبوع» — weekly Vidtik hashtag challenges (clip_challenges, 077)
