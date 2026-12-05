@@ -68,7 +68,7 @@
   function header() {
     const me = typeof S !== "undefined" && typeof DB !== "undefined" ? S.user(DB.me) : null;
     return `<header class="xb-hdr" id="xb-hdr"><form class="xb-srch" id="xb-sf" role="search" aria-label="بحث">
-        <input id="xb-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="120" placeholder="ابحث عن قصة، موضوع، رائد…" aria-label="ابحث عن قصة، موضوع، رائد" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="xb-sg">
+        <input id="xb-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="120" placeholder="ابحث في استكشف وكل صفحاته…" aria-label="ابحث في استكشف وكل صفحاته" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="xb-sg">
         <button class="go" type="submit" aria-label="بحث">${ic("search")}</button>
         <div class="xb-sg" id="xb-sg" role="listbox" aria-label="اقتراحات البحث" hidden></div></form>
       <a class="xb-me" href="#/me" aria-label="ملفك الشخصي">${face(me || { name: "؟" }, "mi")}</a></header>`;
@@ -84,8 +84,9 @@
     const show = (html) => { box.innerHTML = html; box.hidden = !html; inp.setAttribute("aria-expanded", String(!!html)); act = -1; };
     const opt = (i, href, icon, label, sub, q) => `<a class="xb-opt" role="option" id="xb-o${i}" href="${href}"${q ? ` data-q="${h(q)}"` : ""} aria-selected="false">${K.ic(icon, "sm")}<span class="u-mw0"><bdi>${h(label)}</bdi>${sub ? `<small>${sub}</small>` : ""}</span></a>`;
     const paintRecent = () => { const r = recent(); show(r.length ? `<div class="xb-sg-h"><b>عمليات بحثك الأخيرة</b><button type="button" class="xb-sg-x" id="xb-sg-x">مسح</button></div>${r.map((q, i) => opt(i, "#/search/" + enc(q), "clock", q, "", q)).join("")}` : ""); };
+    const pages = (v, i0) => (window.MPDoors ? MPDoors.match(v) : []).map((p, k) => `<a class="xb-opt xb-pg" role="option" id="xb-o${i0 + k}" href="${p.h}" aria-selected="false">${MPDoors.icon(p.i)}<span class="u-mw0"><bdi>${h(p.t)}</bdi><small>${h(p.door)}</small></span></a>`); // v2.176: the pages behind the doors, by name
     const paint = (s) => {
-      let i = 0; const rows = [];
+      let i = 0; const rows = pages(inp.value.trim(), 0); i = rows.length;
       for (const t of (s.hashtags || []).slice(0, 3)) rows.push(opt(i++, "#/tag/" + enc(t.tag), "hash", "#" + t.tag, t.posts ? `${K.nf(t.posts)} منشور` : "", "#" + t.tag));
       for (const u of (s.people || []).slice(0, 3)) rows.push(opt(i++, "#/u/" + enc(u.handle), "user", u.name, "@" + h(u.handle), u.name));
       for (const c of (s.communities || []).slice(0, 2)) rows.push(opt(i++, "#/c/" + enc(c.id), "users", c.name, "مجتمع", c.name));
@@ -95,7 +96,8 @@
     on(inp, "focus", () => { if (!inp.value.trim()) paintRecent(); });
     on(inp, "input", () => {
       clearTimeout(tm); const v = inp.value.trim(); if (!v) return paintRecent();
-      const my = ++seq; tm = setTimeout(async () => { try { const s = await api("GET", "/api/search/suggest?q=" + enc(v)); if (my === seq && inp.value.trim() === v) paint(s); } catch { if (my === seq) close(); } }, 140);
+      const pg = pages(v, 0); if (pg.length) show(pg.join("")); // v2.176: the door pages show at once, the server suggestions join them
+      const my = ++seq; tm = setTimeout(async () => { try { const s = await api("GET", "/api/search/suggest?q=" + enc(v)); if (my === seq && inp.value.trim() === v) paint(s); } catch { if (my === seq) { if (pg.length) show(pg.join("")); else close(); } } }, 140);
     });
     on(inp, "keydown", (e) => {
       const o = opts(); if (e.key === "Escape") { e.preventDefault(); clearTimeout(tm); seq++; close(); return; } // Escape closes the list (and drops a pending one) but keeps what you typed, so Enter still searches it
@@ -414,10 +416,12 @@
   addEventListener("hashchange", () => { if (!isHere() && X.root) { teardown(); X.root = null; } });
   function render() {
     teardown(); const d = X.d;
-    view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${d.pulse && window.MPPulse ? MPPulse.html(d.pulse) : ""}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${bento(d.album)}${endNote()}</div>`;
+    const pulse = d.pulse && window.MPPulse ? MPPulse.html(d.pulse) : ""; // v2.176: «أبواب الاكتشاف» sits inside «نبض الآن» under «يحدث الآن», or on its own
+    view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${pulse}${!pulse && window.MPDoors ? MPDoors.html(true) : ""}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${bento(d.album)}${endNote()}</div>`;
     X.root = view.firstElementChild; document.documentElement.classList.add("xb-on"); navIcons();
     bindSearch(); bindCover(); bindRings(); bindDeck(); bindAlbum(); bindScroll();
-    if (d.pulse) window.MPPulse?.bind(X.root.querySelector("#xb-pulse")); // v2.175 «نبض الآن» (lazy «pulse» chunk, fetched with the page)
+    if (d.pulse) window.MPPulse?.bind(X.root.querySelector("#xb-pulse"));
+    toDoors(); // v2.175 «نبض الآن» (lazy «pulse» chunk, fetched with the page)
     const mg = X.root.querySelector("#xb-mags"); // v2.173 «ملفات الأسبوع»: the shelf lives in the lazy «collections» chunk, fetched as it nears the screen
     if (mg) observe([mg], (e) => { if (!e.isIntersecting || mg.dataset.xl) return; mg.dataset.xl = 1; (window.MPChunks ? MPChunks.load("collections") : Promise.resolve()).then(() => window.MPCollections?.rail(mg), () => mg.remove()); }, { rootMargin: "900px 0px" });
     const tr = X.root.querySelector("#xb-trust"); // v2.174 «تطبيقات وتجّار»: the section lives in the lazy «trust» chunk, fetched as it nears the screen
@@ -426,16 +430,23 @@
   }
   async function load() {
     const me = typeof DB !== "undefined" && DB.me && DB.me !== "u0";
+    const dr = (window.MPChunks ? MPChunks.load("doors") : Promise.resolve()).then(() => (me ? window.MPDoors?.data() : null)).catch(() => null); // v2.176 «أبواب الاكتشاف»: chunk + live hints with the page
     const [cv, ex, fy, dk, pl] = await Promise.all([api("GET", "/api/explore/cover").catch(() => null), api("GET", "/api/explore").catch(() => null), api("GET", "/api/explore/foryou?album=1&limit=1").catch(() => null), me ? api("GET", "/api/explore/deck").catch(() => null) : null,
       me ? (window.MPChunks ? MPChunks.load("pulse") : Promise.resolve()).then(() => window.MPPulse?.data()).catch(() => null) : null]); // v2.175: «نبض الآن» — its chunk and data arrive with the page
     if (!cv && !ex && !fy) throw new Error("تعذّر تحميل استكشف");
     const users = [...(cv?.stories || []).map((s) => s.author), ...(ex?.users || []), ...(fy?.users || [])].filter(Boolean);
     K.ensureUsers(users.filter((u) => u.id && u.handle));
+    await dr;
     return { cover: cv, explore: ex, album: fy?.album || null, deck: dk && Array.isArray(dk.items) ? dk : null, pulse: pl && Array.isArray(pl.live) ? pl : null };
   }
   async function view_() {
     if (!K.online()) return Views.explore();
-    if (X.root && X.root.isConnected && view.contains(X.root) && X.d) return; // the same page re-rendered by a store refresh: keep it
+    { // v2.176: a cold deep link (#/explore/door/…, #/explore/event/…) reaches this through the discovery chunk's plain «explore» route — hand it to its sub-page
+      const [a, b] = (location.hash || "").replace(/^#\/explore\/?/, "").split("?")[0].split("/");
+      if (a === "doors") { X.goDoors = 1; location.replace("#/explore"); return; }
+      if (a && SUB[a] && (b || ["galaxy", "archive", "editor", "safety"].includes(a))) return sub(a, b);
+    }
+    if (X.root && X.root.isConnected && view.contains(X.root) && X.d) return toDoors(); // the same page re-rendered by a store refresh: keep it
     if (X.d && Date.now() - X.at < 90e3) { render(); return; } // back from a story: instant
     view.innerHTML = skeleton(); document.documentElement.classList.add("xb-on");
     let d; try { d = await load(); } catch (e) { if (!isHere()) return; document.documentElement.classList.remove("xb-on"); view.innerHTML = `<div class="wrap">${K.errBox(e.message, true)}</div>`; return K.bindRetry(view_); }
@@ -446,14 +457,16 @@
   /* v2.172: #/explore/galaxy («مجرّة المواضيع») and #/explore/topic/<slug> (the zoomed topic page) live in the lazy «galaxy» chunk
    * (galaxy-ui.js + galaxy.css, a sub-chunk of this one); v2.173: #/explore/c/<id> (the collection reader), #/explore/archive
    * («أرشيف الأعداد») and #/explore/editor (staff) in the lazy «collections» chunk (collections-ui.js + collections.css) */
-  const SUB = { galaxy: "galaxy", topic: "galaxy", c: "collections", archive: "collections", editor: "collections", app: "trust", merchant: "trust", safety: "trust", event: "pulse" }; // v2.175: «pulse» = #/explore/event/<id> // v2.174: «trust» = apps, merchants, «مركز الأمان»
-  const mod = (n) => (n === "galaxy" ? window.MPGalaxy : n === "trust" ? window.MPTrust : n === "pulse" ? window.MPPulse : window.MPCollections);
+  /* v2.176: #/explore/doors = this page scrolled to «أبواب الاكتشاف»; #/explore/door/<theme> = a door's hub (lazy «doors» chunk) */
+  function toDoors() { if (!X.goDoors) return; X.goDoors = 0; const el = X.root?.querySelector("#xb-doors"); if (el) requestAnimationFrame(() => { scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - 70), behavior: "instant" }); el.querySelector("a")?.focus({ preventScroll: true }); }); }
+  const SUB = { door: "doors", galaxy: "galaxy", topic: "galaxy", c: "collections", archive: "collections", editor: "collections", app: "trust", merchant: "trust", safety: "trust", event: "pulse" }; // v2.175: «pulse» = #/explore/event/<id> // v2.174: «trust» = apps, merchants, «مركز الأمان»
+  const mod = (n) => (n === "doors" ? window.MPDoors : n === "galaxy" ? window.MPGalaxy : n === "trust" ? window.MPTrust : n === "pulse" ? window.MPPulse : window.MPCollections);
   function sub(a, b) {
     const n = SUB[a]; if (mod(n)) return mod(n).show(a, b);
     view.innerHTML = skeleton(); document.documentElement.classList.add("xb-on");
     (window.MPChunks ? MPChunks.load(n) : Promise.resolve()).then(() => { const [x, y] = location.hash.replace(/^#\/explore\//, "").split("?")[0].split("/"); if (SUB[x] === n && mod(n)) mod(n).show(x, y); }, () => { location.hash = "#/explore"; });
   }
-  MPRoutes.extend((a, b) => ({ explore: () => (a === "galaxy" || a === "archive" || a === "editor" || a === "safety" || ((a === "topic" || a === "c" || a === "app" || a === "merchant" || a === "event") && b) ? sub(a, b) : view_()) }));
+  MPRoutes.extend((a, b) => ({ explore: () => (a === "doors" ? (X.goDoors = 1, location.replace("#/explore")) : a === "galaxy" || a === "archive" || a === "editor" || a === "safety" || ((a === "topic" || a === "c" || a === "app" || a === "merchant" || a === "event" || a === "door") && b) ? sub(a, b) : view_()) }));
   const setPrefs = (p) => { if (X.d?.deck) X.d.deck.prefs = p; };
   window.MPExplore = { view: view_, state: () => ({ cover: C.i, stories: C.n, paused: C.user, data: X.d }), go: (n) => coverGo(n), reload: () => { X.d = null; X.root = null; return view_(); },
     kit: { ic, pic, face, badge, num, nInt, arPl, T, EN, RM, SQ, buzz, skeleton, prefs: () => X.d?.deck?.prefs || null, setPrefs } };

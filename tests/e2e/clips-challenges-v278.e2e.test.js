@@ -145,7 +145,7 @@ test("1440 dark EN member: no staff controls, newest tab, past winners, menu ent
   await p.click('[data-sort="new"]');
   await p.waitForFunction(() => document.querySelectorAll(".clc-grid li").length >= 2, null, { timeout: 10000 });
   assert.deepEqual(await axe(p, ".clc"), []);
-  await p.evaluate(() => { location.hash = "#/menu"; });
+  await p.evaluate(() => { location.hash = "#/explore/door/create"; }); // v2.176: «تحديات فيديوتك» lives behind an Explore door
   await p.waitForSelector('a[href="#/clips/challenges"]', { timeout: 15000 });
   assert.deepEqual(errs, []);
   await c.close();

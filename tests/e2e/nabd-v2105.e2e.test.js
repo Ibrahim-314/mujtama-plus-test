@@ -29,7 +29,7 @@ test("engine assets: gzip + application/wasm, game CSP allows wasm only on its o
 });
 
 test("#/city mounts the game full screen, bars hidden, exit returns, #/city/<name> stays nearby", async () => {
-  await p.goto(S.base + "/#/menu"); await p.waitForSelector('a[href="#/city"]', { timeout: 20000, state: "attached" });
+  await p.goto(S.base + "/#/explore/door/places"); /* v2.176: «نبض النواة» lives behind the Explore door «أماكن ومواسم» */ await p.waitForSelector('a[href="#/city"]', { timeout: 20000, state: "attached" });
   assert.match(await p.textContent('a[href="#/city"]'), /نبض النواة/);
   const viol = [];
   p.on("console", (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) viol.push(m.text()); });

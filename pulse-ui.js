@@ -157,20 +157,22 @@
       <p class="tzl"><span class="tzc">${ic("globe")}${T("بتوقيتك", "Your time")} · ${h(tz().long)}</span></p>${countdowns()}
       <p class="outl">${ic("ext")}<span>${T("«سأحضر» يحجز مقعدك في صفحة الفعالية نفسها", "“Going” books your seat on the event's own page")}</span></p>`;
   }
+  /* v2.176: «أبواب الاكتشاف» (lazy «doors» chunk) sits right under «يحدث الآن» */
+  const order = (d) => { const o = (d.order || ["live", "events"]).filter((k) => k !== "doors"); if (window.MPDoors) o.splice(o.indexOf("live") + 1, 0, "doors"); return o; };
   function html(d) {
     if (!d) return "";
     G.d = d; if (!G.city && d.me?.city) G.city = d.me.city;
-    const parts = { live: livePart(d), events: eventsPart(d) };
-    return `<section class="xb-pulse" id="xb-pulse" aria-label="${h(T("نبض الآن", "Pulse now"))}">${greet(d)}<div class="xp-o">${(d.order || ["live", "events"]).map((k) => parts[k]).join("")}</div></section>`;
+    const parts = { live: livePart(d), events: eventsPart(d), doors: window.MPDoors ? MPDoors.html() : "" };
+    return `<section class="xb-pulse" id="xb-pulse" aria-label="${h(T("نبض الآن", "Pulse now"))}">${greet(d)}<div class="xp-o">${order(d).map((k) => parts[k]).join("")}</div></section>`;
   }
 
   /* ---------- behaviour ---------- */
   function rerender(root, which) {
     const d = G.d; if (!root || !d) return;
     if (which === "shelf") { root.querySelector("#xp-shelf").innerHTML = shelf(d); root.querySelector(".cstrip").outerHTML = calStrip(d); return; }
-    const parts = { live: livePart(d), events: eventsPart(d) };
+    const parts = { live: livePart(d), events: eventsPart(d), doors: window.MPDoors ? MPDoors.html() : "" };
     root.querySelector(".pt").outerHTML = greet(d);
-    root.querySelector(".xp-o").innerHTML = (d.order || ["live", "events"]).map((k) => parts[k]).join("");
+    root.querySelector(".xp-o").innerHTML = order(d).map((k) => parts[k]).join("");
   }
   async function refresh(root) { try { const n = await data(); if (G.d) { for (const k of Object.keys(G.d)) delete G.d[k]; Object.assign(G.d, n); } else G.d = n; rerender(root); } catch { /* keep what is shown */ } } // same object as Explore's cached copy
   function bind(root) {

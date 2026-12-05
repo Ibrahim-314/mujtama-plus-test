@@ -1,0 +1,99 @@
+/* v2.176 «أبواب الاكتشاف» (doors-ui.js): Explore phase 6 = mockup A at 390 px. Lazy sub-chunk «doors» of «explore» — 0 bytes in
+ * the core CSS and in the explore chunk. Album identity (Lalezar / Cairo, π duotone icons, --xp-* tokens; door colours are the
+ * album's deep shades so white text keeps WCAG AA on every door, light and dark). Logical properties, so English (LTR) mirrors.
+ * Motion: transform only, and none with «تقليل الحركة» (.still) or prefers-reduced-motion. */
+.dr-learn { --dc: var(--xp-plum); --dc2: var(--xp-plum-deep); }
+.dr-connect { --dc: var(--xp-mint-ink); --dc2: color-mix(in srgb, var(--xp-mint-ink) 72%, black); }
+.dr-places { --dc: var(--xp-orange-x); --dc2: color-mix(in srgb, var(--xp-orange-x) 75%, black); }
+.dr-create { --dc: var(--xp-pink-deep); --dc2: color-mix(in srgb, var(--xp-pink-deep) 75%, black); }
+.dr-market { --dc: var(--xp-sky-deep); --dc2: color-mix(in srgb, var(--xp-sky-deep) 72%, black); }
+.xd-learn { --dc: var(--xp-plum); } .xd-connect { --dc: var(--xp-mint-ink); } .xd-places { --dc: var(--xp-orange-x); } .xd-create { --dc: var(--xp-pink-deep); } .xd-market { --dc: var(--xp-sky-deep); }
+:is(.xb-doors, .xd) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:is(.xb-doors, .xd) :is(a, button):focus-visible { outline: 3px solid var(--xp-vio); outline-offset: 3px; }
+
+/* ---------- the live hint pill ---------- */
+:is(.xb-doors, .xd) .dh { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding-inline: 9px 11px; border-radius: 13px; background: var(--xp-white); color: var(--xp-ink);
+  font: 900 11.5px/1 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 3px 0 rgba(36, 18, 58, .15); }
+:is(.xb-doors, .xd) .dh i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--xp-pink-deep); flex: none; }
+:is(.xb-doors, .xd) .dh i::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--xp-pink-deep); animation: xd-lp 1.4s ease-out infinite; }
+@keyframes xd-lp { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+
+/* ---------- the section ---------- */
+.xb-doors { position: relative; }
+.xb-doors.solo { padding-top: 78px; }
+.xb-doors .xd-sh { margin-bottom: 2px; }
+.xb-doors .xd-sh h2 .xbi { --i1: var(--plum); --i2: var(--sun); --io: 1; }
+.xb-doors .nw { display: inline-block; background: var(--xp-pink-x); color: var(--xp-white); font: 400 14px/1.3 var(--disp); padding: 4px 12px 1px; border-radius: 12px; transform: rotate(-6deg); box-shadow: 0 3px 0 var(--xp-rose); }
+.xb-doors .xd-lead { margin: 6px 18px 12px; font: 700 13px/1.5 var(--sans); color: var(--ink2); }
+.xd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; padding: 0 14px 6px; }
+.dr { position: relative; display: flex; flex-direction: column; border-radius: 999px 999px 26px 26px; padding: 9px 9px 14px; color: var(--xp-white); text-decoration: none;
+  background: linear-gradient(180deg, var(--dc), var(--dc2) 78%); box-shadow: 0 6px 0 var(--dc2), 0 14px 24px rgba(36, 18, 58, .18); transition: transform .2s ease; }
+.dr:active { transform: translateY(3px) scale(.98); }
+.dr:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.dr .ar { position: relative; display: block; aspect-ratio: 1 / 1.02; border-radius: 999px 999px 18px 18px; overflow: hidden; border: 3px solid rgba(255, 255, 255, .55); }
+.dr:last-child:nth-child(odd) .ar { aspect-ratio: 2.1 / 1; }
+.dr .ph, .dr .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dr .ph::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--dc2) 70%, transparent)); }
+.dr .pis { position: absolute; inset-inline: 6px; bottom: 8px; display: flex; justify-content: center; gap: 5px; }
+.dr .pis span { width: 34px; height: 34px; border-radius: 12px; background: var(--xp-white); display: grid; place-items: center; box-shadow: 0 3px 0 rgba(36, 18, 58, .18); --i1: var(--dc); --i2: var(--sun); --io: 1; }
+.dr .pis span:nth-child(odd) { transform: translateY(-4px) rotate(-5deg); }
+.dr .pis span:nth-child(even) { transform: rotate(4deg); }
+.dr .pis .xbi { width: 20px; height: 20px; }
+.dr .tx { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 6px 0; min-width: 0; }
+.dr .tx b { font: 400 22px/1.25 var(--disp); color: var(--xp-white); }
+.dr .tx small { font: 800 12px/1.5 var(--sans); color: var(--xp-white); }
+.dr .tx b::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--sun); margin-inline-end: 7px; vertical-align: middle; }
+
+/* ---------- a door's hub ---------- */
+html.xd-on body { padding-bottom: 0; }
+.xd { min-height: 100vh; padding: 0 0 120px; }
+.xd .xd-top { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: color-mix(in srgb, var(--xp-bg) 92%, transparent); backdrop-filter: blur(10px); }
+html[data-theme=dark] .xd .xd-top { background: color-mix(in srgb, var(--xp-bg-d) 92%, transparent); }
+.xd .xbtn { width: 44px; height: 44px; border-radius: 50%; background: var(--xcard); display: grid; place-items: center; box-shadow: 0 4px 0 rgba(107, 63, 160, .18); flex: none; --i1: var(--plum); --i2: var(--sun); }
+.xd .xbtn .xbi { width: 22px; height: 22px; }
+.xd .crumb { display: flex; align-items: center; gap: 6px; min-width: 0; font: 800 13px/1.4 var(--sans); white-space: nowrap; overflow: hidden; }
+.xd .crumb a { color: var(--plum); text-decoration: none; }
+.xd .crumb b { color: var(--ink); font-weight: 900; overflow: hidden; text-overflow: ellipsis; }
+.xd .crumb .xbi { width: 14px; height: 14px; --i1: var(--mute); --i2: transparent; }
+html[dir=ltr] .xd .crumb .xbi { transform: scaleX(-1); }
+.xd .xd-hero { display: flex; align-items: center; gap: 14px; padding: 8px 18px 4px; }
+.xd .hp { position: relative; flex: none; width: 128px; aspect-ratio: 1 / 1.15; border-radius: 26px; overflow: hidden; border: 4px solid var(--xcard); transform: rotate(4deg); box-shadow: 0 7px 0 var(--dc), 0 14px 26px rgba(36, 18, 58, .2); }
+.xd .hp img { width: 100%; height: 100%; object-fit: cover; }
+.xd .ht { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.xd .tg { display: inline-flex; align-items: center; gap: 5px; background: var(--xsoft); color: var(--plum); font: 900 12.5px/1 var(--sans); padding: 6px 10px; border-radius: 12px; --i1: var(--plum); --i2: var(--sun); --io: 1; }
+.xd .tg .xbi { width: 17px; height: 17px; }
+.xd h1 { margin: 0; font: 400 34px/1.2 var(--disp); color: var(--ink); }
+.xd .ht small { font: 700 13px/1.5 var(--sans); color: var(--ink2); }
+.xd .xd-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px 14px 4px; }
+.xd .pc { display: flex; flex-direction: column; border-radius: 24px; overflow: hidden; background: var(--xcard); color: var(--ink); text-decoration: none; box-shadow: var(--xsh); transition: transform .2s ease; }
+.xd .pc:active { transform: scale(.98); }
+.xd .pc.big { grid-column: 1 / -1; }
+.xd .pp { position: relative; display: block; aspect-ratio: 1.45 / 1; overflow: hidden; background: var(--xsoft); }
+.xd .pc.big .pp { aspect-ratio: 2.1 / 1; }
+.xd .pp img { width: 100%; height: 100%; object-fit: cover; }
+.xd .pp .dh { position: absolute; bottom: 8px; inset-inline-start: 8px; max-width: calc(100% - 16px); }
+.xd .pt { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px 13px; }
+.xd .pb { width: 38px; height: 38px; border-radius: 13px; background: var(--xsoft); display: grid; place-items: center; flex: none; --i1: var(--dc); --i2: var(--sun); --io: 1; }
+html[data-theme=dark] .xd .pb { --i1: var(--xp-link-d); }
+.xd .pb .xbi { width: 22px; height: 22px; }
+.xd .pt b { display: block; font: 900 15px/1.35 var(--sans); }
+.xd .pc.big .pt b { font: 400 22px/1.3 var(--disp); }
+.xd .pt small { display: block; font: 700 12px/1.45 var(--sans); color: var(--ink2); }
+.xd .xd-more h2 { margin: 22px 18px 10px; font: 400 21px/1.3 var(--disp); color: var(--ink); }
+.xd .xd-row { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 0 14px 6px; }
+.xd .xd-row::-webkit-scrollbar { display: none; }
+.xd .od { position: relative; flex: none; width: 112px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 7px 7px 10px; border-radius: 999px 999px 20px 20px; color: var(--xp-white); text-decoration: none; background: linear-gradient(180deg, var(--dc), var(--dc2)); box-shadow: 0 4px 0 var(--dc2); }
+.xd .od .oi { display: block; width: 100%; aspect-ratio: 1; border-radius: 999px 999px 14px 14px; overflow: hidden; border: 2px solid rgba(255, 255, 255, .55); }
+.xd .od .oi img { width: 100%; height: 100%; object-fit: cover; }
+.xd .od .ob { position: absolute; top: 62px; width: 30px; height: 30px; border-radius: 10px; background: var(--xp-white); display: grid; place-items: center; --i1: var(--dc); --i2: var(--sun); --io: 1; }
+.xd .od .ob .xbi { width: 18px; height: 18px; }
+.xd .od b { font: 400 15px/1.3 var(--disp); text-align: center; color: var(--xp-white); }
+.xd .xd-note { display: flex; align-items: center; gap: 7px; margin: 18px 18px 0; font: 800 12px/1.5 var(--sans); color: var(--ink2); --i1: var(--plum); --i2: var(--sun); }
+.xd .xd-note .xbi { width: 18px; height: 18px; flex: none; }
+/* search rows for the door pages */
+.xb-opt.xb-pg .xbi { width: 20px; height: 20px; flex: none; --i1: var(--plum); --i2: var(--sun); --io: 1; }
+
+/* ---------- reduced motion ---------- */
+:is(.xb.still, .xd.still) :is(.dr, .pc, .dh i::after) { transition: none; animation: none; }
+.xb.still .dh i::after, .xd.still .dh i::after { animation: none; display: none; }
+@media (prefers-reduced-motion: reduce) { :is(.dr, .xd .pc) { transition: none; } :is(.xb-doors, .xd) .dh i::after { animation: none; display: none; } }

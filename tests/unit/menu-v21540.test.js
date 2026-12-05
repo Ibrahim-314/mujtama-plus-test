@@ -15,8 +15,8 @@ test("every destination listed before stays in the hub (moved, never removed), o
 test("seven member sections, each showing at most six core rows; the rest sit under «أدوات أخرى»", () => {
   const m = load(), cats = m.categories().filter((c) => !c.staff), items = m.items().filter((x) => !x.staff);
   assert.deepEqual([...cats.map((c) => String(c.id))], ["you", "connect", "discover", "create", "work", "money", "settings"]); // v2.168: «العمل والتعلّم» split from «الإبداع والنشر»
-  for (const c of cats) { const core = items.filter((x) => x.cat === c.id && !x.x); assert.ok(core.length >= 4 && core.length <= 6, c.id + " core " + core.length); }
-  assert.ok(items.filter((x) => !x.x).length <= 40);
+  for (const c of cats.filter((c) => !c.doors)) { const core = items.filter((x) => x.cat === c.id && !x.x); assert.ok(core.length >= 3 && core.length <= 6, c.id + " core " + core.length); } // v2.176: the slimmer «المزيد» (3–6 core rows)
+  assert.ok(items.filter((x) => !x.x && !x.door).length <= 40);
   for (const r of ["messages", "notifications", "wallet", "market", "settings", "security", "help", "urgent", "jobs", "courses"]) assert.equal(items.find((x) => x.r === r).x, false, r + " stays visible");
   assert.equal(items.find((x) => x.r === "wallet").pi, true, "Pi rows keep their «غير مفعّل بعد» flag");
 });
@@ -28,4 +28,17 @@ test("v2.168.0: the staff screens that still have a route are listed for staff o
   assert.ok(staff.every((x) => x.cat === "admin"), "only in the admin category");
   assert.equal(m.items().filter((x) => !x.staff && ["admin", "staff", "status", "trust"].includes(x.r)).length, 0, "never in a member section");
   assert.equal(m.aliases().rewards, "mjt");
+});
+
+test("v2.176: the discovery pages live in the Explore doors — kept in the catalogue (search, titles, reachability), drawn in no hub section", () => {
+  const m = load(), cats = m.categories(), items = m.items();
+  assert.deepEqual([...cats.filter((c) => c.doors).map((c) => String(c.id))], ["discover"]);
+  const door = [...items.filter((x) => x.door).map((x) => x.r)];
+  const MOVED = ["jobs", "courses", "mentors", "knowledge", "talent", "study", "exams", "events", "rooms", "giving", "ambassadors", "leaderboard", "nearby", "cities", "places", "hijri", "city", "shorts", "clips/challenges", "trends", "digest", "creator-program", "fund", "aihub", "market", "digital", "biz", "search"];
+  assert.equal(MOVED.length, 28);
+  assert.deepEqual(MOVED.filter((r) => !door.includes(r)), [], "every moved page is a door page");
+  assert.deepEqual(door.filter((r) => !MOVED.includes(r)), ["explore"], "plus the old «استكشف» shortcut");
+  assert.equal(items.filter((x) => !x.door && MOVED.includes(x.r)).length, 0, "no moved page is left in a hub section");
+  assert.equal(String(cats.find((c) => c.id === "work").t), "عملي وشهاداتي");
+  assert.deepEqual([...items.filter((x) => x.cat === "work" && !x.x).map((x) => x.r)], ["cv", "contracts", "certificates"]);
 });

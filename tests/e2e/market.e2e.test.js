@@ -158,7 +158,8 @@ test("lazy chunk: market-ui is its own chunk, not in core (core ≤ 90 KB br); �
   assert.ok(!/MPMarket|mk-grid|\/api\/market\//.test(fs.readFileSync(path.join(ROOT, "dist", core.file), "utf8")), "market code is not in the core bundle");
   assert.ok(core.br <= 90 * 1024, "core ≤ 90 KB br: " + core.br);
   // v2.171: Explore («ألبوم مشرق») no longer carries the «السوق» shortcut chip (#mk-ex); the menu's «المحفظة والسوق» group is the entry
-  await go("#/menu"); await P.waitForSelector('#view a[href="#/market"]', { state: "attached", timeout: 15000 });
+  // v2.176: «السوق» lives behind the Explore door «سوق» (#/explore/door/market); the menu search still finds it
+  await go("#/explore/door/market"); await P.waitForSelector('#view a[href="#/market"]', { state: "attached", timeout: 20000 });
   assert.match(await P.$eval('#view a[href="#/market"]', (a) => a.textContent), /السوق/);
   await P.$eval('#view a[href="#/market"]', (a) => a.click()); await P.waitForSelector("#mk-grid .mk-item");
   assert.ok(await P.evaluate(() => window.MPChunks.loaded.market && !!window.MPMarket));

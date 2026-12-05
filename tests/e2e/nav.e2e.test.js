@@ -57,8 +57,8 @@ test("tab bar: five labelled destinations, 44 px targets, active + aria-current,
   }
   // a deep screen keeps the tab it was opened from (owner), without aria-current
   await p.click('.bottomnav a[data-r="menu"]'); await until(() => location.hash === "#/menu"); await p.waitForSelector("#mn-q");
-  await p.click('details.mn-cat[data-cat="work"] summary'); await p.click('details.mn-cat[data-cat="work"] a[href="#/jobs"]');
-  await until(() => location.hash === "#/jobs"); await settle();
+  await p.click('details.mn-cat[data-cat="work"] summary'); await p.click('details.mn-cat[data-cat="work"] a[href="#/cv"]'); // v2.176: #/jobs moved to the Explore doors
+  await until(() => location.hash === "#/cv"); await settle();
   assert.deepEqual(await p.evaluate(() => { const a = document.querySelector(".bottomnav a.active"); return [a?.dataset.r, a?.classList.contains("owner"), !!document.querySelector(".bottomnav a[aria-current=page]")]; }), ["menu", true, false]);
   // re-tapping the active tab scrolls back to the top
   await go("#/home"); await settle(); await p.evaluate(() => { for (let i = 0; i < 12; i++) document.querySelector("#view .wrap")?.insertAdjacentHTML("beforeend", '<div class="card" style="height:300px" data-pad></div>'); scrollTo(0, 1500); });
@@ -92,7 +92,7 @@ test("back: in-app history restores the scroll position; a fresh deep link goes 
   await p.waitForSelector("#mn-hub[data-full]"); await p.evaluate(() => document.querySelectorAll("details.mn-cat").forEach((d) => { d.open = true; }));
   await p.evaluate(() => scrollTo(0, 1400)); await until(() => scrollY > 1300); await p.waitForTimeout(150);
   const y0 = await p.evaluate(() => scrollY);
-  await p.evaluate(() => document.querySelector('#mn-hub a[href="#/courses"]').click()); await until(() => location.hash === "#/courses"); await settle();
+  await p.evaluate(() => document.querySelector('#mn-hub a[href="#/certificates"]').click()); await until(() => location.hash === "#/certificates"); await settle(); // v2.176: #/courses moved to the Explore doors
   assert.equal(await p.evaluate(() => scrollY), 0, "a new screen starts at the top");
   assert.equal(await p.evaluate(() => document.getElementById("view").dataset.nav), "push");
   await p.click("#tbBack"); await until(() => location.hash === "#/menu"); await p.waitForSelector("#mn-q");
@@ -136,14 +136,14 @@ test("«المزيد» hub: profile card, shortcuts, disclosures by keyboard, se
   const hub = await p.evaluate(() => ({ h2: document.querySelector(".page-head h2").textContent, me: document.querySelector("#mn-me")?.getAttribute("href"), short: [...document.querySelectorAll(".mn-tile")].map((a) => a.getAttribute("href")),
     cats: [...document.querySelectorAll("details.mn-cat")].map((d) => d.dataset.cat), tiles: [...document.querySelectorAll(".mn-tile, details.mn-cat > summary")].map((e) => e.getBoundingClientRect().height) }));
   assert.equal(hub.h2, "المزيد"); assert.equal(hub.me, "#/me");
-  assert.deepEqual(hub.short, ["#/messages", "#/library", "#/mjt", "#/events", "#/studio", "#/jobs", "#/courses", "#/settings"]);
-  assert.deepEqual(hub.cats, ["you", "connect", "discover", "create", "work", "money", "settings", "admin"]); // v2.168
+  assert.deepEqual(hub.short, ["#/messages", "#/library", "#/mjt", "#/settings"]); // v2.176: events / jobs / courses moved to the Explore doors
+  assert.deepEqual(hub.cats, ["you", "connect", "create", "work", "money", "settings", "admin"]); // v2.168; v2.176: «اكتشف» became the Explore doors
   assert.ok(hub.tiles.every((h) => h >= 44));
   // keyboard: focus a category, Enter opens it, Enter again closes it
   await p.evaluate(() => sessionStorage.removeItem("mp.menu.open")); await p.reload(); await p.waitForSelector("#mn-q"); await settle();
   await p.focus('details.mn-cat[data-cat="work"] summary'); await p.keyboard.press("Enter");
   assert.equal(await p.evaluate(() => document.querySelector('details.mn-cat[data-cat="work"]').open), true);
-  assert.ok(await p.evaluate(() => !!document.querySelector('details.mn-cat[data-cat="work"] a[href="#/courses"]').offsetParent));
+  assert.ok(await p.evaluate(() => !!document.querySelector('details.mn-cat[data-cat="work"] a[href="#/certificates"]').offsetParent));
   await p.keyboard.press("Enter"); assert.equal(await p.evaluate(() => document.querySelector('details.mn-cat[data-cat="work"]').open), false);
   // v2.168: Pi entries are hidden from the sections while Pi payments are off; search still finds them, tagged «غير مفعّل بعد»
   await until(() => document.querySelector("#mn-hub[data-full]") && !document.querySelector('#mn-hub a[href="#/wallet"]'));
@@ -202,14 +202,15 @@ test("every registered route is reachable from the hub (or is a content page tha
   await go("#/menu"); await p.waitForSelector("#mn-hub[data-full]");
   const r = await p.evaluate(async () => {
     for (const n of Object.keys(window.__CHUNKS || {})) { try { await MPChunks.load(n); } catch { /* optional */ } }
-    return { keys: Object.keys(MPRoutes.table("", "")), hub: MPMenu.items().map((x) => x.r), aliases: MPMenu.aliases(), hrefs: [...document.querySelectorAll("#mn-hub a[href^='#/']")].map((a) => a.getAttribute("href")), inHub: MPMenu.items().map((x) => x.r).filter((x) => window.MPHubs && MPHubs.hubFor(x)), pi: MPMenu.items().filter((x) => x.pi).map((x) => x.r) };
+    return { keys: Object.keys(MPRoutes.table("", "")), hub: MPMenu.items().map((x) => x.r), aliases: MPMenu.aliases(), hrefs: [...document.querySelectorAll("#mn-hub a[href^='#/']")].map((a) => a.getAttribute("href")), inHub: MPMenu.items().map((x) => x.r).filter((x) => window.MPHubs && MPHubs.hubFor(x)), pi: MPMenu.items().filter((x) => x.pi).map((x) => x.r), door: MPMenu.items().filter((x) => x.door).map((x) => x.r), doorPages: window.MPDoors ? MPDoors.pages() : [] };
   });
   const keys = [...new Set([...CORE, ...r.keys])];
   const reach = new Set(["home", "menu", ...r.hub.map((h) => h.split("?")[0].split("/")[0]), ...Object.keys(r.aliases)]);
   const missing = keys.filter((k) => !PARAM.has(k) && !reach.has(k));
   assert.deepEqual(missing, [], "routes with no way in from the hub");
   for (const h of r.hub) { const top = h.split("?")[0].split("/")[0]; assert.ok(keys.includes(top), "hub entry " + h + " is a registered route"); }
-  for (const h of r.hub) assert.ok(r.hrefs.includes("#/" + h) || r.inHub.includes(h) || r.pi.includes(h), "#/" + h + " is a link in the hub page, a tab of its hub, or a Pi screen (hidden while Pi is off)"); // v2.168
+  for (const h of r.hub) assert.ok(r.hrefs.includes("#/" + h) || r.inHub.includes(h) || r.pi.includes(h) || r.door.includes(h), "#/" + h + " is a link in the hub page, a tab of its hub, a Pi screen (hidden while Pi is off) or a page behind an Explore door"); // v2.168; v2.176: doors
+  for (const h of r.door.filter((x) => x !== "explore" && x !== "search")) assert.ok(r.doorPages.includes(h), "#/" + h + " is in an Explore door");
   assert.ok(r.hub.length >= 126, "hub size " + r.hub.length); // v2.168.0: 118 member rows + owner + 7 staff tools (v2.167 removed ~35 admin pages together with their routes, so the old ≥ 140 floor no longer applies)
   assert.equal(new Set(r.hub).size, r.hub.length, "each entry once");
 });

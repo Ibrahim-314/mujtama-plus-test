@@ -59,7 +59,7 @@ test("390 light: «لقطات» page, ≤3 players while scrolling through 10 cl
   if (SHOTS) await p.screenshot({ path: SHOTS + "/clips-390-dark.png" });
   await p.evaluate(() => { document.documentElement.dataset.theme = "light"; });
   // v2.171: Explore lost its «فيديوتك» shortcut chip; the menu entry (#/shorts) is how you get there
-  await p.evaluate(() => { location.hash = "#/menu"; }); await p.waitForSelector('#view a[href="#/shorts"]', { state: "attached" });
+  await p.evaluate(() => { location.hash = "#/explore/door/create"; }); /* v2.176: «فيديوتك» lives behind an Explore door */ await p.waitForSelector('#view a[href="#/shorts"]', { state: "attached" });
   assert.match(await p.$eval('#view a[href="#/shorts"]', (a) => a.textContent), /فيديوتك/);
   assert.ok(await p.evaluate(() => document.getElementById("view").textContent.includes("فيديوتك")), "menu entry renamed (v2.75: فيديوتك)");
   assert.deepEqual(errs, []);
@@ -84,7 +84,7 @@ test("LTR English: shows “Clips”, axe", async () => {
   await onboard(p, S.base, "clips_c", "Clip Viewer");
   await p.evaluate(() => window.MPI18n.setLang("en")); await p.waitForFunction(() => document.documentElement.dir === "ltr");
   await p.waitForTimeout(1500); await seed(p); // setLang re-syncs the store; seed after it settles
-  await p.evaluate(() => { location.hash = "#/menu"; }); await p.waitForSelector('#view a[href="#/shorts"]', { state: "attached" }); await p.waitForTimeout(500); // v2.171: the menu entry (Explore lost its chip)
+  await p.evaluate(() => { location.hash = "#/explore/door/create"; }); /* v2.176: «فيديوتك» lives behind an Explore door */ await p.waitForSelector('#view a[href="#/shorts"]', { state: "attached" }); await p.waitForTimeout(500); // v2.171: the menu entry (Explore lost its chip)
   assert.match(await p.$eval('#view a[href="#/shorts"]', (a) => a.textContent), /Vidtik/);
   await open(p, "#/clips"); await p.waitForTimeout(300);
   assert.equal(await p.getAttribute(".shorts", "aria-label"), "Vidtik");
