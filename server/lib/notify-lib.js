@@ -31,6 +31,7 @@ const KINDS = {
   appeal_decided: { tab: "communities", imp: 70, ch: { inapp: 1, push: 1, email: 1 }, v: ["بتّ في استئنافك"], label: "قرارات الاستئناف" },
   mod_digest: { tab: "communities", imp: 40, ch: { inapp: 1, push: 0, email: 0 }, v: ["لديك عناصر بانتظار المراجعة في مجتمعك"], label: "ملخص الإشراف" },
   event: { tab: "communities", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["تذكير: حدث يبدأ قريباً"], label: "تذكيرات الأحداث" },
+  event_starting: { tab: "communities", imp: 70, ch: { inapp: 1, push: 1, email: 0 }, v: ["بدأت الآن فعالية طلبت تذكيرك بها"], label: "تذكير «عند البدء» للفعاليات (استكشف)", system: 1 }, // v2.175
   waitlist_promoted: { tab: "communities", imp: 65, ch: { inapp: 1, push: 1, email: 1 }, v: ["أصبح لك مقعد مؤكد في الحدث"], label: "قائمة الانتظار" },
   org_invite: { tab: "communities", imp: 60, ch: { inapp: 1, push: 1, email: 1 }, v: ["دعاك للانضمام إلى فريق مؤسسته"], label: "دعوات المؤسسات" },
   message: { tab: "messages", imp: 80, ch: { inapp: 0, push: 1, email: 0 }, group: 1, v: ["أرسل إليك رسالة", "أرسلا إليك رسائل", "أرسلوا إليك رسائل"], label: "الرسائل الخاصة" },
@@ -443,7 +444,7 @@ function hrefFor(n) {
   if (n.kind.startsWith("ambassador_")) return "/#/ambassadors";
   if (n.kind.startsWith("ad_")) return n.ref ? `/#/ads/campaigns/${n.ref}` : "/#/ads";
   if (n.post) return `/#/post/${n.post}`;
-  if (n.kind === "event" || n.kind === "waitlist_promoted") return n.ref ? `/#/event/${n.ref}` : "/#/home";
+  if (n.kind === "event" || n.kind === "waitlist_promoted" || n.kind === "event_starting") return n.ref ? `/#/event/${n.ref}` : "/#/home";
   if (n.kind === "community_transfer" && n.ref) return `/#/cadmin/${n.ref}`;
   if ((n.kind === "mod_appeal" || n.kind === "mod_assigned") && n.ref) return `/#/cadmin/${n.ref}?s=moderation${n.kind === "mod_appeal" ? "&t=appeals" : ""}`;
   if (n.kind === "appeal_decided" && n.ref) return `/#/cappeal/${n.ref}`;

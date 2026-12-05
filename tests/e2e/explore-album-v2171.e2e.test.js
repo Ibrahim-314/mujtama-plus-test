@@ -33,11 +33,11 @@ test("390 light: mockup-B order, no duplicate tabs or chips, images and album fo
     return { kids, stories: document.querySelectorAll(".xb-cover .cin").length, segs: document.querySelectorAll(".xb-cover .seg").length, dots: document.querySelectorAll(".xb-cover .pager i").length,
       issue: document.querySelector(".st-2 span").textContent, mark: document.querySelector(".cin.on .ctitle mark")?.textContent || "", rings: document.querySelectorAll(".xb-rings .ring").length,
       newSticker: document.querySelectorAll(".xb-rings .new").length, bento: [...document.querySelectorAll("#xb-bento > .b")].map((b) => b.classList[1]),
-      tabs: document.querySelectorAll(".xb [role=tab], .xl-tabs").length, chips: document.querySelectorAll('.xb a[href="#/market"], .xb a[href="#/rooms"], .xb a[href="#/digest"], .xb a[href="#/shorts"], .xb a[href="#/communities"]:not(.guide)').length,
+      tabs: document.querySelectorAll(".xb [role=tab], .xl-tabs").length, chips: document.querySelectorAll('.xb a[href="#/market"], .xb a[href="#/rooms"], .xb a[href="#/digest"], .xb a[href="#/shorts"], .xb a[href="#/communities"]:not(.guide)').length - document.querySelectorAll('#xb-pulse a[href="#/rooms"]').length /* v2.175: «كل الغرف» is the «يحدث الآن» section link, not a shortcut chip */,
       overflow: document.documentElement.scrollWidth > innerWidth, topbar: getComputedStyle(document.querySelector(".topbar")).display,
       sticky: getComputedStyle(document.querySelector(".xb-hdr")).position, end: document.querySelector(".xb-end .stk")?.textContent.trim() };
   });
-  assert.deepEqual(r.kids.slice(0, 2), ["xb-hdr", "xb-cover"], "search, then «غلاف اليوم»");
+  assert.deepEqual(r.kids.slice(0, 3), ["xb-hdr", "xb-pulse", "xb-cover"], "search, then «نبض الآن» (v2.175), then «غلاف اليوم»");
   assert.ok(r.stories >= 3 && r.stories <= 5, "3–5 cover stories"); assert.equal(r.segs, r.stories); assert.equal(r.dots, r.stories);
   assert.match(r.issue, /^[٠-٩]+$/, "issue number sticker"); assert.ok(r.mark.length > 0, "last word of the headline highlighted");
   assert.ok(r.rings >= 6, "topic rings"); assert.ok(r.newSticker >= 1, "«جديد» on a topic with fresh posts");
@@ -65,6 +65,8 @@ test("the album fonts and photos are not fetched outside Explore", async () => {
 
 test("cover: auto-advances, swipes, pauses on tap and offscreen; header turns solid on scroll", async () => {
   const { c, p, errors } = await open("xb_cover");
+  // v2.175: «نبض الآن» sits above the cover, so it starts below the fold (and paused offscreen): bring it into view
+  await p.evaluate(() => document.querySelector("#xb-cover").scrollIntoView({ block: "center" })); await p.waitForTimeout(400);
   const i0 = await p.evaluate(() => MPExplore.state().cover);
   await p.waitForFunction((i) => MPExplore.state().cover !== i, i0, { timeout: 9000 });
   // swipe towards the reading direction (RTL: drag right) = next
@@ -79,8 +81,9 @@ test("cover: auto-advances, swipes, pauses on tap and offscreen; header turns so
   assert.equal(await p.evaluate(() => MPExplore.state().cover), held, "paused holds the story");
   assert.ok(await p.$eval("#xb-cover", (e) => e.classList.contains("paused")));
   // header solid past the cover; offscreen cover pauses
+  await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(400);
   assert.equal(await p.$eval("#xb-hdr", (e) => e.classList.contains("solid")), false);
-  await p.evaluate(() => scrollTo(0, 1200)); await p.waitForTimeout(400);
+  await p.evaluate(() => scrollTo(0, 2400)); await p.waitForTimeout(400);
   assert.equal(await p.$eval("#xb-hdr", (e) => e.classList.contains("solid")), true);
   assert.equal(await p.$eval("#xb-hdr", (e) => getComputedStyle(e).position), "sticky");
   // «اقرأ» opens the story

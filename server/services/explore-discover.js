@@ -326,6 +326,6 @@ module.exports = (ctx) => {
   r.get("/api/explore/topic/:slug", read((req) => topic(req.user, req.params.slug)));
   r.get("/api/explore/topics/prefs", read((req) => topicPrefs(req.user.id)));
   r.put("/api/explore/topics/prefs", AU(async (req) => setPref(req.user.id, req.body || {})));
-  return { deck, candidates, answer, galaxy, topic, topicPrefs, setPref };
+  return { deck, candidates, answer, galaxy, topic, topicPrefs, setPref, viewerFacts }; // v2.175: viewerFacts — the phase-2 signals Explore «نبض الآن» orders by
 };
 Object.assign(module.exports, { picFrom, dayStart, DECK_SIZE, W });
