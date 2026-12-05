@@ -39,3 +39,9 @@
 .mn-more[open] .mn-chev .ic { rotate: 90deg; }
 .mn-more > .list.flat { background: color-mix(in srgb, var(--bg-2) 45%, transparent); }
 .mn-sub { margin: 0; padding: 12px var(--s4) 4px; font-size: var(--fs-xs); font-weight: 800; color: var(--muted); }
+/* v2.176: «انتقل إلى استكشف» — the discovery pages now live in the Explore doors */
+.mn-gox { display: flex; align-items: center; gap: var(--s3); margin: 0 0 var(--s3); padding: 14px var(--s4); color: white; border: 0; background-color: color-mix(in srgb, var(--accent) 55%, black); background-image: linear-gradient(125deg, color-mix(in srgb, var(--accent) 45%, black), color-mix(in srgb, var(--accent) 70%, black)); }
+.mn-gox :is(b, .s, .chev) { color: white; }
+.mn-gox .ico { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, .16); }
+.mn-gox .t { flex: 1; min-width: 0; } .mn-gox b { display: block; font-size: var(--fs-lg); font-weight: 800; } .mn-gox .s { display: block; font-size: var(--fs-sm); opacity: .92; }
+[dir=ltr] .mn-gox .chev { transform: scaleX(-1); }

@@ -16,7 +16,8 @@ const axe = async (p) => {
   await p.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
   return p.evaluate(async () => (await window.axe.run(document.getElementById("view"), { resultTypes: ["violations"] })).violations.filter(v => ["serious", "critical"].includes(v.impact)).map(v => v.id + ": " + v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")));
 };
-const viaMenu = async (p) => { await p.evaluate(() => { location.hash = "#/menu"; }); await p.waitForSelector('#view a[href="#/shorts"]', { state: "attached" }); await p.$eval('#view a[href="#/shorts"]', (a) => a.click()); await p.waitForSelector(".shorts .short[data-short]"); };
+/* v2.176: «فيديوتك» lives behind the Explore door «صناعة ومحتوى» (#/explore/door/create) — no longer drawn in «المزيد» */
+const viaMenu = async (p) => { await p.evaluate(() => { location.hash = "#/explore/door/create"; }); await p.waitForSelector('#view a[href="#/shorts"]', { state: "attached" }); await p.$eval('#view a[href="#/shorts"]', (a) => a.click()); await p.waitForSelector(".shorts .short[data-short]"); };
 
 test("390 light: Explore has no clips row; menu «فيديوتك» opens the feed; #/clips?start= lands on the clip; axe", async () => {
   const c = await S.browser.newContext({ ...MOBILE, timezoneId: "Asia/Riyadh" }); const p = await c.newPage();
@@ -41,7 +42,7 @@ test("390 LTR English: the menu entry reads “Vidtik”, the feed opens, axe", 
   const c = await S.browser.newContext({ ...MOBILE, locale: "en-US" }); const p = await c.newPage();
   await onboard(p, S.base, "xclips_c", "Clip Fan"); await mock(p, items(6));
   await p.evaluate(() => window.MPI18n.setLang("en")); await p.waitForFunction(() => document.documentElement.dir === "ltr"); await p.waitForTimeout(1200);
-  await p.evaluate(() => { location.hash = "#/menu"; }); await p.waitForSelector('#view a[href="#/shorts"]', { state: "attached" }); await p.waitForTimeout(500);
+  await p.evaluate(() => { location.hash = "#/explore/door/create"; }); await p.waitForSelector('#view a[href="#/shorts"]', { state: "attached" }); await p.waitForTimeout(500);
   assert.match(await p.$eval('#view a[href="#/shorts"]', (a) => a.textContent), /Vidtik/);
   await viaMenu(p);
   if (SHOTS) await p.screenshot({ path: SHOTS + "/explore-clips-390-ltr.png" });

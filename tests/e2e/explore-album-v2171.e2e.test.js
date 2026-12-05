@@ -136,7 +136,7 @@ test("390 dark + English LTR: translated, mirrored, axe", async () => {
   let v = await axe(p); assert.deepEqual(v, [], v.join("\n"));
   await p.evaluate(() => window.MPI18n.setLang("en")); await p.waitForFunction(() => document.documentElement.dir === "ltr"); await p.waitForTimeout(1000);
   await p.evaluate(() => { location.hash = "#/home"; }); await p.waitForTimeout(300); await p.evaluate(() => { location.hash = "#/explore"; }); await p.waitForSelector(".xb .xb-cover .cin.on"); await p.waitForTimeout(800);
-  assert.equal(await p.getAttribute("#xb-q", "placeholder"), "Search stories, topics, pioneers…");
+  assert.equal(await p.getAttribute("#xb-q", "placeholder"), "Search Explore and all its pages…"); // v2.176: the Explore search bar also finds the pages behind the doors
   assert.match(await p.textContent(".xb-cover .st-1"), /Today's cover/);
   assert.match(await p.textContent(".xb-cover .st-2 small"), /Issue/);
   assert.match(await p.textContent(".xb-end .stk"), /finished today's album/);
