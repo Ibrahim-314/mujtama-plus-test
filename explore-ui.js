@@ -11,6 +11,8 @@
  * The communities / video tabs and the shortcut chips of v2.170 are gone from here (those features keep their own pages).
  * Icons: the album's own duotone set (27 symbols, `xbi-*`), injected once from this chunk. Fonts (Lalezar, Cairo — Arabic + Latin
  * subsets, woff2) load only here (explore.css, font-display: swap). Images: assets/explore/img/*.webp, lazy except the first cover.
+ * v2.177 «استكشف بهوية التطبيق»: the feed wears the app's identity (.xb.xv, html.xv-on) — page head + pill search under the standard top
+ * bar, «أبواب الاكتشاف» right under the search, no parallax, the system font; the album look stays on the sub-pages (DESIGN.md).
  * Motion animates transform and opacity only, pauses offscreen (IntersectionObserver) and when the tab is hidden; «تقليل الحركة»
  * (system or the a11y setting) gives a still page where everything still works. Offline: the device-only Views.explore().
  * ===================================================================== */
@@ -65,13 +67,11 @@
   const visible = () => !document.hidden && isHere() && !!X.root?.isConnected;
 
   /* ---------- header: search (same behaviour as before: suggestions, recent searches, keyboard) + your avatar ---------- */
-  function header() {
-    const me = typeof S !== "undefined" && typeof DB !== "undefined" ? S.user(DB.me) : null;
-    return `<header class="xb-hdr" id="xb-hdr"><form class="xb-srch" id="xb-sf" role="search" aria-label="بحث">
+  function header() { // v2.177: the app's own page head (title + line) and its pill search; the top bar (logo, your avatar) stays like every tab
+    return `<header class="xb-hdr" id="xb-hdr"><div class="xv-tt"><h1>استكشف</h1><p>كل صفحات الاكتشاف وما يحدث الآن، في مكان واحد</p></div><form class="xb-srch" id="xb-sf" role="search" aria-label="بحث">
         <input id="xb-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="120" placeholder="ابحث في استكشف وكل صفحاته…" aria-label="ابحث في استكشف وكل صفحاته" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="xb-sg">
         <button class="go" type="submit" aria-label="بحث">${ic("search")}</button>
-        <div class="xb-sg" id="xb-sg" role="listbox" aria-label="اقتراحات البحث" hidden></div></form>
-      <a class="xb-me" href="#/me" aria-label="ملفك الشخصي">${face(me || { name: "؟" }, "mi")}</a></header>`;
+        <div class="xb-sg" id="xb-sg" role="listbox" aria-label="اقتراحات البحث" hidden></div></form></header>`;
   }
   const RECENT = "mp.xrecent";
   const recent = () => (ls(RECENT) || []).filter((x) => typeof x === "string").slice(0, 8);
@@ -121,11 +121,9 @@
       <h2 class="ctitle" dir="auto"><a href="#/post/${enc(s.id)}"${k ? ' tabindex="-1"' : ""}>${marked(s.headline || s.title)}</a></h2>${s.excerpt ? `<p class="dek" dir="auto">${h(s.excerpt)}</p>` : ""}
       <div class="byline">${face(s.author, "av")}<div class="who"><b><bdi>${h(s.author?.name || "")}</bdi>${badge(s.author)}</b><small>${readTime(s.readMin)}</small></div>
       <a class="readbtn" href="#/post/${enc(s.id)}"${k ? ' tabindex="-1"' : ""}><span>اقرأ</span>${ic("arrow", "flip")}</a></div></div>`).join("");
-    return `<section class="xb-cover${RM() ? " still" : ""}" id="xb-cover" aria-roledescription="شرائح" aria-label="غلاف اليوم">
+    return `<div class="xb-sh xv-csh"><h2>${ic("sparkle")}<span>غلاف اليوم</span></h2><span class="xv-iss" data-noi18n>${EN() ? "Issue" : "العدد"} ${nInt.format(cv.issue || 1)}</span></div><section class="xb-cover${RM() ? " still" : ""}" id="xb-cover" aria-roledescription="شرائح" aria-label="غلاف اليوم">
       <div class="photo" aria-hidden="true">${slides}</div>
       <div class="segs" aria-hidden="true">${st.map(() => `<span class="seg"><i></i></span>`).join("")}</div>
-      <span class="sticker st-1" aria-hidden="true">${ic("sparkle")}<span>غلاف اليوم</span></span>
-      <span class="sticker st-2"><span>${nInt.format(cv.issue || 1)}</span><small data-noi18n>${EN() ? "Issue" : "العدد"}</small></span>
       <div class="pager" aria-hidden="true">${st.map((_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div>
       <div class="card" aria-live="polite">${cards}</div>
       ${st.length > 1 ? `<div class="xb-cnav"><button type="button" class="xb-sr" data-cv="-1">القصة السابقة</button><button type="button" class="xb-sr" data-cv="pause" aria-pressed="false">إيقاف التقليب مؤقتاً</button><button type="button" class="xb-sr" data-cv="1">القصة التالية</button></div>` : ""}</section>`;
@@ -386,39 +384,28 @@
   }
   function bindRings() { const r = X.root.querySelector("#xb-rings"); if (r) observe([r], (e) => r.classList.toggle("off", !e.isIntersecting)); }
 
-  /* ---------- scroll: the header turns solid past the cover; the cover photo and two album photos drift (parallax) ---------- */
+  /* ---------- scroll (v2.177): the page scrolls like every other tab — no parallax, the header is part of the page; the top bar
+   * hides and returns as usual. «.solid» is kept on the header past the first screen for anything that still reads it. ---------- */
   function bindScroll() {
-    const hdr = X.root.querySelector("#xb-hdr"), cov = X.root.querySelector("#xb-cover"); let raf = 0;
-    const ph = cov ? [...cov.querySelectorAll(".slide .ph")] : [], px = [...X.root.querySelectorAll("img.px")];
-    const paint = () => {
-      raf = 0; if (!X.root?.isConnected) return; const y = scrollY;
-      const top = cov ? cov.offsetTop : 0, yc = Math.max(0, y - top); // v2.175: «نبض الآن» may sit above the cover
-      hdr.classList.toggle("solid", y > (cov && !top ? cov.offsetHeight - 140 : 8));
-      if (RM()) return;
-      if (cov && yc < cov.offsetHeight + 100) ph.forEach((e) => (e.style.transform = `translate3d(0,${(yc * 0.38).toFixed(1)}px,0)`));
-      const H = innerHeight;
-      px.forEach((e) => { const r = e.parentElement.getBoundingClientRect(); if (r.bottom < -50 || r.top > H + 50) return; const t = Math.max(-18, Math.min(18, (r.top + r.height / 2 - H / 2) * -0.06)); e.style.transform = `translate3d(0,${t.toFixed(1)}px,0) scale(1.18)`; });
-    };
+    const hdr = X.root.querySelector("#xb-hdr"); let raf = 0;
+    const paint = () => { raf = 0; if (X.root?.isConnected) hdr.classList.toggle("solid", scrollY > hdr.offsetTop + hdr.offsetHeight); };
     on(window, "scroll", () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
     paint();
   }
 
-  /* ---------- the bottom bar wears the album's icons on this page (B's tab bar; explore.css shows them only while html.xb-on) ---------- */
-  const NAV = { home: "home", explore: "explore", communities: "communities", notifications: "bell", menu: "more" };
-  function navIcons() { document.querySelectorAll(".bottomnav a[data-r]").forEach((a) => { const k = NAV[a.dataset.r], sp = a.querySelector(":scope > span"); if (k && sp && !sp.querySelector(".xb-nic")) sp.insertAdjacentHTML("afterbegin", ic(k, "xb-nic")); }); }
-
   /* ---------- lifecycle ---------- */
-  const skeleton = () => `<div class="xb xb-skel" aria-busy="true" aria-label="جارٍ التحميل…"><div class="xb-hdr"><span class="xb-srch"></span><span class="xb-me"></span></div><div class="xb-cover"><div class="photo"></div><div class="card"></div></div></div>`;
+  const skeleton = () => `<div class="xb xv xb-skel" aria-busy="true" aria-label="جارٍ التحميل…"><div class="xb-hdr"><span class="skel xv-sk1"></span><span class="xb-srch"></span></div><div class="xv-skg">${'<span class="skel"></span>'.repeat(4)}</div><span class="skel xv-sk2"></span></div>`;
+  const XV = /^#\/explore(\/door\/[^?]+|\/doors)?\/?(\?|$)/; // v2.177: the pages in the app's identity (the feed, a door's hub) keep html.xv-on
   function teardown() {
     X.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); X.io.splice(0).forEach((o) => o.disconnect()); window.MPPulse?.stop();
-    clearTimeout(C.t); C.t = 0; if (!/^#\/explore\//.test(location.hash || "")) document.documentElement.classList.remove("xb-on"); // the galaxy pages keep the album look
+    clearTimeout(C.t); C.t = 0; if (!XV.test(location.hash || "")) document.documentElement.classList.remove("xv-on"); if (!/^#\/explore\//.test(location.hash || "")) document.documentElement.classList.remove("xb-on"); // the galaxy pages keep the album look
   }
   addEventListener("hashchange", () => { if (!isHere() && X.root) { teardown(); X.root = null; } });
   function render() {
     teardown(); const d = X.d;
-    const pulse = d.pulse && window.MPPulse ? MPPulse.html(d.pulse) : ""; // v2.176: «أبواب الاكتشاف» sits inside «نبض الآن» under «يحدث الآن», or on its own
-    view.innerHTML = `<div class="xb${RM() ? " still" : ""}">${header()}${pulse}${!pulse && window.MPDoors ? MPDoors.html(true) : ""}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${bento(d.album)}${endNote()}</div>`;
-    X.root = view.firstElementChild; document.documentElement.classList.add("xb-on"); navIcons();
+    const pulse = d.pulse && window.MPPulse ? MPPulse.html(d.pulse) : ""; // v2.177: «أبواب الاكتشاف» is the first thing under the search — quick access to every discovery page
+    view.innerHTML = `<div class="xb xv${RM() ? " still" : ""}">${header()}${window.MPDoors ? MPDoors.html(true) : ""}${pulse}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${bento(d.album)}${endNote()}</div>`;
+    X.root = view.firstElementChild; document.documentElement.classList.add("xb-on", "xv-on");
     bindSearch(); bindCover(); bindRings(); bindDeck(); bindAlbum(); bindScroll();
     if (d.pulse) window.MPPulse?.bind(X.root.querySelector("#xb-pulse"));
     toDoors(); // v2.175 «نبض الآن» (lazy «pulse» chunk, fetched with the page)
@@ -448,8 +435,8 @@
     }
     if (X.root && X.root.isConnected && view.contains(X.root) && X.d) return toDoors(); // the same page re-rendered by a store refresh: keep it
     if (X.d && Date.now() - X.at < 90e3) { render(); return; } // back from a story: instant
-    view.innerHTML = skeleton(); document.documentElement.classList.add("xb-on");
-    let d; try { d = await load(); } catch (e) { if (!isHere()) return; document.documentElement.classList.remove("xb-on"); view.innerHTML = `<div class="wrap">${K.errBox(e.message, true)}</div>`; return K.bindRetry(view_); }
+    view.innerHTML = skeleton(); document.documentElement.classList.add("xb-on", "xv-on");
+    let d; try { d = await load(); } catch (e) { if (!isHere()) return; document.documentElement.classList.remove("xb-on", "xv-on"); view.innerHTML = `<div class="wrap">${K.errBox(e.message, true)}</div>`; return K.bindRetry(view_); }
     if (!isHere()) return;
     X.d = d; X.at = Date.now(); render();
   }

@@ -30,7 +30,7 @@ async function open(name, o = {}) {
   return { c, p, errors, me };
 }
 
-test("section: after «ملفات الأسبوع» — chips, tilted tiles with stickers, the safety banner, verified merchants; filters; no prices", async () => {
+test("section: after «ملفات الأسبوع» — chips, app tiles with stickers (flat since v2.177), the safety banner, verified merchants; filters; no prices", async () => {
   const { c, p, errors } = await open("xt_section");
   const r = await p.evaluate(() => {
     const kids = [...document.querySelector(".xb").children].map((e) => e.id || e.className.split(" ")[0]);
@@ -46,7 +46,7 @@ test("section: after «ملفات الأسبوع» — chips, tilted tiles with 
   assert.equal(r.h, "تطبيقات وتجّار"); assert.deepEqual(r.cats, ["الكل", "ألعاب", "أدوات", "تعليم", "تجارة", "اجتماعي"]); assert.equal(r.on, "الكل");
   assert.deepEqual(r.names, ["ركن الألغاز", "بسطة", "تعلّم معنا", "دفتر الرائد", "دروب", "سوالف"], "most trusted first");
   assert.deepEqual(r.stk, ["رائج", "", "جديد", "", "رائج", "جديد"]);
-  assert.equal(r.rt, "٤٫٨١٢٫٤ ألف"); assert.equal(r.href, "#/explore/app/xa_puz"); assert.ok(r.tilt);
+  assert.equal(r.rt, "٤٫٨١٢٫٤ ألف"); assert.equal(r.href, "#/explore/app/xa_puz"); assert.ok(!r.tilt, "v2.177: flat app tiles in the feed (no tilt)");
   assert.match(r.label, /ركن الألغاز — ألعاب، تقييم ٤٫٨، ١٢٫٤ ألف رائد، موثّق/);
   assert.equal(r.ban.replace(/\s+/g, ""), "٣مركزالأمانافحصأيرابطقبلماتضغط٣تنبيهاتاحتيالجديدة"); assert.equal(r.banHref, "#/explore/safety");
   assert.deepEqual(r.merch[0], ["دار العود", "ثقة ٩٦٪", "١٬٢٤٠طلبمكتمل٤سنواتنشاط٤٫٩تقييم", "#/explore/merchant/xm_oud"], "no shop in «السوق» → the detail page");

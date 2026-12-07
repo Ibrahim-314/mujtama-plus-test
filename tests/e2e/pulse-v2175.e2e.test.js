@@ -31,7 +31,7 @@ test("placement + «يحدث الآن»: circles swap the spotlight; no prices",
     sel: document.querySelector("#xb-pulse .lc.sel")?.dataset.k, peek: document.querySelector("#xp-peek h3").textContent.trim(), first: document.querySelector('#xb-pulse .lc[data-k="0"] > b').textContent.trim(),
     rooms: document.querySelector('#xb-pulse a[href="#/rooms"]') !== null, }));
   r.text = await vtext(p, "#xb-pulse");
-  assert.deepEqual(r.kids.slice(0, 3), ["xb-hdr", "xb-pulse", "xb-cover"], "header, «نبض الآن», then «غلاف اليوم»");
+  assert.deepEqual(r.kids.slice(0, 5), ["xb-hdr", "xb-doors", "xb-pulse", "xb-sh", "xb-cover"], "header, the doors (v2.177), «نبض الآن», then «غلاف اليوم» under its head");
   assert.ok(r.n >= 2, "live rooms and live events: " + r.n); assert.equal(r.sel, "0"); assert.equal(r.peek, r.first); assert.ok(r.rooms, "«كل الغرف» → #/rooms");
   noPrice(r.text);
   await p.click('#xb-pulse .lc[data-k="1"]');

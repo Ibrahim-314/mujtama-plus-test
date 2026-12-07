@@ -1,4 +1,7 @@
 /* global MPExplore */
+/* v2.177 «استكشف بهوية التطبيق»: the feed now wears the app's identity — the page head + pill search under the standard top bar,
+ * the doors right under the search, the system font (no album fonts on the feed), a section head over a flat cover card. The
+ * behaviour checked here (order, cover rotation, search, follow/join, reduced motion, LTR, offline, axe) is unchanged. */
 /* v2.171 «استكشف — ألبوم مشرق» (explore-ui.js + explore.css, lazy sub-chunk of discovery) in a real browser on the demo seed
  * (the album photos are attached to demo content only because SEED_DEMO is on): mockup-B order (search · «غلاف اليوم» ·
  * «حلقات المواضيع» · «ألبوم اليوم» bento · end note), no duplicate tabs or shortcut chips (communities, video, السوق, غرف صوتية,
@@ -31,25 +34,25 @@ test("390 light: mockup-B order, no duplicate tabs or chips, images and album fo
   const r = await p.evaluate(() => {
     const root = document.querySelector(".xb"), kids = [...root.children].map((e) => e.id || e.className.split(" ")[0]);
     return { kids, stories: document.querySelectorAll(".xb-cover .cin").length, segs: document.querySelectorAll(".xb-cover .seg").length, dots: document.querySelectorAll(".xb-cover .pager i").length,
-      issue: document.querySelector(".st-2 span").textContent, mark: document.querySelector(".cin.on .ctitle mark")?.textContent || "", rings: document.querySelectorAll(".xb-rings .ring").length,
+      issue: document.querySelector(".xv-iss").textContent, mark: document.querySelector(".cin.on .ctitle mark")?.textContent || "", rings: document.querySelectorAll(".xb-rings .ring").length,
       newSticker: document.querySelectorAll(".xb-rings .new").length, bento: [...document.querySelectorAll("#xb-bento > .b")].map((b) => b.classList[1]),
       tabs: document.querySelectorAll(".xb [role=tab], .xl-tabs").length, chips: document.querySelectorAll('.xb a[href="#/market"], .xb a[href="#/rooms"], .xb a[href="#/digest"], .xb a[href="#/shorts"], .xb a[href="#/communities"]:not(.guide)').length - document.querySelectorAll('#xb-pulse a[href="#/rooms"]').length /* v2.175: «كل الغرف» is the «يحدث الآن» section link, not a shortcut chip */,
       overflow: document.documentElement.scrollWidth > innerWidth, topbar: getComputedStyle(document.querySelector(".topbar")).display,
       sticky: getComputedStyle(document.querySelector(".xb-hdr")).position, end: document.querySelector(".xb-end .stk")?.textContent.trim() };
   });
-  assert.deepEqual(r.kids.slice(0, 3), ["xb-hdr", "xb-pulse", "xb-cover"], "search, then «نبض الآن» (v2.175), then «غلاف اليوم»");
+  assert.deepEqual(r.kids.slice(0, 5), ["xb-hdr", "xb-doors", "xb-pulse", "xb-sh", "xb-cover"], "page head + search, the doors (v2.177), «نبض الآن», then «غلاف اليوم» under its section head");
   assert.ok(r.stories >= 3 && r.stories <= 5, "3–5 cover stories"); assert.equal(r.segs, r.stories); assert.equal(r.dots, r.stories);
-  assert.match(r.issue, /^[٠-٩]+$/, "issue number sticker"); assert.ok(r.mark.length > 0, "last word of the headline highlighted");
+  assert.match(r.issue, /^العدد [٠-٩]+$/, "issue number chip"); assert.ok(r.mark.length > 0, "last word of the headline highlighted");
   assert.ok(r.rings >= 6, "topic rings"); assert.ok(r.newSticker >= 1, "«جديد» on a topic with fresh posts");
   assert.deepEqual(r.bento, ["lead", "spot", "guide", "mini", "comm", "tall", "tall", "post"], "the B bento, in order");
   assert.equal(r.tabs, 0, "no tabs"); assert.equal(r.chips, 0, "no shortcut chips to السوق / غرف صوتية / فاتك اليوم / video / communities");
-  assert.equal(r.overflow, false); assert.equal(r.topbar, "none", "the album header replaces the top bar on phones"); assert.equal(r.sticky, "sticky");
+  assert.equal(r.overflow, false); assert.notEqual(r.topbar, "none", "the standard top bar, like every tab (v2.177)"); assert.equal(r.sticky, "static", "the page head scrolls with the page");
   assert.equal(r.end, "خلّصت ألبوم اليوم!");
-  // pictures: the first cover eagerly, the rest lazily; the album fonts are loaded on this page
+  // pictures: the first cover eagerly, the rest lazily; v2.177: the feed is in the system font — no album font is loaded
   const img = await p.evaluate(() => ({ first: document.querySelector(".xb-cover .slide img").getAttribute("fetchpriority"), lazy: [...document.querySelectorAll(".xb-cover .slide img")].slice(1).every((i) => i.loading === "lazy"), webp: [...document.querySelectorAll(".xb img")].filter((i) => /assets\/explore\/img/.test(i.src)).every((i) => /\.webp$/.test(i.src)) }));
   assert.deepEqual(img, { first: "high", lazy: true, webp: true });
   await p.evaluate(() => document.fonts.ready);
-  assert.deepEqual(await p.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded" && /^XB /.test(f.family)).map((f) => f.family).sort()), ["XB Cairo", "XB Lalezar"]);
+  assert.deepEqual(await p.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded" && /^XB /.test(f.family)).map((f) => f.family).sort()), []);
   const v = await axe(p); assert.deepEqual(v, [], v.join("\n"));
   assert.deepEqual(errors, []); await c.close();
 });
@@ -63,7 +66,7 @@ test("the album fonts and photos are not fetched outside Explore", async () => {
   await c.close();
 });
 
-test("cover: auto-advances, swipes, pauses on tap and offscreen; header turns solid on scroll", async () => {
+test("cover: auto-advances, swipes, pauses on tap and offscreen; the header is marked solid once scrolled past", async () => {
   const { c, p, errors } = await open("xb_cover");
   // v2.175: «نبض الآن» sits above the cover, so it starts below the fold (and paused offscreen): bring it into view
   await p.evaluate(() => document.querySelector("#xb-cover").scrollIntoView({ block: "center" })); await p.waitForTimeout(400);
@@ -76,7 +79,7 @@ test("cover: auto-advances, swipes, pauses on tap and offscreen; header turns so
   await p.waitForFunction((b) => MPExplore.state().cover === (b + 1) % MPExplore.state().stories, before);
   assert.equal(await p.$$eval(".xb-cover .cin.on", (x) => x.length), 1);
   // a plain tap pauses
-  await p.mouse.click(box.x + 200, box.y - 120); await p.waitForFunction(() => MPExplore.state().paused === true);
+  await p.mouse.click(box.x + 200, box.y - 40); await p.waitForFunction(() => MPExplore.state().paused === true);
   const held = await p.evaluate(() => MPExplore.state().cover); await p.waitForTimeout(6800);
   assert.equal(await p.evaluate(() => MPExplore.state().cover), held, "paused holds the story");
   assert.ok(await p.$eval("#xb-cover", (e) => e.classList.contains("paused")));
@@ -85,7 +88,6 @@ test("cover: auto-advances, swipes, pauses on tap and offscreen; header turns so
   assert.equal(await p.$eval("#xb-hdr", (e) => e.classList.contains("solid")), false);
   await p.evaluate(() => scrollTo(0, 2400)); await p.waitForTimeout(400);
   assert.equal(await p.$eval("#xb-hdr", (e) => e.classList.contains("solid")), true);
-  assert.equal(await p.$eval("#xb-hdr", (e) => getComputedStyle(e).position), "sticky");
   // «اقرأ» opens the story
   await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300);
   const href = await p.$eval(".xb-cover .cin.on .readbtn", (a) => a.getAttribute("href")); assert.match(href, /^#\/post\//);
@@ -137,10 +139,10 @@ test("390 dark + English LTR: translated, mirrored, axe", async () => {
   await p.evaluate(() => window.MPI18n.setLang("en")); await p.waitForFunction(() => document.documentElement.dir === "ltr"); await p.waitForTimeout(1000);
   await p.evaluate(() => { location.hash = "#/home"; }); await p.waitForTimeout(300); await p.evaluate(() => { location.hash = "#/explore"; }); await p.waitForSelector(".xb .xb-cover .cin.on"); await p.waitForTimeout(800);
   assert.equal(await p.getAttribute("#xb-q", "placeholder"), "Search Explore and all its pages…"); // v2.176: the Explore search bar also finds the pages behind the doors
-  assert.match(await p.textContent(".xb-cover .st-1"), /Today's cover/);
-  assert.match(await p.textContent(".xb-cover .st-2 small"), /Issue/);
+  assert.match(await p.textContent(".xv-csh h2"), /Today's cover/);
+  assert.match(await p.textContent(".xv-iss"), /Issue/);
   assert.match(await p.textContent(".xb-end .stk"), /finished today's album/);
-  const pos = await p.evaluate(() => { const st = document.querySelector(".st-1").getBoundingClientRect(), me = document.querySelector(".xb-me").getBoundingClientRect(); return { st: st.left < innerWidth / 2, me: me.left > innerWidth / 2 }; });
+  const pos = await p.evaluate(() => { const st = document.querySelector(".xv-csh h2").getBoundingClientRect(), me = document.querySelector(".xv-iss").getBoundingClientRect(); return { st: st.left < innerWidth / 2, me: me.left > innerWidth / 2 }; });
   assert.deepEqual(pos, { st: true, me: true }, "start/end mirrored in LTR");
   assert.ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   v = await axe(p); assert.deepEqual(v, [], v.join("\n"));

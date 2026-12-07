@@ -375,3 +375,51 @@ html[data-theme=dark] .xb-trust .cats button.on { background: var(--xp-plum-d); 
 @media (prefers-reduced-motion: reduce) {
   .xt *, .xb-trust *, .xt-scrim { transition: none !important; animation: none !important; }
 }
+
+/* ---------- v2.177 «استكشف بهوية التطبيق»: «تطبيقات وتجّار» inside the Explore feed (.xb.xv) — category chips and the «موثّقون فقط»
+ * toggle are the shared chips, app tiles and merchant cards are plain cards (no tilt), «مركز الأمان» is a brand hero card like the
+ * home greeting, stickers are flat chips. The detail pages and «مركز الأمان» keep the album look. ---------- */
+html .xb.xv .xb-trust { padding-bottom: 0; }
+html .xb.xv .xb-trust .xb-sh { margin: var(--s6) 0 var(--s1); }
+html .xb.xv .xb-trust .xt-vo { height: var(--h-sm); padding: 0 var(--s3); border-radius: var(--r-pill); background: var(--card); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--line-2); font: 700 var(--fs-xs)/1.6 var(--font); --i1: currentColor; --i2: currentColor; --io: .2; }
+html .xb.xv .xb-trust .xt-vo[aria-pressed=true] { background: var(--chip-on-bg); color: var(--chip-on-fg); box-shadow: none; }
+html .xb.xv .xb-trust .sub2 { padding: 0; font: 400 var(--fs-xs)/1.6 var(--font); color: var(--muted); }
+html .xb.xv .xb-trust .cats { gap: var(--s2); padding: var(--s3) var(--s3) var(--s1); margin-inline: calc(var(--s3) * -1); }
+html .xb.xv .xb-trust .cats button { height: var(--h-sm); padding-inline: var(--s4); border-radius: var(--r-pill); background: var(--card); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-2); font: 600 var(--fs-sm)/var(--h-sm) var(--font); }
+html .xb.xv .xb-trust .cats button.on { background: var(--chip-on-bg); color: var(--chip-on-fg); box-shadow: none; }
+html .xb.xv .xb-trust .mini-h { padding: var(--s4) 0 0; }
+html .xb.xv .xb-trust .mini-h h3 { font: 800 var(--fs-md)/1.4 var(--font); color: var(--text); --i1: var(--accent); --i2: var(--accent); --io: .2; }
+html .xb.xv .xb-trust .mini-h h3 .xbi { width: 20px; height: 20px; }
+html .xb.xv .xb-trust .mini-h small { font: 700 var(--fs-xs)/1.6 var(--font); color: var(--accent-ink); }
+html .xb.xv .xb-trust :is(.apshelf, .mrail) { gap: var(--s3); padding: var(--s3) var(--s3); margin-inline: calc(var(--s3) * -1); scroll-padding-inline: var(--s3); }
+html .xb.xv .xb-trust .apt, html .xb.xv .xb-trust .apt:nth-child(n) { width: 112px; transform: none; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); padding: var(--s3) var(--s2) var(--s2); }
+html .xb.xv .xb-trust .apt:active { transform: scale(.97); }
+html .xb.xv .xb-trust .aico { box-shadow: none; }
+html .xb.xv .xb-trust .apt .aico { width: 60px; height: 60px; border-radius: 18px; }
+html .xb.xv .xb-trust .apt .vbadge { top: 56px; inset-inline-start: 22px; background: var(--card); }
+html .xb.xv .xb-trust .stk { transform: none; box-shadow: none; padding: 1px 8px; border-radius: var(--r-pill); font: 700 var(--fs-xs)/1.5 var(--font); }
+html .xb.xv .xb-trust .apt .stk { top: 6px; inset-inline-end: 6px; }
+html .xb.xv .xb-trust .apt b.nm { font: 700 var(--fs-sm)/1.4 var(--font); margin-top: var(--s2); }
+html .xb.xv .xb-trust .apt .ct { font: 600 var(--fs-xs)/1.6 var(--font); border-radius: var(--r-pill); }
+html .xb.xv .xb-trust .apt .rt { font: 600 var(--fs-xs)/1.6 var(--font); color: var(--muted); }
+html .xb.xv .xb-trust .sban { margin: var(--s3) 0 0; padding: var(--s4); gap: var(--s3); border-radius: var(--r-lg); background: var(--hero-grad); box-shadow: var(--sh-2); }
+html .xb.xv .xb-trust .sban::after { display: none; }
+html .xb.xv .xb-trust .sban .shi { width: 52px; height: 52px; background: rgba(255, 255, 255, .18); box-shadow: none; --i1: var(--white); --i2: var(--white); --io: .25; }
+html .xb.xv .xb-trust .sban .shi .xbi { width: 30px; height: 30px; }
+html .xb.xv .xb-trust .sban .shi em { border: 2px solid var(--white); }
+html .xb.xv .xb-trust .sban b { font: 800 var(--fs-lg)/1.35 var(--font); }
+html .xb.xv .xb-trust .sban small { font: 400 var(--fs-xs)/1.5 var(--font); opacity: .92; }
+html .xb.xv .xb-trust .sban .go2 { width: 40px; height: 40px; background: var(--glass); color: var(--white); --i1: currentColor; --i2: currentColor; }
+html .xb.xv .xb-trust .mc { width: 268px; border-radius: var(--r-lg); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); background: var(--card); }
+html .xb.xv .xb-trust .mc .mph { height: 132px; }
+html .xb.xv .xb-trust .mc .tbadge { transform: none; box-shadow: none; padding: 1px 9px; border-radius: var(--r-pill); font: 700 var(--fs-xs)/1.6 var(--font); }
+html .xb.xv .xb-trust .mc .tring { top: 92px; width: 72px; height: 72px; }
+html .xb.xv .xb-trust .mc .tring .tin { background: var(--card); }
+html .xb.xv .xb-trust .mc .mb { padding: var(--s3) var(--s4) var(--s4); }
+html .xb.xv .xb-trust .mc .mn { font: 800 var(--fs-lg)/1.35 var(--font); color: var(--text); --i1: var(--white); --i2: var(--accent); --io: 1; }
+html .xb.xv .xb-trust .mc .mloc { font: 600 var(--fs-xs)/1.6 var(--font); color: var(--muted); --i1: currentColor; --i2: currentColor; --io: .2; }
+html .xb.xv .xb-trust .mstats > span { background: var(--bg-2); border-radius: var(--r-sm); font: 600 var(--fs-xs)/1.4 var(--font); color: var(--muted); padding: 4px 2px; }
+html .xb.xv .xb-trust .mstats b { font: 800 var(--fs-md)/1.35 var(--font); color: var(--text); }
+html .xb.xv .xb-trust .store { height: 40px; border-radius: var(--r-pill); background: var(--chip-on-bg); color: var(--chip-on-fg); box-shadow: none; font: 700 var(--fs-sm)/1.6 var(--font); --i1: currentColor; --i2: currentColor; --io: .25; }
+html .xb.xv .xb-trust .note2 { margin: var(--s1) 0 0; font: 400 var(--fs-xs)/1.6 var(--font); color: var(--muted); --i1: currentColor; --i2: currentColor; --io: .2; }
+html .xb.xv .xb-trust .xt-none { margin: var(--s3) 0; font: 400 var(--fs-sm)/1.6 var(--font); color: var(--muted); }
