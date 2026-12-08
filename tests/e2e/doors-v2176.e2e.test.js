@@ -1,4 +1,4 @@
-/* global MPDoors, MPMenu, MPRoutes */
+/* global MPDoors, MPRoutes, MPChunks */
 /* v2.176 «استكشف — أبواب الاكتشاف» (doors-ui.js + doors.css, the lazy sub-chunk «doors» of «explore») in a real browser on the
  * demo seed: the five doors render right under «يحدث الآن» with real hints only; a door opens its hub (#/explore/door/<theme>)
  * whose cards link to the pages' EXISTING routes; «المزيد» is slimmer and its «انتقل إلى استكشف» row opens the doors; old routes
@@ -22,19 +22,18 @@ async function open(name, o = {}) {
   return { c, p, errors };
 }
 
-test("the doors render under «يحدث الآن»: five themed doors with their page icons, real hints only, no prices", async () => {
+test("v2.177: the doors are the first section under the search — five quick-access tiles with their page icons, real hints only, no prices", async () => {
   const { c, p, errors } = await open("xd_feed");
   const r = await p.evaluate(() => {
-    const o = [...document.querySelectorAll("#xb-pulse .xp-o > *")].map((e) => e.id || e.className.split(" ")[0]);
+    const o = [...document.querySelector(".xb.xv").children].map((e) => e.id || e.className.split(" ")[0]);
     return { doors: [...document.querySelectorAll("#xb-doors .dr")].map((a) => [a.dataset.door, a.getAttribute("href"), a.querySelectorAll(".pis span").length]),
       inPulse: !!document.querySelector("#xb-pulse #xb-doors"), order: o, hints: MPDoors.state().hints,
       pills: [...document.querySelectorAll("#xb-doors .dh")].map((x) => x.textContent.trim()), text: document.querySelector("#xb-doors").textContent };
   });
   assert.deepEqual(r.doors.map((d) => d[0]), ["learn", "connect", "places", "create", "market"]);
   for (const [id, href, n] of r.doors) { assert.equal(href, "#/explore/door/" + id); assert.ok(n >= 3 && n <= 4, id + " page icons " + n); }
-  assert.ok(r.inPulse, "inside «نبض الآن»");
-  const iDoors = r.order.indexOf("xb-doors"), iLive = r.order.findIndex((x) => x === "lstrip" || x === "xp-peek");
-  assert.ok(iDoors > iLive && iLive >= 0, "right under «يحدث الآن»: " + r.order.join(","));
+  assert.ok(!r.inPulse, "no longer inside «نبض الآن»");
+  assert.deepEqual(r.order.slice(0, 3), ["xb-hdr", "xb-doors", "xb-pulse"], "page head + search, then the doors, then «نبض الآن»: " + r.order.join(","));
   assert.equal(typeof r.hints, "object");
   // every pill shown is backed by a real count from the API (no invented numbers)
   if (r.hints.rooms) assert.ok(r.pills.some((t) => /غرف|غرفة/.test(t)), "the connect door speaks for the live rooms");
@@ -47,7 +46,7 @@ test("a door opens its hub: breadcrumb, big page cards that link to the existing
   const { c, p, errors } = await open("xd_hub");
   await p.click('#xb-doors .dr[data-door="learn"]');
   await p.waitForFunction(() => location.hash === "#/explore/door/learn" && document.querySelector(".xd .pc"));
-  const r = await p.evaluate(() => ({ crumb: [...document.querySelectorAll(".xd .crumb a, .xd .crumb b")].map((x) => x.textContent.trim()), h1: document.querySelector(".xd h1").textContent.trim(),
+  const r = await p.evaluate(() => ({ crumb: [...document.querySelectorAll(".xd .crumb a, .xd .crumb b")].map((x) => x.textContent.trim()), h1: document.querySelector(".xd .xd-hero h2").textContent.trim(),
     cards: [...document.querySelectorAll(".xd .pc")].map((a) => a.getAttribute("href")), big: document.querySelectorAll(".xd .pc.big").length, others: [...document.querySelectorAll(".xd .od")].map((a) => a.getAttribute("href")),
     routes: Object.keys(MPRoutes.table("", "")), text: document.querySelector(".xd").textContent }));
   assert.deepEqual(r.crumb, ["استكشف", "أبواب الاكتشاف", "تعلّم واشتغل"]); assert.equal(r.h1, "تعلّم واشتغل");
@@ -62,9 +61,9 @@ test("a door opens its hub: breadcrumb, big page cards that link to the existing
   await p.click('.xd .pc[href="#/courses"]'); await p.waitForFunction(() => location.hash === "#/courses");
   await p.waitForFunction(() => !document.querySelector(".xd") && document.getElementById("view").children.length > 0);
   await p.goBack(); await p.waitForFunction(() => location.hash === "#/explore/door/learn" && document.querySelector(".xd .pc"));
-  await p.click("#xd-back"); await p.waitForFunction(() => /^#\/explore/.test(location.hash) && !document.querySelector(".xd"));
+  await p.click("#tbBack"); await p.waitForFunction(() => /^#\/explore/.test(location.hash) && !document.querySelector(".xd"));
   // another door, deep-linked on a cold load (the discovery chunk's plain «explore» route hands it to the hub)
-  await p.goto(S.base + "/?nosw#/explore/door/market"); await p.waitForFunction(() => document.querySelector(".xd h1")?.textContent.trim() === "سوق");
+  await p.goto(S.base + "/?nosw#/explore/door/market"); await p.waitForFunction(() => document.querySelector(".xd .xd-hero h2")?.textContent.trim() === "سوق");
   assert.deepEqual(await p.$$eval(".xd .pc", (a) => a.map((x) => x.getAttribute("href"))), ["#/market", "#/digital", "#/biz"]);
   assert.deepEqual(errors, []); await c.close();
 });
@@ -102,7 +101,7 @@ test("old routes and deep links still work (#/courses, #/shorts, #/events); the 
   assert.deepEqual(errors, []); await c.close();
 });
 
-test("dark mode + English: doors and a hub render LTR with the English names; text stays AA on the doors", async () => {
+test("dark mode + English: doors and a hub render LTR with the English names; text stays AA on the door tiles", async () => {
   const { c, p, errors } = await open("xd_en", { dark: true, en: true });
   const r = await p.evaluate(() => ({ h: document.querySelector("#xd-h").textContent.trim(), first: document.querySelector('#xb-doors .dr[data-door="learn"] .tx b').textContent.trim() }));
   assert.equal(r.h, "Discovery doors"); assert.equal(r.first, "Learn & work");
@@ -112,9 +111,9 @@ test("dark mode + English: doors and a hub render LTR with the English names; te
       const l1 = L(t), l2 = L(bg); out.push((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)); }
     return Math.min(...out);
   });
-  assert.ok(ratio >= 4.5, "AA on the door's deep shade: " + ratio.toFixed(2));
-  await p.evaluate(() => { location.hash = "#/explore/door/connect"; }); await p.waitForFunction(() => document.querySelector(".xd h1"));
-  assert.equal(await p.textContent(".xd h1"), "Connect & join");
+  assert.ok(ratio >= 4.5, "AA on the door tile: " + ratio.toFixed(2));
+  await p.evaluate(() => { location.hash = "#/explore/door/connect"; }); await p.waitForFunction(() => document.querySelector(".xd .xd-hero h2"));
+  assert.equal(await p.textContent(".xd .xd-hero h2"), "Connect & join");
   const cards = await p.$$eval(".xd .pc b", (b) => b.map((x) => x.textContent.trim()));
   assert.ok(cards.includes("Events") || cards.some((x) => /event/i.test(x)), cards.join(" | "));
   noPrice(await p.textContent(".xd"));

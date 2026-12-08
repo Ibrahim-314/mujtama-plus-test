@@ -268,3 +268,27 @@ html[data-theme=dark] .xa .seg2 a.on { background: var(--xp-plum-d); }
   .xr .pg.turned { transform: none; }
 }
 @media (forced-colors: active) { .xb .mag, .xr .pg { border: 1px solid CanvasText; } .xb .curst, .xb .tagst, .xr .pgc { border: 1px solid CanvasText; } }
+
+/* ---------- v2.177 «استكشف بهوية التطبيق»: the «ملفات الأسبوع» shelf inside the Explore feed (.xb.xv) — covers are plain cards in a
+ * row (no tilt, no plank), labels are flat chips, type is the system font. The reader and the archive keep the album look. ---------- */
+html .xb.xv .xb-mags { margin-top: 0; padding-bottom: 0; }
+html .xb.xv .xb-mags .xb-sh { margin: var(--s6) 0 var(--s1); }
+html .xb.xv .xc-sub { padding: 0; gap: var(--s2); font: 400 var(--fs-xs)/1.6 var(--font); color: var(--muted); }
+html .xb.xv .xc-sub b { background: var(--accent-soft); color: var(--accent-ink); font: 700 var(--fs-xs)/1.6 var(--font); padding: 1px 8px; border-radius: var(--r-pill); }
+html .xb.xv .xc-rail { height: auto; align-items: stretch; gap: var(--s3); padding: var(--s3) var(--s3) var(--s2); margin-inline: calc(var(--s3) * -1); scroll-padding-inline: var(--s3); }
+html .xb.xv .xc-rail > div .mag, html .xb.xv .xc-rail .mag.tap { transform: none; }
+html .xb.xv .xc-rail .mag { width: 150px; height: 222px; }
+html .xb.xv .mag { border: 0; border-radius: var(--r-lg); box-shadow: var(--sh-1); }
+html .xb.xv .mag::after { background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, .55) 64%, rgba(0, 0, 0, .85)); }
+html .xb.xv .mag .mast { height: 28px; font: 700 var(--fs-xs)/28px var(--font); }
+html .xb.xv .mag .mt { font: 800 var(--fs-md)/1.4 var(--font); }
+html .xb.xv .mag .mm { font: 600 var(--fs-xs)/1.6 var(--font); }
+html .xb.xv .iss { top: 34px; width: 44px; height: 44px; transform: none; box-shadow: none; border-width: 2px; font: 800 var(--fs-md)/1 var(--font); }
+html .xb.xv .tagst { top: 36px; transform: none; box-shadow: none; padding: 2px 9px; border-radius: var(--r-pill); font: 700 var(--fs-xs)/1.5 var(--font); }
+html .xb.xv .curst { top: 64px; transform: none; border-radius: var(--r-pill); font-weight: 700; }
+html .xb.xv .xb-mags .plank { display: none; }
+html .xb.xv .xc-rail .endc { width: 120px; height: auto; min-height: 222px; border: 1px dashed var(--line-2); border-radius: var(--r-lg); color: var(--accent-ink); font: 700 var(--fs-sm)/1.5 var(--font); --i1: currentColor; --i2: currentColor; --io: .2; }
+html .xb.xv .xc-rail .endc .xbi { width: 28px; height: 28px; }
+html .xb.xv .howm { padding: 0; margin: var(--s2) 0 0; gap: var(--s2); font: 400 var(--fs-xs)/1.6 var(--font); color: var(--muted); white-space: normal; }
+html .xb.xv .xc-staff { margin: var(--s3) 0 0; }
+html .xb.xv .xc-staff a { color: var(--accent-ink); font: 700 var(--fs-sm)/1.6 var(--font); --i1: currentColor; --i2: currentColor; }

@@ -39,7 +39,7 @@ async function turn(p, dx) {
   return mid;
 }
 
-test("shelf: below the deck — issue, range, archive link, tilted covers with their stickers, plank and legend", async () => {
+test("shelf: below the deck — issue, range, archive link, covers with their stickers (flat since v2.177), plank and legend", async () => {
   const { c, p, errors } = await open("xc_shelf");
   const r = await p.evaluate(() => {
     const kids = [...document.querySelector(".xb").children].map((e) => e.id || e.className.split(" ")[0]);
@@ -58,7 +58,7 @@ test("shelf: below the deck — issue, range, archive link, tilted covers with t
   assert.ok(r.mast); assert.ok(r.iss.every((t) => t === "أسبوع" + AR(W.issue)), r.iss.join());
   assert.deepEqual(r.tags, ["جديد", "جديد", "لك", "جديد"], "«لك» on an auto collection of a liked topic");
   assert.deepEqual(r.cur, ["منتقى بعناية", "منتقى بعناية", "جمعناه لك", "جمعناه لك"]);
-  assert.match(r.meta, /٤ قصص/); assert.ok(r.tilt, "tilted covers"); assert.ok(r.plank); assert.ok(r.imgs);
+  assert.match(r.meta, /٤ قصص/); assert.ok(!r.tilt, "v2.177: flat covers in the feed (no tilt)"); assert.ok(r.plank); assert.ok(r.imgs);
   assert.equal(r.legend.replace(/\s+/g, ""), "منتقىبعنايةمنالمحرّرينجمعناهلكمناهتماماتك");
   const v = await axe(p, "#xb-mags"); assert.deepEqual(v, [], v.join("\n"));
   assert.deepEqual(errors, []); await c.close();

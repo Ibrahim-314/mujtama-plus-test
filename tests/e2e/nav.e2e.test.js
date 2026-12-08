@@ -1,4 +1,4 @@
-/* global MPChunks, MPRoutes, MPMenu, MPHubs, MPPrefs, __ls:writable, __maxW:writable */
+/* global MPChunks, MPRoutes, MPMenu, MPHubs, MPPrefs, MPDoors, __ls:writable, __maxW:writable */
 /* v2.52 navigation e2e against the real server (production build, 390 px Arabic RTL, touch):
  * tab bar (5 destinations, labels, icons, 44 px targets, active + owner state, aria-current, badges, re-tap → top),
  * top app bar (brand + avatar on tab roots; back button + title on deep screens, title appears once the heading scrolls away),

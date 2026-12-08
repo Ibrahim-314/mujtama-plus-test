@@ -4224,6 +4224,7 @@ Object.assign(window.MPI18N.en, {
 "نشاطاً محلياً": "local businesses",
 "تحدّي الأسبوع:": "This week's challenge:",
 "أبواب الاكتشاف": "Discovery doors",
+"كل صفحات الاكتشاف وما يحدث الآن، في مكان واحد": "Every discovery page and what's happening now, in one place",
 "كل صفحات الاكتشاف صارت هنا، في خمسة أبواب": "Every discovery page now lives here, behind five doors",
 "صفحة واحدة": "1 page",
 "صفحتان": "2 pages",

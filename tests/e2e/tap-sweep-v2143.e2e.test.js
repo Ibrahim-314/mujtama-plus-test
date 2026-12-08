@@ -100,7 +100,7 @@ test("explore cover: the headline, «اقرأ» and the rings are tappable (noth
   await seedDiscovery(S.app.ctx, p); // the shared world is written once per app; this only adds the viewer
   await p.evaluate(() => refresh());
   await p.goto(S.base + "/?nosw#/explore"); await p.waitForSelector(".xb #xb-q", { timeout: 10000 });
-  const sel = ".xb-cover .cin.on .readbtn, .xb-cover .cin.on .ctitle a, .xb-hdr #xb-q, .xb-hdr .xb-me, .xb-rings a.ring";
+  const sel = ".xb-cover .cin.on .readbtn, .xb-cover .cin.on .ctitle a, .xb-hdr #xb-q, .xb-doors a.dr, .xb-rings a.ring"; // v2.177: the doors replace the avatar (the top bar keeps it)
   await p.waitForSelector(".xb-rings a.ring", { timeout: 10000 });
   const blocked = await p.evaluate((s) => [...document.querySelectorAll(s)].filter((el) => { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return false; const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(h && el.contains(h)); }).map((el) => el.className || el.id), sel);
   assert.deepEqual(blocked, []);

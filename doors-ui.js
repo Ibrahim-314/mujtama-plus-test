@@ -110,40 +110,39 @@
   }
 
   /* =================== the section in the Explore feed =================== */
+  /* v2.177: a door is a quick-access tile in the app's own card style — its icon tile in the door's colour, the icons of its first
+   * pages, the name, what is inside, and the live hint as a status chip (no photo here; the hub keeps one) */
   function tile(t) {
     const icons = t.pages.slice(0, 4).map((r) => `<span>${ic(PG[r][1])}</span>`).join("");
-    return `<a class="dr dr-${t.id}" href="#/explore/door/${t.id}" data-door="${t.id}"><span class="ar"><span class="ph">${pic(t.img, "m")}</span><span class="pis" aria-hidden="true">${icons}</span></span>
+    return `<a class="dr dr-${t.id}" href="#/explore/door/${t.id}" data-door="${t.id}"><span class="dtop"><span class="di" aria-hidden="true">${ic(t.i)}</span><span class="pis" aria-hidden="true">${icons}</span></span>
       <span class="tx"><b>${h(tname(t))}</b><small data-noi18n>${pages(t.pages.length)} · ${h(tr(t.sub))}</small>${pill(doorHint(t))}</span></a>`;
   }
   function html(solo) {
-    return `<section class="xb-doors${solo ? " solo" : ""}" id="xb-doors" aria-labelledby="xd-h"><div class="xb-sh xd-sh"><h2 id="xd-h">${ic("door")}<span>${T("أبواب الاكتشاف", "Discovery doors")}</span>${XK().SQ}</h2><span class="nw">${T("جديد", "New")}</span></div>
-      <p class="xd-lead">${T("كل صفحات الاكتشاف صارت هنا، في خمسة أبواب", "Every discovery page now lives here, behind five doors")}</p>
+    return `<section class="xb-doors${solo ? " solo" : ""}" id="xb-doors" aria-labelledby="xd-h"><div class="xb-sh xd-sh"><h2 id="xd-h">${ic("door")}<span>${T("أبواب الاكتشاف", "Discovery doors")}</span></h2><small class="xd-cnt" data-noi18n>${T(`${n0(Object.keys(PG).length)} صفحة`, `${Object.keys(PG).length} pages`)}</small></div>
       <nav class="xd-grid" aria-label="${h(T("أبواب الاكتشاف", "Discovery doors"))}">${TH.map(tile).join("")}</nav></section>`;
   }
 
   /* =================== #/explore/door/<theme> =================== */
-  function teardown() { document.documentElement.classList.remove("xd-on"); }
+  function teardown() { document.documentElement.classList.remove("xd-on"); if (!/^#\/explore(\/door\/[^?]+|\/doors)?\/?(\?|$)/.test(location.hash || "")) document.documentElement.classList.remove("xv-on"); } // the feed and the hubs share the app look
   const here = () => /^#\/explore\/door\//.test(location.hash || "");
   addEventListener("hashchange", (e) => { G.prev = (e.oldURL || "").replace(/^[^#]*/, ""); if (!here()) { const was = document.documentElement.classList.contains("xd-on"); teardown(); G.key = null; if (was && !/^#\/explore/.test(location.hash || "")) document.documentElement.classList.remove("xb-on"); } }); // leaving a hub for another page drops the album look
-  const back = () => { if (G.prev && /^#\/explore/.test(G.prev) && G.prev !== location.hash) history.back(); else location.hash = "#/explore/doors"; };
+  /* v2.177: the first page is the featured card (photo + row); the rest are list rows — icon tile · name · line · hint · chevron */
   function card(r, big) {
     const [t, i, s, img] = PG[r];
-    return `<a class="pc${big ? " big" : ""}" href="#/${r}" data-r="${h(r)}"><span class="pp">${pic(img, big ? "w" : "m")}${pill(hint(r))}</span>
-      <span class="pt"><span class="pb">${ic(i)}</span><span class="u-mw0"><b>${h(tr(t))}</b><small>${h(tr(s))}</small></span></span></a>`;
+    return `<a class="pc${big ? " big" : ""}" href="#/${r}" data-r="${h(r)}">${big ? `<span class="pp">${pic(img, "w")}</span>` : ""}
+      <span class="pt"><span class="pb">${ic(i)}</span><span class="u-mw0"><b>${h(tr(t))}</b><small>${h(tr(s))}</small><span class="ph2">${pill(hint(r))}</span></span>${xic("arrow", "chev")}</span></a>`;
   }
   function hub(id) {
     const t = byId(id); if (!t) { location.hash = "#/explore/doors"; return; }
     teardown(); const others = TH.filter((x) => x !== t);
-    view.innerHTML = `<div class="xb xd xd-${t.id}${RM() ? " still" : ""}">
-      <div class="xd-top"><button type="button" class="xbtn bk" id="xd-back" aria-label="${h(T("رجوع", "Back"))}">${xic("arrow")}</button>
-        <nav class="crumb" aria-label="${h(T("مسار التنقل", "Breadcrumb"))}"><a href="#/explore">${T("استكشف", "Explore")}</a><span aria-hidden="true">${ic("arrow", "fl")}</span><a href="#/explore/doors">${T("أبواب الاكتشاف", "Discovery doors")}</a><span aria-hidden="true">${ic("arrow", "fl")}</span><b aria-current="page">${h(tname(t))}</b></nav></div>
-      <header class="xd-hero"><span class="hp">${pic(t.img, "m", true)}</span><span class="ht"><span class="tg">${ic("door")}${T("باب", "Door")}</span><h1>${h(tname(t))}</h1><small data-noi18n>${pages(t.pages.length)} · ${h(tr(t.sub))}</small>${pill(doorHint(t))}</span></header>
+    view.innerHTML = `<div class="xb xv xd xd-${t.id}${RM() ? " still" : ""}">
+      <div class="xd-top"><nav class="crumb" aria-label="${h(T("مسار التنقل", "Breadcrumb"))}"><a href="#/explore">${T("استكشف", "Explore")}</a><span aria-hidden="true">${ic("arrow", "fl")}</span><a href="#/explore/doors">${T("أبواب الاكتشاف", "Discovery doors")}</a><span aria-hidden="true">${ic("arrow", "fl")}</span><b aria-current="page">${h(tname(t))}</b></nav></div>
+      <header class="xd-hero"><span class="hi2" aria-hidden="true">${ic(t.i)}</span><span class="ht"><h2 class="xd-h">${h(tname(t))}</h2><small data-noi18n>${pages(t.pages.length)} · ${h(tr(t.sub))}</small>${pill(doorHint(t))}</span></header>
       <div class="xd-cards">${t.pages.map((r, k) => card(r, k === 0)).join("")}</div>
-      <section class="xd-more" aria-labelledby="xd-oh"><h2 id="xd-oh">${T("أبواب أخرى", "Other doors")}</h2><nav class="xd-row" aria-label="${h(T("أبواب أخرى", "Other doors"))}">${others.map((o) => `<a class="od dr-${o.id}" href="#/explore/door/${o.id}"><span class="oi">${pic(o.img, "s")}</span><span class="ob">${ic(o.i)}</span><b>${h(tname(o))}</b></a>`).join("")}</nav></section>
+      <section class="xd-more" aria-labelledby="xd-oh"><h3 id="xd-oh">${T("أبواب أخرى", "Other doors")}</h3><nav class="xd-row" aria-label="${h(T("أبواب أخرى", "Other doors"))}">${others.map((o) => `<a class="od dr-${o.id}" href="#/explore/door/${o.id}"><span class="ob">${ic(o.i)}</span><b>${h(tname(o))}</b></a>`).join("")}</nav></section>
       <p class="xd-note">${ic("compass")}${T("الصفحات كما هي وروابطها القديمة تعمل؛ الباب يدلّك عليها فقط.", "The pages are unchanged and their old links still work; a door just points the way.")}</p></div>`;
-    document.documentElement.classList.add("xb-on", "xd-on"); scrollTo(0, 0);
-    view.querySelector("#xd-back").onclick = back;
-    if (!G.hints && typeof DB !== "undefined" && DB.me && DB.me !== "u0") data().then(() => { if (here() && location.hash.endsWith("/" + id)) { view.querySelectorAll(".pc").forEach((a) => { const r = a.dataset.r, s = hint(r), pp = a.querySelector(".pp"); if (s && !pp.querySelector(".dh")) pp.insertAdjacentHTML("beforeend", pill(s)); }); const ht = view.querySelector(".ht"); if (ht && !ht.querySelector(".dh")) ht.insertAdjacentHTML("beforeend", pill(doorHint(t))); } });
+    document.documentElement.classList.add("xb-on", "xd-on", "xv-on"); scrollTo(0, 0);
+    if (!G.hints && typeof DB !== "undefined" && DB.me && DB.me !== "u0") data().then(() => { if (here() && location.hash.endsWith("/" + id)) { view.querySelectorAll(".pc").forEach((a) => { const r = a.dataset.r, s = hint(r), pp = a.querySelector(".ph2"); if (s && pp && !pp.querySelector(".dh")) pp.insertAdjacentHTML("beforeend", pill(s)); }); const ht = view.querySelector(".ht"); if (ht && !ht.querySelector(".dh")) ht.insertAdjacentHTML("beforeend", pill(doorHint(t))); } });
   }
   function show(a, b) {
     if (!XK() || !DK()) return;
