@@ -35,7 +35,12 @@ test("v2.178: the doors are the first section under the hero — one segmented d
   for (const [id, href, n] of r.doors) { assert.equal(href, "#/explore/door/" + id); assert.equal(n, 1, id + " icon tile"); }
   assert.deepEqual(r.tabs, [["all", "true"], ["learn", "false"], ["connect", "false"], ["places", "false"], ["create", "false"], ["market", "false"], ["tools", "false"]]);
   assert.ok(!r.inPulse, "no longer inside «نبض الآن»");
-  assert.deepEqual(r.order.slice(0, 3), ["xb-hdr", "xb-doors", "xb-pulse"], "hero + search, then the doors, then «نبض الآن»: " + r.order.join(","));
+  assert.deepEqual(r.order.slice(0, 5), ["xb-hdr", "xb-sh", "xb-cover", "xb-apps", "xb-pulse"], "v2.180: hero + search, «غلاف اليوم», the app launcher, then «نبض الآن»: " + r.order.join(","));
+  assert.ok(r.order.indexOf("xb-doors") > r.order.indexOf("xb-trust") && r.order.indexOf("xb-doors") < r.order.indexOf("xb-bento"), "v2.180: the full directory stays in the feed, before «ألبوم اليوم»: " + r.order.join(","));
+  const apps = await p.$$eval("#xb-apps .xl-app", (a) => a.map((x) => [x.getAttribute("href"), Math.round(x.getBoundingClientRect().height) >= 44]));
+  assert.deepEqual(apps.map((a) => a[0]), ["#/explore/door/learn", "#/explore/door/connect", "#/explore/door/places", "#/explore/door/create", "#/explore/door/market", "#/explore/door/tools", "#/explore/safety", "#/explore/galaxy"], "v2.180: 4×2 launcher — six doors + safety + galaxy");
+  assert.ok(apps.every((a) => a[1]), "launcher tiles are ≥ 44px");
+  assert.equal(await p.getAttribute("#xb-apps .xl-all", "href"), "#/explore/doors");
   // a door's tab: its pages as an icon grid (keyboard: arrows move between tabs), and the link to its hub
   await p.click('#xb-doors [data-xt="tools"]');
   assert.deepEqual(await p.$$eval("#xb-doors .xn-app", (a) => a.map((x) => x.getAttribute("href"))), ["#/verify-cert", "#/transparency", "#/finance-report", "#/developers"]);

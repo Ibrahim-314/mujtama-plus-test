@@ -139,6 +139,13 @@
       <div class="xn-seg" role="tablist" aria-label="${h(T("أبواب الاكتشاف", "Discovery doors"))}">${tab("all", T("الكل", "All"), "")}${TH.map((t) => tab(t.id, tname(t), t.i)).join("")}</div>
       <div class="xd-pane" id="xd-p" role="tabpanel" aria-labelledby="xd-t-${cur}" tabindex="-1">${pane(cur)}</div></section>`;
   }
+  /* v2.180 «هيكل استكشف الجديد»: the app launcher — the six doors + «مركز الأمان» + «المجرّة» as a 4×2 grid of icon tiles
+   * (rounded square in the door's colour, short label under it); «كل الأبواب» opens the full directory (#/explore/doors) */
+  function launcher() {
+    const tile = (href, cls, i, label, extra = "") => `<a class="xl-app ${cls}" href="${href}"${extra}><span class="li" aria-hidden="true">${ic(i)}</span><span class="ll">${h(label)}</span></a>`;
+    return `<section class="xb-apps" id="xb-apps" aria-labelledby="xl-h"><div class="xb-sh xl-sh"><h2 id="xl-h">${ic("grid")}<span>${T("تطبيقات استكشف", "Explore apps")}</span></h2><a class="xl-all" href="#/explore/doors"><span>${T("كل الأبواب", "All doors")}</span>${xic("arrow", "chev")}</a></div>
+      <nav class="xl-grid" aria-labelledby="xl-h">${TH.map((t) => tile(`#/explore/door/${t.id}`, "dr-" + t.id, t.i, tname(t), ` data-door="${t.id}"`)).join("")}${tile("#/explore/safety", "dr-safety", "verified", T("مركز الأمان", "Safety center"))}${tile("#/explore/galaxy", "dr-galaxy", "compass", T("المجرّة", "Galaxy"))}</nav></section>`;
+  }
   function pick(btn, focus) {
     const sec = btn.closest("#xb-doors"), id = btn.dataset.xt, p = sec.querySelector("#xd-p");
     sec.querySelectorAll("[data-xt]").forEach((b) => { const on = b === btn; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
@@ -202,5 +209,5 @@
     }).filter((x) => x.score).sort((a, b) => b.score - a.score).slice(0, max);
   }
 
-  window.MPDoors = { data, html, show, match, icon: ic, hint, themes: () => TH.map((t) => ({ id: t.id, t: t.t, pages: [...t.pages] })), pages: () => Object.keys(PG), state: () => ({ hints: G.hints }) };
+  window.MPDoors = { data, html, launcher, show, match, icon: ic, hint, themes: () => TH.map((t) => ({ id: t.id, t: t.t, pages: [...t.pages] })), pages: () => Object.keys(PG), state: () => ({ hints: G.hints }) };
 })();

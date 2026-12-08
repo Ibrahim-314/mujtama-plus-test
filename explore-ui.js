@@ -414,7 +414,11 @@
   function render() {
     teardown(); const d = X.d;
     const pulse = d.pulse && window.MPPulse ? MPPulse.html(d.pulse) : ""; // v2.177: «أبواب الاكتشاف» is the first thing under the search — quick access to every discovery page
-    view.innerHTML = `<div class="xb xv${RM() ? " still" : ""}">${header(d)}${window.MPDoors ? MPDoors.html(true) : ""}${pulse}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${bento(d.album)}${endNote()}</div>`;
+    // v2.180 «هيكل استكشف الجديد»: hero (search · chips · counters) → «غلاف اليوم» as a compact card under it → the app launcher (doors +
+    // safety + galaxy) → «الآن» (pulse) → «لك» (deck) → topic rings → «ملفات الأسبوع» → «تطبيقات وتجّار» → the full doors directory
+    // (#/explore/doors scrolls here) → «ألبوم اليوم» last, before the end note
+    const D = window.MPDoors;
+    view.innerHTML = `<div class="xb xv xv2${RM() ? " still" : ""}">${header(d)}${cover(d.cover)}${D?.launcher ? D.launcher() : ""}${pulse}${disc(d.deck)}${rings(d.explore, d.deck?.prefs)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${D ? D.html(true) : ""}${bento(d.album)}${endNote()}</div>`;
     X.root = view.firstElementChild; document.documentElement.classList.add("xb-on", "xv-on");
     bindSearch(); bindCover(); bindRings(); bindDeck(); bindAlbum(); bindScroll();
     if (d.pulse) window.MPPulse?.bind(X.root.querySelector("#xb-pulse"));
