@@ -164,7 +164,7 @@
         <button type="button" class="zfol${u.following ? " on" : ""}" data-fol="${h(u.id)}" aria-pressed="${!!u.following}" aria-label="${h(u.name)}"><span>${u.following ? "تتابعه" : "تابِع"}</span></button></div>`).join("")}</div>`;
   }
   async function topic(raw) {
-    const X = XK(), { ic, pic, T } = X, h = DK().h, slug = decodeURIComponent(raw || "");
+    const X = XK(), { ic, pic } = X, h = DK().h, slug = decodeURIComponent(raw || "");
     const seed = (G.zoom && G.zoom.slug === slug ? G.zoom : null) || G.data?.topics.find((t) => t.slug === slug) || null;
     const back = G.from ? "galaxy" : "explore"; G.from = false;
     const minis = (G.data?.topics || []).filter((t) => !t.hidden && t.slug !== slug).slice(0, 3);

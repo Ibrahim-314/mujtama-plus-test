@@ -13,6 +13,7 @@
  * subsets, woff2) load only here (explore.css, font-display: swap). Images: assets/explore/img/*.webp, lazy except the first cover.
  * v2.177 «استكشف بهوية التطبيق»: the feed wears the app's identity (.xb.xv, html.xv-on) — page head + pill search under the standard top
  * bar, «أبواب الاكتشاف» right under the search, no parallax, the system font; the album look stays on the sub-pages (DESIGN.md).
+ * v2.178 moved the sub-pages to the same look and deleted the album fonts; v2.179 «تنظيف استكشف» removed the album CSS no state used.
  * Motion animates transform and opacity only, pauses offscreen (IntersectionObserver) and when the tab is hidden; «تقليل الحركة»
  * (system or the a11y setting) gives a still page where everything still works. Offline: the device-only Views.explore().
  * ===================================================================== */
@@ -406,7 +407,7 @@
   const XV = /^#\/explore/; // v2.178: every Explore page (the feed, the doors, the galaxy, the reader, the trust pages, the event page) keeps html.xv-on
   function teardown() {
     X.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); X.io.splice(0).forEach((o) => o.disconnect()); window.MPPulse?.stop();
-    clearTimeout(C.t); C.t = 0; if (!XV.test(location.hash || "")) document.documentElement.classList.remove("xv-on"); if (!/^#\/explore\//.test(location.hash || "")) document.documentElement.classList.remove("xb-on"); // the galaxy pages keep the album look
+    clearTimeout(C.t); C.t = 0; if (!XV.test(location.hash || "")) document.documentElement.classList.remove("xv-on"); if (!/^#\/explore\//.test(location.hash || "")) document.documentElement.classList.remove("xb-on"); // the sub-pages keep html.xb-on (and html.xv-on)
   }
   addEventListener("hashchange", () => { if (!isHere() && X.root) { teardown(); X.root = null; } });
   addEventListener("hashchange", () => { if (!XV.test(location.hash || "")) document.documentElement.classList.remove("xv-on"); }); // v2.178: leaving Explore from any of its pages drops the shared look
