@@ -135,7 +135,7 @@
   }
   function html(solo) {
     const cur = tabNow(), tab = (id, label, i) => `<button type="button" role="tab" class="xn-tab xu-tab${id === "all" ? "" : " dr-" + id}" id="xd-t-${id}" data-xt="${id}" aria-controls="xd-p" aria-selected="${id === cur}" tabindex="${id === cur ? 0 : -1}">${i ? `<span class="ti" aria-hidden="true">${ic(i)}</span>` : ""}<span>${h(label)}</span></button>`;
-    return `<section class="xb-doors xn-dir${solo ? " solo" : ""}" id="xb-doors" aria-labelledby="xd-h"><div class="xb-sh xd-sh"><h2 id="xd-h">${ic("grid")}<span>${T("أبواب الاكتشاف", "Discovery doors")}</span></h2><small class="xd-cnt xu-badge" data-noi18n>${T(`${n0(Object.keys(PG).length)} صفحة`, `${Object.keys(PG).length} pages`)}</small></div>
+    return `<section class="xb-doors xn-dir${solo ? " solo" : ""}" id="xb-doors" aria-labelledby="xd-h"><div class="xb-sh xd-sh"><h2 id="xd-h">${ic("grid")}<span>${T("أبواب الاكتشاف", "Discovery doors")}</span></h2>${XK().src("of")}<small class="xd-cnt xu-badge" data-noi18n>${T(`${n0(Object.keys(PG).length)} صفحة`, `${Object.keys(PG).length} pages`)}</small></div>
       <div class="xn-seg xu-tabs" role="tablist" aria-label="${h(T("أبواب الاكتشاف", "Discovery doors"))}">${tab("all", T("الكل", "All"), "")}${TH.map((t) => tab(t.id, tname(t), t.i)).join("")}</div>
       <div class="xd-pane" id="xd-p" role="tabpanel" aria-labelledby="xd-t-${cur}" tabindex="-1">${pane(cur)}</div></section>`;
   }
@@ -143,7 +143,7 @@
    * (rounded square in the door's colour, short label under it); «كل الأبواب» opens the full directory (#/explore/doors) */
   function launcher() {
     const tile = (href, cls, i, label, extra = "") => `<a class="xl-app xu-tile ${cls}" href="${href}"${extra}><span class="li xu-ti" aria-hidden="true">${ic(i)}</span><span class="ll xu-tl">${h(label)}</span></a>`;
-    return `<section class="xb-apps" id="xb-apps" aria-labelledby="xl-h"><div class="xb-sh xl-sh"><h2 id="xl-h">${ic("grid")}<span>${T("تطبيقات استكشف", "Explore apps")}</span></h2><a class="xl-all xu-more" href="#/explore/doors"><span>${T("كل الأبواب", "All doors")}</span>${xic("arrow", "chev")}</a></div>
+    return `<section class="xb-apps" id="xb-apps" aria-labelledby="xl-h"><div class="xb-sh xl-sh"><h2 id="xl-h">${ic("grid")}<span>${T("تطبيقات استكشف", "Explore apps")}</span></h2>${XK().src("of")}<a class="xl-all xu-more" href="#/explore/doors"><span>${T("كل الأبواب", "All doors")}</span>${xic("arrow", "chev")}</a></div>
       <nav class="xl-grid xu-card xu-grid" aria-labelledby="xl-h">${TH.map((t) => tile(`#/explore/door/${t.id}`, "dr-" + t.id, t.i, t.id === "tools" ? T("أدوات وشفافية", "Tools") : tname(t), ` data-door="${t.id}"`)).join("")}${tile("#/explore/safety", "dr-safety", "shield", T("مركز الأمان", "Safety center"))}${tile("#/explore/galaxy", "dr-galaxy", "compass", T("المجرّة", "Galaxy"))}</nav></section>`;
   }
   function pick(btn, focus) {
@@ -181,7 +181,7 @@
       <div class="xd-top"><nav class="crumb" aria-label="${h(T("مسار التنقل", "Breadcrumb"))}"><a href="#/explore">${T("استكشف", "Explore")}</a><span aria-hidden="true">${ic("arrow", "fl")}</span><a href="#/explore/doors">${T("أبواب الاكتشاف", "Discovery doors")}</a><span aria-hidden="true">${ic("arrow", "fl")}</span><b aria-current="page">${h(tname(t))}</b></nav></div>
       <header class="xd-hero"><span class="hi2" aria-hidden="true">${ic(t.i)}</span><span class="ht"><h2 class="xd-h">${h(tname(t))}</h2><small data-noi18n>${pages(t.pages.length)} · ${h(tr(t.sub))}</small>${pill(doorHint(t))}</span></header>
       <nav class="xd-row xu-tabs" aria-label="${h(T("أبواب أخرى", "Other doors"))}">${TH.map((o) => o === t ? `<b class="od xu-tab on dr-${o.id}" aria-current="page"><span class="ob">${ic(o.i)}</span><span>${h(tname(o))}</span></b>` : `<a class="od xu-tab dr-${o.id}" href="#/explore/door/${o.id}"><span class="ob">${ic(o.i)}</span><span>${h(tname(o))}</span></a>`).join("")}</nav>
-      <h3 class="xd-lh">${T("صفحات الباب", "Pages in this door")}</h3>
+      <div class="xu-subh xd-lhw"><h3 class="xd-lh">${T("صفحات الباب", "Pages in this door")}</h3>${XK().src("of")}</div>
       <div class="xd-cards">${t.pages.map((r, k) => card(r, k === 0)).join("")}</div>
       <p class="xd-note">${ic("compass")}${T("الصفحات كما هي وروابطها القديمة تعمل؛ الباب يدلّك عليها فقط.", "The pages are unchanged and their old links still work; a door just points the way.")}</p></div>`;
     document.documentElement.classList.add("xb-on", "xd-on", "xv-on"); scrollTo(0, 0);

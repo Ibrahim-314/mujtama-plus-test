@@ -133,7 +133,6 @@ html:not([dir=ltr]) .xc :is(.swipehint, .bk) .xbi { transform: scaleX(-1); }
 .xr .byl .ba { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex: none; }
 .xr .byl .bw { min-width: 0; }
 .xr .byl b { display: flex; align-items: center; gap: 3px; }
-.xr .byl b .xbi { width: 16px; height: 16px; --i1: var(--xp-white); --i2: var(--vio); --io: 1; }
 .xr .byl small { display: block; }
 .xr .byl .rd { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 4px; height: 38px; padding-inline: 12px 10px; white-space: nowrap; }
 .xr .byl .rd .xbi { width: 18px; height: 18px; }

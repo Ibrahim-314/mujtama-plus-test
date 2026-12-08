@@ -76,7 +76,7 @@
     if (!el.isConnected) return;
     el.removeAttribute("aria-busy");
     if (!d.items.length) { el.remove(); return; }
-    el.innerHTML = `<div class="xb-sh"><h2 id="xc-h">${ic("book")}<span>ملفات الأسبوع</span>${XK().SQ}</h2><a class="xu-more" href="#/explore/archive">${ic("stack")}<span>الأرشيف</span></a></div>
+    el.innerHTML = `<div class="xb-sh"><h2 id="xc-h">${ic("book")}<span>ملفات الأسبوع</span>${XK().SQ}</h2>${XK().src("of")}<a class="xu-more" href="#/explore/archive">${ic("stack")}<span>الأرشيف</span></a></div>
       <p class="xc-sub" data-noi18n><b>${issueOf(d)}</b><span>${range(d.from, d.to)} · ${T(d.items.length === 1 ? "ملف واحد جديد" : d.items.length === 2 ? "ملفان جديدان" : `${n0(d.items.length)} ملفات جديدة`, `${d.items.length} new ${d.items.length === 1 ? "collection" : "collections"}`)}</span></p>
       <div class="xc-rail" id="xc-rail" role="list" aria-labelledby="xc-h">${d.items.map((c, k) => `<div role="listitem">${mag(c, false, k)}</div>`).join("")}<div role="listitem"><a class="endc" href="#/explore/archive">${ic("stack")}<span>أعداد سابقة</span></a></div></div>
       <div class="plank" aria-hidden="true"></div>${legend()}${d.staff ? `<p class="xc-staff"><a href="#/explore/editor">${ic("sparkle")}<span>حرّر ملفات الأسبوع</span></a></p>` : ""}`;
@@ -131,7 +131,7 @@
     const a = p.author || {};
     return `<div class="chp c-story"><div class="sph">${img(p.img, "m", p.pos)}<span class="chlab" data-noi18n>${chLabel(p, i)}</span></div>
       <div class="stx"><h3 dir="auto">${h(p.title)}</h3>${p.text ? `<p dir="auto">${h(p.text)}</p>` : ""}${p.pull ? `<p class="p2" dir="auto">${h(p.pull)}</p>` : ""}
-      <div class="byl">${face(a, "ba")}<span class="bw"><b><bdi>${h(a.name || "")}</bdi>${a.verified || a.badge ? `<span role="img" aria-label="موثّق">${ic("verified")}</span>` : ""}</b><small data-noi18n>${T(`قراءة ${mins(p.readMin, true)}`, `${p.readMin} min read`)}</small></span>
+      <div class="byl">${face(a, "ba")}<span class="bw"><b><bdi>${h(a.name || "")}</bdi>${XK().badge(a)}</b><small data-noi18n>${T(`قراءة ${mins(p.readMin, true)}`, `${p.readMin} min read`)}</small></span>
         <a class="rd" href="#/post/${enc(p.post)}"><span>اقرأ كاملة</span>${ic("arrow", "flip")}</a></div></div></div>`;
   }
   function spotPage(p, i) {

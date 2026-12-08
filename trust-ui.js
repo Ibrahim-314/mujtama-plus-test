@@ -63,7 +63,7 @@
   }
   function tile(a) {
     const label = `${name(a)} — ${catName(a.cat)}${a.rating != null ? T(`، تقييم ${n1(a.rating)}`, `, rated ${n1(a.rating)}`) : ""}${T(`، ${big(a.pioneers)} رائد`, `, ${big(a.pioneers)} pioneers`)}${a.verified ? T("، موثّق", ", verified") : ""}`;
-    return `<a class="apt" role="listitem" href="#/explore/app/${enc(a.id)}" aria-label="${h(label)}"${sv({ a1: a.c1 })}>${appIcon(a)}${a.verified ? `<i class="vbadge" aria-hidden="true">${ic("verified")}</i>` : ""}${sticker(a.sticker)}
+    return `<a class="apt" role="listitem" href="#/explore/app/${enc(a.id)}" aria-label="${h(label)}"${sv({ a1: a.c1 })}>${appIcon(a)}${a.verified ? XK().vb("vbadge") : ""}${sticker(a.sticker)}
       <b class="nm" aria-hidden="true" dir="auto">${h(name(a))}</b><span class="ct" aria-hidden="true">${catName(a.cat)}</span>
       <span class="rt" aria-hidden="true" data-noi18n>${a.rating != null ? `<span>${ic("star")}${n1(a.rating)}</span><i class="sep"></i>` : ""}<span>${big(a.pioneers)}</span></span></a>`;
   }
@@ -72,7 +72,7 @@
     const store = m.store || {};
     return `<article class="mc xu-card" role="listitem" aria-labelledby="xt-m-${h(m.id)}">
       <a class="mph" href="#/explore/merchant/${enc(m.id)}" tabindex="-1" aria-hidden="true">${img(m.img, "m", m.pos)}</a>${tbadge(m.trust)}${ring(m.trust, mFace(m))}
-      <div class="mb"><a class="mn" id="xt-m-${h(m.id)}" href="#/explore/merchant/${enc(m.id)}"><bdi>${h(name(m))}</bdi>${m.verified ? `<span role="img" aria-label="موثّق">${ic("verified")}</span>` : ""}</a>
+      <div class="mb"><a class="mn" id="xt-m-${h(m.id)}" href="#/explore/merchant/${enc(m.id)}"><bdi>${h(name(m))}</bdi>${m.verified ? XK().vb() : ""}</a>
         <span class="mloc" data-noi18n>${ic("pin")}<span>${where.map((x) => `<bdi>${h(x)}</bdi>`).join(" · ")}</span></span>${mStats(m)}
         <a class="store" href="${h(store.href || "#/explore/merchant/" + enc(m.id))}">${ic("merchants")}<span>زر المتجر</span>${ic("arrow", "flip")}</a></div></article>`;
   }
@@ -85,7 +85,7 @@
     el.querySelector("#xt-rows").innerHTML = `<div class="mini-h xu-subh"><h3>${ic("apps")}<span>تطبيقات الباي</span></h3><small class="xu-badge" data-noi18n>${T(`الكل (${n0(d.appsTotal)})`, `All (${d.appsTotal})`)}</small></div>
       ${apps.length ? `<div class="apshelf" role="list" aria-label="تطبيقات الباي">${apps.map(tile).join("")}</div>` : `<p class="xt-none">لا تطبيقات في هذا القسم بعد</p>`}
       ${banner(d.safety?.newAlerts || 0)}
-      ${d.merchants.length ? `<div class="mini-h xu-subh"><h3>${ic("merchants")}<span>تجّار موثّقون</span></h3><small class="xu-badge" data-noi18n>${T(`الكل (${n0(d.merchantsTotal)})`, `All (${d.merchantsTotal})`)}</small></div>
+      ${d.merchants.length ? `<div class="mini-h xu-subh"><h3>${ic("merchants")}<span>تجّار موثّقون</span></h3><small class="xu-badge" data-noi18n>${T(`الكل (${n0(d.merchantsTotal)})`, `All (${d.merchantsTotal})`)}</small></div>${XK().how("متاجر يملكها رواد وثّقنا هويتهم", "Members we verified")}
         <div class="mrail" role="list" aria-label="تجّار موثّقون">${d.merchants.map(card).join("")}</div><p class="note2">${ic("link")}<span>«زر المتجر» يفتح متجر التاجر في «السوق» إن كان له متجر فيه</span></p>` : ""}`;
   }
   async function section(el) {
@@ -151,7 +151,7 @@
     const store = !app && d.store ? (d.store.kind === "market" ? d.store.href : d.member ? `#/u/${enc(d.member.handle)}` : null) : null;
     const face = app ? `<span class="aring"${sv({ p: String(d.trust) })} aria-hidden="true">${appIcon(d)}</span>` : ring(d.trust, d.member && avSrc(d.member.avatar) ? `<img src="${h(avSrc(d.member.avatar))}" alt="" decoding="async">` : XK().pic(d.img, "s"));
     root.innerHTML = `<div class="dcov">${img(cover, "l", app ? "62% 40%" : d.pos || "50% 22%", 1, true)}<div class="dtop"><button type="button" class="xbtn bk" id="xt-back" aria-label="رجوع">${ic("arrow")}</button><button type="button" class="xbtn" id="xt-share" aria-label="شارك">${ic("share")}</button></div></div>
-      <div class="dhead">${tbadge(d.trust)}<div class="hrow">${face}<span><h1><bdi>${h(name(d))}</bdi>${d.verified ? `<span role="img" aria-label="موثّق">${ic("verified")}</span>` : ""}${!app ? "" : sticker(d.sticker)}</h1><span class="ml" data-noi18n>${sub.filter(Boolean).map((x) => `<bdi>${h(x)}</bdi>`).join(" · ")}</span></span></div>
+      <div class="dhead">${tbadge(d.trust)}<div class="hrow">${face}<span><h1><bdi>${h(name(d))}</bdi>${d.verified ? XK().vb() : ""}${!app ? "" : sticker(d.sticker)}</h1><span class="ml" data-noi18n>${sub.filter(Boolean).map((x) => `<bdi>${h(x)}</bdi>`).join(" · ")}</span></span></div>
         ${loc(d.about, d.aboutEn) ? `<p dir="auto">${h(loc(d.about, d.aboutEn))}</p>` : ""}${app ? aStats({ ...d, years: d.why.find((w) => w.k === "tenure").years, months: d.why.find((w) => w.k === "tenure").months }) : mStats(d)}</div>
       ${d.photos.length ? `<div class="dsec"><h2>${ic("photo")}<span>${app ? "من التطبيق" : "من المتجر"}</span></h2><small data-noi18n>${T(d.photos.length === 1 ? "صورة واحدة" : d.photos.length === 2 ? "صورتان" : `${n0(d.photos.length)} صور`, `${d.photos.length} ${d.photos.length === 1 ? "photo" : "photos"}`)}</small></div>
         <div class="gal" role="list" tabindex="0" aria-label="${app ? "صور التطبيق" : "صور المتجر"}">${d.photos.map((p) => `<span class="gph" role="listitem">${img(p.img, "m", p.pos, p.z)}</span>`).join("")}</div>` : ""}

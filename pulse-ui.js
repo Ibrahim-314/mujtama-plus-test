@@ -105,6 +105,7 @@
   function livePart(d) {
     if (!d.live.length) return "";
     return `<div class="xb-sh xp-sh"><h2>${ic("live")}<span>${T("يحدث الآن", "Live now")}</span>${LDOT(T(`${n0(d.live.length)} الآن`, `${d.live.length} now`))}${XK().SQ}</h2><a class="xu-more" href="#/rooms">${T("كل الغرف", "All rooms")}${ic("arrow", "flip")}</a></div>
+      ${XK().how("الغرف والفعاليات ينظّمها رواد المجتمع", "Run by members")}
       <div class="lstrip" role="group" aria-label="${h(T("يحدث الآن", "Live now"))}">${d.live.map(circle).join("")}</div>${peek(d.live[Math.min(G.sel, d.live.length - 1)])}`;
   }
   const filtered = (d) => d.events.filter((e) => (G.mode === "all" || e.kind === G.mode) && (!G.city || e.kind === "online" || e.city === G.city));
@@ -128,7 +129,7 @@
     return `<article class="tkt ${tc(e.topic)}" role="listitem" data-id="${h(e.id)}" aria-labelledby="xp-t-${k}"><span class="dt" aria-hidden="true"><b>${dayNum(s)}</b><small>${wd(s)}</small></span>
       <div class="tin xu-card"><a class="tph" href="#/explore/event/${enc(e.id)}" tabindex="-1" aria-hidden="true">${pic(e.cover, "m")}<span class="ty" data-noi18n>${online ? `${ic("globe")}${T("أونلاين", "Online")}` : `${ic("pin")}${T("حضوري", "In person")}${e.city ? ` · ${h(e.city)}` : ""}`}</span></a>
       <div class="perf" aria-hidden="true"></div><div class="tb2"><h3 id="xp-t-${k}"><a href="#/explore/event/${enc(e.id)}" data-noi18n>${h(e.title)}</a></h3>
-      <span class="tmr" data-noi18n>${ic("clock")}${wd(s)} ${dayNum(s)} ${mon(s)} · ${hm(s)} ${T("بتوقيتك", "your time")}</span>
+      <span class="tmr" data-noi18n>${ic("clock")}${EN() ? df(s, { weekday: "short", day: "numeric", month: "short" }) : `${wd(s)} ${dayNum(s)} ${mon(s)}`} · ${hm(s)} ${T("بتوقيتك", "your time")}</span>
       <span class="att" data-noi18n>${faces(e.faces.slice(0, 3), more)}${e.friends ? T(e.friends === 1 ? "واحد ممن تتابعهم" : `${n0(e.friends)} ممن تتابعهم`, `${e.friends} you follow`) : e.going ? T(`${people(e.going)} سيحضرون`, `${e.going} going`) : T("كن أول الحضور", "Be the first to go")}</span>
       <div class="ta">${rsBtn(e)}${rmBtn(e)}</div></div></div>
       <button type="button" class="whyc" aria-expanded="false">${ic("why")}<span>${T("ليش أشوف هذا؟", "Why am I seeing this?")}</span></button></article>`;
@@ -150,7 +151,7 @@
   }
   function eventsPart(d) {
     const cities = d.cities || [];
-    return `<div class="xb-sh xp-sh"><h2>${ic("events")}<span>${T("فعاليات الرواد", "Pioneer events")}</span>${XK().SQ}</h2><a class="xu-more" href="#/events">${T("كل الفعاليات", "All events")}${ic("arrow", "flip")}</a></div>
+    return `<div class="xb-sh xp-sh"><h2>${ic("events")}<span>${T("فعاليات الرواد", "Pioneer events")}</span>${XK().SQ}</h2><a class="xu-more" href="#/events">${T("كل الفعاليات", "All events")}${ic("arrow", "flip")}</a></div>${d.live.length ? "" : XK().how("ينظّمها رواد المجتمع", "Run by members")}
       <div class="flt"><span class="seg3 xu-tabs" role="radiogroup" aria-label="${h(T("نوع الفعالية", "Event type"))}">${[["all", "الكل", "All"], ["online", "أونلاين", "Online"], ["meet", "حضوري", "In person"]].map(([k, a, e]) => `<button type="button" role="radio" class="xu-tab${G.mode === k ? " on" : ""}" data-m="${k}" aria-checked="${G.mode === k}">${T(a, e)}</button>`).join("")}</span>
         ${cities.length ? `<label class="cityc xu-chip">${ic("pin")}<select id="xp-city" aria-label="${h(T("المدينة", "City"))}"><option value="">${T("كل المدن", "All cities")}</option>${cities.map((c) => `<option value="${h(c)}"${G.city === c ? " selected" : ""}>${h(c)}</option>`).join("")}</select></label>` : ""}</div>
       ${calStrip(d)}<div class="tshelf" role="list" id="xp-shelf" aria-label="${h(T("فعاليات الرواد", "Pioneer events"))}">${shelf(d)}</div>
