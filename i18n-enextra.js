@@ -4240,5 +4240,19 @@ Object.assign(window.MPI18N.en, {
 "صفحاتك وأدواتك الشخصية": "Your own pages and tools",
 "ابحث في المزيد وفي صفحات الاكتشاف": "Search More and the discovery pages",
 "عملي وشهاداتي": "My work & certificates",
-"نتائج بلاغاتك عن الاحتيال": "Results of your scam reports"
+"نتائج بلاغاتك عن الاحتيال": "Results of your scam reports",
+/* v2.178 «الملف الشخصي» + «استكشف ٢» */
+"حسابك ومحفظتك وإعداداتك في مكان واحد": "Your account, wallet and settings in one place",
+"تخصيص": "Customize",
+"ابحث في حسابك وفي صفحات استكشف": "Search your account and the Explore pages",
+"صفحات الاكتشاف والأدوات صارت في أبوابه": "Discovery pages and tools now live behind its doors",
+"الرسائل والتواصل": "Messages & connect",
+"الاشتراكات والعضوية": "Subscriptions & membership",
+"تحقّق وأرقام المنصة وأدوات المطورين": "Verify, platform numbers and developer tools",
+"مباشر الآن": "Live now",
+"فعاليات الأسبوع": "Events this week",
+"صفحة في الأبواب": "pages behind the doors",
+"وسوم صاعدة": "Rising tags",
+"أدوات وشفافية": "Tools & transparency",
+"حسابك في مكان واحد: ملفك، المحفظة، عملك وشهاداتك، المحفوظات والإعدادات — وصفحات الاكتشاف في «استكشف».": "Your account in one place: your profile, wallet, work and certificates, saved items and settings — and the discovery pages are in Explore.",
 });

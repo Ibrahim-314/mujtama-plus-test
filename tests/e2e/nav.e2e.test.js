@@ -37,16 +37,16 @@ test("tab bar: five labelled destinations, 44 px targets, active + aria-current,
   const nav = await p.evaluate(() => [...document.querySelectorAll(".bottomnav a[data-r]")].filter((a) => a.offsetParent).map((a) => {
     const r = a.getBoundingClientRect(); return { r: a.dataset.r, label: a.querySelector("small").textContent.trim(), w: r.width, h: r.height, icons: a.querySelectorAll("svg use").length }; }));
   assert.deepEqual(nav.map((x) => x.r), ["home", "explore", "communities", "notifications", "menu"]);
-  assert.deepEqual(nav.map((x) => x.label), ["الرئيسية", "استكشف", "المجتمعات", "الإشعارات", "المزيد"]);
+  assert.deepEqual(nav.map((x) => x.label), ["الرئيسية", "استكشف", "المجتمعات", "الإشعارات", "ملفي"]);
   // v2.145.2: the link's accessible name comes from its visible label (+ the unread count), not a duplicate aria-label (v2.145.1 a11y, axe
   // label-content-name-mismatch) — so assert the COMPUTED name in Arabic and English; a link that loses its name fails here
   const names = async (labels) => { for (const [i, l] of labels.entries()) {
     const esc = l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), link = p.locator(".bottomnav").getByRole("link", { name: new RegExp("^(\\S+\\s)?" + esc + "$") } /* the unread count, when shown, is read before the label */);
     assert.equal(await link.count(), 1, "bottom-nav link named «" + l + "»"); assert.equal(await link.getAttribute("data-r"), nav[i].r, "«" + l + "» names the " + nav[i].r + " tab"); } };
-  await names(["الرئيسية", "استكشف", "المجتمعات", "الإشعارات", "المزيد"]);
+  await names(["الرئيسية", "استكشف", "المجتمعات", "الإشعارات", "ملفي"]);
   await p.evaluate(() => window.MPI18n.setLang("en")); await until(() => document.documentElement.lang === "en" && document.querySelector(".bottomnav a[data-r=home] small")?.textContent === "Home");
-  assert.deepEqual(await p.$$eval(".bottomnav a[data-r] small", (s) => s.filter((x) => x.offsetParent).map((x) => x.textContent.trim())), ["Home", "Explore", "Communities", "Alerts", "More"]);
-  await names(["Home", "Explore", "Communities", "Alerts", "More"]);
+  assert.deepEqual(await p.$$eval(".bottomnav a[data-r] small", (s) => s.filter((x) => x.offsetParent).map((x) => x.textContent.trim())), ["Home", "Explore", "Communities", "Alerts", "Profile"]);
+  await names(["Home", "Explore", "Communities", "Alerts", "Profile"]);
   await p.evaluate(() => window.MPI18n.setLang("ar")); await until(() => document.documentElement.lang === "ar" && document.querySelector(".bottomnav a[data-r=home] small")?.textContent === "الرئيسية");
   for (const x of nav) { assert.ok(x.w >= 44 && x.h >= 44, x.r + " target " + x.w + "×" + x.h); assert.equal(x.icons, 2, x.r + " outline + filled icon"); }
   assert.equal(await p.evaluate(() => !!document.querySelector('.bottomnav a[data-r="notifications"] #notifBadge')), true, "notifications badge lives on its tab");
@@ -57,7 +57,7 @@ test("tab bar: five labelled destinations, 44 px targets, active + aria-current,
   }
   // a deep screen keeps the tab it was opened from (owner), without aria-current
   await p.click('.bottomnav a[data-r="menu"]'); await until(() => location.hash === "#/menu"); await p.waitForSelector("#mn-q");
-  await p.click('details.mn-cat[data-cat="work"] summary'); await p.click('details.mn-cat[data-cat="work"] a[href="#/cv"]'); // v2.176: #/jobs moved to the Explore doors
+  await p.click('details.mn-cat[data-cat="work"] a[href="#/cv"]'); // v2.176: #/jobs moved to the Explore doors; v2.178: the profile hub's sections are open by default
   await until(() => location.hash === "#/cv"); await settle();
   assert.deepEqual(await p.evaluate(() => { const a = document.querySelector(".bottomnav a.active"); return [a?.dataset.r, a?.classList.contains("owner"), !!document.querySelector(".bottomnav a[aria-current=page]")]; }), ["menu", true, false]);
   // re-tapping the active tab scrolls back to the top
@@ -104,8 +104,8 @@ test("back: in-app history restores the scroll position; a fresh deep link goes 
   const len0 = await q.evaluate(() => history.length);
   await q.click("#tbBack"); await q.waitForFunction(() => location.hash === "#/jobs");
   assert.equal(await q.evaluate(() => history.length), len0, "parent replaced the entry: nothing to go back out of the app to");
-  await settle(q); await q.click("#tbBack"); await q.waitForFunction(() => location.hash === "#/menu");
-  assert.equal(await q.evaluate(() => getComputedStyle(document.getElementById("tbBack")).display), "none", "the hub is a tab root");
+  await settle(q); await q.click("#tbBack"); await q.waitForFunction(() => location.hash === "#/explore"); // v2.178: #/jobs is behind an Explore door, so it lives under the Explore tab
+  assert.equal(await q.evaluate(() => getComputedStyle(document.getElementById("tbBack")).display), "none", "Explore is a tab root");
   await q.close();
   const q2 = await ctx.newPage(); q2.on("pageerror", (e) => errors.push("q2: " + e.message)); // settings section → settings hub → «المزيد»
   await q2.goto(S.base + "/?nosw#/settings?s=money"); await settle(q2); await q2.click("#tbBack"); await q2.waitForFunction(() => location.hash === "#/settings");
@@ -135,16 +135,17 @@ test("«المزيد» hub: profile card, shortcuts, disclosures by keyboard, se
   await go("#/menu"); await p.waitForSelector("#mn-q"); await settle();
   const hub = await p.evaluate(() => ({ h2: document.querySelector(".page-head h2").textContent, me: document.querySelector("#mn-me")?.getAttribute("href"), short: [...document.querySelectorAll(".mn-tile")].map((a) => a.getAttribute("href")),
     cats: [...document.querySelectorAll("details.mn-cat")].map((d) => d.dataset.cat), tiles: [...document.querySelectorAll(".mn-tile, details.mn-cat > summary")].map((e) => e.getBoundingClientRect().height) }));
-  assert.equal(hub.h2, "المزيد"); assert.equal(hub.me, "#/me");
-  assert.deepEqual(hub.short, ["#/messages", "#/library", "#/mjt", "#/settings"]); // v2.176: events / jobs / courses moved to the Explore doors
-  assert.deepEqual(hub.cats, ["you", "connect", "create", "work", "money", "settings", "admin"]); // v2.168; v2.176: «اكتشف» became the Explore doors
+  assert.equal(hub.h2, "الملف الشخصي"); assert.equal(hub.me, "#/me"); // v2.178: «المزيد» became the profile hub
+  assert.deepEqual(hub.short, ["#/messages", "#/library", "#/certificates", "#/settings"]); // v2.176: events / jobs / courses moved to the Explore doors; v2.178: MJT has the wallet card
+  assert.deepEqual(hub.cats, ["money", "you", "work", "connect", "create", "subs", "settings", "privacy", "help", "admin"]); // v2.168; v2.176: «اكتشف» became the Explore doors; v2.178: the profile hub's sections
   assert.ok(hub.tiles.every((h) => h >= 44));
-  // keyboard: focus a category, Enter opens it, Enter again closes it
-  await p.evaluate(() => sessionStorage.removeItem("mp.menu.open")); await p.reload(); await p.waitForSelector("#mn-q"); await settle();
-  await p.focus('details.mn-cat[data-cat="work"] summary'); await p.keyboard.press("Enter");
+  // keyboard: the sections are open by default (v2.178); focus one, Enter closes it, Enter again opens it
+  await p.evaluate(() => sessionStorage.removeItem("mp.menu.shut")); await p.reload(); await p.waitForSelector("#mn-q"); await settle();
   assert.equal(await p.evaluate(() => document.querySelector('details.mn-cat[data-cat="work"]').open), true);
+  await p.focus('details.mn-cat[data-cat="work"] summary'); await p.keyboard.press("Enter");
+  assert.equal(await p.evaluate(() => document.querySelector('details.mn-cat[data-cat="work"]').open), false);
+  await p.keyboard.press("Enter"); assert.equal(await p.evaluate(() => document.querySelector('details.mn-cat[data-cat="work"]').open), true);
   assert.ok(await p.evaluate(() => !!document.querySelector('details.mn-cat[data-cat="work"] a[href="#/certificates"]').offsetParent));
-  await p.keyboard.press("Enter"); assert.equal(await p.evaluate(() => document.querySelector('details.mn-cat[data-cat="work"]').open), false);
   // v2.168: Pi entries are hidden from the sections while Pi payments are off; search still finds them, tagged «غير مفعّل بعد»
   await until(() => document.querySelector("#mn-hub[data-full]") && !document.querySelector('#mn-hub a[href="#/wallet"]'));
   await p.fill("#mn-q", "محفظة Pi"); await until(() => document.querySelector('#mn-find a[href="#/wallet"] .mn-tag')?.textContent === "غير مفعّل بعد"); await p.fill("#mn-q", "");
@@ -163,8 +164,10 @@ test("«المزيد» hub: profile card, shortcuts, disclosures by keyboard, se
   await p.press("#mn-q", "Escape"); await until(() => document.getElementById("mn-find").hidden && !document.getElementById("mn-hub").hidden);
   await p.fill("#mn-q", "zzqqxx"); await until(() => /لا نتائج في القائمة/.test(document.getElementById("mn-find").textContent));
   await p.fill("#mn-q", "");
-  // recently visited entries
-  assert.ok(await p.evaluate(() => [...document.querySelectorAll("#mn-hub .list a.li")].slice(0, 4).some((a) => a.getAttribute("href") === "#/exams")));
+  // recently visited entries (v2.178: profile pages only — a page behind an Explore door, like #/exams, is not listed here)
+  assert.ok(!(await p.evaluate(() => [...document.querySelectorAll("#mn-hub > .list a.li")].some((a) => a.getAttribute("href") === "#/exams"))));
+  await go("#/certificates"); await settle(); await go("#/menu"); await p.waitForSelector("#mn-hub[data-full]");
+  assert.ok(await p.evaluate(() => [...document.querySelectorAll("#mn-hub > .list a.li")].slice(0, 4).some((a) => a.getAttribute("href") === "#/certificates")));
   // a regular member does not see the admin category
   const c2 = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" }); const m = await c2.newPage(); m.on("pageerror", (e) => errors.push("m: " + e.message));
   await onboard(m, S.base, "nav_member", "عضو عادي");

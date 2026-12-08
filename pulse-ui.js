@@ -309,7 +309,7 @@
   /* =================== #/explore/event/<id> =================== */
   function teardown() { G.off.splice(0).forEach((f) => f()); document.documentElement.classList.remove("xe-on"); }
   addEventListener("hashchange", (e) => { G.prev = (e.oldURL || "").replace(/^[^#]*/, ""); if (!here()) { if (document.documentElement.classList.contains("xe-on")) teardown(); G.key = null; } });
-  const frame = (html) => { teardown(); view.innerHTML = `<div class="xb xe${RM() ? " still" : ""}">${html}</div>`; document.documentElement.classList.add("xb-on", "xe-on"); scrollTo(0, 0); return view.firstElementChild; };
+  const frame = (html) => { teardown(); view.innerHTML = `<div class="xb xv xe${RM() ? " still" : ""}">${html}</div>`; document.documentElement.classList.add("xb-on", "xv-on", "xe-on"); scrollTo(0, 0); return view.firstElementChild; };
   const back = () => { if (G.prev && G.prev !== location.hash) history.back(); else location.hash = "#/explore"; };
   function mapBox(e) {
     const dir = e.lat != null ? `https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=17/${e.lat}/${e.lng}` : null;

@@ -36,17 +36,17 @@ test("390 light: mockup-B order, no duplicate tabs or chips, images and album fo
     return { kids, stories: document.querySelectorAll(".xb-cover .cin").length, segs: document.querySelectorAll(".xb-cover .seg").length, dots: document.querySelectorAll(".xb-cover .pager i").length,
       issue: document.querySelector(".xv-iss").textContent, mark: document.querySelector(".cin.on .ctitle mark")?.textContent || "", rings: document.querySelectorAll(".xb-rings .ring").length,
       newSticker: document.querySelectorAll(".xb-rings .new").length, bento: [...document.querySelectorAll("#xb-bento > .b")].map((b) => b.classList[1]),
-      tabs: document.querySelectorAll(".xb [role=tab], .xl-tabs").length, chips: document.querySelectorAll('.xb a[href="#/market"], .xb a[href="#/rooms"], .xb a[href="#/digest"], .xb a[href="#/shorts"], .xb a[href="#/communities"]:not(.guide)').length - document.querySelectorAll('#xb-pulse a[href="#/rooms"]').length /* v2.175: «كل الغرف» is the «يحدث الآن» section link, not a shortcut chip */,
+      tabs: document.querySelectorAll(".xb [role=tab]:not(.xn-tab), .xl-tabs").length, /* v2.178: the doors directory's own segmented tabs are not feed tabs */ chips: document.querySelectorAll('.xb a[href="#/market"], .xb a[href="#/rooms"], .xb a[href="#/digest"], .xb a[href="#/shorts"], .xb a[href="#/communities"]:not(.guide)').length - document.querySelectorAll('#xb-pulse a[href="#/rooms"]').length - document.querySelectorAll('.xn-stats a[href="#/rooms"]').length /* v2.178: the hero's «مباشر الآن» counter */ /* v2.175: «كل الغرف» is the «يحدث الآن» section link, not a shortcut chip */,
       overflow: document.documentElement.scrollWidth > innerWidth, topbar: getComputedStyle(document.querySelector(".topbar")).display,
       sticky: getComputedStyle(document.querySelector(".xb-hdr")).position, end: document.querySelector(".xb-end .stk")?.textContent.trim() };
   });
-  assert.deepEqual(r.kids.slice(0, 5), ["xb-hdr", "xb-doors", "xb-pulse", "xb-sh", "xb-cover"], "page head + search, the doors (v2.177), «نبض الآن», then «غلاف اليوم» under its section head");
+  assert.deepEqual(r.kids.slice(0, 5), ["xb-hdr", "xb-doors", "xb-pulse", "xb-sh", "xb-cover"], "hero + search (v2.178), the doors (v2.177), «نبض الآن», then «غلاف اليوم» under its section head");
   assert.ok(r.stories >= 3 && r.stories <= 5, "3–5 cover stories"); assert.equal(r.segs, r.stories); assert.equal(r.dots, r.stories);
   assert.match(r.issue, /^العدد [٠-٩]+$/, "issue number chip"); assert.ok(r.mark.length > 0, "last word of the headline highlighted");
   assert.ok(r.rings >= 6, "topic rings"); assert.ok(r.newSticker >= 1, "«جديد» on a topic with fresh posts");
   assert.deepEqual(r.bento, ["lead", "spot", "guide", "mini", "comm", "tall", "tall", "post"], "the B bento, in order");
   assert.equal(r.tabs, 0, "no tabs"); assert.equal(r.chips, 0, "no shortcut chips to السوق / غرف صوتية / فاتك اليوم / video / communities");
-  assert.equal(r.overflow, false); assert.notEqual(r.topbar, "none", "the standard top bar, like every tab (v2.177)"); assert.equal(r.sticky, "static", "the page head scrolls with the page");
+  assert.equal(r.overflow, false); assert.notEqual(r.topbar, "none", "the standard top bar, like every tab (v2.177)"); assert.ok(["static", "relative"].includes(r.sticky), "the page head (v2.178: the hero) scrolls with the page");
   assert.equal(r.end, "خلّصت ألبوم اليوم!");
   // pictures: the first cover eagerly, the rest lazily; v2.177: the feed is in the system font — no album font is loaded
   const img = await p.evaluate(() => ({ first: document.querySelector(".xb-cover .slide img").getAttribute("fetchpriority"), lazy: [...document.querySelectorAll(".xb-cover .slide img")].slice(1).every((i) => i.loading === "lazy"), webp: [...document.querySelectorAll(".xb img")].filter((i) => /assets\/explore\/img/.test(i.src)).every((i) => /\.webp$/.test(i.src)) }));
@@ -74,12 +74,12 @@ test("cover: auto-advances, swipes, pauses on tap and offscreen; the header is m
   await p.waitForFunction((i) => MPExplore.state().cover !== i, i0, { timeout: 9000 });
   // swipe towards the reading direction (RTL: drag right) = next
   const before = await p.evaluate(() => MPExplore.state().cover);
-  const box = await p.$eval(".xb-cover .photo", (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2, w: r.width }; });
+  const box = await p.$eval(".xb-cover .photo", (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y + 70, w: r.width }; }); // v2.178: the story sits over the lower part of the banner photo
   await p.mouse.move(box.x + 80, box.y); await p.mouse.down(); await p.mouse.move(box.x + 300, box.y + 4, { steps: 6 }); await p.mouse.up();
   await p.waitForFunction((b) => MPExplore.state().cover === (b + 1) % MPExplore.state().stories, before);
   assert.equal(await p.$$eval(".xb-cover .cin.on", (x) => x.length), 1);
   // a plain tap pauses
-  await p.mouse.click(box.x + 200, box.y - 40); await p.waitForFunction(() => MPExplore.state().paused === true);
+  await p.mouse.click(box.x + 200, box.y); await p.waitForFunction(() => MPExplore.state().paused === true);
   const held = await p.evaluate(() => MPExplore.state().cover); await p.waitForTimeout(6800);
   assert.equal(await p.evaluate(() => MPExplore.state().cover), held, "paused holds the story");
   assert.ok(await p.$eval("#xb-cover", (e) => e.classList.contains("paused")));

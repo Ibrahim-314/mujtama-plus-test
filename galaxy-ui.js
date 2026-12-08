@@ -28,7 +28,7 @@
 
   function teardown() { G.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); document.documentElement.classList.remove("xg-lock"); }
   addEventListener("hashchange", () => { if (!here()) { teardown(); document.documentElement.classList.remove("xg-on"); } });
-  const frame = (cls, html) => { teardown(); const X = XK(); view.innerHTML = `<div class="xb xg ${cls}${X.RM() ? " still" : ""}">${html}</div>`; document.documentElement.classList.add("xb-on", "xg-on"); return view.firstElementChild; };
+  const frame = (cls, html) => { teardown(); const X = XK(); view.innerHTML = `<div class="xb xv xg ${cls}${X.RM() ? " still" : ""}">${html}</div>`; document.documentElement.classList.add("xb-on", "xv-on", "xg-on"); return view.firstElementChild; };
 
   async function galaxyData(force) {
     if (!force && G.data && Date.now() - G.at < 60e3) return G.data;

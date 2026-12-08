@@ -1,9 +1,7 @@
-/* v2.171 «استكشف — ألبوم مشرق» (explore-ui.js): Explore phase 1 = mockup B, pixel for pixel at 390 px. Lazy sub-chunk of
- * «discovery» — 0 bytes in the core CSS. Its own fonts (Lalezar for display, Cairo for text; Arabic + Latin subsets, woff2,
- * font-display: swap) load only on this page. Logical properties everywhere, so the English UI (LTR) mirrors. Motion animates
+/* v2.171 «استكشف — ألبوم مشرق» (explore-ui.js): Explore phase 1 = mockup B. Lazy sub-chunk of «discovery» — 0 bytes in the
+ * core CSS. v2.178: the album's own fonts (Lalezar, Cairo), its cream dotted page and its hidden top bar are gone — every Explore
+ * page wears the app's identity (the «استكشف ٢» layer at the end of this file and of each Explore chunk's stylesheet). Logical properties everywhere, so the English UI (LTR) mirrors. Motion animates
  * transform and opacity only, pauses offscreen (.off / .paused) and stops with «تقليل الحركة» (.still, system or a11y setting). */
-@font-face { font-family: "XB Lalezar"; src: url(/assets/explore/fonts/lalezar.woff2) format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "XB Cairo"; src: url(/assets/explore/fonts/cairo.woff2) format("woff2"); font-weight: 600 900; font-display: swap; }
 
 :root { /* the album palette (mockup B), Explore only — tokens, so the rules below carry no raw hex */
   --xp-bg: #fff6ec; --xp-nav-i1: #9a8bab; --xp-nav-i2: #d9cfe6; --xp-bg-d: #140f1c; --xp-card-d: #221a2e; --xp-comment-d: #13304a; --xp-gold: #f5b82e; --xp-gold-ink: #a26b00; --xp-heart-d: #47192c; --xp-ink: #24123a; --xp-ink-d: #f4ecff; --xp-ink2: #5a4a6e; --xp-ink2-d: #d2c4e6; --xp-lilac: #d9c7ef; --xp-lilac-d: #d9c6ff; --xp-line: #e5dcef; --xp-link-d: #cdb5ff; --xp-mute: #6f6181; --xp-mute-d: #a596bb; --xp-orange: #ff8a3d; --xp-orange-x: #c74f00; --xp-pink: #ff4f8b; --xp-pink-d: #ff8fb6; --xp-pink-deep: #d0245f; --xp-pink-soft: #ffe3ee; --xp-pink-x: #d92a68; --xp-plum: #6b3fa0; --xp-plum-d: #7b4cc0; --xp-plum-deep: #4b2380; --xp-plum-ink: #4a2775; --xp-save-d: #3d3214; --xp-seen-d: #4a3d5e; --xp-sky: #3da5ff; --xp-sky-d: #8fcbff; --xp-sky-deep: #1677c9; --xp-sky-soft: #e3f6ff; --xp-soft: #f1e8ff; --xp-soft-d: #33264a; --xp-sun: #ffd447; --xp-sun-soft: #fff4d6; --xp-teal: #13c4a3; --xp-teal-ink: #0a7c78; --xp-teal-x: #0d836d; --xp-vio: #8f55e8; --xp-white: #fff;
@@ -15,17 +13,11 @@
 .xs16 { stroke-width: 1.6; } .xs19 { stroke-width: 1.9; } .xs22 { stroke-width: 2.2; }
 .xf { fill: var(--i2); opacity: var(--io, .85); } .xf35 { opacity: .35; } .xf50 { opacity: .5; } .xf30 { opacity: .3; } .xf1 { opacity: 1; }
 .xg { fill: var(--i1); }
-html.xb-on:not(.xv-on) { --xb-bg: var(--xp-bg); --xb-dot: rgba(107, 63, 160, .09); background: var(--xb-bg); overscroll-behavior-y: contain; }
-html.xb-on:not(.xv-on) body { background-color: var(--xb-bg); background-image: radial-gradient(var(--xb-dot) 1.2px, transparent 1.3px); background-size: 18px 18px; }
 html.xb-on #ptr { display: none; }
-@media (max-width: 759px) {
-  html.xb-on:not(.xv-on) body { padding-top: 0; }
-  html.xb-on:not(.xv-on) .topbar { display: none; } /* the album's own header (search + your avatar) takes its place, like the design */
-}
 .xb {
   --ink: var(--xp-ink); --ink2: var(--xp-ink2); --mute: var(--xp-mute); --plum: var(--xp-plum); --vio: var(--xp-vio); --gold: var(--xp-gold); --sun: var(--xp-sun); --pink: var(--xp-pink); --orange: var(--xp-orange);
   --teal: var(--xp-teal); --sky: var(--xp-sky); --pinkx: var(--xp-pink-x); --tealx: var(--xp-teal-x); --orangex: var(--xp-orange-x); /* deeper shades behind white sticker text (WCAG AA 4.5:1) */ --xcard: var(--xp-white); --xsoft: var(--xp-soft); --xline: rgba(36, 18, 58, .04); --xsh: 0 10px 24px rgba(36, 18, 58, .08); --xsrch: var(--xp-white);
-  --i1: var(--plum); --i2: var(--gold); --io: .9; --disp: "XB Lalezar", "XB Cairo", var(--font), sans-serif; --sans: "XB Cairo", var(--font), sans-serif;
+  --i1: var(--plum); --i2: var(--gold); --io: .9; --disp: var(--font); --sans: var(--font);
   position: relative; font-family: var(--sans); color: var(--ink); font-size: 14.5px; line-height: 1.6; font-weight: 600; padding-bottom: 8px;
 }
 .xb a { color: inherit; text-decoration: none; }
@@ -315,7 +307,6 @@ html[data-theme=dark] .xb :is(.xb-dcount b, .dk-end a, .bkp, .tray .lbl, .tray .
 @keyframes xb-pulse { 50% { opacity: .55; } }
 
 /* ---------- dark ---------- */
-html.xb-on:not(.xv-on)[data-theme=dark] { --xb-bg: var(--xp-bg-d); --xb-dot: rgba(190, 160, 255, .07); }
 html[data-theme=dark] .xb { --ink: var(--xp-ink-d); --ink2: var(--xp-ink2-d); --mute: var(--xp-mute-d); --xcard: var(--xp-card-d); --xsoft: var(--xp-soft-d); --xline: rgba(255, 255, 255, .06); --xsh: 0 10px 24px rgba(0, 0, 0, .35); --xsrch: var(--xp-card-d); --plum: var(--xp-plum-d); }
 html[data-theme=dark] .xb-hdr::before { background: rgba(20, 15, 28, .9); }
 html[data-theme=dark] .xb .ring.seen .rw::before { background: var(--xp-seen-d); }
@@ -327,7 +318,6 @@ html[data-theme=dark] .xb .sh-a, html[data-theme=dark] .xb-sh a { color: var(--x
 html[data-theme=dark] .xb-cover .chip { color: var(--xp-lilac-d); }
 html[data-theme=dark] .xb mark { background: linear-gradient(180deg, transparent 58%, rgba(255, 212, 71, .42) 58%, rgba(255, 212, 71, .42) 92%, transparent 92%); }
 @media (prefers-color-scheme: dark) {
-  html.xb-on:not(.xv-on):not([data-theme=light]):not([data-theme=dark]) { --xb-bg: var(--xp-bg-d); --xb-dot: rgba(190, 160, 255, .07); }
   html:not([data-theme=light]):not([data-theme=dark]) .xb { --ink: var(--xp-ink-d); --ink2: var(--xp-ink2-d); --mute: var(--xp-mute-d); --xcard: var(--xp-card-d); --xsoft: var(--xp-soft-d); --xline: rgba(255, 255, 255, .06); --xsh: 0 10px 24px rgba(0, 0, 0, .35); --xsrch: var(--xp-card-d); --plum: var(--xp-plum-d); }
   html:not([data-theme=light]):not([data-theme=dark]) .xb-hdr::before { background: rgba(20, 15, 28, .9); }
   html:not([data-theme=light]):not([data-theme=dark]) .xb .post .pt em { color: var(--xp-pink-d); }
@@ -550,3 +540,80 @@ html[data-a11y~=contrast] .xb.xv .guide small { color: var(--text) !important; }
 html[data-a11y~=contrast] .xb.xv :is(.spot, .comm) small { color: var(--text) !important; }
 /* «وضع عُسر القراءة» tints #view p / .body like paper; never under the white text on a deck photo */
 html[data-a11y~=dyslexia] .xb .dk :is(.body, p) { background: none !important; }
+
+/* =====================================================================================================================
+ * v2.178 «استكشف ٢» — a practical, Pi-Network-like Explore in the app's identity, on every Explore page (feed, doors, galaxy, topic,
+ * reader, archive, app / merchant, «مركز الأمان», event). Feed order: a brand hero (title, search, quick chips, three live counters)
+ * → «أبواب الاكتشاف» as one segmented directory → «نبض الآن» → «غلاف اليوم» as a photo banner → topics as squircle tiles → the
+ * discovery deck as photo-over-card cards → «ملفات الأسبوع» → «تطبيقات وتجّار» → «ألبوم اليوم» as a grid of plain cards.
+ * Section heads carry their icon in a soft tile. Tokens only; every rule starts with «html .xb.xv» like the v2.177 layer above.
+ * ===================================================================================================================== */
+html .xb.xv { padding-top: var(--s3); }
+html .xb.xv .xb-sh h2 > .xbi { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); --io: .2; }
+html .xb.xv .xb-sh { margin: var(--s6) 0 var(--s3); }
+/* hero */
+html .xb.xv .xn-hero { position: relative; z-index: 5; margin: 0; padding: var(--s5) var(--s4) var(--s4); border-radius: var(--r-xl); background: var(--hero-grad); color: var(--on-accent); box-shadow: var(--sh-2); }
+html .xb.xv .xn-hero::after { content: ""; position: absolute; inset-inline-end: -30px; top: -40px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255, 255, 255, .09); pointer-events: none; }
+html .xb.xv .xn-hero .xv-tt { position: relative; z-index: 1; }
+html .xb.xv .xn-hero .xv-tt h1 { color: var(--on-accent); }
+html .xb.xv .xn-hero .xv-tt p { color: var(--on-accent); opacity: .92; margin-bottom: var(--s4); }
+html .xb.xv .xn-hero .xb-srch { z-index: 2; border: 0; box-shadow: var(--sh-2); }
+html .xb.xv .xn-hero .xb-srch:focus-within { box-shadow: var(--sh-2), 0 0 0 3px rgba(255, 255, 255, .55); }
+html .xb.xv .xn-chips { position: relative; z-index: 1; display: flex; gap: var(--s2); overflow-x: auto; margin: var(--s3) calc(var(--s4) * -1) 0; padding: 0 var(--s4); scrollbar-width: none; }
+html .xb.xv .xn-chips::-webkit-scrollbar { display: none; }
+html .xb.xv .xn-chips a { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 12px; border-radius: var(--r-pill); background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3); color: var(--on-accent); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
+html .xb.xv .xn-chips .xbi { width: 15px; height: 15px; }
+html .xb.xv .xn-stats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s4); }
+html .xb.xv .xn-st { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 10px; border-radius: var(--r); background: rgba(255, 255, 255, .14); color: var(--on-accent); }
+html .xb.xv .xn-st .si { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: rgba(255, 255, 255, .2); flex: none; }
+html .xb.xv .xn-st .si .xbi { width: 17px; height: 17px; }
+html .xb.xv .xn-st.on .si { background: var(--white); color: var(--danger-ink, var(--danger)); }
+html .xb.xv .xn-st b { display: block; font-size: var(--fs-lg); font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+html .xb.xv .xn-st small { display: block; font-size: var(--fs-xs); line-height: 1.3; overflow-wrap: anywhere; }
+html .xb.xv .xn-st .u-mw0 { max-width: 100%; }
+/* «غلاف اليوم»: a photo banner, the story over its shade */
+html .xb.xv .xb-cover { height: 292px; border: 0; background: var(--xp-ink); box-shadow: var(--sh-2); }
+html .xb.xv .xb-cover .photo { position: absolute; inset: 0; height: auto; }
+html .xb.xv .xb-cover .photo::after { background: linear-gradient(180deg, rgba(0, 0, 0, .32), transparent 26%, rgba(0, 0, 0, .2) 42%, rgba(0, 0, 0, .86) 78%); }
+html .xb.xv .xb-cover .card { position: absolute; inset: auto 0 0; height: 186px; }
+html .xb.xv .xb-cover .cin { inset: var(--s3) var(--s4) var(--s4); }
+html .xb.xv .xb-cover .chip { background: rgba(255, 255, 255, .2); color: var(--white); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); --i1: currentColor; --i2: currentColor; }
+html .xb.xv .xb-cover .ctitle { color: var(--white); margin: var(--s2) 0 0; }
+html .xb.xv .xb-cover .ctitle a { color: inherit; }
+html .xb.xv .xb-cover mark { color: inherit; }
+html .xb.xv .xb-cover .dek { display: none; }
+html .xb.xv .xb-cover .who b, html .xb.xv .xb-cover .who small { color: var(--white); }
+html .xb.xv .xb-cover .who small { opacity: .88; }
+html .xb.xv .xb-cover .av { box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+html .xb.xv .xb-cover .readbtn { background: var(--white); color: var(--xp-ink); }
+html .xb.xv .xb-cnav { top: var(--s4); }
+/* topics: squircle tiles (a brand ring, grey once seen) */
+html .xb.xv .rw, html .xb.xv .rw::before { border-radius: 22px; }
+html .xb.xv .rw .in { border-radius: 20px; }
+html .xb.xv .rw img, html .xb.xv .rw .ph { border-radius: 18px; }
+html .xb.xv .rw .badge { border-radius: 9px; bottom: -4px; inset-inline-start: -4px; }
+/* the discovery deck: the photo on top, the words on the card */
+html .xb.xv .xb-deck { height: 372px; }
+html .xb.xv .dk { background: var(--card); border: 1px solid var(--card-bd, var(--line)); }
+html .xb.xv .dk .ph { height: 60%; bottom: auto; }
+html .xb.xv .dk::after { inset: 0 0 40%; background: linear-gradient(180deg, rgba(0, 0, 0, .22), transparent 40%); }
+html .xb.xv .dk .body { inset: 60% var(--s4) auto; padding-top: var(--s3); color: var(--text); }
+html .xb.xv .dk h3 { font-size: var(--fs-xl); color: var(--text); }
+html .xb.xv .dk .sub { color: var(--muted); }
+html .xb.xv .dk .why { background: var(--accent-soft); border: 0; color: var(--accent-ink); -webkit-backdrop-filter: none; backdrop-filter: none; --i1: currentColor; --i2: currentColor; }
+html .xb.xv .dk .dface { top: 32px; width: 96px; height: 96px; margin-left: -48px; }
+html .xb.xv .dk.noc .ph { filter: none; }
+/* «ألبوم اليوم»: a grid of plain cards — photo on top, words under it */
+html .xb.xv .bento { grid-template-columns: 1fr 1fr; }
+html .xb.xv .bento > .b { box-shadow: var(--sh-1); }
+html .xb.xv .lead { height: 236px; }
+html .xb.xv :is(.mini, .tall) { height: auto; display: flex; flex-direction: column; }
+html .xb.xv :is(.mini, .tall) .imgfill { position: relative; inset: auto; height: 124px; flex: none; }
+html .xb.xv :is(.mini, .tall).shade::after { display: none; }
+html .xb.xv :is(.mini, .tall) .bt { position: static; padding: var(--s2) var(--s3) var(--s3); color: var(--text); }
+html .xb.xv :is(.mini, .tall) .bt h4 { color: var(--text); font-size: var(--fs-sm); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html .xb.xv :is(.mini, .tall) .meta { color: var(--muted); }
+html .xb.xv :is(.mini, .tall) .meta .xbi { --i1: currentColor; --i2: currentColor; }
+html .xb.xv .xb-end { padding: var(--s4); border-radius: var(--r-lg); background: var(--bg-2); }
+@media (min-width: 760px) { html .xb.xv .xb-cover { height: 340px; } html .xb.xv .bento { grid-template-columns: repeat(3, 1fr); } }
+html[data-a11y~=contrast] .xb.xv .xn-hero :is(small, p) { color: var(--on-accent) !important; }

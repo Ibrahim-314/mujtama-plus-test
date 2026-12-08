@@ -2,8 +2,6 @@
  * «explore» (0 bytes in the core CSS and in the explore chunk). Uses the album tokens (--xp-*) and fonts from explore.css, which is
  * always loaded first. Logical properties, so English (LTR) mirrors. Motion: transform and opacity only; .still («تقليل الحركة»)
  * and prefers-reduced-motion stop it. */
-html.xg-on .bottomnav { display: none; }
-html.xg-on body { padding-bottom: 0; }
 html.xg-lock, html.xg-lock body { overflow: hidden; overscroll-behavior: none; }
 .xg { min-height: 100dvh; }
 
@@ -170,3 +168,87 @@ html[data-theme=dark] .xg-zoom::before { opacity: .45; }
   .xg-gal, .xg-zoom, .xg-zoom .zc { opacity: 1 !important; transform: none !important; border-radius: 0 !important; }
 }
 @media (forced-colors: active) { .xg .bub .o, .xg .tray, .xg .bpop { border: 1px solid CanvasText; } }
+
+/* =====================================================================================================================
+ * v2.178 «استكشف ٢»: the galaxy is a practical topic grid in the app's identity — the standard top bar (its back) and tab bar, a page
+ * head, the size legend as a chip, the topics as squircle photo tiles, busiest first («يطلع الآن» a flat chip; pinned = a
+ * badge), the long-press menu and the pinned / hidden tray as a card under the grid. The topic page: a photo banner, the name, stat
+ * chips and flat buttons, then the stories and the pioneers as plain cards. No orbits, sparks, rainbow rings or tilted stickers.
+ * ===================================================================================================================== */
+html.xv-on.xg-lock, html.xv-on.xg-lock body { overflow: visible; overscroll-behavior: auto; }
+html .xb.xv.xg-gal { height: auto; min-height: 0; overflow: visible; opacity: 1; transform: none; border-radius: 0; padding-bottom: var(--s7); }
+html .xb.xv:is(.xg-gal, .xg-zoom)::before { display: none; }
+html .xb.xv.xg .bk, html .xb.xv.xg .bkp { display: none; }
+html .xb.xv.xg .gtop { padding: var(--s4) 0 0; }
+html .xb.xv.xg .gtop h1 { font: 800 var(--fs-3xl)/1.3 var(--font); color: var(--text); gap: var(--s2); }
+html .xb.xv.xg .gtop h1 .xbi { box-sizing: border-box; width: 36px; height: 36px; padding: 7px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); --io: .2; }
+html .xb.xv.xg .gtop p { font: 400 var(--fs-sm)/1.5 var(--font); color: var(--muted); margin-top: 2px; }
+html .xb.xv.xg .legend { position: static; display: inline-flex; margin: var(--s3) 0 0; padding: 4px 12px; border-radius: var(--r-pill); background: var(--bg-2); box-shadow: none; color: var(--text-2); font: 600 var(--fs-xs)/1.5 var(--font); }
+html .xb.xv.xg .legend i { background: var(--accent); }
+html .xb.xv.xg .field { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4) var(--s3); height: auto; max-width: none; margin: var(--s4) 0 0; }
+html .xb.xv.xg :is(.orbits, .spark) { display: none; }
+html .xb.xv.xg .bub { position: relative; left: auto !important; top: auto !important; width: auto; height: auto; min-width: 0; }
+html .xb.xv.xg .bub .fl { position: relative; inset: auto; animation: none; }
+html .xb.xv.xg .bub .hb { position: relative; inset: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; border-radius: var(--r-lg); animation: none; }
+html .xb.xv.xg .bub .o { position: relative; inset: auto; display: block; width: 100%; aspect-ratio: 1; padding: 3px; border-radius: 24px; background: var(--line-2); box-shadow: none; }
+html .xb.xv.xg .bub.hot .o { background: var(--grad); }
+html .xb.xv.xg .bub .in { position: absolute; inset: 3px; width: auto; height: auto; border-radius: 21px; padding: 2px; background: var(--card); }
+html .xb.xv.xg .bub img { border-radius: 19px; }
+html .xb.xv.xg .bub .lb { position: static; transform: none; max-width: 100%; padding: 0; background: none; box-shadow: none; border: 0; color: var(--text); font: 700 var(--fs-sm)/1.4 var(--font); overflow: hidden; text-overflow: ellipsis; --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
+html .xb.xv.xg .bub.small .lb { font-size: var(--fs-xs); }
+html .xb.xv.xg .bub.hot .fl::before, html .xb.xv.xg .bub.hot .fl::after { display: none; }
+html .xb.xv.xg .hotst { top: 10px; inset-inline-start: 10px; transform: none; animation: none; box-shadow: none; border: 0; padding: 2px 10px; border-radius: var(--r-pill); background: var(--xp-pink-deep); color: var(--white); font: 700 var(--fs-xs)/1.6 var(--font); --i1: currentColor; --i2: currentColor; --io: .3; }
+html .xb.xv.xg .bub .tk { top: 8px; inset-inline-end: 8px; width: 26px; height: 26px; border: 2px solid var(--card); background: var(--chip-on-bg); color: var(--chip-on-fg); --i1: currentColor; --i2: currentColor; }
+html .xb.xv.xg .bub.sel .o { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
+html .xb.xv.xg .bpop { top: calc(100% + 8px); border-radius: var(--r); background: var(--text); box-shadow: var(--sh-3); }
+html .xb.xv.xg .bpop::before { border-bottom-color: var(--text); }
+html .xb.xv.xg .bpop button { color: var(--bg); font: 700 var(--fs-sm)/1.5 var(--font); border-radius: var(--r-sm); --i1: currentColor; --i2: currentColor; }
+html .xb.xv.xg .bpop button:first-child { background: var(--chip-on-bg); color: var(--chip-on-fg); }
+html .xb.xv.xg .tray { position: static; max-width: none; margin: var(--s6) 0 0; padding: var(--s3) var(--s4); border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); }
+html .xb.xv.xg .tray .r + .r { border-top: 1px solid var(--line); }
+html .xb.xv.xg .tray .lbl { font: 800 var(--fs-md)/1.4 var(--font); color: var(--text); --i1: var(--accent); --i2: var(--accent); --io: .2; }
+html .xb.xv.xg .tray .pc { background: var(--accent-soft); color: var(--accent-ink); font: 700 var(--fs-xs)/1.6 var(--font); border-radius: var(--r-pill); }
+html .xb.xv.xg .tray :is(.hint, .hd) { font: 400 var(--fs-sm)/1.5 var(--font); color: var(--muted); }
+html .xb.xv.xg .tray .hd b { color: var(--text); text-decoration-color: var(--danger); }
+html .xb.xv.xg .tray .un { background: var(--accent-soft); color: var(--accent-ink); font: 700 var(--fs-xs)/1.5 var(--font); border-radius: var(--r-pill); }
+.xg-flyer { padding: 3px; border-radius: 24px; background: var(--grad); }
+.xg-flyer img { border-radius: 21px; border: 2px solid var(--white); }
+/* the topic page */
+html .xb.xv.xg-zoom { opacity: 1; padding-bottom: var(--s7); }
+html .xb.xv.xg .ztop { padding: var(--s3) 0 0; justify-content: flex-end; }
+html .xb.xv.xg .zmini a { width: 32px; height: 32px; border: 2px solid var(--card); box-shadow: var(--sh-1); opacity: 1; }
+html .xb.xv.xg .planet { width: 100%; height: 188px; margin: var(--s2) 0 0; padding: 0; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--sh-2); }
+html .xb.xv.xg .planet::before, html .xb.xv.xg .planet .orb { display: none; }
+html .xb.xv.xg .planet img, html .xb.xv.xg .planet .ph0 { border-radius: 0; border: 0; background: var(--bg-2); }
+html .xb.xv.xg .planet .hotst { top: var(--s3); inset-inline-start: var(--s3); }
+html .xb.xv.xg .zc { transform: none; opacity: 1; }
+html .xb.xv.xg .zname { text-align: start; padding: 0; margin-top: var(--s4); font: 800 var(--fs-3xl)/1.3 var(--font); color: var(--text); }
+html .xb.xv.xg .zstats { justify-content: flex-start; padding: 0; margin-top: var(--s2); }
+html .xb.xv.xg .zstats > span { font: 700 var(--fs-xs)/1.6 var(--font); border-radius: var(--r-pill); background: var(--bg-2); color: var(--text-2); --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
+html .xb.xv.xg .zstats .s3 { background: var(--bg-2); color: var(--text); }
+html .xb.xv.xg .zctl { justify-content: flex-start; margin-top: var(--s4); }
+html .xb.xv.xg .zctl button { height: var(--h-md); border-radius: var(--r-pill); box-shadow: none; font: 700 var(--fs-sm)/1.4 var(--font); --i1: currentColor; --i2: currentColor; --io: .2; }
+html .xb.xv.xg .zf { background: var(--chip-on-bg); color: var(--chip-on-fg); }
+html .xb.xv.xg .zf.on { background: var(--accent-soft); color: var(--accent-ink); }
+html .xb.xv.xg :is(.zpin, .zhide) { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+html .xb.xv.xg .zpin.on { background: var(--accent-soft); color: var(--accent-ink); box-shadow: none; }
+html .xb.xv.xg .zhide { color: var(--danger-ink, var(--danger)); }
+html .xb.xv.xg .zsh h2 { font: 800 var(--fs-lg)/1.35 var(--font); }
+html .xb.xv.xg .zstories { padding: 0; gap: var(--s3); }
+html .xb.xv.xg .zs { border-radius: var(--r-lg); box-shadow: var(--sh-1); background: var(--bg-2); height: 132px; }
+html .xb.xv.xg .zs1 { height: 180px; }
+html .xb.xv.xg .zs::after { background: linear-gradient(180deg, transparent 34%, rgba(0, 0, 0, .8)); }
+html .xb.xv.xg .zs .bt h4 { font: 800 var(--fs-sm)/1.45 var(--font); }
+html .xb.xv.xg .zs1 .bt h4 { font-size: var(--fs-lg); }
+html .xb.xv.xg .zs .meta { font: 600 var(--fs-xs)/1.5 var(--font); --i1: var(--white); --i2: var(--white); --io: .3; }
+html .xb.xv.xg .zs .tilt { transform: none; background: var(--white); color: var(--xp-ink); font-size: var(--fs-xs); }
+html .xb.xv.xg .znone { margin: 0; color: var(--muted); font-weight: 400; }
+html .xb.xv.xg .zpio { padding: 0; gap: var(--s2); }
+html .xb.xv.xg .zp { border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); padding: var(--s3) var(--s1); }
+html .xb.xv.xg .zr { width: 56px; height: 56px; padding: 2px; background: var(--accent); }
+html .xb.xv.xg .zr .zi { border-color: var(--card); }
+html .xb.xv.xg .zp b { font: 700 var(--fs-sm)/1.5 var(--font); color: var(--text); }
+html .xb.xv.xg .zp small { font: 400 var(--fs-xs)/1.4 var(--font); color: var(--muted); }
+html .xb.xv.xg .zfol { min-height: 32px; padding: 0 14px; border-radius: var(--r-pill); background: var(--chip-on-bg); color: var(--chip-on-fg); font: 700 var(--fs-xs)/1 var(--font); margin-top: var(--s2); }
+html .xb.xv.xg .zfol.on { background: var(--accent-soft); color: var(--accent-ink); }
+@media (min-width: 760px) { html .xb.xv.xg .field { grid-template-columns: repeat(5, minmax(0, 1fr)); } html .xb.xv.xg .planet { height: 260px; } }

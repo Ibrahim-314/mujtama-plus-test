@@ -13,7 +13,7 @@
 (function PrefsUI() {
   const NAV = ["home", "explore", "communities", "notifications", "menu"];
   const fixNav = (v) => (Array.isArray(v) ? v.map((x) => (x === "me" ? "menu" : x)) : v); // v2.52: «حسابي» → «المزيد» (orders saved before the hub)
-  const NAV_L = { home: "الرئيسية", explore: "استكشف", communities: "المجتمعات", notifications: "الإشعارات", menu: "المزيد" };
+  const NAV_L = { home: "الرئيسية", explore: "استكشف", communities: "المجتمعات", notifications: "الإشعارات", menu: "ملفي" };
   /* same table as server/lib/prefs-lib.js: brand gradient, light [accent, accent2, ink], dark [accent, accent2, ink] */
   const PAL = {
     violet: ["بنفسجي", ["#6d3cf4", "#c04cf0", "#ff7ab6"], ["#6d3cf4", "#efe9ff", "#4f22d1"], ["#9a7bff", "#231c3d", "#b9a4ff"]],

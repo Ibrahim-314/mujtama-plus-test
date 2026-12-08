@@ -10,7 +10,8 @@ test.before(async () => { process.env.SEED_ROOT = require("node:path").join(__di
 test.after(async () => { await S.close(); });
 const PRICE = /\d\s*(Pi\b|π|ر\.?\s?س|ريال|SAR|\$)|(\bPi|π|\$)\s*\d|سعر|price/i;
 const noPrice = (t) => assert.doesNotMatch(String(t).replace(/Pi2?\s?Day/gi, ""), PRICE, "no prices of any kind");
-const MOVED = ["jobs", "courses", "mentors", "knowledge", "talent", "study", "exams", "events", "rooms", "giving", "ambassadors", "leaderboard", "nearby", "cities", "places", "hijri", "city", "shorts", "clips/challenges", "trends", "digest", "creator-program", "fund", "aihub", "market", "digital", "biz"];
+const MOVED = ["jobs", "courses", "mentors", "knowledge", "talent", "study", "exams", "events", "rooms", "giving", "ambassadors", "leaderboard", "nearby", "cities", "places", "hijri", "city", "shorts", "clips/challenges", "trends", "digest", "creator-program", "fund", "aihub", "market", "digital", "biz",
+  "verify-cert", "transparency", "finance-report", "developers"]; // v2.178: the «أدوات وشفافية» door
 
 async function open(name, o = {}) {
   const c = await S.browser.newContext({ ...MOBILE, timezoneId: "Asia/Riyadh", reducedMotion: "reduce", colorScheme: o.dark ? "dark" : "light" });
@@ -22,18 +23,25 @@ async function open(name, o = {}) {
   return { c, p, errors };
 }
 
-test("v2.177: the doors are the first section under the search — five quick-access tiles with their page icons, real hints only, no prices", async () => {
+test("v2.178: the doors are the first section under the hero — one segmented directory (الكل = six door rows, a door = its pages as an icon grid), real hints only, no prices", async () => {
   const { c, p, errors } = await open("xd_feed");
   const r = await p.evaluate(() => {
     const o = [...document.querySelector(".xb.xv").children].map((e) => e.id || e.className.split(" ")[0]);
-    return { doors: [...document.querySelectorAll("#xb-doors .dr")].map((a) => [a.dataset.door, a.getAttribute("href"), a.querySelectorAll(".pis span").length]),
+    return { doors: [...document.querySelectorAll("#xb-doors .dr")].map((a) => [a.dataset.door, a.getAttribute("href"), a.querySelectorAll(".di").length]), tabs: [...document.querySelectorAll('#xb-doors [role=tab]')].map((b) => [b.dataset.xt, b.getAttribute("aria-selected")]),
       inPulse: !!document.querySelector("#xb-pulse #xb-doors"), order: o, hints: MPDoors.state().hints,
       pills: [...document.querySelectorAll("#xb-doors .dh")].map((x) => x.textContent.trim()), text: document.querySelector("#xb-doors").textContent };
   });
-  assert.deepEqual(r.doors.map((d) => d[0]), ["learn", "connect", "places", "create", "market"]);
-  for (const [id, href, n] of r.doors) { assert.equal(href, "#/explore/door/" + id); assert.ok(n >= 3 && n <= 4, id + " page icons " + n); }
+  assert.deepEqual(r.doors.map((d) => d[0]), ["learn", "connect", "places", "create", "market", "tools"]);
+  for (const [id, href, n] of r.doors) { assert.equal(href, "#/explore/door/" + id); assert.equal(n, 1, id + " icon tile"); }
+  assert.deepEqual(r.tabs, [["all", "true"], ["learn", "false"], ["connect", "false"], ["places", "false"], ["create", "false"], ["market", "false"], ["tools", "false"]]);
   assert.ok(!r.inPulse, "no longer inside «نبض الآن»");
-  assert.deepEqual(r.order.slice(0, 3), ["xb-hdr", "xb-doors", "xb-pulse"], "page head + search, then the doors, then «نبض الآن»: " + r.order.join(","));
+  assert.deepEqual(r.order.slice(0, 3), ["xb-hdr", "xb-doors", "xb-pulse"], "hero + search, then the doors, then «نبض الآن»: " + r.order.join(","));
+  // a door's tab: its pages as an icon grid (keyboard: arrows move between tabs), and the link to its hub
+  await p.click('#xb-doors [data-xt="tools"]');
+  assert.deepEqual(await p.$$eval("#xb-doors .xn-app", (a) => a.map((x) => x.getAttribute("href"))), ["#/verify-cert", "#/transparency", "#/finance-report", "#/developers"]);
+  assert.equal(await p.getAttribute("#xb-doors .xn-open", "href"), "#/explore/door/tools");
+  await p.focus('#xb-doors [data-xt="tools"]'); await p.keyboard.press("Home");
+  assert.equal(await p.evaluate(() => document.activeElement?.dataset.xt + "|" + document.querySelector('#xb-doors [data-xt="all"]').getAttribute("aria-selected")), "all|true");
   assert.equal(typeof r.hints, "object");
   // every pill shown is backed by a real count from the API (no invented numbers)
   if (r.hints.rooms) assert.ok(r.pills.some((t) => /غرف|غرفة/.test(t)), "the connect door speaks for the live rooms");
@@ -47,11 +55,11 @@ test("a door opens its hub: breadcrumb, big page cards that link to the existing
   await p.click('#xb-doors .dr[data-door="learn"]');
   await p.waitForFunction(() => location.hash === "#/explore/door/learn" && document.querySelector(".xd .pc"));
   const r = await p.evaluate(() => ({ crumb: [...document.querySelectorAll(".xd .crumb a, .xd .crumb b")].map((x) => x.textContent.trim()), h1: document.querySelector(".xd .xd-hero h2").textContent.trim(),
-    cards: [...document.querySelectorAll(".xd .pc")].map((a) => a.getAttribute("href")), big: document.querySelectorAll(".xd .pc.big").length, others: [...document.querySelectorAll(".xd .od")].map((a) => a.getAttribute("href")),
+    cards: [...document.querySelectorAll(".xd .pc")].map((a) => a.getAttribute("href")), big: document.querySelectorAll(".xd .pc.big").length, others: [...document.querySelectorAll(".xd a.od")].map((a) => a.getAttribute("href")), cur: document.querySelector(".xd .od.on[aria-current=page]")?.textContent.trim(),
     routes: Object.keys(MPRoutes.table("", "")), text: document.querySelector(".xd").textContent }));
   assert.deepEqual(r.crumb, ["استكشف", "أبواب الاكتشاف", "تعلّم واشتغل"]); assert.equal(r.h1, "تعلّم واشتغل");
   assert.deepEqual(r.cards, ["#/jobs", "#/courses", "#/mentors", "#/knowledge", "#/talent", "#/study", "#/exams"]); assert.equal(r.big, 1);
-  assert.deepEqual(r.others, ["#/explore/door/connect", "#/explore/door/places", "#/explore/door/create", "#/explore/door/market"]);
+  assert.deepEqual(r.others, ["#/explore/door/connect", "#/explore/door/places", "#/explore/door/create", "#/explore/door/market", "#/explore/door/tools"]); assert.equal(r.cur, "تعلّم واشتغل");
   noPrice(r.text);
   // every page in every door is a registered route
   const all = await p.evaluate(async () => { for (const n of Object.keys(window.__CHUNKS || {})) { try { await MPChunks.load(n); } catch { /* optional */ } } return { pages: MPDoors.pages(), keys: Object.keys(MPRoutes.table("", "")) }; });
