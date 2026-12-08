@@ -1,7 +1,7 @@
 # Changelog
 
 ## 2.180.1 — 2026-12-08 (Explore polish after the visual review: «تحسينات استكشف»)
-- Visual review of v2.180 at 390 px (light, dark, English) found three issues, fixed here: «غلاف اليوم» left a dark empty band under a 148 px photo — the cover is now a 252 px card with the photo filling it and the text card (176 px) over the gradient; «مركز الأمان» in the app launcher showed a filled seal — it now has its own shield-with-check icon (`xdi-shield` in `doors-ui.js`); the English «أدوات وشفافية» tile was cut to "Tools & transpar…" — the launcher tile now reads "Tools" (the directory and hub keep the full name).
+- Visual review of v2.180 at 390 px (light, dark, English) found three issues, fixed here: «غلاف اليوم» left a dark empty band under a 148 px photo — the cover is now a 272 px card (20 px shorter than v2.178) with the photo filling it and the text card (176 px) over the gradient; «مركز الأمان» in the app launcher showed a filled seal — it now has its own shield-with-check icon (`xdi-shield` in `doors-ui.js`); the English «أدوات وشفافية» tile was cut to "Tools & transpar…" — the launcher tile now reads "Tools" (the directory and hub keep the full name).
 - Test: `nav-deep` expected `#/jobs` to light «المزيد»; since v2.178 jobs sits behind an Explore door and lights «استكشف» — the expectation is updated (was failing since v2.178).
 - Code: `doors-ui.js`, `explore.css` (lazy chunks only; nothing added to core).
 

@@ -562,5 +562,5 @@ html .xb.xv .xb-end { padding: var(--s4); border-radius: var(--r-lg); background
 @media (min-width: 760px) { html .xb.xv .xb-cover { height: 340px; } html .xb.xv .bento { grid-template-columns: repeat(3, 1fr); } }
 html[data-a11y~=contrast] .xb.xv .xn-hero :is(small, p) { color: var(--on-accent) !important; }
 /* v2.180 «هيكل استكشف الجديد»: «غلاف اليوم» sits right under the hero as a compact card */
-html .xb.xv.xv2 .xb-cover { height: 252px; }
+html .xb.xv.xv2 .xb-cover { height: 272px; }
 html .xb.xv.xv2 .xb-cover .card { height: 176px; } /* v2.181: the photo fills the whole card again (v2.180 left a dark band under a 148px photo) */
