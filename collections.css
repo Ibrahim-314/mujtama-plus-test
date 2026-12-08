@@ -237,13 +237,11 @@ html[data-theme=dark] .xr .pg .curl { background: linear-gradient(225deg, transp
 /* ---------- v2.177 «استكشف بهوية التطبيق»: the «ملفات الأسبوع» shelf inside the Explore feed (.xb.xv) — covers are plain cards in a
  * row (no tilt, no plank), labels are flat chips, type is the system font. The reader and the archive keep the album look. ---------- */
 html .xb.xv .xb-mags { margin-top: 0; padding-bottom: 0; }
-html .xb.xv .xb-mags .xb-sh { margin: var(--s6) 0 var(--s1); }
 html .xb.xv .xc-sub { padding: 0; gap: var(--s2); font: 400 var(--fs-xs)/1.6 var(--font); color: var(--muted); }
 html .xb.xv .xc-sub b { background: var(--accent-soft); color: var(--accent-ink); font: 700 var(--fs-xs)/1.6 var(--font); padding: 1px 8px; border-radius: var(--r-pill); }
 html .xb.xv .xc-rail { height: auto; align-items: stretch; gap: var(--s3); padding: var(--s3) var(--s3) var(--s2); margin-inline: calc(var(--s3) * -1); scroll-padding-inline: var(--s3); }
 html .xb.xv .xc-rail > div .mag, html .xb.xv .xc-rail .mag.tap { transform: none; }
 html .xb.xv .xc-rail .mag { width: 150px; height: 222px; }
-html .xb.xv .mag { border: 0; border-radius: var(--r-lg); box-shadow: var(--sh-1); }
 html .xb.xv .mag::after { background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, .55) 64%, rgba(0, 0, 0, .85)); }
 html .xb.xv .mag .mast { height: 28px; font: 700 var(--fs-xs)/28px var(--font); }
 html .xb.xv .mag .mt { font: 800 var(--fs-md)/1.4 var(--font); }
@@ -264,7 +262,7 @@ html .xb.xv .xc-staff a { color: var(--accent-ink); font: 700 var(--fs-sm)/1.6 v
  * and a grid of the same cards per week. The reader keeps its book and page turn on the app's own surface (--bg), pages are cards,
  * the chrome is flat (progress in the brand colour, a chip counter, pill actions); quote / pioneer pages on brand tints.
  * ===================================================================================================================== */
-html .xb.xv :is(.xc-rail, .wgrid) .mag { display: flex; flex-direction: column; height: auto; background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); }
+html .xb.xv :is(.xc-rail, .wgrid) .mag { display: flex; flex-direction: column; height: auto; } /* v2.181: the card itself is the shared .xu-card */
 html .xb.xv .xc-rail .mag { width: 168px; }
 html .xb.xv :is(.xc-rail, .wgrid) .mag::after, html .xb.xv :is(.xc-rail, .wgrid) .mag :is(.mast, .iss) { display: none; }
 html .xb.xv :is(.xc-rail, .wgrid) .mag .mph { position: relative; inset: auto; display: block; height: 150px; flex: none; }

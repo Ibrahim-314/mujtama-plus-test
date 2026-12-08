@@ -130,7 +130,7 @@
       <h2 class="ctitle" dir="auto"><a href="#/post/${enc(s.id)}"${k ? ' tabindex="-1"' : ""}>${marked(s.headline || s.title)}</a></h2>${s.excerpt ? `<p class="dek" dir="auto">${h(s.excerpt)}</p>` : ""}
       <div class="byline">${face(s.author, "av")}<div class="who"><b><bdi>${h(s.author?.name || "")}</bdi>${badge(s.author)}</b><small>${readTime(s.readMin)}</small></div>
       <a class="readbtn" href="#/post/${enc(s.id)}"${k ? ' tabindex="-1"' : ""}><span>اقرأ</span>${ic("arrow", "flip")}</a></div></div>`).join("");
-    return `<div class="xb-sh xv-csh"><h2>${ic("sparkle")}<span>غلاف اليوم</span></h2><span class="xv-iss" data-noi18n>${EN() ? "Issue" : "العدد"} ${nInt.format(cv.issue || 1)}</span></div><section class="xb-cover${RM() ? " still" : ""}" id="xb-cover" aria-roledescription="شرائح" aria-label="غلاف اليوم">
+    return `<div class="xb-sh xv-csh"><h2>${ic("sparkle")}<span>غلاف اليوم</span></h2><span class="xv-iss xu-badge" data-noi18n>${EN() ? "Issue" : "العدد"} ${nInt.format(cv.issue || 1)}</span></div><section class="xb-cover${RM() ? " still" : ""}" id="xb-cover" aria-roledescription="شرائح" aria-label="غلاف اليوم">
       <div class="photo" aria-hidden="true">${slides}</div>
       <div class="segs" aria-hidden="true">${st.map(() => `<span class="seg"><i></i></span>`).join("")}</div>
       <div class="pager" aria-hidden="true">${st.map((_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div>
@@ -194,7 +194,7 @@
   function rings(d, prefs) {
     const list = ringsOf(d, prefs); if (!list.length) return "";
     const day = 864e5;
-    return `<div class="xb-sh"><h2>${ic("fire")}<span>حلقات المواضيع</span>${SQ}</h2><a class="xb-gal" href="#/explore/galaxy">${ic("galaxy")}<span>مجرّة المواضيع</span></a></div>
+    return `<div class="xb-sh"><h2>${ic("fire")}<span>حلقات المواضيع</span>${SQ}</h2><a class="xb-gal xu-more" href="#/explore/galaxy">${ic("galaxy")}<span>مجرّة المواضيع</span></a></div>
       <div class="xb-rings" id="xb-rings" role="list">${list.map((r, k) => {
         const seen = Date.now() - seenAt(r.key) < day, isNew = r.fresh > 0 && !seen;
         return `<a class="ring${seen ? " seen" : ""}" role="listitem" href="${r.href}" data-seen="${h(r.key)}">${isNew ? `<b class="new">جديد</b>` : ""}<span class="rw"><span class="in">${r.img ? pic(r.img, "s") : `<span class="ph" style="--c:${BADGE[k % BADGE.length]}">${ic(r.icon)}</span>`}</span><i class="badge" style="background:${BADGE[k % BADGE.length]}">${ic(r.icon)}</i></span><span class="rl"><bdi>${h(r.name)}</bdi></span></a>`;
@@ -225,7 +225,7 @@
   }
   function counter(dk) {
     const pos = Math.min(dk.total, dk.done + 1), dots = Array.from({ length: dk.total }, (_, k) => `<i class="${k < pos - 1 ? "done" : k === pos - 1 ? "on" : ""}"></i>`).join("");
-    return `<span class="xb-dcount" data-noi18n><b>${T(`${nInt.format(pos)} من ${nInt.format(dk.total)}`, `${pos} of ${dk.total}`)}</b><span class="dd" aria-hidden="true">${dots}</span></span>`;
+    return `<span class="xb-dcount xu-badge" data-noi18n><b>${T(`${nInt.format(pos)} من ${nInt.format(dk.total)}`, `${pos} of ${dk.total}`)}</b><span class="dd" aria-hidden="true">${dots}</span></span>`;
   }
   const deckEnd = () => `<div class="dk-end"><span class="stk">${ic("sparkle")}<span>خلّصت بطاقات اليوم!</span></span><p>بطاقات جديدة كل صباح</p><a href="#/explore/galaxy">${ic("galaxy")}<span>افتح مجرّة المواضيع</span></a></div>`;
   function disc(dk) {
@@ -308,14 +308,14 @@
   const isNewPost = (s) => s && Date.now() - Date.parse(s.createdAt || 0) < 864e5;
   function lead(s) {
     if (!s) return "";
-    return `<a class="b lead s2 shade" href="#/post/${enc(s.id)}">${pic(s.img, "w", "imgfill px")}<span class="tilt">قصة اليوم!</span>
+    return `<a class="b lead s2 shade xu-card" href="#/post/${enc(s.id)}">${pic(s.img, "w", "imgfill px")}<span class="tilt">قصة اليوم!</span>
       <span class="bt">${s.topicName ? `<span class="pill">${ic(s.icon)}<bdi>${h(s.topicName)}</bdi></span>` : ""}<h3 dir="auto">${h(s.title)}</h3>
       <span class="meta"><span>${ic("clock")}<span>${num(s.readMin)} د</span></span>${s.views ? `<span>${ic("eye")}${num(s.views)}</span>` : ""}<span>${ic("heart")}${num(s.likes)}</span></span></span></a>`;
   }
   function spot(u) {
     if (!u) return "";
     const big = u.avatar ? (u.avatar["400"] || u.avatar["200"] || u.avatar["64"]) : null;
-    return `<section class="b spot r2" aria-label="رائد مميز"><span class="tilt">${ic("verified")}<span>رائد مميز</span></span>
+    return `<section class="b spot r2 xu-card" aria-label="رائد مميز"><span class="tilt">${ic("verified")}<span>رائد مميز</span></span>
       <a class="blob" href="#/u/${enc(u.handle)}" tabindex="-1" aria-hidden="true">${big ? `<img src="${h(big)}" alt="" loading="lazy" decoding="async">` : u.img ? pic(u.img, "m") : `<span class="mono" style="--c:${h(u.color || "#8f55e8")}">${h((u.name || "?")[0])}</span>`}</a>
       <h3><a href="#/u/${enc(u.handle)}"><bdi>${h(u.name)}</bdi></a>${u.verified || u.badge ? ic("verified") : ""}</h3><p>${[u.badge, u.place].filter(Boolean).map((x) => `<bdi>${h(x)}</bdi>`).join(" · ") || `@<bdi>${h(u.handle)}</bdi>`}</p>
       ${u.bio ? `<p class="q">«<bdi>${h(u.bio)}</bdi>»</p>` : ""}
@@ -325,16 +325,16 @@
   function guideCard(g) {
     if (!g) g = { done: 0, total: 5, next: "profile", steps: [{ key: "profile", title: "أضف صورتك ونبذة عنك", href: "#/me" }] };
     const step = g.steps.find((s) => s.key === g.next), idx = step ? g.steps.indexOf(step) + 1 : g.total, pct = Math.round(g.done / (g.total || 1) * 100);
-    return `<a class="b guide" href="${h(step ? step.href : "#/help")}" data-guide="${h(g.next || "")}"><span class="gl">${ic("guide", "big")}<span class="prog" style="--p:${pct}%" role="img" aria-label="${nInt.format(g.done)} من ${nInt.format(g.total)}"><span>${nInt.format(g.done)}/${nInt.format(g.total)}</span></span></span>
+    return `<a class="b guide xu-card" href="${h(step ? step.href : "#/help")}" data-guide="${h(g.next || "")}"><span class="gl">${ic("guide", "big")}<span class="prog" style="--p:${pct}%" role="img" aria-label="${nInt.format(g.done)} من ${nInt.format(g.total)}"><span>${nInt.format(g.done)}/${nInt.format(g.total)}</span></span></span>
       <h4>${h(step ? step.title : "أكملت دليل الرائد!")}</h4><small>${ic("check")}<span>دليل الرائد · الخطوة ${num(idx)}</span></small></a>`;
   }
   function mini(s) {
     if (!s) return "";
-    return `<a class="b mini shade" href="#/post/${enc(s.id)}">${pic(s.img, "m", "imgfill")}<span class="tilt">${isNewPost(s) ? "جديد" : s.topicName ? `<bdi>${h(s.topicName)}</bdi>` : STORY}</span><span class="bt"><h4 dir="auto">${h(s.title)}</h4></span></a>`;
+    return `<a class="b mini shade xu-card" href="#/post/${enc(s.id)}">${pic(s.img, "m", "imgfill")}<span class="tilt">${isNewPost(s) ? "جديد" : s.topicName ? `<bdi>${h(s.topicName)}</bdi>` : STORY}</span><span class="bt"><h4 dir="auto">${h(s.title)}</h4></span></a>`;
   }
   function comm(c) {
     if (!c) return "";
-    return `<section class="b comm s2" aria-label="مجتمع مقترح لك"><span class="tilt">${ic("communities")}<span>مقترح لك</span></span>
+    return `<section class="b comm s2 xu-card" aria-label="مجتمع مقترح لك"><span class="tilt">${ic("communities")}<span>مقترح لك</span></span>
       <a class="cimg" href="#/c/${enc(c.id)}" tabindex="-1" aria-hidden="true">${pic(c.img, "m")}</a>
       <div class="ctx"><h3><a href="#/c/${enc(c.id)}"><bdi>${h(c.name)}</bdi></a></h3>${c.descr ? `<p dir="auto">${h(c.descr)}</p>` : ""}
       <div class="cf">${c.faces?.length ? `<span class="stack" aria-hidden="true">${c.faces.map((u) => face(u, "fc")).join("")}</span>` : ""}<small>${num(c.members)} عضو</small>
@@ -342,12 +342,12 @@
   }
   function tall(s) {
     if (!s) return "";
-    return `<a class="b tall shade" href="#/post/${enc(s.id)}">${pic(s.img, "m", "imgfill")}<span class="tilt">${s.topicName ? `<bdi>${h(s.topicName)}</bdi>` : STORY}</span><span class="bt"><h4 dir="auto">${h(s.title)}</h4><span class="meta"><span>${ic("clock")}<span>${num(s.readMin)} د</span></span></span></span></a>`;
+    return `<a class="b tall shade xu-card" href="#/post/${enc(s.id)}">${pic(s.img, "m", "imgfill")}<span class="tilt">${s.topicName ? `<bdi>${h(s.topicName)}</bdi>` : STORY}</span><span class="bt"><h4 dir="auto">${h(s.title)}</h4><span class="meta"><span>${ic("clock")}<span>${num(s.readMin)} د</span></span></span></span></a>`;
   }
   function post(p) {
     if (!p) return "";
     const local = typeof S !== "undefined" && S.post(p.id), liked = local && DB.reactions?.some((r) => r.target === p.id && r.user === DB.me);
-    return `<article class="b post s2"><div class="ph2">${face(p.author, "av")}<div class="who"><b><a href="#/u/${enc(p.author?.handle || "")}"><bdi>${h(p.author?.name || "")}</bdi></a>${badge(p.author)}</b><small>${p.topicName ? `<bdi>${h(p.topicName)}</bdi> · ` : ""}${h(K.ago(p.createdAt))}</small></div></div>
+    return `<article class="b post s2 xu-card"><div class="ph2">${face(p.author, "av")}<div class="who"><b><a href="#/u/${enc(p.author?.handle || "")}"><bdi>${h(p.author?.name || "")}</bdi></a>${badge(p.author)}</b><small>${p.topicName ? `<bdi>${h(p.topicName)}</bdi> · ` : ""}${h(K.ago(p.createdAt))}</small></div></div>
       <a class="pi" href="#/post/${enc(p.id)}" tabindex="-1" aria-hidden="true">${pic(p.img, "w", "imgfill px")}${p.topicName ? `<span class="tilt">${ic(p.icon)}<bdi>${h(p.topicName)}</bdi></span>` : ""}</a>
       <p class="pt" dir="auto"><a href="#/post/${enc(p.id)}">${tagged(p.text || p.title)}</a></p>
       <div class="acts">${local ? `<button type="button" class="h" data-react="${h(p.id)}" aria-pressed="${!!liked}" aria-label="أعجبني">` : `<a class="h" href="#/post/${enc(p.id)}" aria-label="أعجبني">`}${ic("heart")}<span>${num(p.likes)}</span>${local ? "</button>" : "</a>"}

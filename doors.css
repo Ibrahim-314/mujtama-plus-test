@@ -21,32 +21,12 @@
 
 /* ---------- the directory in the Explore feed ---------- */
 .xb-doors { position: relative; }
-.xb-doors .xd-cnt { font-size: var(--fs-xs); font-weight: 700; color: var(--text-2); background: var(--bg-2); padding: 2px 10px; border-radius: var(--r-pill); white-space: nowrap; }
-.xn-seg { display: flex; gap: var(--s2); overflow-x: auto; margin: 0 calc(var(--s3) * -1) var(--s3); padding: 2px var(--s3) 4px; scrollbar-width: none; scroll-padding-inline: var(--s3); }
-.xn-seg::-webkit-scrollbar { display: none; }
-.xb-doors .xn-tab { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 12px; border-radius: var(--r-pill); background: var(--card); border: 1px solid var(--line-2);
-  color: var(--text-2); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; transition: background .15s, color .15s; }
 .xb-doors .xn-tab .ti { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--dc); color: var(--white); }
 .xb-doors .xn-tab .ti .xbi { width: 15px; height: 15px; }
-.xb-doors .xn-tab[aria-selected=true] { background: var(--chip-on-bg); border-color: transparent; color: var(--chip-on-fg); }
 .xb-doors .xn-tab[aria-selected=true] .ti { background: color-mix(in srgb, var(--chip-on-fg) 18%, transparent); color: currentColor; }
 .xd-pane { outline: 0; }
-.xd-list { display: flex; flex-direction: column; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); overflow: hidden; }
-.dr { position: relative; display: flex; align-items: center; gap: var(--s3); min-width: 0; min-height: 68px; padding: var(--s2) var(--s4); color: var(--text); text-decoration: none; }
-.dr + .dr { border-top: 1px solid var(--line); }
-.dr:active { background: var(--bg-2); }
-.dr .di { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--dc); color: var(--white); flex: none; --io: .28; }
-.dr .di .xbi { width: 24px; height: 24px; }
-.dr .tx { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
-.dr .tx b { font-size: var(--fs-md); font-weight: 800; line-height: 1.35; }
-.dr .tx small { font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html .xb.xv .xb-doors .dr { min-height: 68px; } /* two-line rows (name · what is inside · live hint) keep one height */
 .dr .tx .dh { margin-top: 3px; }
-.xn-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3) var(--s2); padding: var(--s4) var(--s2) var(--s3); border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); }
-.xn-app { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 2px; border-radius: var(--r); color: var(--text); text-decoration: none; text-align: center; }
-.xn-app .ai { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: color-mix(in srgb, var(--dc) 15%, var(--card)); color: color-mix(in srgb, var(--dc) 62%, var(--text)); transition: transform .15s var(--ease); --io: .22; }
-.xn-app .ai .xbi { width: 26px; height: 26px; }
-.xn-app:active .ai { transform: scale(.92); }
-.xn-app .al { font-size: var(--fs-xs); font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .xn-open { display: flex; align-items: center; gap: var(--s2); min-height: 48px; margin-top: var(--s2); padding: 0 var(--s4); border-radius: var(--r); background: var(--bg-2); color: var(--accent-ink); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
 .xn-open > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -67,16 +47,14 @@
 .xd.xv .ht h2 { margin: 0; font-size: var(--fs-2xl); font-weight: 800; line-height: 1.3; letter-spacing: -.01em; color: var(--white); }
 .xd.xv .ht small { font-size: var(--fs-sm); line-height: 1.5; color: var(--white); opacity: .92; }
 .xd.xv .ht .dh { margin-top: var(--s1); background: var(--white); color: var(--xp-ink); }
-.xd.xv .xd-row { display: flex; gap: var(--s2); overflow-x: auto; margin: var(--s3) calc(var(--s3) * -1) 0; padding: 2px var(--s3) 4px; scrollbar-width: none; }
-.xd.xv .xd-row::-webkit-scrollbar { display: none; }
-.xd.xv .od { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 6px; border-radius: var(--r-pill); background: var(--card); border: 1px solid var(--line-2); color: var(--text-2); text-decoration: none; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
-.xd.xv .od.on { background: var(--chip-on-bg); border-color: transparent; color: var(--chip-on-fg); }
+html .xb.xv.xd .xd-row { margin-block: var(--s3) 0; }
+html .xb.xv.xd .od { padding-inline: 6px 14px; }
 .xd.xv .od .ob { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--dc); color: var(--white); flex: none; --io: .28; }
 .xd.xv .od.on .ob { background: color-mix(in srgb, var(--chip-on-fg) 18%, transparent); color: currentColor; }
 .xd.xv .od .ob .xbi { width: 16px; height: 16px; }
 .xd.xv .xd-lh { margin: var(--s5) 0 var(--s3); font-size: var(--fs-lg); font-weight: 800; color: var(--text); }
 .xd.xv .xd-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
-.xd.xv .pc { display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); overflow: hidden; color: var(--text); text-decoration: none; transition: transform .15s var(--ease); }
+.xd.xv .pc { display: flex; flex-direction: column; min-width: 0; overflow: hidden; color: var(--text); text-decoration: none; transition: transform .15s var(--ease); }
 .xd.xv .pc:active { transform: scale(.98); }
 .xd.xv .pc.big { grid-column: 1 / -1; }
 .xd.xv .pc .pp { position: relative; display: block; height: 148px; overflow: hidden; background: var(--bg-2); }
@@ -93,27 +71,16 @@
 .xd.xv .pc.big b { font-size: var(--fs-lg); }
 .xd.xv .xd-note { display: flex; align-items: flex-start; gap: 6px; margin: var(--s5) 0 0; font-size: var(--fs-xs); line-height: 1.6; color: var(--muted); }
 .xd.xv .xd-note .xbi { width: 16px; height: 16px; flex: none; margin-top: 2px; }
-@media (min-width: 760px) { .xn-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .xd.xv .xd-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 760px) { html .xb.xv .xn-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .xd.xv .xd-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ---------- motion ---------- */
-.xb.still :is(.xn-tab, .xn-app .ai, .dh i), .xd.xv.still :is(.pc, .dh i) { transition: none; }
+.xb.still .dh i, .xd.xv.still :is(.pc, .dh i) { transition: none; }
 .xb.still .dh i::after, .xd.xv.still .dh i::after { animation: none; }
-.xb.still .xn-app:active .ai, .xd.xv.still .pc:active { transform: none; }
-@media (prefers-reduced-motion: reduce) { .xn-tab, .xn-app .ai, .xd.xv .pc { transition: none; } .xn-app:active .ai, .xd.xv .pc:active { transform: none; } :is(.xb-doors, .xd.xv) .dh i::after { animation: none; } }
-@media (forced-colors: active) { .xd-list, .xn-grid, .xd.xv .pc, .xd.xv .od, .xd.xv .xd-hero, .xn-tab { border: 1px solid CanvasText; } }
-/* v2.180 «هيكل استكشف الجديد»: the app launcher under the hero — 4×2 icon tiles in the door colours (app tokens only) */
+.xd.xv.still .pc:active { transform: none; }
+@media (prefers-reduced-motion: reduce) { .xd.xv .pc { transition: none; } .xd.xv .pc:active { transform: none; } :is(.xb-doors, .xd.xv) .dh i::after { animation: none; } }
+@media (forced-colors: active) { .xd.xv .xd-hero { border: 1px solid CanvasText; } }
+/* v2.180 «هيكل استكشف الجديد»: the app launcher under the hero — 4×2 icon tiles in the door colours (app tokens only). v2.181: its
+ * card, grid, tiles, «كل الأبواب» link, the directory's tabs, rows and page grid and the hub's switcher are the shared Explore
+ * components (.xu-card / .xu-grid / .xu-tile / .xu-more / .xu-tabs / .xu-row in explore.css); only the door colours and sizes live here. */
 .dr-safety { --dc: var(--xp-mint-ink); } .dr-galaxy { --dc: var(--brand-1); }
 html .xb.xv .xb-apps { margin-block: var(--s3); }
-html .xb.xv .xl-sh { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
-html .xb.xv .xl-all { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding-inline: 8px; border-radius: var(--r); color: var(--brand-1); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
-html .xb.xv .xl-all .chev { width: 16px; height: 16px; color: currentColor; }
-html .xb.xv .xl-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3) var(--s2); padding: var(--s3); background: var(--card); border: 1px solid var(--card-bd, transparent); border-radius: var(--r-lg); box-shadow: var(--sh-1); }
-html .xb.xv .xl-app { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 4px 2px; border-radius: var(--r); color: var(--text); text-decoration: none; text-align: center; }
-html .xb.xv .xl-app .li { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--dc); color: var(--white); box-shadow: 0 4px 12px color-mix(in srgb, var(--dc) 28%, transparent); transition: transform .15s var(--ease); --io: .28; }
-html .xb.xv .xl-app .li .xbi { width: 26px; height: 26px; }
-html .xb.xv .xl-app:active .li { transform: scale(.92); }
-html .xb.xv .xl-app .ll { font-size: var(--fs-xs); font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-html .xb.xv :is(.xl-app, .xl-all):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-html .xb.xv.still .xl-app .li { transition: none; } html .xb.xv.still .xl-app:active .li { transform: none; }
-@media (prefers-reduced-motion: reduce) { html .xb.xv .xl-app .li { transition: none; } html .xb.xv .xl-app:active .li { transform: none; } }
-@media (forced-colors: active) { html .xb.xv .xl-grid { border: 1px solid CanvasText; } html .xb.xv .xl-app .li { border: 1px solid CanvasText; } }

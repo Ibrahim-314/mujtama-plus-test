@@ -124,27 +124,27 @@
   const TK = "mp.xd.tab";
   const tabNow = () => { try { const t = sessionStorage.getItem(TK); return t && (t === "all" || byId(t)) ? t : "all"; } catch { return "all"; } };
   function row(t) {
-    return `<a class="dr dr-${t.id}" href="#/explore/door/${t.id}" data-door="${t.id}"><span class="di" aria-hidden="true">${ic(t.i)}</span>
-      <span class="tx"><b>${h(tname(t))}</b><small data-noi18n>${pages(t.pages.length)} · ${h(tr(t.sub))}</small>${pill(doorHint(t))}</span>${xic("arrow", "chev")}</a>`;
+    return `<a class="dr xu-row dr-${t.id}" href="#/explore/door/${t.id}" data-door="${t.id}"><span class="di xu-ri" aria-hidden="true">${ic(t.i)}</span>
+      <span class="tx xu-rt"><b>${h(tname(t))}</b><small data-noi18n>${pages(t.pages.length)} · ${h(tr(t.sub))}</small>${pill(doorHint(t))}</span>${xic("arrow", "chev")}</a>`;
   }
-  const app = (r, t) => `<a class="xn-app dr-${t.id}" href="#/${r}" data-r="${h(r)}"><span class="ai" aria-hidden="true">${ic(PG[r][1])}</span><span class="al">${h(tr(PG[r][0]))}</span></a>`;
+  const app = (r, t) => `<a class="xn-app xu-tile dr-${t.id}" href="#/${r}" data-r="${h(r)}"><span class="ai xu-ti" aria-hidden="true">${ic(PG[r][1])}</span><span class="al xu-tl">${h(tr(PG[r][0]))}</span></a>`;
   function pane(id) {
     const t = byId(id);
-    if (!t) return `<nav class="xd-list" aria-label="${h(T("أبواب الاكتشاف", "Discovery doors"))}">${TH.map(row).join("")}</nav>`;
-    return `<div class="xn-grid">${t.pages.map((r) => app(r, t)).join("")}</div><a class="xn-open dr-${t.id}" href="#/explore/door/${t.id}"><span>${T("افتح باب", "Open")} «${h(tname(t))}»</span>${pill(doorHint(t))}${xic("arrow", "chev")}</a>`;
+    if (!t) return `<nav class="xd-list xu-card xu-list" aria-label="${h(T("أبواب الاكتشاف", "Discovery doors"))}">${TH.map(row).join("")}</nav>`;
+    return `<div class="xn-grid xu-card xu-grid">${t.pages.map((r) => app(r, t)).join("")}</div><a class="xn-open dr-${t.id}" href="#/explore/door/${t.id}"><span>${T("افتح باب", "Open")} «${h(tname(t))}»</span>${pill(doorHint(t))}${xic("arrow", "chev")}</a>`;
   }
   function html(solo) {
-    const cur = tabNow(), tab = (id, label, i) => `<button type="button" role="tab" class="xn-tab${id === "all" ? "" : " dr-" + id}" id="xd-t-${id}" data-xt="${id}" aria-controls="xd-p" aria-selected="${id === cur}" tabindex="${id === cur ? 0 : -1}">${i ? `<span class="ti" aria-hidden="true">${ic(i)}</span>` : ""}<span>${h(label)}</span></button>`;
-    return `<section class="xb-doors xn-dir${solo ? " solo" : ""}" id="xb-doors" aria-labelledby="xd-h"><div class="xb-sh xd-sh"><h2 id="xd-h">${ic("grid")}<span>${T("أبواب الاكتشاف", "Discovery doors")}</span></h2><small class="xd-cnt" data-noi18n>${T(`${n0(Object.keys(PG).length)} صفحة`, `${Object.keys(PG).length} pages`)}</small></div>
-      <div class="xn-seg" role="tablist" aria-label="${h(T("أبواب الاكتشاف", "Discovery doors"))}">${tab("all", T("الكل", "All"), "")}${TH.map((t) => tab(t.id, tname(t), t.i)).join("")}</div>
+    const cur = tabNow(), tab = (id, label, i) => `<button type="button" role="tab" class="xn-tab xu-tab${id === "all" ? "" : " dr-" + id}" id="xd-t-${id}" data-xt="${id}" aria-controls="xd-p" aria-selected="${id === cur}" tabindex="${id === cur ? 0 : -1}">${i ? `<span class="ti" aria-hidden="true">${ic(i)}</span>` : ""}<span>${h(label)}</span></button>`;
+    return `<section class="xb-doors xn-dir${solo ? " solo" : ""}" id="xb-doors" aria-labelledby="xd-h"><div class="xb-sh xd-sh"><h2 id="xd-h">${ic("grid")}<span>${T("أبواب الاكتشاف", "Discovery doors")}</span></h2><small class="xd-cnt xu-badge" data-noi18n>${T(`${n0(Object.keys(PG).length)} صفحة`, `${Object.keys(PG).length} pages`)}</small></div>
+      <div class="xn-seg xu-tabs" role="tablist" aria-label="${h(T("أبواب الاكتشاف", "Discovery doors"))}">${tab("all", T("الكل", "All"), "")}${TH.map((t) => tab(t.id, tname(t), t.i)).join("")}</div>
       <div class="xd-pane" id="xd-p" role="tabpanel" aria-labelledby="xd-t-${cur}" tabindex="-1">${pane(cur)}</div></section>`;
   }
   /* v2.180 «هيكل استكشف الجديد»: the app launcher — the six doors + «مركز الأمان» + «المجرّة» as a 4×2 grid of icon tiles
    * (rounded square in the door's colour, short label under it); «كل الأبواب» opens the full directory (#/explore/doors) */
   function launcher() {
-    const tile = (href, cls, i, label, extra = "") => `<a class="xl-app ${cls}" href="${href}"${extra}><span class="li" aria-hidden="true">${ic(i)}</span><span class="ll">${h(label)}</span></a>`;
-    return `<section class="xb-apps" id="xb-apps" aria-labelledby="xl-h"><div class="xb-sh xl-sh"><h2 id="xl-h">${ic("grid")}<span>${T("تطبيقات استكشف", "Explore apps")}</span></h2><a class="xl-all" href="#/explore/doors"><span>${T("كل الأبواب", "All doors")}</span>${xic("arrow", "chev")}</a></div>
-      <nav class="xl-grid" aria-labelledby="xl-h">${TH.map((t) => tile(`#/explore/door/${t.id}`, "dr-" + t.id, t.i, t.id === "tools" ? T("أدوات وشفافية", "Tools") : tname(t), ` data-door="${t.id}"`)).join("")}${tile("#/explore/safety", "dr-safety", "shield", T("مركز الأمان", "Safety center"))}${tile("#/explore/galaxy", "dr-galaxy", "compass", T("المجرّة", "Galaxy"))}</nav></section>`;
+    const tile = (href, cls, i, label, extra = "") => `<a class="xl-app xu-tile ${cls}" href="${href}"${extra}><span class="li xu-ti" aria-hidden="true">${ic(i)}</span><span class="ll xu-tl">${h(label)}</span></a>`;
+    return `<section class="xb-apps" id="xb-apps" aria-labelledby="xl-h"><div class="xb-sh xl-sh"><h2 id="xl-h">${ic("grid")}<span>${T("تطبيقات استكشف", "Explore apps")}</span></h2><a class="xl-all xu-more" href="#/explore/doors"><span>${T("كل الأبواب", "All doors")}</span>${xic("arrow", "chev")}</a></div>
+      <nav class="xl-grid xu-card xu-grid" aria-labelledby="xl-h">${TH.map((t) => tile(`#/explore/door/${t.id}`, "dr-" + t.id, t.i, t.id === "tools" ? T("أدوات وشفافية", "Tools") : tname(t), ` data-door="${t.id}"`)).join("")}${tile("#/explore/safety", "dr-safety", "shield", T("مركز الأمان", "Safety center"))}${tile("#/explore/galaxy", "dr-galaxy", "compass", T("المجرّة", "Galaxy"))}</nav></section>`;
   }
   function pick(btn, focus) {
     const sec = btn.closest("#xb-doors"), id = btn.dataset.xt, p = sec.querySelector("#xd-p");
@@ -171,7 +171,7 @@
    * (icon tile · name · line · hint); the first page is the featured card with its photo */
   function card(r, big) {
     const [t, i, s, img] = PG[r];
-    return `<a class="pc${big ? " big" : ""}" href="#/${r}" data-r="${h(r)}">${big ? `<span class="pp">${pic(img, "w")}</span>` : ""}
+    return `<a class="pc xu-card${big ? " big" : ""}" href="#/${r}" data-r="${h(r)}">${big ? `<span class="pp">${pic(img, "w")}</span>` : ""}
       <span class="pt"><span class="pb">${ic(i)}</span><span class="u-mw0"><b>${h(tr(t))}</b><small>${h(tr(s))}</small><span class="ph2">${pill(hint(r))}</span></span>${big ? xic("arrow", "chev") : ""}</span></a>`;
   }
   function hub(id) {
@@ -180,7 +180,7 @@
     view.innerHTML = `<div class="xb xv xd xd-${t.id}${RM() ? " still" : ""}">
       <div class="xd-top"><nav class="crumb" aria-label="${h(T("مسار التنقل", "Breadcrumb"))}"><a href="#/explore">${T("استكشف", "Explore")}</a><span aria-hidden="true">${ic("arrow", "fl")}</span><a href="#/explore/doors">${T("أبواب الاكتشاف", "Discovery doors")}</a><span aria-hidden="true">${ic("arrow", "fl")}</span><b aria-current="page">${h(tname(t))}</b></nav></div>
       <header class="xd-hero"><span class="hi2" aria-hidden="true">${ic(t.i)}</span><span class="ht"><h2 class="xd-h">${h(tname(t))}</h2><small data-noi18n>${pages(t.pages.length)} · ${h(tr(t.sub))}</small>${pill(doorHint(t))}</span></header>
-      <nav class="xd-row" aria-label="${h(T("أبواب أخرى", "Other doors"))}">${TH.map((o) => o === t ? `<b class="od on dr-${o.id}" aria-current="page"><span class="ob">${ic(o.i)}</span><span>${h(tname(o))}</span></b>` : `<a class="od dr-${o.id}" href="#/explore/door/${o.id}"><span class="ob">${ic(o.i)}</span><span>${h(tname(o))}</span></a>`).join("")}</nav>
+      <nav class="xd-row xu-tabs" aria-label="${h(T("أبواب أخرى", "Other doors"))}">${TH.map((o) => o === t ? `<b class="od xu-tab on dr-${o.id}" aria-current="page"><span class="ob">${ic(o.i)}</span><span>${h(tname(o))}</span></b>` : `<a class="od xu-tab dr-${o.id}" href="#/explore/door/${o.id}"><span class="ob">${ic(o.i)}</span><span>${h(tname(o))}</span></a>`).join("")}</nav>
       <h3 class="xd-lh">${T("صفحات الباب", "Pages in this door")}</h3>
       <div class="xd-cards">${t.pages.map((r, k) => card(r, k === 0)).join("")}</div>
       <p class="xd-note">${ic("compass")}${T("الصفحات كما هي وروابطها القديمة تعمل؛ الباب يدلّك عليها فقط.", "The pages are unchanged and their old links still work; a door just points the way.")}</p></div>`;
