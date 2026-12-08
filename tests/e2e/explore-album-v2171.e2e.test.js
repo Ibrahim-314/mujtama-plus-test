@@ -19,6 +19,11 @@ const axe = async (p) => {
   await p.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
   return p.evaluate(async () => (await window.axe.run(document.getElementById("view"), { runOnly: ["wcag2a", "wcag2aa"], resultTypes: ["violations"] })).violations.filter(v => ["serious", "critical"].includes(v.impact)).map(v => v.id + ": " + v.nodes.slice(0, 3).map(n => n.target.join(" ")).join(" | ")));
 };
+/** v2.183: the sections below the first screens fill as they near the viewport — scroll through the feed like a reader, then back up */
+async function readAll(p) {
+  for (let y = 0; y < 14000; y += 600) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(80); }
+  await p.waitForFunction(() => !document.querySelector(".xb [data-xlz][aria-busy]"), null, { timeout: 20000 }); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(150);
+}
 async function open(name, o = {}) {
   const c = await S.browser.newContext({ ...MOBILE, timezoneId: "Asia/Riyadh", reducedMotion: o.reduced ? "reduce" : "no-preference", colorScheme: o.dark ? "dark" : "light" });
   const p = await c.newPage(); const errors = []; p.on("pageerror", (e) => errors.push(e.message));
@@ -30,7 +35,7 @@ async function open(name, o = {}) {
 }
 
 test("390 light: mockup-B order, no duplicate tabs or chips, images and album fonts, no overflow, axe", async () => {
-  const { c, p, errors } = await open("xb_light");
+  const { c, p, errors } = await open("xb_light"); await readAll(p);
   const r = await p.evaluate(() => {
     const root = document.querySelector(".xb"), kids = [...root.children].map((e) => e.id || e.className.split(" ")[0]);
     return { kids, stories: document.querySelectorAll(".xb-cover .cin").length, segs: document.querySelectorAll(".xb-cover .seg").length, dots: document.querySelectorAll(".xb-cover .pager i").length,
@@ -111,7 +116,7 @@ test("search: suggestions, Enter searches, recent searches saved on this device"
 
 test("album: follow the pioneer and join the suggested community in one tap; rings and the guide link", async () => {
   const { c, p, errors } = await open("xb_album");
-  await p.evaluate(() => document.querySelector("#xb-bento").scrollIntoView());
+  await readAll(p); await p.evaluate(() => document.querySelector("#xb-bento").scrollIntoView());
   const fb = await p.$("[data-xfollow]"); assert.ok(fb, "«تابِع» on «رائد مميز»");
   await fb.click(); await p.waitForFunction(() => document.querySelector("[data-xfollow]").getAttribute("aria-pressed") === "true");
   const uid = await p.getAttribute("[data-xfollow]", "data-xfollow"); assert.ok(await p.evaluate((u) => !!S.follows(DB.me, u), uid));

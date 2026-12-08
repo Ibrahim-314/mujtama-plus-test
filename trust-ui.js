@@ -239,21 +239,21 @@
           <form class="ck" id="xt-ck" novalidate><div class="ckrow"><label class="ckin">${ic("link")}<input name="q" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" maxlength="300" placeholder="${h(T("الصق رابطاً أو اسم مستخدم…", "Paste a link or a username…"))}" aria-label="${h(T("الرابط أو اسم المستخدم", "The link or the username"))}"></label><button type="button" class="ckp" id="xt-paste">${ic("paste")}<span>لصق</span></button></div>
             <button type="submit" class="ckgo">${ic("radar")}<span>افحص</span></button><i class="scan" aria-hidden="true"><u></u></i></form>
           <div class="vwrap" aria-live="polite"><div id="xt-vbox"></div></div></div></section>
-      <section class="ssec" aria-labelledby="xt-shh"><h2 class="ssh" id="xt-shh">${ic("shieldok")}<span>درعك الشخصي</span></h2><div class="shcard" id="xt-sh"><div class="skel"></div></div></section>
-      <section class="ssec" aria-labelledby="xt-alh"><h2 class="ssh" id="xt-alh">${ic("alert")}<span>تنبيهات احتيال</span><small>محدّثة اليوم</small></h2><div class="alw"><div class="alrail" id="xt-al" role="list" tabindex="0" aria-labelledby="xt-alh"></div></div><div class="aldots" aria-hidden="true"></div></section>
+      <section class="ssec" aria-labelledby="xt-shh"><h2 class="ssh" id="xt-shh">${ic("shieldok")}<span>درعك الشخصي</span></h2><div class="shcard" id="xt-sh" aria-busy="true">${XK().sk(["rows", 3])}</div></section>
+      <section class="ssec" aria-labelledby="xt-alh"><h2 class="ssh" id="xt-alh">${ic("alert")}<span>تنبيهات احتيال</span><small>محدّثة اليوم</small></h2><div class="alw"><div class="alrail" id="xt-al" tabindex="0" aria-labelledby="xt-alh" aria-busy="true">${XK().sk(["rail", 2])}</div></div><div class="aldots" aria-hidden="true"></div></section>
       <section class="ssec" aria-labelledby="xt-rph"><h2 class="ssh" id="xt-rph">${ic("flag")}<span>بلّغ عن احتيال</span></h2><div class="repc"><i class="ri" aria-hidden="true">${ic("flag")}</i><span><b>شفت شيء مريب؟</b><small>بلاغك يحمي آلاف الرواد</small></span><button type="button" id="xt-repo">بلّغ الآن</button></div></section>
       ${G.staff ? `<p class="xt-staff"><a href="#/explore/safety/queue">${ic("flag")}<span>طابور بلاغات الاحتيال</span></a></p>` : ""}<b class="xb-sr" aria-live="polite" id="xt-live"></b><div class="ptoast" role="status" aria-live="polite"></div>`);
     on(root.querySelector("#xt-back"), "click", back);
     on(document, "keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(".rsheet.open")) back(); });
     bindChecker(root);
     on(root.querySelector("#xt-repo"), "click", (e) => sheet({ from: e.currentTarget }));
-    let c; try { c = await api("GET", "/api/explore/safety"); } catch (e) { if (!root.isConnected) return; root.querySelector("#xt-sh").innerHTML = DK().errBox(e.message, true); return DK().bindRetry(() => center()); }
+    let c; try { c = await api("GET", "/api/explore/safety"); } catch (e) { if (!root.isConnected) return; root.querySelector("#xt-sh").innerHTML = DK().errBox(e.message, true); root.querySelectorAll("[aria-busy]").forEach((x) => x.removeAttribute("aria-busy")); root.querySelector("#xt-al .xk")?.remove(); return DK().bindRetry(() => center()); }
     if (!root.isConnected) return;
     G.center = c; paintShield(root, c.shield); paintAlerts(root, c.alerts);
     const pre = new URLSearchParams(location.hash.split("?")[1] || "").get("q"); if (pre) { root.querySelector("#xt-ck input").value = pre; root.querySelector("#xt-ck").requestSubmit?.(); }
   }
   function paintShield(root, s) {
-    const box = root.querySelector("#xt-sh"); if (!box) return; box.innerHTML = shieldCard(s);
+    const box = root.querySelector("#xt-sh"); if (!box) return; box.innerHTML = shieldCard(s); box.removeAttribute("aria-busy");
     box.querySelectorAll("[data-sh]").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
       try { const r = await api("POST", "/api/explore/safety/shield", { item: b.dataset.sh, done: b.getAttribute("aria-checked") !== "true" }); if (G.center) G.center.shield = r; paintShield(root, r); root.querySelector(`[data-sh="${b.dataset.sh}"]`)?.focus(); DK().live(T(`درعك الآن ${n0(r.score)} من ١٠٠`, `Your shield is now ${r.score} of 100`)); }
@@ -263,7 +263,7 @@
   function paintAlerts(root, list) {
     const rail = root.querySelector("#xt-al"), dots = root.querySelector(".aldots");
     if (!list.length) { rail.closest(".ssec").remove(); return; }
-    rail.innerHTML = list.map(alertCard).join(""); dots.innerHTML = list.map((_, k) => `<i${k ? "" : ' class="on"'}></i>`).join("");
+    rail.innerHTML = list.map(alertCard).join(""); rail.setAttribute("role", "list"); rail.removeAttribute("aria-busy"); dots.innerHTML = list.map((_, k) => `<i${k ? "" : ' class="on"'}></i>`).join("");
     const cards = [...rail.children], seen = new Set(list.filter((a) => a.seen).map((a) => a.id)), timers = {};
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       const id = e.target.dataset.id, k = cards.indexOf(e.target);

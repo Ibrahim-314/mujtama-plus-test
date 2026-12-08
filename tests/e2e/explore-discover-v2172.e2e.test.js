@@ -123,6 +123,7 @@ test("galaxy: opens full screen, bubbles by activity, the rising one; long press
   assert.deepEqual(prefs.map((x) => x.state).sort(), ["hide", "pin"]);
   // the rings: pinned first, hidden gone (and «تراجع» brings it back)
   await p.click("#tbBack"); await p.waitForSelector(".xb #xb-rings"); // v2.178: the standard top bar's back
+  await p.evaluate(() => document.querySelector("#xb-rings").scrollIntoView({ block: "center" })); await p.waitForSelector(".xb-rings .ring", { timeout: 20000 }); // v2.183: the ring list fills as it nears the screen
   const rings = await p.$$eval(".xb-rings .ring", (a) => a.map((x) => x.getAttribute("href")));
   const href = (s) => (s.startsWith("tag:") ? "#/tag/" + encodeURIComponent(s.slice(4)) : "#/topic/" + encodeURIComponent(s));
   if (rings.includes(href(pinned))) assert.equal(rings[0], href(pinned), "a pinned topic leads the rings");

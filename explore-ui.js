@@ -197,13 +197,16 @@
     return [...all.filter((r) => at(r) >= 0).sort((a, b) => at(a) - at(b)), ...all.filter((r) => at(r) < 0)];
   }
   function rings(d, prefs) {
-    const list = ringsOf(d, prefs); if (!list.length) return "";
-    const day = 864e5;
+    if (!ringsOf(d, prefs).length) return "";
     return `<div class="xb-sh"><h2>${ic("fire")}<span>حلقات المواضيع</span>${SQ}</h2><a class="xb-gal xu-more" href="#/explore/galaxy">${ic("galaxy")}<span>مجرّة المواضيع</span></a></div>
-      <div class="xb-rings" id="xb-rings" role="list">${list.map((r, k) => {
+      <div class="xb-rings" id="xb-rings" data-xlz aria-busy="true">${sk("rings")}</div>`;
+  }
+  function ringList(d, prefs) { // v2.183: filled when «حلقات المواضيع» nears the screen
+    const list = ringsOf(d, prefs), day = 864e5;
+    return list.map((r, k) => {
         const seen = Date.now() - seenAt(r.key) < day, isNew = r.fresh > 0 && !seen;
         return `<a class="ring${seen ? " seen" : ""}" role="listitem" href="${r.href}" data-seen="${h(r.key)}">${isNew ? `<b class="new">جديد</b>` : ""}<span class="rw"><span class="in">${r.img ? pic(r.img, "s") : `<span class="ph" style="--c:${BADGE[k % BADGE.length]}">${ic(r.icon)}</span>`}</span><i class="badge" style="background:${BADGE[k % BADGE.length]}">${ic(r.icon)}</i></span><span class="rl"><bdi>${h(r.name)}</bdi></span></a>`;
-      }).join("")}</div>`;
+      }).join("");
   }
 
   /* ---------- v2.172 «بطاقات الاكتشاف» (mockup A «رزمة تحت الغلاف»): a stacked deck of big photo cards right under the rings —
@@ -223,7 +226,7 @@
     const [ka, ke, kic] = KIND[c.kind] || KIND.topic, name = c.kind === "topic" && EN() && c.nameEn ? c.nameEn : c.name;
     const why = T(c.why, c.whyEn || c.why), tone = c.kind === "user" ? (k % 2 ? "k-o" : "k-p") : c.kind === "community" ? "k-t" : k % 2 ? "k-v" : "k-s";
     const own = c.kind !== "user" || c.cover;
-    return `<article class="dk${own ? "" : " noc"}" data-k="${k}" aria-roledescription="${T("بطاقة", "card")}" aria-label="${h(T(ka, ke))}: ${h(name)}">${pic(c.img, "m", "ph", k === 0)}${own ? "" : `<span class="dface" aria-hidden="true">${face(c, "fi")}</span>`}
+    return `<article class="dk${own ? "" : " noc"}" data-k="${k}" aria-roledescription="${T("بطاقة", "card")}" aria-label="${h(T(ka, ke))}: ${h(name)}">${pic(c.img, "m", "ph")}${own ? "" : `<span class="dface" aria-hidden="true">${face(c, "fi")}</span>`}
       <span class="kind ${tone}" aria-hidden="true">${ic(c.icon && c.kind === "topic" ? c.icon : kic)}<span>${T(ka, ke)}</span></span>
       <div class="body" data-noi18n><h3><bdi>${h(name)}</bdi></h3><p class="sub">${deckSub(c)}</p><span class="why">${ic("sparkle")}<span dir="auto">${h(why)}</span></span></div>
       <b class="stamp yes" aria-hidden="true">${c.kind === "community" ? "انضممت!" : "تابعت!"}</b><b class="stamp no" aria-hidden="true">بعدين</b></article>`;
@@ -361,14 +364,16 @@
   }
   function bento(a) {
     if (!a) return "";
-    const parts = [lead(a.lead), spot(a.pioneer), guideCard(a.guide), mini(a.mini), comm(a.community), ...(a.tall || []).map(tall), post(a.post)].join("");
-    return parts ? `<div class="xb-sh"><h2>${ic("sparkle")}<span>ألبوم اليوم</span>${SQ}</h2></div><div class="bento" id="xb-bento">${parts}</div>` : "";
+    const parts = X.bp = bentoParts(a);
+    return parts ? `<div class="xb-sh"><h2>${ic("sparkle")}<span>ألبوم اليوم</span>${SQ}</h2></div><div class="bento" id="xb-bento" data-xlz aria-busy="true">${sk("bento")}</div>` : ""; // v2.183: filled near the screen
+  }
+  function bentoParts(a) {
+    return [lead(a.lead), spot(a.pioneer), guideCard(a.guide), mini(a.mini), comm(a.community), ...(a.tall || []).map(tall), post(a.post)].join("");
   }
   const endNote = () => `<div class="xb-end"><span class="stk">${ic("sparkle")}<span>خلّصت ألبوم اليوم!</span></span><p>ألبوم جديد كل صباح</p></div>`;
 
   function bindAlbum() {
     const b = X.root.querySelector("#xb-bento");
-    X.root.querySelectorAll("[data-seen]").forEach((a) => on(a, "click", () => markSeen(a.dataset.seen)));
     if (!b) return;
     const f = b.querySelector("[data-xfollow]");
     if (f) on(f, "click", () => {
@@ -396,7 +401,7 @@
     // stickers bob and photos drift only while the album is on screen
     observe([...b.children], (e) => e.target.classList.toggle("off", !e.isIntersecting), { rootMargin: "60px 0px" });
   }
-  function bindRings() { const r = X.root.querySelector("#xb-rings"); if (r) observe([r], (e) => r.classList.toggle("off", !e.isIntersecting)); }
+  function bindRings() { const r = X.root.querySelector("#xb-rings"); if (!r) return; r.querySelectorAll("[data-seen]").forEach((a) => on(a, "click", () => markSeen(a.dataset.seen))); observe([r], (e) => r.classList.toggle("off", !e.isIntersecting)); }
 
   /* ---------- scroll (v2.177): the page scrolls like every other tab — no parallax, the header is part of the page; the top bar
    * hides and returns as usual. «.solid» is kept on the header past the first screen for anything that still reads it. ---------- */
@@ -407,8 +412,35 @@
     paint();
   }
 
+  /* ---------- v2.183 «أداء ووصول استكشف»: section skeletons + lazy sections ----------
+   * sk(shape) = a light placeholder in the section's final shape (rows / tiles / rail cards / rings / bento), built from the shared
+   * .xu-card / .xu-row / .xu-tile parts and --xc-* tokens; aria-hidden (the section itself carries aria-busy="true" until it fills).
+   * It shimmers only when motion is allowed (still under «تقليل الحركة»). lazy(el, fill) fills a section below the first screen when it
+   * comes within 400 px of the viewport (IntersectionObserver; filled at once where IO is missing), then drops aria-busy. */
+  const SKB = (c = "") => `<i class="xk-b${c ? " " + c : ""}"></i>`;
+  const SK = {
+    rows: (n = 4) => `<div class="xu-card xu-list">${`<span class="xu-row">${SKB("xk-ic")}<span class="xk-tx">${SKB("xk-l1")}${SKB("xk-l2")}</span></span>`.repeat(n)}</div>`,
+    tiles: (n = 8) => `<div class="xu-card xu-grid">${`<span class="xu-tile">${SKB("xk-ti")}${SKB("xk-tl")}</span>`.repeat(n)}</div>`,
+    tabs: (n = 5) => `<div class="xk-tabs">${SKB("xk-tab").repeat(n)}</div>`,
+    rail: (n = 3) => `<div class="xk-rail">${`<span class="xu-card xk-rc">${SKB("xk-ph")}<span class="xu-pad">${SKB("xk-l1")}${SKB("xk-l2")}</span></span>`.repeat(n)}</div>`,
+    rings: (n = 5) => `<div class="xk-rings">${`<span class="xk-ring">${SKB("xk-rd")}${SKB("xk-tl")}</span>`.repeat(n)}</div>`,
+    bento: () => `<div class="xk-bento">${SKB("xu-card xk-bb xk-w")}${SKB("xu-card xk-bb")}${SKB("xu-card xk-bb")}${SKB("xu-card xk-bb xk-w")}</div>`,
+    head: () => `<div class="xb-sh xk-sh">${SKB("xk-h")}</div>`
+  };
+  const sk = (...parts) => `<div class="xk" aria-hidden="true">${parts.map((x) => (typeof x === "string" ? (SK[x] ? SK[x]() : x) : SK[x[0]](x[1]))).join("")}</div>`;
+  const LZ = "400px 0px";
+  function lazy(el, fill) {
+    if (!el) return;
+    const go = () => { if (el.dataset.xl) return; el.dataset.xl = 1; Promise.resolve().then(() => fill(el)).catch(() => { }).finally(() => { if (el.isConnected) el.removeAttribute("aria-busy"); }); };
+    if (!("IntersectionObserver" in window)) return go();
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: LZ });
+    io.observe(el); X.io.push(io); el._xl = go; // el._xl(): fill now (a deep link, «See all», a test or a find-in-page that needs it)
+  }
+  const fillAll = () => X.root?.querySelectorAll("[data-xlz]").forEach((e) => e._xl?.());
+
   /* ---------- lifecycle ---------- */
-  const skeleton = () => `<div class="xb xv xb-skel" aria-busy="true" aria-label="جارٍ التحميل…"><div class="xb-hdr"><span class="skel xv-sk1"></span><span class="xb-srch"></span></div><div class="xv-skg">${'<span class="skel"></span>'.repeat(4)}</div><span class="skel xv-sk2"></span></div>`;
+  // v2.183: the first-load skeleton follows the page's real shape — hero (title · search · chips) → «غلاف اليوم» card → the app launcher
+  const skeleton = () => `<div class="xb xv xv2 xb-skel" aria-busy="true" aria-label="${T("جارٍ التحميل…", "Loading…")}"><div class="xb-hdr"><span class="skel xv-sk1"></span><span class="xb-srch"></span></div>${sk("head", ["rail", 1], "head", "tiles")}</div>`;
   const XV = /^#\/explore/; // v2.178: every Explore page (the feed, the doors, the galaxy, the reader, the trust pages, the event page) keeps html.xv-on
   function teardown() {
     X.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); X.io.splice(0).forEach((o) => o.disconnect()); window.MPPulse?.stop();
@@ -423,15 +455,19 @@
     // safety + galaxy) → «الآن» (pulse) → «لك» (deck) → topic rings → «ملفات الأسبوع» → «تطبيقات وتجّار» → the full doors directory
     // (#/explore/doors scrolls here) → «ألبوم اليوم» last, before the end note
     const D = window.MPDoors;
-    view.innerHTML = `<div class="xb xv xv2${RM() ? " still" : ""}">${header(d)}${cover(d.cover)}${D?.launcher ? D.launcher() : ""}${pulse}${disc(d.deck)}${rings(d.explore, d.deck?.prefs)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${D ? D.html(true) : ""}${bento(d.album)}${endNote()}</div>`;
+    view.innerHTML = `<div class="xb xv xv2${RM() ? " still" : ""}">${header(d)}${cover(d.cover)}${D?.launcher ? D.launcher() : ""}${pulse}${disc(d.deck)}${rings(d.explore, d.deck?.prefs)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true" data-xlz>${sk("head", "rail")}</section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true" data-xlz>${sk("head", ["tabs", 4], ["rail", 2])}</section>` : ""}${D ? D.html(true, sk("tabs", ["rows", 6])) : ""}${bento(d.album)}${endNote()}</div>`;
     X.root = view.firstElementChild; document.documentElement.classList.add("xb-on", "xv-on");
-    bindSearch(); bindCover(); bindRings(); bindDeck(); bindAlbum(); bindScroll();
+    bindSearch(); bindCover(); bindDeck(); bindScroll();
     if (d.pulse) window.MPPulse?.bind(X.root.querySelector("#xb-pulse"));
+    // v2.183: everything under the first screens fills as it comes within 400 px (lazy): the rings, the two chunk sections, the doors
+    // directory's tabs + pane, «ألبوم اليوم». Each shows its skeleton (aria-busy) until then.
+    lazy(X.root.querySelector("#xb-rings"), (el) => { el.innerHTML = ringList(d.explore, d.deck?.prefs); el.setAttribute("role", "list"); bindRings(); });
+    const chunk = (n, el, fn) => (window.MPChunks ? MPChunks.load(n) : Promise.resolve()).then(fn, () => el.remove());
+    lazy(X.root.querySelector("#xb-mags"), (el) => chunk("collections", el, () => window.MPCollections?.rail(el))); // v2.173 «ملفات الأسبوع» (lazy «collections» chunk)
+    lazy(X.root.querySelector("#xb-trust"), (el) => chunk("trust", el, () => window.MPTrust?.section(el))); // v2.174 «تطبيقات وتجّار» (lazy «trust» chunk)
+    lazy(X.root.querySelector("#xb-doors[data-xlz]"), (el) => D.fill(el));
+    lazy(X.root.querySelector("#xb-bento"), (el) => { el.innerHTML = X.bp; bindAlbum(); });
     toDoors(); // v2.175 «نبض الآن» (lazy «pulse» chunk, fetched with the page)
-    const mg = X.root.querySelector("#xb-mags"); // v2.173 «ملفات الأسبوع»: the shelf lives in the lazy «collections» chunk, fetched as it nears the screen
-    if (mg) observe([mg], (e) => { if (!e.isIntersecting || mg.dataset.xl) return; mg.dataset.xl = 1; (window.MPChunks ? MPChunks.load("collections") : Promise.resolve()).then(() => window.MPCollections?.rail(mg), () => mg.remove()); }, { rootMargin: "900px 0px" });
-    const tr = X.root.querySelector("#xb-trust"); // v2.174 «تطبيقات وتجّار»: the section lives in the lazy «trust» chunk, fetched as it nears the screen
-    if (tr) observe([tr], (e) => { if (!e.isIntersecting || tr.dataset.xl) return; tr.dataset.xl = 1; (window.MPChunks ? MPChunks.load("trust") : Promise.resolve()).then(() => window.MPTrust?.section(tr), () => tr.remove()); }, { rootMargin: "900px 0px" });
     (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => window.MPChunks?.load("galaxy").catch(() => { })); // v2.172: warm the galaxy chunk
   }
   async function load() {
@@ -464,7 +500,7 @@
    * (galaxy-ui.js + galaxy.css, a sub-chunk of this one); v2.173: #/explore/c/<id> (the collection reader), #/explore/archive
    * («أرشيف الأعداد») and #/explore/editor (staff) in the lazy «collections» chunk (collections-ui.js + collections.css) */
   /* v2.176: #/explore/doors = this page scrolled to «أبواب الاكتشاف»; #/explore/door/<theme> = a door's hub (lazy «doors» chunk) */
-  function toDoors() { if (!X.goDoors) return; X.goDoors = 0; const el = X.root?.querySelector("#xb-doors"); if (el) requestAnimationFrame(() => { scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - 70), behavior: "instant" }); el.querySelector("a")?.focus({ preventScroll: true }); }); }
+  function toDoors() { if (!X.goDoors) return; X.goDoors = 0; const el = X.root?.querySelector("#xb-doors"); el?._xl?.(); if (el) requestAnimationFrame(() => { scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - 70), behavior: "instant" }); el.querySelector("a")?.focus({ preventScroll: true }); }); }
   const SUB = { door: "doors", galaxy: "galaxy", topic: "galaxy", c: "collections", archive: "collections", editor: "collections", app: "trust", merchant: "trust", safety: "trust", event: "pulse" }; // v2.175: «pulse» = #/explore/event/<id> // v2.174: «trust» = apps, merchants, «مركز الأمان»
   const mod = (n) => (n === "doors" ? window.MPDoors : n === "galaxy" ? window.MPGalaxy : n === "trust" ? window.MPTrust : n === "pulse" ? window.MPPulse : window.MPCollections);
   function sub(a, b) {
@@ -474,6 +510,6 @@
   }
   MPRoutes.extend((a, b) => ({ explore: () => (a === "doors" ? (X.goDoors = 1, location.replace("#/explore")) : a === "galaxy" || a === "archive" || a === "editor" || a === "safety" || ((a === "topic" || a === "c" || a === "app" || a === "merchant" || a === "event" || a === "door") && b) ? sub(a, b) : view_()) }));
   const setPrefs = (p) => { if (X.d?.deck) X.d.deck.prefs = p; };
-  window.MPExplore = { view: view_, state: () => ({ cover: C.i, stories: C.n, paused: C.user, data: X.d }), go: (n) => coverGo(n), reload: () => { X.d = null; X.root = null; return view_(); },
-    kit: { ic, pic, face, badge, vb, src, how, num, nInt, arPl, T, EN, RM, SQ, buzz, skeleton, prefs: () => X.d?.deck?.prefs || null, setPrefs } };
+  window.MPExplore = { view: view_, fill: fillAll, state: () => ({ cover: C.i, stories: C.n, paused: C.user, data: X.d }), go: (n) => coverGo(n), reload: () => { X.d = null; X.root = null; return view_(); },
+    kit: { ic, pic, face, badge, vb, src, how, num, nInt, arPl, T, EN, RM, SQ, buzz, skeleton, sk, prefs: () => X.d?.deck?.prefs || null, setPrefs } };
 })();

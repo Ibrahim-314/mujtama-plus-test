@@ -359,7 +359,7 @@ html .xb.xv .xb-trust .mc .tring .tin { background: var(--card); }
 html .xb.xv .xb-trust .mc .mb { padding: var(--s3) var(--s4) var(--s4); }
 html .xb.xv .xb-trust .mc .mn { font: 800 var(--fs-lg)/1.35 var(--font); color: var(--text); --i1: var(--white); --i2: var(--accent); --io: 1; }
 html .xb.xv .xb-trust .mc .mloc { font: 600 var(--fs-xs)/1.6 var(--font); color: var(--muted); --i1: currentColor; --i2: currentColor; --io: .2; }
-html .xb.xv .xb-trust .mstats > span { background: var(--bg-2); border-radius: var(--r-sm); font: 600 var(--fs-xs)/1.4 var(--font); color: var(--muted); padding: 4px 2px; }
+html .xb.xv .xb-trust .mstats > span { background: var(--bg-2); border-radius: var(--r-sm); font: 600 var(--fs-xs)/1.4 var(--font); color: var(--muted); padding: 4px 2px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; } /* v2.183: labels wrap instead of clipping («1,240 orders done», «٤ سنوات نشاط») */
 html .xb.xv .xb-trust .mstats b { font: 800 var(--fs-md)/1.35 var(--font); color: var(--text); }
 html .xb.xv .xb-trust .store { height: 40px; border-radius: var(--r-pill); background: var(--chip-on-bg); color: var(--chip-on-fg); box-shadow: none; font: 700 var(--fs-sm)/1.6 var(--font); --i1: currentColor; --i2: currentColor; --io: .25; }
 html .xb.xv .xb-trust .note2 { margin: var(--s1) 0 0; font: 400 var(--fs-xs)/1.6 var(--font); color: var(--muted); --i1: currentColor; --i2: currentColor; --io: .2; }
