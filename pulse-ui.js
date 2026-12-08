@@ -85,7 +85,7 @@
     const a = lv ? T(lv === 1 ? "بث مباشر واحد" : lv === 2 ? "بثّان مباشران" : `${n0(lv)} بثوث مباشرة`, `${lv} live now`) : T("لا بث مباشر الآن", "Nothing live now");
     const b = T(wk === 0 ? "لا فعاليات هالأسبوع" : wk === 1 ? "فعالية واحدة هالأسبوع" : wk === 2 ? "فعاليتان هالأسبوع" : `${n0(wk)} فعاليات هالأسبوع`, `${wk} ${wk === 1 ? "event" : "events"} this week`);
     return `<div class="pt"><p class="hi" data-noi18n><span>${g}${nm ? T(` يا ${h(nm)}`, `, ${h(nm)}`) : ""}</span><small>${a} ${T("و", "· ")}${b}</small></p>
-      <button type="button" class="dsg" id="xp-dsg" aria-haspopup="dialog">${ic("sliders")}<span>${T("صمّم استكشافك", "Design your Explore")}</span></button></div>`;
+      <button type="button" class="dsg xu-chip" id="xp-dsg" aria-haspopup="dialog">${ic("sliders")}<span>${T("صمّم استكشافك", "Design your Explore")}</span></button></div>`;
   }
   function circle(L, k) {
     const [ki, ka, ke] = KIND[L.kind] || KIND.room;
@@ -97,14 +97,14 @@
     const [ki, ka, ke] = KIND[L.kind] || KIND.room, room = L.kind === "room";
     const wv = room ? `<span class="wv" aria-hidden="true">${[12, 20, 26, 16, 22, 10].map((x, i) => `<u${sv({ h: x + "px", dl: (i * 0.13).toFixed(2) + "s" })}></u>`).join("")}</span>` : "";
     const names = L.hosts.slice(0, 2).map((u) => firstName(u.name));
-    return `<div class="peek ${tc(L.topic)}" id="xp-peek" aria-live="polite"><span class="pv">${L.cover?.src ? `<img src="${h(L.cover.src)}" alt="" loading="lazy">` : pic(L.cover, "s")}${wv}</span>
+    return `<div class="peek xu-card ${tc(L.topic)}" id="xp-peek" aria-live="polite"><span class="pv">${L.cover?.src ? `<img src="${h(L.cover.src)}" alt="" loading="lazy">` : pic(L.cover, "s")}${wv}</span>
       <div class="pb"><span class="pk" data-noi18n>${ic(ki)}${T(ka, ke)}${L.topicName ? ` · ${h(loc(L.topicName, L.topicNameEn))}` : ""}</span><h3 data-noi18n>${h(L.title)}</h3>
       <span class="pr" data-noi18n>${faces(L.hosts.slice(0, 3), 0)}<bdi>${h(names.join(T(" و", " & ")))}</bdi> · ${n0(L.n)} ${unit(L.kind, L.n)}</span>
       <div class="pa"><span class="out">${ic("ext")}${room ? T("تُفتح في «الغرف الصوتية»", "Opens in Audio rooms") : T("تُفتح في صفحة الفعالية", "Opens the event")}</span><a class="btn bjoin" href="${h(L.href)}">${ic("join")}<span>${T("انضم", "Join")}</span></a></div></div></div>`;
   }
   function livePart(d) {
     if (!d.live.length) return "";
-    return `<div class="xb-sh xp-sh"><h2>${ic("live")}<span>${T("يحدث الآن", "Live now")}</span>${LDOT(T(`${n0(d.live.length)} الآن`, `${d.live.length} now`))}${XK().SQ}</h2><a href="#/rooms">${T("كل الغرف", "All rooms")}${ic("arrow", "flip")}</a></div>
+    return `<div class="xb-sh xp-sh"><h2>${ic("live")}<span>${T("يحدث الآن", "Live now")}</span>${LDOT(T(`${n0(d.live.length)} الآن`, `${d.live.length} now`))}${XK().SQ}</h2><a class="xu-more" href="#/rooms">${T("كل الغرف", "All rooms")}${ic("arrow", "flip")}</a></div>
       <div class="lstrip" role="group" aria-label="${h(T("يحدث الآن", "Live now"))}">${d.live.map(circle).join("")}</div>${peek(d.live[Math.min(G.sel, d.live.length - 1)])}`;
   }
   const filtered = (d) => d.events.filter((e) => (G.mode === "all" || e.kind === G.mode) && (!G.city || e.kind === "online" || e.city === G.city));
@@ -126,7 +126,7 @@
     const s = new Date(e.startsAt), online = e.kind === "online";
     const more = Math.max(0, e.going - e.faces.length);
     return `<article class="tkt ${tc(e.topic)}" role="listitem" data-id="${h(e.id)}" aria-labelledby="xp-t-${k}"><span class="dt" aria-hidden="true"><b>${dayNum(s)}</b><small>${wd(s)}</small></span>
-      <div class="tin"><a class="tph" href="#/explore/event/${enc(e.id)}" tabindex="-1" aria-hidden="true">${pic(e.cover, "m")}<span class="ty" data-noi18n>${online ? `${ic("globe")}${T("أونلاين", "Online")}` : `${ic("pin")}${T("حضوري", "In person")}${e.city ? ` · ${h(e.city)}` : ""}`}</span></a>
+      <div class="tin xu-card"><a class="tph" href="#/explore/event/${enc(e.id)}" tabindex="-1" aria-hidden="true">${pic(e.cover, "m")}<span class="ty" data-noi18n>${online ? `${ic("globe")}${T("أونلاين", "Online")}` : `${ic("pin")}${T("حضوري", "In person")}${e.city ? ` · ${h(e.city)}` : ""}`}</span></a>
       <div class="perf" aria-hidden="true"></div><div class="tb2"><h3 id="xp-t-${k}"><a href="#/explore/event/${enc(e.id)}" data-noi18n>${h(e.title)}</a></h3>
       <span class="tmr" data-noi18n>${ic("clock")}${wd(s)} ${dayNum(s)} ${mon(s)} · ${hm(s)} ${T("بتوقيتك", "your time")}</span>
       <span class="att" data-noi18n>${faces(e.faces.slice(0, 3), more)}${e.friends ? T(e.friends === 1 ? "واحد ممن تتابعهم" : `${n0(e.friends)} ممن تتابعهم`, `${e.friends} you follow`) : e.going ? T(`${people(e.going)} سيحضرون`, `${e.going} going`) : T("كن أول الحضور", "Be the first to go")}</span>
@@ -142,17 +142,17 @@
     const M = [["2027-03-14", "يوم باي", "Pi Day", "Pi Day · احتفالات حول العالم", "Pi Day · celebrations around the world", "c1"], ["2027-06-28", "يوم باي الثاني", "Pi2Day", "Pi2Day · ذكرى الرواد", "Pi2Day · a pioneers' anniversary", "c2"]];
     const live = M.map(([d, a, e, sa, se, c]) => ({ dt: new Date(d + "T00:00:00"), a, e, sa, se, c })).filter((m) => daysTo(m.dt) >= 0);
     if (!live.length) return "";
-    return `<p class="cdh">${ic("pi")}<span>${T("مواعيد الرواد الكبرى", "Big pioneer dates")}</span><small>${T("تواريخ فقط", "Dates only")}</small></p><div class="cdns">${live.map((m) => { const n = daysTo(m.dt); return `<div class="cdn ${m.c}"${sv({ p: String(Math.max(4, 100 - Math.round(n / 3.65))) })}><span class="cdr" aria-hidden="true"><i>π</i></span><span class="cdt" data-noi18n><small>${df(m.dt, { day: "numeric", month: "long", year: "numeric" })}</small><b>${T(m.a, m.e)}</b><em>${T(m.sa, m.se)}</em></span><span class="cdc" data-noi18n><b>${n0(n)}</b><small>${T(n === 1 ? "يوم" : n === 2 ? "يومان" : n <= 10 ? "أيام" : "يوماً", n === 1 ? "day" : "days")}</small></span></div>`; }).join("")}</div>`;
+    return `<div class="cdh xu-subh"><p>${ic("pi")}<span>${T("مواعيد الرواد الكبرى", "Big pioneer dates")}</span></p><small class="xu-badge">${T("تواريخ فقط", "Dates only")}</small></div><div class="cdns">${live.map((m) => { const n = daysTo(m.dt); return `<div class="cdn xu-card ${m.c}"${sv({ p: String(Math.max(4, 100 - Math.round(n / 3.65))) })}><span class="cdr" aria-hidden="true"><i>π</i></span><span class="cdt" data-noi18n><small>${df(m.dt, { day: "numeric", month: "long", year: "numeric" })}</small><b>${T(m.a, m.e)}</b><em>${T(m.sa, m.se)}</em></span><span class="cdc" data-noi18n><b>${n0(n)}</b><small>${T(n === 1 ? "يوم" : n === 2 ? "يومان" : n <= 10 ? "أيام" : "يوماً", n === 1 ? "day" : "days")}</small></span></div>`; }).join("")}</div>`;
   }
   function shelf(d) {
     const list = filtered(d).filter((e) => !G.day || ymd(new Date(e.startsAt)) === G.day);
-    return list.length ? list.map(ticket).join("") : `<p class="tnone" role="listitem">${G.day ? T("لا فعاليات في هذا اليوم، جرّب يوماً آخر", "No events that day, try another") : T("لا فعاليات تطابق اختيارك الآن", "No events match your choice right now")}</p>`;
+    return list.length ? list.map(ticket).join("") : `<p class="tnone xu-card" role="listitem">${G.day ? T("لا فعاليات في هذا اليوم، جرّب يوماً آخر", "No events that day, try another") : T("لا فعاليات تطابق اختيارك الآن", "No events match your choice right now")}</p>`;
   }
   function eventsPart(d) {
     const cities = d.cities || [];
-    return `<div class="xb-sh xp-sh"><h2>${ic("events")}<span>${T("فعاليات الرواد", "Pioneer events")}</span>${XK().SQ}</h2><a href="#/events">${T("كل الفعاليات", "All events")}${ic("arrow", "flip")}</a></div>
-      <div class="flt"><span class="seg3" role="radiogroup" aria-label="${h(T("نوع الفعالية", "Event type"))}">${[["all", "الكل", "All"], ["online", "أونلاين", "Online"], ["meet", "حضوري", "In person"]].map(([k, a, e]) => `<button type="button" role="radio" data-m="${k}" aria-checked="${G.mode === k}"${G.mode === k ? ' class="on"' : ""}>${T(a, e)}</button>`).join("")}</span>
-        ${cities.length ? `<label class="cityc">${ic("pin")}<select id="xp-city" aria-label="${h(T("المدينة", "City"))}"><option value="">${T("كل المدن", "All cities")}</option>${cities.map((c) => `<option value="${h(c)}"${G.city === c ? " selected" : ""}>${h(c)}</option>`).join("")}</select></label>` : ""}</div>
+    return `<div class="xb-sh xp-sh"><h2>${ic("events")}<span>${T("فعاليات الرواد", "Pioneer events")}</span>${XK().SQ}</h2><a class="xu-more" href="#/events">${T("كل الفعاليات", "All events")}${ic("arrow", "flip")}</a></div>
+      <div class="flt"><span class="seg3 xu-tabs" role="radiogroup" aria-label="${h(T("نوع الفعالية", "Event type"))}">${[["all", "الكل", "All"], ["online", "أونلاين", "Online"], ["meet", "حضوري", "In person"]].map(([k, a, e]) => `<button type="button" role="radio" class="xu-tab${G.mode === k ? " on" : ""}" data-m="${k}" aria-checked="${G.mode === k}">${T(a, e)}</button>`).join("")}</span>
+        ${cities.length ? `<label class="cityc xu-chip">${ic("pin")}<select id="xp-city" aria-label="${h(T("المدينة", "City"))}"><option value="">${T("كل المدن", "All cities")}</option>${cities.map((c) => `<option value="${h(c)}"${G.city === c ? " selected" : ""}>${h(c)}</option>`).join("")}</select></label>` : ""}</div>
       ${calStrip(d)}<div class="tshelf" role="list" id="xp-shelf" aria-label="${h(T("فعاليات الرواد", "Pioneer events"))}">${shelf(d)}</div>
       <p class="tzl"><span class="tzc">${ic("globe")}${T("بتوقيتك", "Your time")} · ${h(tz().long)}</span></p>${countdowns()}
       <p class="outl">${ic("ext")}<span>${T("«سأحضر» يحجز مقعدك في صفحة الفعالية نفسها", "“Going” books your seat on the event's own page")}</span></p>`;

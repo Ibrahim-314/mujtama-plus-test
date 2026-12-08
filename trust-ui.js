@@ -70,7 +70,7 @@
   function card(m) {
     const where = [loc(m.city, m.cityEn), loc(m.catLabel, m.catLabelEn)].filter(Boolean);
     const store = m.store || {};
-    return `<article class="mc" role="listitem" aria-labelledby="xt-m-${h(m.id)}">
+    return `<article class="mc xu-card" role="listitem" aria-labelledby="xt-m-${h(m.id)}">
       <a class="mph" href="#/explore/merchant/${enc(m.id)}" tabindex="-1" aria-hidden="true">${img(m.img, "m", m.pos)}</a>${tbadge(m.trust)}${ring(m.trust, mFace(m))}
       <div class="mb"><a class="mn" id="xt-m-${h(m.id)}" href="#/explore/merchant/${enc(m.id)}"><bdi>${h(name(m))}</bdi>${m.verified ? `<span role="img" aria-label="موثّق">${ic("verified")}</span>` : ""}</a>
         <span class="mloc" data-noi18n>${ic("pin")}<span>${where.map((x) => `<bdi>${h(x)}</bdi>`).join(" · ")}</span></span>${mStats(m)}
@@ -82,10 +82,10 @@
   }
   function rows(el, d) {
     const apps = d.apps.filter((a) => !G.vo || a.verified);
-    el.querySelector("#xt-rows").innerHTML = `<div class="mini-h"><h3>${ic("apps")}<span>تطبيقات الباي</span></h3><small data-noi18n>${T(`الكل (${n0(d.appsTotal)})`, `All (${d.appsTotal})`)}</small></div>
+    el.querySelector("#xt-rows").innerHTML = `<div class="mini-h xu-subh"><h3>${ic("apps")}<span>تطبيقات الباي</span></h3><small class="xu-badge" data-noi18n>${T(`الكل (${n0(d.appsTotal)})`, `All (${d.appsTotal})`)}</small></div>
       ${apps.length ? `<div class="apshelf" role="list" aria-label="تطبيقات الباي">${apps.map(tile).join("")}</div>` : `<p class="xt-none">لا تطبيقات في هذا القسم بعد</p>`}
       ${banner(d.safety?.newAlerts || 0)}
-      ${d.merchants.length ? `<div class="mini-h"><h3>${ic("merchants")}<span>تجّار موثّقون</span></h3><small data-noi18n>${T(`الكل (${n0(d.merchantsTotal)})`, `All (${d.merchantsTotal})`)}</small></div>
+      ${d.merchants.length ? `<div class="mini-h xu-subh"><h3>${ic("merchants")}<span>تجّار موثّقون</span></h3><small class="xu-badge" data-noi18n>${T(`الكل (${n0(d.merchantsTotal)})`, `All (${d.merchantsTotal})`)}</small></div>
         <div class="mrail" role="list" aria-label="تجّار موثّقون">${d.merchants.map(card).join("")}</div><p class="note2">${ic("link")}<span>«زر المتجر» يفتح متجر التاجر في «السوق» إن كان له متجر فيه</span></p>` : ""}`;
   }
   async function section(el) {
@@ -93,9 +93,9 @@
     let d; try { d = await data(G.cat); } catch { el.remove(); return; }
     if (!el.isConnected) return;
     el.removeAttribute("aria-busy");
-    el.innerHTML = `<div class="xb-sh"><h2 id="xt-h">${ic("apps")}<span>تطبيقات وتجّار</span>${XK().SQ}</h2><button type="button" class="xt-vo" aria-pressed="${G.vo}">${ic("verified")}<span>موثّقون فقط</span></button></div>
+    el.innerHTML = `<div class="xb-sh"><h2 id="xt-h">${ic("apps")}<span>تطبيقات وتجّار</span>${XK().SQ}</h2><button type="button" class="xt-vo xu-chip" aria-pressed="${G.vo}">${ic("verified")}<span>موثّقون فقط</span></button></div>
       <p class="sub2">نعرّفك على تطبيقات وتجّار منظومة الباي، ونوصلك لهم بأمان.</p>
-      <div class="cats" role="group" aria-label="الأقسام">${d.cats.map((c) => `<button type="button" data-cat="${c}" aria-pressed="${c === G.cat}"${c === G.cat ? ' class="on"' : ""}>${catName(c)}</button>`).join("")}</div><div id="xt-rows"></div>`;
+      <div class="cats xu-tabs" role="group" aria-label="الأقسام">${d.cats.map((c) => `<button type="button" class="xu-tab${c === G.cat ? " on" : ""}" data-cat="${c}" aria-pressed="${c === G.cat}">${catName(c)}</button>`).join("")}</div><div id="xt-rows"></div>`;
     el.setAttribute("aria-labelledby", "xt-h"); el.removeAttribute("aria-label");
     rows(el, d);
     el.querySelector(".cats").addEventListener("click", async (e) => {

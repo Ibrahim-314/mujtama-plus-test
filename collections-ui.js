@@ -58,7 +58,7 @@
   /** a magazine cover (the shelf: big, with the week and «جديد / لك» stickers; the archive: small) */
   function mag(c, small, k = 0) {
     const label = `${title(c)} — ${c.kind === "editorial" ? T("منتقى بعناية", "Hand-picked") : T("جمعناه لك", "Gathered for you")}${T("، ", ", ")}${stories(c.stories)}`;
-    return `<a class="mag${small ? " sm" : ""}" href="#/explore/c/${enc(c.id)}" data-id="${h(c.id)}" aria-label="${h(label)}"${tone(c)}>
+    return `<a class="mag xu-card${small ? " sm" : ""}" href="#/explore/c/${enc(c.id)}" data-id="${h(c.id)}" aria-label="${h(label)}"${tone(c)}>
       <span class="mph">${img(c.img, small ? "s" : "m", c.pos, "", !small && k < 2)}</span><span class="mast" aria-hidden="true">ملف الأسبوع</span>
       ${small ? "" : `<b class="iss" aria-hidden="true" data-noi18n><small>${T("أسبوع", "Week")}</small>${T(n0(c.issue), c.issue)}</b><b class="tagst ${c.tag === "for" ? "fy" : "nw"}" aria-hidden="true">${c.tag === "for" ? "لك" : "جديد"}</b>`}
       <span class="mbody" aria-hidden="true" data-noi18n><b class="mt" dir="auto">${h(title(c))}</b><span class="mm"><span>${ic("stack")}<span>${stories(c.stories)}</span></span><span>${ic("clock")}<span>${mins(c.minutes)}</span></span></span></span>
@@ -76,7 +76,7 @@
     if (!el.isConnected) return;
     el.removeAttribute("aria-busy");
     if (!d.items.length) { el.remove(); return; }
-    el.innerHTML = `<div class="xb-sh"><h2 id="xc-h">${ic("book")}<span>ملفات الأسبوع</span>${XK().SQ}</h2><a href="#/explore/archive">${ic("stack")}<span>الأرشيف</span></a></div>
+    el.innerHTML = `<div class="xb-sh"><h2 id="xc-h">${ic("book")}<span>ملفات الأسبوع</span>${XK().SQ}</h2><a class="xu-more" href="#/explore/archive">${ic("stack")}<span>الأرشيف</span></a></div>
       <p class="xc-sub" data-noi18n><b>${issueOf(d)}</b><span>${range(d.from, d.to)} · ${T(d.items.length === 1 ? "ملف واحد جديد" : d.items.length === 2 ? "ملفان جديدان" : `${n0(d.items.length)} ملفات جديدة`, `${d.items.length} new ${d.items.length === 1 ? "collection" : "collections"}`)}</span></p>
       <div class="xc-rail" id="xc-rail" role="list" aria-labelledby="xc-h">${d.items.map((c, k) => `<div role="listitem">${mag(c, false, k)}</div>`).join("")}<div role="listitem"><a class="endc" href="#/explore/archive">${ic("stack")}<span>أعداد سابقة</span></a></div></div>
       <div class="plank" aria-hidden="true"></div>${legend()}${d.staff ? `<p class="xc-staff"><a href="#/explore/editor">${ic("sparkle")}<span>حرّر ملفات الأسبوع</span></a></p>` : ""}`;

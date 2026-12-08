@@ -322,15 +322,11 @@ html[data-a11y~=contrast] .xb-pulse .tkt .dt small, html[data-a11y~=contrast] .x
 
 /* ---------- v2.177 «استكشف بهوية التطبيق»: «نبض الآن» inside the Explore feed (.xb.xv) wears the app's identity — the greeting is a
  * status card, live sessions are story circles with a live ring, the filters are the shared segment and chips, events are plain
- * cards (no perforation, no tilt), dates are cards. Tokens only; «html .xb.xv» beats the album rules and their dark variants. ---------- */
+ * cards (no perforation, no tilt), dates are cards (v2.181: cards, the section heads, the type filter, the city / «صمّم استكشافك» chips and the «مواعيد الرواد الكبرى» sub-head are the shared .xu-* components of explore.css). Tokens only; «html .xb.xv» beats the album rules and their dark variants. ---------- */
 html .xb.xv .xb-pulse { padding-top: 0; }
-html .xb.xv .xb-pulse + .xb-sh { margin-top: var(--s6); }
 html .xb.xv .xb-pulse .pt { margin-top: var(--s6); padding: var(--s3) var(--s4); gap: var(--s3); border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); }
 html .xb.xv .xb-pulse .hi span { font: 800 var(--fs-lg)/1.4 var(--font); color: var(--text); }
 html .xb.xv .xb-pulse .hi small { font: 400 var(--fs-xs)/1.5 var(--font); color: var(--muted); white-space: normal; }
-html .xb.xv .xb-pulse .dsg { height: var(--h-sm); padding-inline: var(--s3); gap: 6px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-ink); box-shadow: none; transform: none; font: 700 var(--fs-xs)/1 var(--font); --i1: currentColor; --i2: currentColor; --io: .2; }
-html .xb.xv .xb-pulse .dsg .xbi { width: 16px; height: 16px; }
-html .xb.xv .xb-pulse .xp-sh { margin: var(--s6) 0 var(--s2); }
 html .xb.xv .ldot, html .xb.xv .xb-pulse .xp-sh h2 .ldot { font: 700 var(--fs-xs)/1.5 var(--font); padding: 1px 8px; border-radius: var(--r-pill); box-shadow: none; margin-inline-start: 2px; }
 html .xb.xv .xb-pulse .lstrip { gap: var(--s3); padding: var(--s2) var(--s3) var(--s1); margin-inline: calc(var(--s3) * -1); }
 html .xb.xv .xb-pulse .lc { width: 76px; }
@@ -343,7 +339,7 @@ html .xb.xv .xb-pulse .lc .ldot { bottom: -7px; font-size: 10.5px; padding: 0 6p
 html .xb.xv .xb-pulse .lc .cnt { margin-top: 10px; font: 700 var(--fs-xs)/1.3 var(--font); color: var(--muted); --i1: currentColor; --i2: currentColor; --io: .2; }
 html .xb.xv .xb-pulse .lc > b { font: 600 var(--fs-xs)/1.4 var(--font); color: var(--text-2); }
 html .xb.xv .xb-pulse .lc.sel .rg { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
-html .xb.xv .xb-pulse .peek { margin: var(--s3) 0 0; padding: var(--s3); gap: var(--s3); border-radius: var(--r-lg); border: 1px solid var(--card-bd, var(--line)); background: var(--card); box-shadow: var(--sh-1); }
+html .xb.xv .xb-pulse .peek { margin: var(--s3) 0 0; padding: var(--s3); gap: var(--s3); }
 html .xb.xv .xb-pulse .peek .pv { width: 72px; height: 80px; border-radius: var(--r); }
 html .xb.xv .xb-pulse .peek .pk { font: 700 var(--fs-xs)/1.5 var(--font); color: var(--muted); --i1: currentColor; --i2: currentColor; --io: .2; }
 html .xb.xv .xb-pulse .peek h3 { font: 800 var(--fs-md)/1.4 var(--font); color: var(--text); }
@@ -358,10 +354,8 @@ html .xb.xv .xb-pulse .bbell { background: var(--card); color: var(--accent-ink)
 html .xb.xv .xb-pulse .bbell.done { background: var(--accent-soft); color: var(--accent-ink); }
 html .xb.xv .xb-pulse .bjoin { background: var(--xn-live); color: var(--white); }
 html .xb.xv .xb-pulse .flt { padding: var(--s1) 0 0; gap: var(--s2); }
-html .xb.xv .xb-pulse .seg3 { background: var(--bg-2); border-radius: var(--r-pill); padding: 3px; box-shadow: none; }
-html .xb.xv .xb-pulse .seg3 button { height: 32px; padding-inline: var(--s3); border-radius: var(--r-pill); font: 600 var(--fs-sm)/32px var(--font); color: var(--text-2); }
-html .xb.xv .xb-pulse .seg3 button.on { background: var(--chip-on-bg); color: var(--chip-on-fg); }
-html .xb.xv .xb-pulse .cityc { height: var(--h-sm); padding-inline: var(--s3) 6px; border-radius: var(--r-pill); background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
+html .xb.xv .xb-pulse .seg3 { margin: 0; padding: 0; overflow: visible; } /* the shared tabs (.xu-tabs), inline beside the city chip */
+html .xb.xv .xb-pulse .cityc { height: var(--h-sm); padding-inline: var(--s3) 6px; color: var(--text); --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
 html .xb.xv .xb-pulse .cityc select { font: 600 var(--fs-sm)/1 var(--font); }
 html .xb.xv .xb-pulse .cityc select option { color: var(--text); background: var(--card); }
 html .xb.xv .xb-pulse .cstrip { gap: var(--s2); padding: var(--s3) var(--s3) var(--s2); margin-inline: calc(var(--s3) * -1); }
@@ -374,7 +368,7 @@ html .xb.xv .xb-pulse .cd.on small { color: var(--chip-on-fg); }
 html .xb.xv .xb-pulse .cd.on .dots u { background: var(--chip-on-fg); }
 html .xb.xv .xb-pulse .tshelf { gap: var(--s3); padding: var(--s2) var(--s3) var(--s3); margin-inline: calc(var(--s3) * -1); }
 html .xb.xv .xb-pulse .tkt, html .xb.xv .xb-pulse .tkt:nth-child(n) { width: 284px; transform: none; filter: none; }
-html .xb.xv .xb-pulse .tkt .tin { -webkit-mask: none; mask: none; border-radius: var(--r-lg); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); background: var(--card); }
+html .xb.xv .xb-pulse .tkt .tin { -webkit-mask: none; mask: none; }
 html .xb.xv .xb-pulse .tkt .tph { height: 120px; }
 html .xb.xv .xb-pulse .tkt .ty { font: 700 var(--fs-xs)/1.6 var(--font); border-radius: var(--r-pill); --i1: var(--brand-1); --i2: var(--brand-1); --io: .2; }
 html .xb.xv .xb-pulse .tkt .dt { top: var(--s2); inset-inline-end: var(--s2); min-width: 48px; padding: 4px 8px; border-radius: var(--r-sm); background: var(--card); color: var(--text); transform: none; box-shadow: var(--sh-2); }
@@ -394,15 +388,12 @@ html .xb.xv .xb-pulse .whypop li::before { background: var(--accent); }
 html .xb.xv .xb-pulse .ml2 button { border-radius: var(--r-pill); font: 700 var(--fs-xs)/1 var(--font); }
 html .xb.xv .xb-pulse .ml2 .mo { background: var(--chip-on-bg); color: var(--chip-on-fg); --i1: currentColor; --i2: currentColor; }
 html .xb.xv .xb-pulse .ml2 .le { background: transparent; color: var(--bg); box-shadow: inset 0 0 0 1px currentColor; --i1: currentColor; --i2: currentColor; }
-html .xb.xv .xb-pulse .tnone { border-radius: var(--r-lg); border: 1px solid var(--card-bd, var(--line)); background: var(--card); font: 400 var(--fs-sm)/1.6 var(--font); color: var(--muted); }
+html .xb.xv .xb-pulse .tnone { font: 400 var(--fs-sm)/1.6 var(--font); color: var(--muted); }
 html .xb.xv .xb-pulse .tzl { padding: 0; }
 html .xb.xv .xb-pulse :is(.tzc, .outl) { font: 600 var(--fs-xs)/1.5 var(--font); color: var(--muted); --i1: currentColor; --i2: currentColor; --io: .2; }
 html .xb.xv .xb-pulse .outl { margin: var(--s2) 0 0; }
-html .xb.xv .xb-pulse .cdh { padding: var(--s5) 0 var(--s2); font: 800 var(--fs-md)/1.4 var(--font); color: var(--text); --i1: var(--accent); --i2: var(--accent); --io: .2; }
-html .xb.xv .xb-pulse .cdh .xbi { width: 20px; height: 20px; }
-html .xb.xv .xb-pulse .cdh small { font: 600 var(--fs-xs)/1.3 var(--font); color: var(--muted); }
 html .xb.xv .xb-pulse .cdns { padding: 0; gap: var(--s2); }
-html .xb.xv .xb-pulse .cdn { border-radius: var(--r); padding: var(--s3); border: 1px solid var(--card-bd, var(--line)); background: var(--card); box-shadow: var(--sh-1); --cc: var(--accent); }
+html .xb.xv .xb-pulse .cdn { padding: var(--s3); --cc: var(--accent); }
 html .xb.xv .xb-pulse .cdn.c2 { --cc: var(--xn-live); }
 html .xb.xv .xb-pulse .cdn::before { display: none; }
 html .xb.xv .xb-pulse .cdr { width: 48px; height: 48px; background: conic-gradient(var(--cc) calc(var(--p) * 1%), var(--bg-2) 0); }
@@ -421,7 +412,6 @@ html .xb.xv .xb-pulse .cdc small { font: 600 var(--fs-xs)/1.3 var(--font); }
  * ===================================================================================================================== */
 html .xb.xv .xb-pulse .pt { margin-top: var(--s5); padding: var(--s3); border: 0; box-shadow: none; background: var(--accent-soft); }
 html .xb.xv .xb-pulse .hi span { font-size: var(--fs-md); }
-html .xb.xv .xb-pulse .dsg { background: var(--card); }
 html .xb.xv .xb-pulse .lstrip { gap: var(--s2); }
 html .xb.xv .xb-pulse .lc { width: 128px; align-items: stretch; text-align: start; }
 html .xb.xv .xb-pulse .lc .rg { width: 128px; height: 88px; padding: 0; border-radius: var(--r); background: var(--bg-2); overflow: visible; }
