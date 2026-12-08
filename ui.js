@@ -142,7 +142,7 @@ const nfmt = (n) => { if (!n) return ""; try { return new Intl.NumberFormat(DB.s
   /* v2.145.4 CLS fix: index.html now ships this exact brand markup, so it is only rewritten when it differs (an old cached shell) —
    * replacing it on every boot re-laid the wordmark ~100 ms in and shifted 🌐 and the bar icons 46 px on the first screen */
   const brand = $(".brand"); if (brand && !brand.querySelector(".brand-text")) brand.innerHTML = `<span class="logo" aria-hidden="true"></span><span class="brand-text">مجتمع بلس</span>`;
-  const NAV = { home: ["home", "homeF"], explore: ["compass", "compassF"], communities: ["users", "usersF"], notifications: ["bell", "bellF"], menu: ["menu", "menuF"], me: ["user", "userF"] };
+  const NAV = { home: ["home", "homeF"], explore: ["compass", "compassF"], communities: ["users", "usersF"], notifications: ["bell", "bellF"], menu: ["user", "userF"], me: ["user", "userF"] };
   /* v2.149.0: index.html ships the same tab SVGs inline (no emoji first paint); here they move onto the sprite. a[data-r] keeps the side logo untouched */
   document.querySelectorAll(".bottomnav a[data-r]").forEach(a => {
     const [off, on] = NAV[a.dataset.r] || ["home", "homeF"], badge = a.querySelector(".badge");

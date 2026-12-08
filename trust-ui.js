@@ -110,7 +110,7 @@
   /* =================== shared page frame =================== */
   function teardown() { G.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); document.documentElement.classList.remove("xt-on"); }
   addEventListener("hashchange", () => { if (!here()) { teardown(); G.key = null; } });
-  const frame = (cls, html) => { teardown(); view.innerHTML = `<div class="xb xt ${cls}${RM() ? " still" : ""}">${html}</div>`; document.documentElement.classList.add("xb-on", "xt-on"); scrollTo(0, 0); return view.firstElementChild; };
+  const frame = (cls, html) => { teardown(); view.innerHTML = `<div class="xb xv xt ${cls}${RM() ? " still" : ""}">${html}</div>`; document.documentElement.classList.add("xb-on", "xv-on", "xt-on"); scrollTo(0, 0); return view.firstElementChild; };
   const back = () => { if (G.prev && G.prev !== location.hash) history.back(); else location.hash = "#/explore"; };
   function toast(root, b, s, icon = "check") {
     const t = root.querySelector(".ptoast"); if (!t) return;

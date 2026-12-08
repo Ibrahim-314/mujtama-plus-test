@@ -68,7 +68,7 @@
 
   let data = null, chatLog = [], busy = false;
   const models = {}; // provider → [{id,name,free}]
-  const head = () => UI.pageHead({ back: ["#/menu", en() ? "More" : "المزيد"], title: t("title"), icon: "sparkle", sub: t("sub") });
+  const head = () => UI.pageHead({ back: ["#/explore/door/create", en() ? "Make & create" : "صناعة ومحتوى"], title: t("title"), icon: "sparkle", sub: t("sub") });
   const state = (p) => { const l = p.linked; if (p.link === "siwc" && !p.available) return ["pend", t("pending")]; if (!l) return ["off", t("notLinked")]; if (l.state === "bad_key") return ["warn", t("needs")]; if (l.state === "quota") return ["warn", t("quota")]; return ["ok", t("linked")]; };
   const mono = (p) => `<span class="ah-mono" aria-hidden="true" data-c="${/^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : ""}">${esc(p.mono || p.name.slice(0, 2))}</span>`;
   /* brand tint + meter width are applied as CSS properties (no inline style attributes in the markup; CSP-friendly) */

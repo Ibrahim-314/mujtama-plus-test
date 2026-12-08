@@ -292,3 +292,118 @@ html .xb.xv .xc-rail .endc .xbi { width: 28px; height: 28px; }
 html .xb.xv .howm { padding: 0; margin: var(--s2) 0 0; gap: var(--s2); font: 400 var(--fs-xs)/1.6 var(--font); color: var(--muted); white-space: normal; }
 html .xb.xv .xc-staff { margin: var(--s3) 0 0; }
 html .xb.xv .xc-staff a { color: var(--accent-ink); font: 700 var(--fs-sm)/1.6 var(--font); --i1: currentColor; --i2: currentColor; }
+
+/* =====================================================================================================================
+ * v2.178 «استكشف ٢»: «ملفات الأسبوع» covers are plain cards — the photo on top, the title and counts under it, «جديد / لك» and
+ * «منتقى / جمعناه» as flat chips on the photo (no masthead, no week sticker, no tilt). The archive is a page head, the shared segment
+ * and a grid of the same cards per week. The reader keeps its book and page turn on the app's own surface (--bg), pages are cards,
+ * the chrome is flat (progress in the brand colour, a chip counter, pill actions); quote / pioneer pages on brand tints.
+ * ===================================================================================================================== */
+html .xb.xv :is(.xc-rail, .wgrid) .mag { display: flex; flex-direction: column; height: auto; background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); }
+html .xb.xv .xc-rail .mag { width: 168px; }
+html .xb.xv :is(.xc-rail, .wgrid) .mag::after, html .xb.xv :is(.xc-rail, .wgrid) .mag :is(.mast, .iss) { display: none; }
+html .xb.xv :is(.xc-rail, .wgrid) .mag .mph { position: relative; inset: auto; display: block; height: 150px; flex: none; }
+html .xb.xv .wgrid .mag .mph { height: 118px; }
+html .xb.xv :is(.xc-rail, .wgrid) .mag .mbody { position: static; padding: var(--s2) var(--s3) var(--s3); color: var(--text); }
+html .xb.xv :is(.xc-rail, .wgrid) .mag .mt { font: 800 var(--fs-sm)/1.45 var(--font); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html .xb.xv .wgrid .mag .mt { font-size: var(--fs-xs); }
+html .xb.xv :is(.xc-rail, .wgrid) .mag .mm { color: var(--muted); font: 600 var(--fs-xs)/1.6 var(--font); flex-wrap: wrap; gap: 2px 8px; }
+html .xb.xv :is(.xc-rail, .wgrid) .mag .mm .xbi { --i1: currentColor; --i2: currentColor; --io: .2; }
+html .xb.xv .xc-rail .mag .tagst { top: var(--s2); inset-inline-start: var(--s2); }
+html .xb.xv .tagst.nw { background: var(--xp-pink-deep); }
+html .xb.xv .tagst.fy { background: var(--white); color: var(--brand-1); }
+html .xb.xv :is(.xc-rail, .wgrid) .mag .curst { top: auto; bottom: auto; inset-inline-start: auto; inset-inline-end: var(--s2); top: var(--s2); padding: 1px 7px; font-size: 10.5px; }
+html .xb.xv .wgrid .mag .curst { top: 6px; inset-inline-end: 6px; }
+html .xb.xv .wgrid .mag .curst span { display: none; }
+html .xb.xv .xc-rail .endc { min-height: 0; align-self: stretch; }
+/* the archive */
+html .xb.xv.xa::before { display: none; }
+html .xb.xv.xa .atop { padding: var(--s4) 0 0; }
+html .xb.xv.xa .xbtn.bk { display: none; }
+html .xb.xv.xa .atop h1 { font: 800 var(--fs-3xl)/1.3 var(--font); color: var(--text); gap: var(--s2); }
+html .xb.xv.xa .atop h1 .xbi { box-sizing: border-box; width: 36px; height: 36px; padding: 7px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); --i1: currentColor; --i2: currentColor; --io: .2; }
+html .xb.xv.xa .atop p { font: 400 var(--fs-sm)/1.5 var(--font); color: var(--muted); margin-top: 2px; }
+html .xb.xv.xa .seg2 { margin: var(--s4) 0 0; padding: 3px; border-radius: var(--r-pill); background: var(--bg-2); box-shadow: none; }
+html .xb.xv.xa .seg2 a { height: 38px; border-radius: var(--r-pill); font: 700 var(--fs-sm)/38px var(--font); color: var(--text-2); }
+html .xb.xv.xa .seg2 a.on { background: var(--chip-on-bg); color: var(--chip-on-fg); }
+html .xb.xv.xa .wk { margin-top: var(--s6); }
+html .xb.xv.xa .wkh { padding: 0; }
+html .xb.xv.xa .wkh h2 { font: 800 var(--fs-lg)/1.35 var(--font); color: var(--text); }
+html .xb.xv.xa .wkh .wn, html .xb.xv.xa .wkh .wn:is(.c2, .c3) { width: 36px; height: 36px; border-radius: 12px; transform: none; box-shadow: none; background: var(--accent-soft); color: var(--accent-ink); font: 800 var(--fs-sm)/1 var(--font); --i1: currentColor; }
+html .xb.xv.xa .wkh small { background: var(--bg-2); color: var(--text-2); font: 600 var(--fs-xs)/1.6 var(--font); box-shadow: none; border-radius: var(--r-pill); }
+html .xb.xv.xa .wgrid { padding: var(--s3) 0 0; gap: var(--s2); }
+html .xb.xv.xa .wgrid > div .mag { transform: none; }
+html .xb.xv.xa .xa-none .stk { transform: none; box-shadow: none; background: var(--accent-soft); color: var(--accent-ink); font: 800 var(--fs-md)/1.5 var(--font); border-radius: var(--r-pill); }
+html .xb.xv.xa .xa-none p { font: 400 var(--fs-sm)/1.6 var(--font); color: var(--muted); }
+/* the reader */
+html .xb.xv.xr { padding: 0; background: var(--bg); background-image: none; }
+html .xb.xv.xr::before { display: none; }
+html .xb.xv.xr .psegs i { background: var(--line-2); height: 4px; }
+html .xb.xv.xr .psegs i::after { background: var(--accent); }
+html .xb.xv.xr .rt { color: var(--text); }
+html .xb.xv.xr .rt b { font: 800 var(--fs-md)/1.4 var(--font); }
+html .xb.xv.xr .rt small { font: 400 var(--fs-xs)/1.6 var(--font); color: var(--muted); opacity: 1; }
+html .xb.xv.xr .pgc { transform: none; box-shadow: none; background: var(--accent-soft); color: var(--accent-ink); font: 700 var(--fs-sm)/1.4 var(--font); padding: 3px 12px; border-radius: var(--r-pill); }
+html .xb.xv.xc .xbtn { width: 40px; height: 40px; background: var(--card); box-shadow: var(--sh-1); --i1: var(--text); --i2: var(--text); --io: .15; }
+html .xb.xv.xr .book:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+html .xb.xv.xr .pg { border-radius: var(--r-lg); box-shadow: var(--sh-2); }
+html .xb.xv.xr .pg .curl { display: none; }
+html .xb.xv.xr .swipehint { color: var(--muted); font: 600 var(--fs-xs)/1.5 var(--font); --i1: currentColor; --i2: currentColor; }
+html .xb.xv.xc .ra { border-radius: var(--r-pill); background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); font: 700 var(--fs-sm)/1 var(--font); --i1: currentColor; --i2: currentColor; --io: .2; }
+html .xb.xv.xc .ra.fol { background: var(--chip-on-bg); color: var(--chip-on-fg); box-shadow: none; }
+html .xb.xv.xc .ra.fol.on, html .xb.xv.xc .ra[aria-pressed=true]:not(.fol) { background: var(--accent-soft); color: var(--accent-ink); box-shadow: none; }
+html .xb.xv.xc .ra.press { transform: scale(.97); }
+html .xb.xv.xc :is(.ra, .xbtn, .sfol):focus-visible { outline: 2px solid var(--accent); }
+html .xb.xv.xc .ptoast { border-radius: var(--r); background: var(--text); color: var(--bg); box-shadow: var(--sh-3); }
+html .xb.xv.xc .ptoast i { background: var(--accent-soft); color: var(--accent-ink); --i1: currentColor; --i2: currentColor; }
+html .xb.xv.xc .ptoast b { font: 800 var(--fs-md)/1.35 var(--font); }
+html .xb.xv.xr .chlab, html .xb.xv.xr .chlab.dkl { transform: none; box-shadow: none; border-radius: var(--r-pill); background: var(--card); color: var(--accent-ink); font: 700 var(--fs-xs)/1.6 var(--font); padding: 2px 10px; }
+html .xb.xv.xr .c-cov .mst { background: rgba(0, 0, 0, .35); color: var(--white); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html .xb.xv.xr .c-cov .m1 { font: 800 var(--fs-md)/50px var(--font); }
+html .xb.xv.xr .c-cov .m2 { font: 600 var(--fs-xs)/50px var(--font); }
+html .xb.xv.xr .c-cov .iss { width: auto; height: auto; padding: 2px 10px; border: 0; border-radius: var(--r-pill); transform: none; box-shadow: none; background: var(--white); color: var(--brand-1); font: 800 var(--fs-sm)/1.5 var(--font); display: inline-flex; flex-direction: row; gap: 4px; align-items: center; white-space: nowrap; }
+html .xb.xv.xr .c-cov .iss small { font: 600 var(--fs-xs)/1.5 var(--font); }
+html .xb.xv.xr .c-cov .tagst { transform: none; box-shadow: none; padding: 2px 10px; border-radius: var(--r-pill); font: 700 var(--fs-xs)/1.6 var(--font); }
+html .xb.xv.xr .c-cov .ttl h2 { font: 800 var(--fs-3xl)/1.3 var(--font); }
+html .xb.xv.xr .c-cov .mm { font: 600 var(--fs-xs)/1.6 var(--font); }
+html .xb.xv.xc .ednote { border-radius: var(--r-lg); background: var(--card); color: var(--text); box-shadow: var(--sh-2); }
+html .xb.xv.xc .ednote .ea { border: 0; box-shadow: none; }
+html .xb.xv.xc .ednote .eh b { font: 800 var(--fs-md)/1.35 var(--font); color: var(--text); }
+html .xb.xv.xc .ednote .eh small { font: 400 var(--fs-xs)/1.4 var(--font); color: var(--muted); }
+html .xb.xv.xc .ednote p { font: 400 var(--fs-sm)/1.75 var(--font); color: var(--text); }
+html .xb.xv.xc .ednote .sig { font: 700 var(--fs-sm)/1.4 var(--font); color: var(--accent-ink); }
+html .xb.xv.xc .curst { transform: none; box-shadow: none; border-radius: var(--r-pill); font: 700 var(--fs-xs)/1.6 var(--font); }
+html .xb.xv.xc .curst.ed { background: var(--accent-soft); color: var(--accent-ink); --i1: currentColor; --i2: currentColor; }
+html .xb.xv.xr .c-story { background: var(--card); }
+html .xb.xv.xr .c-story h3 { font: 800 var(--fs-xl)/1.4 var(--font); color: var(--text); }
+html .xb.xv.xr .c-story p { font: 400 var(--fs-md)/1.8 var(--font); color: var(--text-2); }
+html .xb.xv.xr .c-story .p2 { color: var(--accent-ink); font-weight: 700; border-inline-start-color: var(--accent); }
+html .xb.xv.xr .byl .ba { box-shadow: none; }
+html .xb.xv.xr .byl b { font: 700 var(--fs-sm)/1.4 var(--font); color: var(--text); }
+html .xb.xv.xr .byl small { font: 400 var(--fs-xs)/1.3 var(--font); color: var(--muted); }
+html .xb.xv.xr .byl .rd { border-radius: var(--r-pill); background: var(--chip-on-bg); color: var(--chip-on-fg); box-shadow: none; font: 700 var(--fs-sm)/1 var(--font); --i1: currentColor; --i2: currentColor; }
+html .xb.xv.xr .c-spot { background: var(--hero-grad); }
+html .xb.xv.xr .sblob { border-radius: 50%; border: 4px solid rgba(255, 255, 255, .7); box-shadow: none; transform: none; }
+html .xb.xv.xr .sst { transform: none; box-shadow: none; background: var(--white); color: var(--brand-1); font: 700 var(--fs-sm)/1.6 var(--font); border-radius: var(--r-pill); --i1: currentColor; --i2: currentColor; }
+html .xb.xv.xr .c-spot h3 { font: 800 var(--fs-2xl)/1.3 var(--font); }
+html .xb.xv.xr .c-spot :is(.role, .sq2) { font-family: var(--font); font-weight: 400; }
+html .xb.xv.xr .facts span { background: rgba(255, 255, 255, .16); border-radius: var(--r); font: 600 var(--fs-xs)/1.4 var(--font); }
+html .xb.xv.xr .facts b { font: 800 var(--fs-lg)/1.3 var(--font); color: var(--white); }
+html .xb.xv.xr .sfol { border-radius: var(--r-pill); background: var(--white); color: var(--brand-1); box-shadow: none; font: 700 var(--fs-md)/1 var(--font); --i1: currentColor; --i2: currentColor; }
+html .xb.xv.xr .sfol[aria-pressed=true] { background: rgba(255, 255, 255, .2); color: var(--white); }
+html .xb.xv.xr .c-quote { background: var(--accent-soft); color: var(--text); }
+html .xb.xv.xr .c-quote .qm { font: 800 120px/.8 var(--font); color: var(--accent); }
+html .xb.xv.xr .c-quote blockquote { font: 800 var(--fs-2xl)/1.5 var(--font); color: var(--text); }
+html .xb.xv.xr .qby img { border: 0; }
+html .xb.xv.xr .qby b { font: 700 var(--fs-md)/1.4 var(--font); }
+html .xb.xv.xr .qby small { font: 400 var(--fs-xs)/1.4 var(--font); color: var(--muted); }
+html .xb.xv.xr .qdot { display: none; }
+html .xb.xv.xr .c-photo .cap b { font: 800 var(--fs-xl)/1.4 var(--font); }
+html .xb.xv.xr .c-end { background: var(--card); color: var(--text); }
+html .xb.xv.xr .donest { transform: none; box-shadow: none; border-radius: var(--r-pill); background: var(--ok-soft); color: var(--ok-ink); font: 800 var(--fs-lg)/1.5 var(--font); padding: 4px 16px; --i1: currentColor; --i2: currentColor; }
+html .xb.xv.xr .c-end p { font: 400 var(--fs-sm)/1.6 var(--font); color: var(--muted); }
+html .xb.xv.xr .nxl { color: var(--accent-ink); font: 700 var(--fs-xs)/1.6 var(--font); }
+html .xb.xv.xr .nxc { border-radius: var(--r-lg); background: var(--bg-2); color: var(--text); box-shadow: none; }
+html .xb.xv.xr .nxc img { border: 0; border-radius: var(--r); }
+html .xb.xv.xr .nxc b { font: 800 var(--fs-md)/1.35 var(--font); }
+html .xb.xv.xr .nxc small { color: var(--muted); }

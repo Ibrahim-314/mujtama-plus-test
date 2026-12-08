@@ -67,11 +67,19 @@
   const visible = () => !document.hidden && isHere() && !!X.root?.isConnected;
 
   /* ---------- header: search (same behaviour as before: suggestions, recent searches, keyboard) + your avatar ---------- */
-  function header() { // v2.177: the app's own page head (title + line) and its pill search; the top bar (logo, your avatar) stays like every tab
-    return `<header class="xb-hdr" id="xb-hdr"><div class="xv-tt"><h1>استكشف</h1><p>كل صفحات الاكتشاف وما يحدث الآن، في مكان واحد</p></div><form class="xb-srch" id="xb-sf" role="search" aria-label="بحث">
+  /* v2.178 «استكشف ٢»: a brand hero (like Home's greeting card) holding the title, the search and quick chips (your recent searches,
+   * else today's rising tags), then three live counters (live now · events this week · pages behind the doors) */
+  function header(d) {
+    const rec = (ls("mp.xrecent") || []).filter((x) => typeof x === "string").slice(0, 3);
+    const chips = rec.length ? rec.map((q) => [`#/search/${enc(q)}`, q, "clock"]) : ((d && d.explore && (d.explore.rising?.length ? d.explore.rising : d.explore.trends)) || []).slice(0, 4).map((t) => [`#/tag/${enc(t.tag)}`, "#" + t.tag, "fire"]);
+    const c = d && d.pulse && d.pulse.counts, pages = window.MPDoors ? MPDoors.pages().length : 0;
+    const stat = (href, n, l, i, cls = "") => `<a class="xn-st${cls}" href="${href}"><span class="si" aria-hidden="true">${ic(i)}</span><span class="u-mw0"><b data-noi18n>${nInt.format(n)}</b><small>${l}</small></span></a>`;
+    return `<header class="xb-hdr xn-hero" id="xb-hdr"><div class="xv-tt"><h1>استكشف</h1><p>كل صفحات الاكتشاف وما يحدث الآن، في مكان واحد</p></div><form class="xb-srch" id="xb-sf" role="search" aria-label="بحث">
         <input id="xb-q" type="search" enterkeyhint="search" autocomplete="off" maxlength="120" placeholder="ابحث في استكشف وكل صفحاته…" aria-label="ابحث في استكشف وكل صفحاته" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="xb-sg">
         <button class="go" type="submit" aria-label="بحث">${ic("search")}</button>
-        <div class="xb-sg" id="xb-sg" role="listbox" aria-label="اقتراحات البحث" hidden></div></form></header>`;
+        <div class="xb-sg" id="xb-sg" role="listbox" aria-label="اقتراحات البحث" hidden></div></form>
+      ${chips.length ? `<nav class="xn-chips" aria-label="${rec.length ? "عمليات بحثك الأخيرة" : "وسوم صاعدة"}">${chips.map(([href, t, i]) => `<a href="${href}">${ic(i)}<bdi${i === "fire" ? ' dir="ltr"' : ""}>${h(t)}</bdi></a>`).join("")}</nav>` : ""}
+      ${c ? `<div class="xn-stats">${stat("#/rooms", c.live || 0, "مباشر الآن", "play", c.live ? " on" : "")}${stat("#/events", c.week || 0, "فعاليات الأسبوع", "events")}${pages ? stat("#/explore/doors", pages, "صفحة في الأبواب", "cards") : ""}</div>` : ""}</header>`;
   }
   const RECENT = "mp.xrecent";
   const recent = () => (ls(RECENT) || []).filter((x) => typeof x === "string").slice(0, 8);
@@ -395,16 +403,17 @@
 
   /* ---------- lifecycle ---------- */
   const skeleton = () => `<div class="xb xv xb-skel" aria-busy="true" aria-label="جارٍ التحميل…"><div class="xb-hdr"><span class="skel xv-sk1"></span><span class="xb-srch"></span></div><div class="xv-skg">${'<span class="skel"></span>'.repeat(4)}</div><span class="skel xv-sk2"></span></div>`;
-  const XV = /^#\/explore(\/door\/[^?]+|\/doors)?\/?(\?|$)/; // v2.177: the pages in the app's identity (the feed, a door's hub) keep html.xv-on
+  const XV = /^#\/explore/; // v2.178: every Explore page (the feed, the doors, the galaxy, the reader, the trust pages, the event page) keeps html.xv-on
   function teardown() {
     X.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); X.io.splice(0).forEach((o) => o.disconnect()); window.MPPulse?.stop();
     clearTimeout(C.t); C.t = 0; if (!XV.test(location.hash || "")) document.documentElement.classList.remove("xv-on"); if (!/^#\/explore\//.test(location.hash || "")) document.documentElement.classList.remove("xb-on"); // the galaxy pages keep the album look
   }
   addEventListener("hashchange", () => { if (!isHere() && X.root) { teardown(); X.root = null; } });
+  addEventListener("hashchange", () => { if (!XV.test(location.hash || "")) document.documentElement.classList.remove("xv-on"); }); // v2.178: leaving Explore from any of its pages drops the shared look
   function render() {
     teardown(); const d = X.d;
     const pulse = d.pulse && window.MPPulse ? MPPulse.html(d.pulse) : ""; // v2.177: «أبواب الاكتشاف» is the first thing under the search — quick access to every discovery page
-    view.innerHTML = `<div class="xb xv${RM() ? " still" : ""}">${header()}${window.MPDoors ? MPDoors.html(true) : ""}${pulse}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${bento(d.album)}${endNote()}</div>`;
+    view.innerHTML = `<div class="xb xv${RM() ? " still" : ""}">${header(d)}${window.MPDoors ? MPDoors.html(true) : ""}${pulse}${cover(d.cover)}${rings(d.explore, d.deck?.prefs)}${disc(d.deck)}${d.deck ? `<section class="xb-mags" id="xb-mags" aria-label="ملفات الأسبوع" aria-busy="true"></section><section class="xb-trust" id="xb-trust" aria-label="تطبيقات وتجّار" aria-busy="true"></section>` : ""}${bento(d.album)}${endNote()}</div>`;
     X.root = view.firstElementChild; document.documentElement.classList.add("xb-on", "xv-on");
     bindSearch(); bindCover(); bindRings(); bindDeck(); bindAlbum(); bindScroll();
     if (d.pulse) window.MPPulse?.bind(X.root.querySelector("#xb-pulse"));
@@ -449,8 +458,8 @@
   const SUB = { door: "doors", galaxy: "galaxy", topic: "galaxy", c: "collections", archive: "collections", editor: "collections", app: "trust", merchant: "trust", safety: "trust", event: "pulse" }; // v2.175: «pulse» = #/explore/event/<id> // v2.174: «trust» = apps, merchants, «مركز الأمان»
   const mod = (n) => (n === "doors" ? window.MPDoors : n === "galaxy" ? window.MPGalaxy : n === "trust" ? window.MPTrust : n === "pulse" ? window.MPPulse : window.MPCollections);
   function sub(a, b) {
-    const n = SUB[a]; if (mod(n)) return mod(n).show(a, b);
-    view.innerHTML = skeleton(); document.documentElement.classList.add("xb-on");
+    const n = SUB[a]; document.documentElement.classList.add("xb-on", "xv-on"); if (mod(n)) return mod(n).show(a, b);
+    view.innerHTML = skeleton(); document.documentElement.classList.add("xb-on", "xv-on");
     (window.MPChunks ? MPChunks.load(n) : Promise.resolve()).then(() => { const [x, y] = location.hash.replace(/^#\/explore\//, "").split("?")[0].split("/"); if (SUB[x] === n && mod(n)) mod(n).show(x, y); }, () => { location.hash = "#/explore"; });
   }
   MPRoutes.extend((a, b) => ({ explore: () => (a === "doors" ? (X.goDoors = 1, location.replace("#/explore")) : a === "galaxy" || a === "archive" || a === "editor" || a === "safety" || ((a === "topic" || a === "c" || a === "app" || a === "merchant" || a === "event" || a === "door") && b) ? sub(a, b) : view_()) }));

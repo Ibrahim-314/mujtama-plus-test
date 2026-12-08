@@ -102,7 +102,7 @@ test("explore cover: the headline, «اقرأ» and the rings are tappable (noth
   await p.goto(S.base + "/?nosw#/explore"); await p.waitForSelector(".xb #xb-q", { timeout: 10000 });
   const sel = ".xb-cover .cin.on .readbtn, .xb-cover .cin.on .ctitle a, .xb-hdr #xb-q, .xb-doors a.dr, .xb-rings a.ring"; // v2.177: the doors replace the avatar (the top bar keeps it)
   await p.waitForSelector(".xb-rings a.ring", { timeout: 10000 });
-  const blocked = await p.evaluate((s) => [...document.querySelectorAll(s)].filter((el) => { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return false; const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(h && el.contains(h)); }).map((el) => el.className || el.id), sel);
+  const blocked = await p.evaluate((s) => [...document.querySelectorAll(s)].filter((el) => { const r = el.getBoundingClientRect(); const navTop = Math.min(innerHeight, document.querySelector(".bottomnav")?.getBoundingClientRect().top ?? innerHeight); if (r.top < 0 || r.bottom > navTop || r.left < 0 || r.right > innerWidth) return false; /* v2.178: a row under the fixed tab bar is not covered by decoration */ const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(h && el.contains(h)); }).map((el) => el.className || el.id), sel);
   assert.deepEqual(blocked, []);
   if (await p.$(".xb-cover")) for (const d of [".xb-cover .segs", ".xb-cover .pager"]) assert.equal(await p.$eval(d, (e) => getComputedStyle(e).pointerEvents), "none", d + " lets taps through");
   assert.deepEqual(errors, []); await c.close();

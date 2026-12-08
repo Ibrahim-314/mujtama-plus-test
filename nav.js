@@ -1,7 +1,8 @@
 /* =====================================================================
  * مجتمع بلس — v2.52 navigation core (loaded right after ui.js)
  * One place that owns how people move around the app:
- *  • Tab bar (5): الرئيسية · استكشف · المجتمعات · الإشعارات · المزيد (#/menu, the hub of every other feature — menu-ui.js).
+ *  • Tab bar (5): الرئيسية · استكشف · المجتمعات · الإشعارات · الملف الشخصي (#/menu, v2.178 the member's profile hub — menu-ui.js;
+ *    the pages behind the Explore doors join FAM.explore from the menu catalogue through MPNav.fam).
  *    A deep screen keeps the tab it was opened from highlighted (its "owner"); tapping the active tab scrolls to the top.
  *  • Top app bar: on a tab root → brand + shortcuts (language, search, messages, your avatar → #/me);
  *    on a deep screen → a real back button + the screen title (it appears once the page's own heading scrolls away).
@@ -19,7 +20,7 @@
     communities: ["communities", "c", "cadmin", "cappeal", "cmod", "cset", "chealth", "wiki", "join", "events", "event"],
     notifications: ["notifications", "notifsettings", "nsettings"]
   };
-  const STRONG = { me: "menu", settings: "menu", menu: "menu" }; // profile and settings live under «المزيد»
+  const STRONG = { me: "menu", settings: "menu", menu: "menu" }; // profile and settings live under «الملف الشخصي»
   /* v2.53: every screen lights the tab it lives under, wherever it was opened from — a community page → «المجتمعات»,
    * a hub feature (jobs, wallet, courses…) → «المزيد»; only shared content (a post, a share sheet, a person's profile)
    * keeps the tab it was opened from */
@@ -30,7 +31,7 @@
     calls: "#/messages", e2ee: "#/messages", devices: "#/messages", follows: "#/me", list: "#/library", collection: "#/library", settings: "#/menu", me: "#/menu", u: "#/home",
     notifsettings: "#/notifications", nsettings: "#/notifications", admin: "#/menu", job: "#/jobs", course: "#/courses", exam: "#/exams", cert: "#/certificates", team: "#/teams",
     contract: "#/contracts", mentor: "#/mentors", campaign: "#/giving", organisation: "#/giving", opportunity: "#/giving", place: "#/nearby", city: "#/cities", kb: "#/knowledge", room: "#/rooms" };
-  const LBL = { home: "الرئيسية", explore: "استكشف", communities: "المجتمعات", notifications: "الإشعارات", menu: "المزيد", messages: "الرسائل", me: "ملفك الشخصي" };
+  const LBL = { home: "الرئيسية", explore: "استكشف", communities: "المجتمعات", notifications: "الإشعارات", menu: "الملف الشخصي", messages: "الرسائل", me: "ملفك الشخصي" };
   const $ = (s) => document.querySelector(s);
   const ic = (n, c = "") => (window.UI ? UI.icon(n, c) : "");
   const seg = (h) => (h || "").replace(/^#\/?/, "").split("?")[0].split("/");
@@ -217,7 +218,7 @@
       if (st.s.length > 1 && history.length > 1) { history.back(); return "history"; }
       const p = parentOf(); replacing = true; location.replace(p); return p;
     },
-    parentOf, ownerOf: () => top().o, isRoot, stack: () => st.s.map((x) => ({ ...x })),
+    parentOf, fam: FAM, ownerOf: () => top().o, isRoot, stack: () => st.s.map((x) => ({ ...x })),
     title: titleText, paint, version: "2.53"
   };
   paint();

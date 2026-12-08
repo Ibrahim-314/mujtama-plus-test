@@ -61,8 +61,8 @@ const _tagView = Views.tag; Views.tag = (t) => _tagView(encodeURIComponent(canon
 
 /* ---------- i18n (UI shell) + theme ---------- */
 const I18N = {
-  en: { home: "Home", explore: "Explore", communities: "Communities", notifications: "Alerts", me: "Me", menu: "More", brand: "Mujtama Plus", compose: "What do you want to post?" },
-  ar: { home: "الرئيسية", explore: "استكشف", communities: "المجتمعات", notifications: "الإشعارات", me: "حسابي", menu: "المزيد", brand: "مجتمع بلس", compose: "ماذا تريد أن تنشر؟" }
+  en: { home: "Home", explore: "Explore", communities: "Communities", notifications: "Alerts", me: "Me", menu: "Profile", brand: "Mujtama Plus", compose: "What do you want to post?" },
+  ar: { home: "الرئيسية", explore: "استكشف", communities: "المجتمعات", notifications: "الإشعارات", me: "حسابي", menu: "ملفي", brand: "مجتمع بلس", compose: "ماذا تريد أن تنشر؟" }
 };
 function applyShell() {
   if (DB.settings.lang === "fr" || DB.settings.lang === "ur") DB.settings.lang = "en"; // v2.67: ar + en only; retired fr/ur fall back to English

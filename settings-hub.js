@@ -147,7 +147,7 @@ function setView(w) {
   // every setView() re-write Arabic, i18n flip it back, and the head jump between 1 and 2 lines (CLS 0.64 on #/settings?s=display, en)
   const trS = (x) => (window.MPI18n?.t ? window.MPI18n.t(x) : x), tt = trS(title);
   if (h2 && h2.textContent !== tt && h2.textContent !== title) h2.textContent = tt;
-  if (back) { const want = cur ? ["#/settings", "الإعدادات"] : ["#/menu", "المزيد"]; if (back.getAttribute("href") !== want[0]) { back.setAttribute("href", want[0]); back.innerHTML = `<span class="fwd" aria-hidden="true">→</span> ${trS(want[1])}`; } }
+  if (back) { const want = cur ? ["#/settings", "الإعدادات"] : ["#/menu", "الملف الشخصي"]; if (back.getAttribute("href") !== want[0]) { back.setAttribute("href", want[0]); back.innerHTML = `<span class="fwd" aria-hidden="true">→</span> ${trS(want[1])}`; } }
   if (view._setsec !== (cur ? s : "")) { view._setsec = cur ? s : ""; scrollTo(0, 0); }
 }
 /* dev mode (no build): this script arrives after the first route() — repaint #/settings once */

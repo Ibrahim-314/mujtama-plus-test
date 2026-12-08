@@ -97,7 +97,7 @@
   /* =================== shared page frame =================== */
   function teardown() { G.off.splice(0).forEach((f) => { try { f(); } catch { /* gone */ } }); clearTimeout(G.saveT); document.documentElement.classList.remove("xc-on", "xg-lock"); }
   addEventListener("hashchange", () => { if (!here()) { teardown(); G.key = null; } });
-  const frame = (cls, html, full) => { teardown(); view.innerHTML = `<div class="xb xc ${cls}${RM() ? " still" : ""}">${html}</div>`; document.documentElement.classList.add("xb-on"); document.documentElement.classList.toggle("xc-on", !!full); return view.firstElementChild; };
+  const frame = (cls, html, full) => { teardown(); view.innerHTML = `<div class="xb xv xc ${cls}${RM() ? " still" : ""}">${html}</div>`; document.documentElement.classList.add("xb-on", "xv-on"); document.documentElement.classList.toggle("xc-on", !!full); return view.firstElementChild; };
   const back = () => { if (G.prev && G.prev !== location.hash) history.back(); else location.hash = "#/explore"; };
   function toast(root, b, s) {
     const t = root.querySelector(".ptoast"); if (!t) return;

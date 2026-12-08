@@ -104,8 +104,8 @@ test("galaxy: opens full screen, bubbles by activity, the rising one; long press
   const g = await p.evaluate(() => ({ n: document.querySelectorAll(".xg .bub").length, hot: document.querySelectorAll(".xg .bub.hot .hotst").length, nav: getComputedStyle(document.querySelector(".bottomnav")).display,
     sizes: [...document.querySelectorAll(".xg .bub")].map((b) => b.getBoundingClientRect().width), title: document.querySelector(".xg h1").textContent.trim(), sub: document.querySelector(".gsub").textContent,
     overflow: document.documentElement.scrollWidth > innerWidth }));
-  assert.ok(g.n >= 8, "a bubble per topic: " + g.n); assert.equal(g.hot, 1, "one «يطلع الآن»"); assert.equal(g.nav, "none", "full screen");
-  assert.ok(g.sizes[0] > g.sizes[g.sizes.length - 1], "bigger bubbles for busier topics"); assert.equal(g.title, "مجرّة المواضيع"); assert.match(g.sub, /حولك الآن/); assert.equal(g.overflow, false);
+  assert.ok(g.n >= 8, "a bubble per topic: " + g.n); assert.equal(g.hot, 1, "one «يطلع الآن»"); assert.notEqual(g.nav, "none", "v2.178: a page like the others, with the tab bar");
+  assert.ok(g.sizes.every((w) => w >= 88), "v2.178: a grid of topic tiles, busiest first"); assert.equal(g.title, "مجرّة المواضيع"); assert.match(g.sub, /حولك الآن/); assert.equal(g.overflow, false);
   // long press the 2nd bubble → menu → pin
   const pick = async (k) => p.$eval(`.xg .bub[data-k="${k}"] .o`, (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, slug: e.closest(".bub").dataset.slug }; });
   let b = await pick(1);
@@ -122,7 +122,7 @@ test("galaxy: opens full screen, bubbles by activity, the rising one; long press
   const prefs = await S.app.ctx.db.all("SELECT slug, state FROM explore_topic_prefs WHERE user_id=$1 ORDER BY slug", [me]);
   assert.deepEqual(prefs.map((x) => x.state).sort(), ["hide", "pin"]);
   // the rings: pinned first, hidden gone (and «تراجع» brings it back)
-  await p.click(".xg .bk"); await p.waitForSelector(".xb #xb-rings");
+  await p.click("#tbBack"); await p.waitForSelector(".xb #xb-rings"); // v2.178: the standard top bar's back
   const rings = await p.$$eval(".xb-rings .ring", (a) => a.map((x) => x.getAttribute("href")));
   const href = (s) => (s.startsWith("tag:") ? "#/tag/" + encodeURIComponent(s.slice(4)) : "#/topic/" + encodeURIComponent(s));
   if (rings.includes(href(pinned))) assert.equal(rings[0], href(pinned), "a pinned topic leads the rings");
@@ -159,7 +159,7 @@ test("topic zoom: a tap flies the bubble into the topic page — stats, follow /
     const uid = await p.getAttribute(".zpio [data-fol]", "data-fol"); assert.ok(await p.evaluate((u) => !!S.follows(DB.me, u), uid));
   }
   const v = await axe(p); assert.deepEqual(v, [], v.join("\n"));
-  await p.click(".xg .bkp"); await p.waitForSelector(".xg-gal .bub"); // «المجرّة» goes back to the galaxy
+  await p.evaluate(() => { scrollTo(0, 0); document.body.classList.remove("bars-off"); }); await p.click("#tbBack"); await p.waitForSelector(".xg-gal .bub"); // v2.178: the top bar's back goes back to the galaxy
   assert.deepEqual(errors, []); await c.close();
 });
 

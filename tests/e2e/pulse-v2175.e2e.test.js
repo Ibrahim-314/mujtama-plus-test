@@ -117,7 +117,7 @@ test("#/explore/event/<id> renders the Explore event view; English LTR; no price
     page: document.querySelector('.xe .acts a[href="#/event/e_demo_balad"]') !== null, ics: document.querySelector(".xe .acts a[download]")?.getAttribute("href"), ov: document.documentElement.scrollWidth > innerWidth }));
   assert.equal(r.h1, "ليلة الرواد في البلد"); assert.equal(r.agenda, 4); assert.ok(r.bar, "the fixed «ذكّرني / سأحضر» bar"); assert.ok(r.page, "«صفحة الفعالية» → #/event/<id>");
   assert.ok(r.ics); assert.equal(r.ov, false); noPrice(await vtext(p, ".xe"));
-  await p.click("#xe-back"); await p.waitForFunction(() => location.hash === "#/explore" || !/explore\/event/.test(location.hash));
+  await p.click("#tbBack"); /* v2.178: the standard top bar's back */ await p.waitForFunction(() => location.hash === "#/explore" || !/explore\/event/.test(location.hash));
   await c.close();
   // English
   const e = await open("xp_event_en", { en: true });

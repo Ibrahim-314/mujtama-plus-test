@@ -166,7 +166,7 @@ html.xe-on body { padding-bottom: 0; }
 .xb-pulse .outl { display: flex; align-items: center; gap: 6px; margin: 10px 18px 0; font: 800 11.5px/1.5 var(--sans); color: var(--ink2); --i1: var(--plum); --i2: var(--sun); }
 .xb-pulse .outl .xbi { width: 15px; height: 15px; flex: none; }
 /* toast */
-.xp-toast { position: fixed; z-index: 140; left: 50%; top: 86px; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); background: var(--xp-ink); color: var(--xp-white); font: 800 13.5px/1.4 "XB Cairo", var(--font), sans-serif; padding: 10px 16px; border-radius: 20px;
+.xp-toast { position: fixed; z-index: 140; left: 50%; top: 86px; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); background: var(--xp-ink); color: var(--xp-white); font: 800 13.5px/1.4 var(--font), sans-serif; padding: 10px 16px; border-radius: 20px;
   box-shadow: 0 10px 26px rgba(36, 18, 58, .35); transform: translate(-50%, -20px) scale(.9); opacity: 0; transition: opacity .3s, transform .4s cubic-bezier(.2, .8, .25, 1.3); pointer-events: none; --i1: var(--xp-sun); --i2: var(--xp-white); --io: .3; }
 .xp-toast .xbi { width: 20px; height: 20px; flex: none; }
 .xp-toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -445,3 +445,83 @@ html .xb.xv .xb-pulse .cdt b { font: 800 var(--fs-md)/1.4 var(--font); color: va
 html .xb.xv .xb-pulse .cdc { transform: none; background: var(--accent-soft); color: var(--accent-ink); border-radius: var(--r-sm); padding: 4px 10px; }
 html .xb.xv .xb-pulse .cdc b { font: 800 var(--fs-xl)/1.2 var(--font); color: var(--accent-ink); }
 html .xb.xv .xb-pulse .cdc small { font: 600 var(--fs-xs)/1.3 var(--font); }
+
+/* =====================================================================================================================
+ * v2.178 «استكشف ٢»: «نبض الآن» is practical — the greeting a slim tinted row, live sessions are photo tiles (a red «مباشر» chip,
+ * the title under them), the pioneer events a vertical list of cards (thumbnail · title · time · who · buttons) instead of a tilted
+ * shelf. The event page (#/explore/event/<id>) keeps the standard top bar: a rounded photo cover, a plain head card with flat
+ * status chips, info tiles, a clean map, a timeline agenda and a solid bottom bar. No stickers, tilts or perforations.
+ * ===================================================================================================================== */
+html .xb.xv .xb-pulse .pt { margin-top: var(--s5); padding: var(--s3); border: 0; box-shadow: none; background: var(--accent-soft); }
+html .xb.xv .xb-pulse .hi span { font-size: var(--fs-md); }
+html .xb.xv .xb-pulse .dsg { background: var(--card); }
+html .xb.xv .xb-pulse .lstrip { gap: var(--s2); }
+html .xb.xv .xb-pulse .lc { width: 128px; align-items: stretch; text-align: start; }
+html .xb.xv .xb-pulse .lc .rg { width: 128px; height: 88px; padding: 0; border-radius: var(--r); background: var(--bg-2); overflow: visible; }
+html .xb.xv .xb-pulse .lc .in { border: 0; border-radius: var(--r); overflow: hidden; }
+html .xb.xv .xb-pulse .lc .in img { border-radius: var(--r); }
+html .xb.xv .xb-pulse .lc .kd { top: 6px; inset-inline-end: 6px; border: 0; background: rgba(0, 0, 0, .45); color: var(--white); }
+html .xb.xv .xb-pulse .lc .ldot { top: 6px; bottom: auto; inset-inline-start: 6px; inset-inline-end: auto; left: auto; right: auto; transform: none; border: 0; background: var(--xn-live); color: var(--white); }
+html .xb.xv .xb-pulse .lc .cnt { margin-top: 6px; justify-content: flex-start; }
+html .xb.xv .xb-pulse .lc > b { font: 700 var(--fs-xs)/1.45 var(--font); color: var(--text); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html .xb.xv .xb-pulse .lc.sel .rg { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+html .xb.xv .xb-pulse .tshelf { flex-direction: column; overflow: visible; padding: var(--s2) 0 var(--s1); margin-inline: 0; }
+html .xb.xv .xb-pulse .tkt, html .xb.xv .xb-pulse .tkt:nth-child(n) { position: relative; width: auto; flex: none; }
+html .xb.xv .xb-pulse .tkt .tin { display: grid; grid-template-columns: 104px minmax(0, 1fr); }
+html .xb.xv .xb-pulse .tkt .tph { height: auto; min-height: 100%; border-radius: 0; }
+html .xb.xv .xb-pulse .tkt .ty { bottom: 6px; inset-inline-start: 6px; max-width: calc(100% - 12px); font-size: 10.5px; padding: 0 6px; }
+html .xb.xv .xb-pulse .tkt .dt { top: var(--s2); inset-inline-start: var(--s2); inset-inline-end: auto; min-width: 40px; padding: 2px 6px; }
+html .xb.xv .xb-pulse .tkt .dt b { font-size: var(--fs-md); }
+html .xb.xv .xb-pulse .tkt .tb2 { padding: var(--s3); min-width: 0; }
+html .xb.xv .xb-pulse .tkt h3 { font-size: var(--fs-sm); padding-inline-end: 30px; }
+html .xb.xv .xb-pulse .tkt .ta { flex-wrap: wrap; }
+html .xb.xv .xb-pulse .tkt .ta .btn { height: 36px; padding-inline: var(--s3); font-size: var(--fs-xs); }
+html .xb.xv .xb-pulse .whyc { top: var(--s2); inset-inline-start: auto; inset-inline-end: var(--s2); width: 28px; padding: 0; justify-content: center; background: var(--bg-2); color: var(--text-2); }
+html .xb.xv .xb-pulse .whyc span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* the event page */
+html .xb.xv.xe { padding-inline: var(--s3); padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+html .xb.xv.xe .xbtn { width: 40px; height: 40px; background: var(--card); box-shadow: var(--sh-1); --i1: var(--text); --i2: var(--text); --io: .15; }
+html .xb.xv.xe .xbtn.bk { display: none; }
+html .xb.xv.xe .dtop { justify-content: flex-end; top: var(--s3); inset-inline: var(--s3); }
+html .xb.xv.xe .dskel { padding: var(--s3) 0; }
+html .xb.xv.xe .dskel .skel { border-radius: var(--r-lg); }
+html .xb.xv.xe .dcov { height: 210px; margin-top: var(--s3); border-radius: var(--r-lg); }
+html .xb.xv.xe .dcov::after { background: linear-gradient(180deg, rgba(0, 0, 0, .25), transparent 40%); }
+html .xb.xv.xe .dhd { margin: calc(var(--s5) * -1) var(--s2) 0; padding: var(--s5) var(--s4) var(--s4); border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-2); }
+html .xb.xv.xe .sts { top: -13px; }
+html .xb.xv.xe .sts span, html .xb.xv.xe :is(.s1, .s2) { transform: none; box-shadow: none; padding: 2px 10px; border-radius: var(--r-pill); font: 700 var(--fs-xs)/1.6 var(--font); }
+html .xb.xv.xe .s1 { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
+html .xb.xv.xe h1 { font: 800 var(--fs-2xl)/1.35 var(--font); color: var(--text); margin-top: var(--s1); }
+html .xb.xv.xe .host > :is(img, .mono) { box-shadow: none; }
+html .xb.xv.xe .host b { font: 700 var(--fs-sm)/1.4 var(--font); }
+html .xb.xv.xe .host small { font: 400 var(--fs-xs)/1.4 var(--font); color: var(--muted); }
+html .xb.xv.xe .host .fol { height: 34px; border-radius: var(--r-pill); background: var(--chip-on-bg); color: var(--chip-on-fg); box-shadow: none; font: 700 var(--fs-xs)/34px var(--font); }
+html .xb.xv.xe .ib { border-radius: var(--r); background: var(--bg-2); padding: var(--s2) var(--s3); --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
+html .xb.xv.xe .ib b { font: 700 var(--fs-sm)/1.4 var(--font); color: var(--text); }
+html .xb.xv.xe .ib small { font: 400 var(--fs-xs)/1.4 var(--font); color: var(--muted); }
+html .xb.xv.xe .acts > * { border-radius: var(--r); background: var(--card); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text-2); font: 600 var(--fs-xs)/1.4 var(--font); --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
+html .xb.xv.xe .dsec { padding: var(--s6) 0 var(--s2); }
+html .xb.xv.xe .dsec h2 { font: 800 var(--fs-lg)/1.35 var(--font); color: var(--text); gap: var(--s2); }
+html .xb.xv.xe .dsec h2 > .xbi { box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); --i1: currentColor; --i2: currentColor; --io: .2; }
+html .xb.xv.xe .dsec small { font: 400 var(--fs-xs)/1.4 var(--font); color: var(--muted); }
+html .xb.xv.xe .mapw, html .xb.xv.xe .xe-on { padding: 0; }
+html .xb.xv.xe .mapc { border: 0; border-radius: var(--r-lg); box-shadow: var(--sh-1); }
+html .xb.xv.xe .mlab { border-radius: var(--r-sm); font-family: var(--font); }
+html .xb.xv.xe .agd { padding: 0; }
+html .xb.xv.xe .agd::before { inset-inline-start: 64px; background: var(--line-2); width: 2px; }
+html .xb.xv.xe .agd time { width: 52px; font: 700 var(--fs-sm)/1.5 var(--font); color: var(--accent-ink); }
+html .xb.xv.xe .agd li::after { inset-inline-start: 59px; background: var(--accent); border-color: var(--bg); width: 12px; height: 12px; }
+html .xb.xv.xe .agd span { border-radius: var(--r); background: var(--card); box-shadow: none; border: 1px solid var(--card-bd, var(--line)); padding: var(--s2) var(--s3); }
+html .xb.xv.xe .agd b { font: 700 var(--fs-sm)/1.45 var(--font); color: var(--text); }
+html .xb.xv.xe .agd small { font: 400 var(--fs-xs)/1.4 var(--font); color: var(--muted); }
+html .xb.xv.xe .xe-desc { margin: 0; font: 400 var(--fs-md)/1.75 var(--font); color: var(--text-2); }
+html .xb.xv.xe .attc { margin: 0; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--card-bd, var(--line)); box-shadow: var(--sh-1); }
+html .xb.xv.xe .attc .faces :is(img, .mono) { border-color: var(--card); box-shadow: none; }
+html .xb.xv.xe .attc > span:last-child { font: 400 var(--fs-xs)/1.5 var(--font); color: var(--muted); }
+html .xb.xv.xe .attc > span:last-child b { font: 700 var(--fs-sm)/1.5 var(--font); color: var(--text); }
+html .xb.xv.xe .dbar { background: var(--card); border-top: 1px solid var(--line); box-shadow: var(--sh-3); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html .xb.xv.xe .btn { box-shadow: none; border-radius: var(--r-pill); font: 700 var(--fs-md)/1 var(--font); --i1: currentColor; --i2: currentColor; --io: .25; }
+html .xb.xv.xe .bgo { background: var(--chip-on-bg); color: var(--chip-on-fg); }
+html .xb.xv.xe .bgo.done { background: var(--xn-mint); color: var(--white); }
+html .xb.xv.xe .bbell { background: var(--card); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--line-2); }
+html .xb.xv.xe .bbell.done { background: var(--accent-soft); }

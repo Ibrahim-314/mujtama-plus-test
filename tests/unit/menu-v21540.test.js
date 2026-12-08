@@ -12,10 +12,11 @@ test("every destination listed before stays in the hub (moved, never removed), o
   assert.equal(member.length, 118); // v2.156.0: + membership; v2.160.0: + rewards; v2.161.0: + mjt/services; v2.164.0: − rewards (now #/mjt), + mjt/earn, + mjt/terms
 });
 
-test("seven member sections, each showing at most six core rows; the rest sit under «أدوات أخرى»", () => {
+test("v2.178 «الملف الشخصي»: ten member sections (wallet first), each showing at most six core rows; the rest sit under «أدوات أخرى»", () => {
   const m = load(), cats = m.categories().filter((c) => !c.staff), items = m.items().filter((x) => !x.staff);
-  assert.deepEqual([...cats.map((c) => String(c.id))], ["you", "connect", "discover", "create", "work", "money", "settings"]); // v2.168: «العمل والتعلّم» split from «الإبداع والنشر»
-  for (const c of cats.filter((c) => !c.doors)) { const core = items.filter((x) => x.cat === c.id && !x.x); assert.ok(core.length >= 3 && core.length <= 6, c.id + " core " + core.length); } // v2.176: the slimmer «المزيد» (3–6 core rows)
+  assert.deepEqual([...cats.map((c) => String(c.id))], ["money", "you", "work", "connect", "create", "subs", "discover", "settings", "privacy", "help"]); // v2.168: «العمل والتعلّم» split from «الإبداع والنشر»; v2.178: the profile hub
+  for (const c of cats.filter((c) => !c.doors)) { const core = items.filter((x) => x.cat === c.id && !x.x); assert.ok(core.length >= 3 && core.length <= 6, c.id + " core " + core.length); }
+  for (const r of ["mjt", "points", "transfers", "membership", "purchases", "cv", "certificates", "messages", "library", "settings", "security", "privacy", "help"]) assert.ok(items.find((x) => x.r === r && !x.door), r + " stays in the profile hub"); // v2.176: the slimmer «المزيد» (3–6 core rows)
   assert.ok(items.filter((x) => !x.x && !x.door).length <= 40);
   for (const r of ["messages", "notifications", "wallet", "market", "settings", "security", "help", "urgent", "jobs", "courses"]) assert.equal(items.find((x) => x.r === r).x, false, r + " stays visible");
   assert.equal(items.find((x) => x.r === "wallet").pi, true, "Pi rows keep their «غير مفعّل بعد» flag");
@@ -34,8 +35,8 @@ test("v2.176: the discovery pages live in the Explore doors — kept in the cata
   const m = load(), cats = m.categories(), items = m.items();
   assert.deepEqual([...cats.filter((c) => c.doors).map((c) => String(c.id))], ["discover"]);
   const door = [...items.filter((x) => x.door).map((x) => x.r)];
-  const MOVED = ["jobs", "courses", "mentors", "knowledge", "talent", "study", "exams", "events", "rooms", "giving", "ambassadors", "leaderboard", "nearby", "cities", "places", "hijri", "city", "shorts", "clips/challenges", "trends", "digest", "creator-program", "fund", "aihub", "market", "digital", "biz", "search"];
-  assert.equal(MOVED.length, 28);
+  const MOVED = ["verify-cert", "transparency", "finance-report", "developers", "jobs", "courses", "mentors", "knowledge", "talent", "study", "exams", "events", "rooms", "giving", "ambassadors", "leaderboard", "nearby", "cities", "places", "hijri", "city", "shorts", "clips/challenges", "trends", "digest", "creator-program", "fund", "aihub", "market", "digital", "biz", "search"];
+  assert.equal(MOVED.length, 32); // v2.178: + verify-cert, transparency, finance-report, developers («أدوات وشفافية»)
   assert.deepEqual(MOVED.filter((r) => !door.includes(r)), [], "every moved page is a door page");
   assert.deepEqual(door.filter((r) => !MOVED.includes(r)), ["explore"], "plus the old «استكشف» shortcut");
   assert.equal(items.filter((x) => !x.door && MOVED.includes(x.r)).length, 0, "no moved page is left in a hub section");

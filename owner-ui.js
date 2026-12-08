@@ -17,7 +17,7 @@
   const yes = (on, a = "يعمل", b = "غير مفعّل") => `<span class="sbadge ${on ? "ok" : "warn"}">${on ? a : b}</span>`;
   const row = (k, v) => `<div class="u-py8 u-bb row"><span class="grow">${k}</span>${v}</div>`;
   const isOwner = () => { try { return typeof DB !== "undefined" && !!DB.isAdmin; } catch { return false; } };
-  const page = (body) => { view.innerHTML = `<div class="wrap">${UI.pageHead({ back: ["#/menu", "المزيد"], title: "لوحة المالك", icon: "shield", id: "ow-h" })}${body}</div>`; $("#ow-h")?.focus?.({ preventScroll: true }); };
+  const page = (body) => { view.innerHTML = `<div class="wrap">${UI.pageHead({ back: ["#/menu", "الملف الشخصي"], title: "لوحة المالك", icon: "shield", id: "ow-h" })}${body}</div>`; $("#ow-h")?.focus?.({ preventScroll: true }); };
   const when = (iso) => { if (!iso) return "لم يعمل بعد"; try { return `<bdi dir="ltr">${h(new Date(iso).toLocaleString("en-GB", { hour12: false }))}</bdi>`; } catch { return h(iso); } };
   const SRC = { answer_accepted: "إجابة مقبولة", useful_post: "منشور مفيد", article_published: "نشر مقال", wiki_edit: "تعديل في الويكي", report_confirmed: "بلاغ مؤكَّد", newcomer_help: "مساعدة عضو جديد", friend_active: "صديق صار نشطاً", quiz_passed: "اجتياز اختبار قصير", course_completed: "إكمال دورة", exam_certified: "شهادة اختبار", study_session: "جلسة مذاكرة", daily_activity: "نشاط يومي", active_week: "أسبوع نشط" };
   const per = (s) => [s.daily ? `${s.daily} يومياً` : "", s.weekly ? `${s.weekly} أسبوعياً` : "", s.monthly ? `${s.monthly} شهرياً` : ""].filter(Boolean).join(" · ");
