@@ -2,7 +2,7 @@
 /* v2.53 deep-screen navigation e2e (production build, 390 px Arabic RTL):
  * a community page lights «المجتمعات» wherever it was opened from (here: from the home feed), its title is the community name
  * and appears in the top bar once the (re-rendered) community heading scrolls away; a post keeps the tab it was opened from;
- * a hub feature (jobs) opened from home lights «المزيد»; switching the theme leaves no tab label with an animated colour (no transitions during the scheme flip). */
+ * a hub feature (jobs) opened from home lights «استكشف» (v2.178: jobs sits behind an Explore door); switching the theme leaves no tab label with an animated colour (no transitions during the scheme flip). */
 const test = require("node:test"),
   assert = require("node:assert");
 const { startStack, onboard, MOBILE } = require("./harness");
@@ -40,7 +40,7 @@ test("community page owns «المجتمعات», shows its name in the top bar 
   await p.evaluate((x) => { location.hash = "#/post/" + x; }, ids[0]); await until(() => document.getElementById("tbTitle").textContent === "المنشور");
   assert.equal((await state()).act, "home");
   // a hub feature opened from home lights «المزيد» (where it lives), not «الرئيسية»
-  await p.evaluate(() => { location.hash = "#/jobs"; }); await until(() => document.querySelector(".bottomnav a.active")?.dataset.r === "menu");
+  await p.evaluate(() => { location.hash = "#/jobs"; }); await until(() => document.querySelector(".bottomnav a.active")?.dataset.r === "explore");
   await p.evaluate(() => { location.hash = "#/home"; }); await until(() => document.querySelector(".bottomnav a.active")?.dataset.r === "home");
   // theme flip: the class that disables transitions is on for the flip and gone right after
   const r = await p.evaluate(() => new Promise((res) => {

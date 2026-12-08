@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.180.1 — 2026-12-08 (Explore polish after the visual review: «تحسينات استكشف»)
+- Visual review of v2.180 at 390 px (light, dark, English) found three issues, fixed here: «غلاف اليوم» left a dark empty band under a 148 px photo — the cover is now a 272 px card (20 px shorter than v2.178) with the photo filling it and the text card (176 px) over the gradient; «مركز الأمان» in the app launcher showed a filled seal — it now has its own shield-with-check icon (`xdi-shield` in `doors-ui.js`); the English «أدوات وشفافية» tile was cut to "Tools & transpar…" — the launcher tile now reads "Tools" (the directory and hub keep the full name).
+- Test: `nav-deep` expected `#/jobs` to light «المزيد»; since v2.178 jobs sits behind an Explore door and lights «استكشف» — the expectation is updated (was failing since v2.178).
+- Code: `doors-ui.js`, `explore.css` (lazy chunks only; nothing added to core).
+
 ## 2.180.0 — 2026-12-08 (New Explore structure: «هيكل استكشف الجديد»)
 - Explore feed (`#/explore`) reordered for a Pi-Browser-like feel in the app's own colours (brand `#6d3cf4` and existing tokens only): hero (title, pill search, quick chips, live counters) → «غلاف اليوم» right under the hero as a compact card (`#xb-cover` keeps its slider, pause button and a11y; photo 196 → 148 px) → a new app launcher → «نبض الآن» (live + events) → «بطاقات الاكتشاف» (for you) → topic rings → «ملفات الأسبوع» (`#xb-mags`) → «تطبيقات وتجّار» (`#xb-trust`) → the full «أبواب الاكتشاف» directory → «ألبوم اليوم» bento last, before the end note.
 - App launcher «تطبيقات استكشف» (`#xb-apps`, `MPDoors.launcher()`): a 4×2 grid of icon tiles — the six doors (`#/explore/door/<id>`), «مركز الأمان» (`#/explore/safety`) and «المجرّة» (`#/explore/galaxy`) — a rounded square in the door's colour with a short label under it; tiles ≥ 44 px, focus rings, reduced motion and forced colours handled. «كل الأبواب» → `#/explore/doors`, which still scrolls to the segmented directory (kept in the feed, unchanged).
