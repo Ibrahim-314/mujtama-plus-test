@@ -42,7 +42,7 @@ html:root:root:root:root[data-theme=dark]{--bg:#000;--bg-2:#000;--card:#000;--el
     if (sp) out.push(`#view,.sheet{line-height:${sp === 2 ? 2 : 1.8}!important;word-spacing:${sp === 2 ? ".22em" : ".12em"}}#view p,#view .body,.sheet p{margin-bottom:${sp === 2 ? "1em" : ".7em"}}`);
     if (p.dyslexia) out.push(`#view,.sheet{text-align:start!important;font-weight:500}#view .body,#view p{max-width:62ch;hyphens:none}
 #view :is(i,em){font-style:normal}[dir=ltr] #view,#view [dir=ltr],#view :lang(en),#view :lang(fr){letter-spacing:.06em;font-family:"Atkinson Hyperlegible","OpenDyslexic",Verdana,Tahoma,sans-serif}
-#view .body,#view p,.sheet p{background:color-mix(in srgb,var(--card) 92%,#f5e9c8)}#view :is(.f-cover,[class*=hero],[class*=banner],[class*=cover],.notice,.btn,.toast,[style*=gradient],[style*=background]) :is(p,.body){background:none} /* v2.69.1: paper tint never sits under white text in coloured cards */`);
+#view .body,#view p,.sheet p{background:color-mix(in srgb,var(--card) 92%,#f5e9c8)}#view :is(.f-cover,[class*=hero],[class*=banner],[class*=cover],.hb-hi,.notice,.btn,.toast,[style*=gradient],[style*=background]) :is(p,.body){background:none} /* v2.69.1: paper tint never sits under white text in coloured cards */`);
     const reduce = `*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}`;
     if (p.motion === "reduce") out.push(reduce); else if (p.motion === "system") out.push(`@media (prefers-reduced-motion:reduce){${reduce}}`);
     if (p.underlineLinks) out.push(`#view a:not(.btn):not(.tab):not(.chip):not(.card),.sheet a:not(.btn){text-decoration:underline!important;text-underline-offset:3px}`);

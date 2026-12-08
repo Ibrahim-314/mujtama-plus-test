@@ -63,8 +63,7 @@ html.xt-on body { padding-bottom: 0; }
 .xb-trust .apt .rt > span { display: inline-flex; align-items: center; gap: 1px; }
 .xb-trust .apt .rt .sep { width: 4px; height: 4px; border-radius: 50%; background: var(--xt-lilac); margin: 0 3px; }
 .xb-trust .apt .rt .xbi { width: 13px; height: 13px; }
-.xb-trust .apt .vbadge { position: absolute; border-radius: 50%; display: grid; place-items: center; --i1: var(--xp-white); --i2: var(--xp-plum); --io: 1; }
-.xb-trust .apt .vbadge .xbi { width: 20px; height: 20px; }
+.xb-trust .apt .vbadge { position: absolute; border-radius: 50%; display: grid; place-items: center; }
 /* the «مركز الأمان» banner */
 .xb-trust .sban { position: relative; display: flex; align-items: center; color: var(--xp-white); overflow: hidden; }
 .xb-trust .sban::after { content: ""; position: absolute; inset: 0; border-radius: 26px; padding: 3px; background: conic-gradient(from 90deg, var(--pink), var(--orange), var(--sun), var(--teal), var(--vio), var(--pink));
@@ -83,7 +82,6 @@ html.xt-on body { padding-bottom: 0; }
 .xb-trust .mc .tbadge { position: absolute; top: 10px; inset-inline-start: 10px; }
 .xb-trust .mc .tring { position: absolute; inset-inline-end: 14px; z-index: 3; }
 .xb-trust .mc .mn { display: flex; align-items: center; gap: 4px; padding-inline-end: 84px; }
-.xb-trust .mc .mn .xbi { width: 20px; height: 20px; }
 .xb-trust .mc .mloc { display: flex; align-items: center; gap: 3px; margin-bottom: 8px; padding-inline-end: 80px; white-space: nowrap; overflow: hidden; }
 .xb-trust .mc .mloc > span { overflow: hidden; text-overflow: ellipsis; }
 .xb-trust .mc .mloc .xbi { width: 15px; height: 15px; }

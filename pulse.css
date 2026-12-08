@@ -353,9 +353,9 @@ html .xb.xv .xb-pulse .bgo.done { background: var(--xn-mint); color: var(--white
 html .xb.xv .xb-pulse .bbell { background: var(--card); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--line-2); }
 html .xb.xv .xb-pulse .bbell.done { background: var(--accent-soft); color: var(--accent-ink); }
 html .xb.xv .xb-pulse .bjoin { background: var(--xn-live); color: var(--white); }
-html .xb.xv .xb-pulse .flt { padding: var(--s1) 0 0; gap: var(--s2); }
+html .xb.xv .xb-pulse .flt { flex-wrap: nowrap; padding: var(--s1) 0 0; gap: 6px; } html .xb.xv .xb-pulse .flt .xu-tab { padding-inline: 12px; }
 html .xb.xv .xb-pulse .seg3 { margin: 0; padding: 0; overflow: visible; } /* the shared tabs (.xu-tabs), inline beside the city chip */
-html .xb.xv .xb-pulse .cityc { height: var(--h-sm); padding-inline: var(--s3) 6px; color: var(--text); --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
+html .xb.xv .xb-pulse .cityc { height: var(--h-sm); padding-inline: 10px 4px; color: var(--text); --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
 html .xb.xv .xb-pulse .cityc select { font: 600 var(--fs-sm)/1 var(--font); }
 html .xb.xv .xb-pulse .cityc select option { color: var(--text); background: var(--card); }
 html .xb.xv .xb-pulse .cstrip { gap: var(--s2); padding: var(--s3) var(--s3) var(--s2); margin-inline: calc(var(--s3) * -1); }
@@ -377,7 +377,7 @@ html .xb.xv .xb-pulse .tkt .dt small { font: 600 var(--fs-xs)/1.3 var(--font); c
 html .xb.xv .xb-pulse .tkt .perf { display: none; }
 html .xb.xv .xb-pulse .tkt .tb2 { padding: var(--s3) var(--s4) var(--s4); }
 html .xb.xv .xb-pulse .tkt h3 { font: 800 var(--fs-md)/1.4 var(--font); color: var(--text); }
-html .xb.xv .xb-pulse .tkt .tmr { font: 600 var(--fs-xs)/1.5 var(--font); color: var(--muted); --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
+html .xb.xv .xb-pulse .tkt .tmr { white-space: normal; font: 600 var(--fs-xs)/1.5 var(--font); color: var(--muted); --i1: var(--accent-ink); --i2: var(--accent-ink); --io: .2; }
 html .xb.xv .xb-pulse .tkt .att { font: 600 var(--fs-xs)/1.4 var(--font); color: var(--muted); }
 html .xb.xv .xb-pulse .tkt .ta { margin-top: var(--s3); gap: var(--s2); }
 html .xb.xv .xb-pulse .tkt .ta .btn { height: var(--h-sm); font-size: var(--fs-sm); padding-inline: var(--s3); }

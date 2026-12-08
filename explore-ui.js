@@ -57,7 +57,12 @@
   }
   const avUrl = (u) => { const a = u && u.avatar; return !a ? "" : typeof a === "string" ? a : a["200"] || a["64"] || a["400"] || ""; };
   const face = (u, cls = "av") => { const s = avUrl(u); return s ? `<img class="${cls}" src="${h(s)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} mono" style="--c:${h(u?.color || "#8f55e8")}" aria-hidden="true">${h(((u && u.name) || "?").trim()[0] || "?")}</span>`; };
-  const badge = (u) => (u && (u.verified || u.badge) ? `<span class="vf" role="img" aria-label="موثّق">${ic("verified")}</span>` : "");
+  /* v2.182 «الثقة في استكشف»: one verified badge (the app's own icon("verified"), labelled), the «رسمي» / «من المجتمع» source tag
+   * and the «كيف نوثّق؟» line that links community sections to «مركز الأمان» — shared by every Explore chunk through the kit */
+  const vb = (c = "") => `<span class="xu-vb${c ? " " + c : ""}" role="img" aria-label="${T("موثّق", "Verified")}">${K.ic("verified", "verified")}</span>`;
+  const src = (k) => (k === "of" ? `<span class="xu-src of" data-src="official">${T("رسمي", "Official")}</span>` : `<span class="xu-src cm" data-src="community">${T("من المجتمع", "Community")}</span>`);
+  const how = (ar, en) => `<p class="xu-trl">${src("cm")}<span>${T(ar, en)}</span><a href="#/explore/safety">${T("كيف نوثّق؟", "How we verify")}</a></p>`;
+  const badge = (u) => (u && (u.verified || u.badge) ? vb() : "");
   /** the headline with the design's yellow marker on its last word */
   const marked = (t) => { t = String(t || "").trim(); const i = t.lastIndexOf(" "); return i < 0 ? `<mark>${h(t)}</mark>` : `${h(t.slice(0, i))} <mark>${h(t.slice(i + 1))}</mark>`; };
   const tagged = (t) => h(t).replace(/#[\p{L}\p{N}_]+/gu, (m) => `<em>${m}</em>`);
@@ -317,7 +322,7 @@
     const big = u.avatar ? (u.avatar["400"] || u.avatar["200"] || u.avatar["64"]) : null;
     return `<section class="b spot r2 xu-card" aria-label="رائد مميز"><span class="tilt">${ic("verified")}<span>رائد مميز</span></span>
       <a class="blob" href="#/u/${enc(u.handle)}" tabindex="-1" aria-hidden="true">${big ? `<img src="${h(big)}" alt="" loading="lazy" decoding="async">` : u.img ? pic(u.img, "m") : `<span class="mono" style="--c:${h(u.color || "#8f55e8")}">${h((u.name || "?")[0])}</span>`}</a>
-      <h3><a href="#/u/${enc(u.handle)}"><bdi>${h(u.name)}</bdi></a>${u.verified || u.badge ? ic("verified") : ""}</h3><p>${[u.badge, u.place].filter(Boolean).map((x) => `<bdi>${h(x)}</bdi>`).join(" · ") || `@<bdi>${h(u.handle)}</bdi>`}</p>
+      <h3><a href="#/u/${enc(u.handle)}"><bdi>${h(u.name)}</bdi></a>${badge(u)}</h3><p>${[u.badge, u.place].filter(Boolean).map((x) => `<bdi>${h(x)}</bdi>`).join(" · ") || `@<bdi>${h(u.handle)}</bdi>`}</p>
       ${u.bio ? `<p class="q">«<bdi>${h(u.bio)}</bdi>»</p>` : ""}
       <div class="nums"><span>${nInt.format(u.posts)} منشور</span><span>${num(u.followers)} متابع</span></div>
       <button type="button" class="fbtn" data-xfollow="${h(u.id)}" aria-pressed="${!!u.following}">${ic(u.following ? "check" : "join")}<span>${u.following ? "تتابعه" : "تابِع"}</span></button></section>`;
@@ -470,5 +475,5 @@
   MPRoutes.extend((a, b) => ({ explore: () => (a === "doors" ? (X.goDoors = 1, location.replace("#/explore")) : a === "galaxy" || a === "archive" || a === "editor" || a === "safety" || ((a === "topic" || a === "c" || a === "app" || a === "merchant" || a === "event" || a === "door") && b) ? sub(a, b) : view_()) }));
   const setPrefs = (p) => { if (X.d?.deck) X.d.deck.prefs = p; };
   window.MPExplore = { view: view_, state: () => ({ cover: C.i, stories: C.n, paused: C.user, data: X.d }), go: (n) => coverGo(n), reload: () => { X.d = null; X.root = null; return view_(); },
-    kit: { ic, pic, face, badge, num, nInt, arPl, T, EN, RM, SQ, buzz, skeleton, prefs: () => X.d?.deck?.prefs || null, setPrefs } };
+    kit: { ic, pic, face, badge, vb, src, how, num, nInt, arPl, T, EN, RM, SQ, buzz, skeleton, prefs: () => X.d?.deck?.prefs || null, setPrefs } };
 })();

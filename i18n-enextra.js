@@ -4258,4 +4258,9 @@ Object.assign(window.MPI18N.en, {
 /* v2.180 «هيكل استكشف الجديد» (doors-ui.js launcher) */
 "تطبيقات استكشف": "Explore apps",
 "كل الأبواب": "All doors",
+"رسمي": "Official",
+"كيف نوثّق؟": "How we verify",
+"ينظّمها رواد المجتمع": "Run by members",
+"الغرف والفعاليات ينظّمها رواد المجتمع": "Run by members",
+"متاجر يملكها رواد وثّقنا هويتهم": "Members we verified",
 });
