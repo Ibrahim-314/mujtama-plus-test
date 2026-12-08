@@ -561,3 +561,5 @@ html .xb.xv :is(.mini, .tall) .meta .xbi { --i1: currentColor; --i2: currentColo
 html .xb.xv .xb-end { padding: var(--s4); border-radius: var(--r-lg); background: var(--bg-2); }
 @media (min-width: 760px) { html .xb.xv .xb-cover { height: 340px; } html .xb.xv .bento { grid-template-columns: repeat(3, 1fr); } }
 html[data-a11y~=contrast] .xb.xv .xn-hero :is(small, p) { color: var(--on-accent) !important; }
+/* v2.180 «هيكل استكشف الجديد»: «غلاف اليوم» sits right under the hero as a compact card */
+html .xb.xv.xv2 .xb-cover .photo { height: 148px; }

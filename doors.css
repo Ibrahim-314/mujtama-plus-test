@@ -101,3 +101,19 @@
 .xb.still .xn-app:active .ai, .xd.xv.still .pc:active { transform: none; }
 @media (prefers-reduced-motion: reduce) { .xn-tab, .xn-app .ai, .xd.xv .pc { transition: none; } .xn-app:active .ai, .xd.xv .pc:active { transform: none; } :is(.xb-doors, .xd.xv) .dh i::after { animation: none; } }
 @media (forced-colors: active) { .xd-list, .xn-grid, .xd.xv .pc, .xd.xv .od, .xd.xv .xd-hero, .xn-tab { border: 1px solid CanvasText; } }
+/* v2.180 «هيكل استكشف الجديد»: the app launcher under the hero — 4×2 icon tiles in the door colours (app tokens only) */
+.dr-safety { --dc: var(--xp-mint-ink); } .dr-galaxy { --dc: var(--brand-1); }
+html .xb.xv .xb-apps { margin-block: var(--s3); }
+html .xb.xv .xl-sh { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+html .xb.xv .xl-all { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding-inline: 8px; border-radius: var(--r); color: var(--brand-1); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; }
+html .xb.xv .xl-all .chev { width: 16px; height: 16px; color: currentColor; }
+html .xb.xv .xl-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3) var(--s2); padding: var(--s3); background: var(--card); border: 1px solid var(--card-bd, transparent); border-radius: var(--r-lg); box-shadow: var(--sh-1); }
+html .xb.xv .xl-app { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 4px 2px; border-radius: var(--r); color: var(--text); text-decoration: none; text-align: center; }
+html .xb.xv .xl-app .li { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--dc); color: var(--white); box-shadow: 0 4px 12px color-mix(in srgb, var(--dc) 28%, transparent); transition: transform .15s var(--ease); --io: .28; }
+html .xb.xv .xl-app .li .xbi { width: 26px; height: 26px; }
+html .xb.xv .xl-app:active .li { transform: scale(.92); }
+html .xb.xv .xl-app .ll { font-size: var(--fs-xs); font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+html .xb.xv :is(.xl-app, .xl-all):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html .xb.xv.still .xl-app .li { transition: none; } html .xb.xv.still .xl-app:active .li { transform: none; }
+@media (prefers-reduced-motion: reduce) { html .xb.xv .xl-app .li { transition: none; } html .xb.xv .xl-app:active .li { transform: none; } }
+@media (forced-colors: active) { html .xb.xv .xl-grid { border: 1px solid CanvasText; } html .xb.xv .xl-app .li { border: 1px solid CanvasText; } }

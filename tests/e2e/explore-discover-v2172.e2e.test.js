@@ -46,7 +46,7 @@ test("deck: after the rings, counter, cards with kind / name / reason; drag righ
       img: card.querySelector("img.ph")?.getAttribute("src"), btns: [...document.querySelectorAll(".xb-dkbtns .db")].map((b) => b.textContent.trim()), hidden: [...document.querySelectorAll("#xb-deck .dk")].slice(1).every((e) => e.getAttribute("aria-hidden") === "") };
   });
   const iR = r.kids.indexOf("xb-rings"), iD = r.kids.indexOf("xb-disc");
-  assert.ok(iR > 0 && iD === iR + 1, "the deck comes right after the rings: " + r.kids.join(","));
+  assert.ok(iD > 0 && iR === iD + 2, "v2.180: «لك» (the deck) first, then the topic rings under their head: " + r.kids.join(","));
   assert.equal(r.gal, "#/explore/galaxy", "«مجرّة المواضيع» replaces «الكل»"); assert.equal(r.all, false);
   assert.match(r.count, /^[٠-٩]+ من ١٠$/); assert.equal(r.dots, 10); assert.equal(r.on, 1);
   assert.ok(r.cards >= 3, "a stack of cards"); assert.ok(["رائد", "مجتمع", "موضوع"].includes(r.kind), r.kind);

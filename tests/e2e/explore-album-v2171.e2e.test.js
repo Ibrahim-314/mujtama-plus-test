@@ -40,7 +40,8 @@ test("390 light: mockup-B order, no duplicate tabs or chips, images and album fo
       overflow: document.documentElement.scrollWidth > innerWidth, topbar: getComputedStyle(document.querySelector(".topbar")).display,
       sticky: getComputedStyle(document.querySelector(".xb-hdr")).position, end: document.querySelector(".xb-end .stk")?.textContent.trim() };
   });
-  assert.deepEqual(r.kids.slice(0, 5), ["xb-hdr", "xb-doors", "xb-pulse", "xb-sh", "xb-cover"], "hero + search (v2.178), the doors (v2.177), «نبض الآن», then «غلاف اليوم» under its section head");
+  assert.deepEqual(r.kids.slice(0, 5), ["xb-hdr", "xb-sh", "xb-cover", "xb-apps", "xb-pulse"], "v2.180: hero + search, «غلاف اليوم» right under it, the app launcher, then «نبض الآن»");
+  assert.equal(r.kids.indexOf("xb-end") - r.kids.indexOf("xb-bento"), 1, "v2.180: «ألبوم اليوم» is last, just before the end note");
   assert.ok(r.stories >= 3 && r.stories <= 5, "3–5 cover stories"); assert.equal(r.segs, r.stories); assert.equal(r.dots, r.stories);
   assert.match(r.issue, /^العدد [٠-٩]+$/, "issue number chip"); assert.ok(r.mark.length > 0, "last word of the headline highlighted");
   assert.ok(r.rings >= 6, "topic rings"); assert.ok(r.newSticker >= 1, "«جديد» on a topic with fresh posts");

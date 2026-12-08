@@ -51,7 +51,7 @@ test("shelf: below the deck — issue, range, archive link, covers with their st
       end: document.querySelector("#xc-rail .endc").getAttribute("href"), imgs: m.every((x) => /^\/assets\/explore\/img\//.test(x.querySelector("img").getAttribute("src"))) };
   });
   const iD = r.kids.indexOf("xb-disc"), iM = r.kids.indexOf("xb-mags");
-  assert.ok(iD > 0 && iM === iD + 1, "the shelf comes right after the deck: " + r.kids.join(","));
+  assert.ok(iD > 0 && iM === iD + 3, "v2.180: the shelf comes right after the deck and the topic rings: " + r.kids.join(","));
   assert.equal(r.h, "ملفات الأسبوع"); assert.equal(r.arch, "#/explore/archive"); assert.equal(r.end, "#/explore/archive");
   assert.ok(r.sub.startsWith(`العدد ${AR(W.issue)}`), r.sub); assert.match(r.sub, /– .* · ٤ ملفات جديدة$/);
   assert.deepEqual(r.ids, ["xc_demo_apps", "xc_demo_success", "xc_demo_guide", "xc_demo_kitchens"], "editorial first, then the auto collections of the reader's topics");

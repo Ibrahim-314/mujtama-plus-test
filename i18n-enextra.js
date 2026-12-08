@@ -4255,4 +4255,7 @@ Object.assign(window.MPI18N.en, {
 "وسوم صاعدة": "Rising tags",
 "أدوات وشفافية": "Tools & transparency",
 "حسابك في مكان واحد: ملفك، المحفظة، عملك وشهاداتك، المحفوظات والإعدادات — وصفحات الاكتشاف في «استكشف».": "Your account in one place: your profile, wallet, work and certificates, saved items and settings — and the discovery pages are in Explore.",
+/* v2.180 «هيكل استكشف الجديد» (doors-ui.js launcher) */
+"تطبيقات استكشف": "Explore apps",
+"كل الأبواب": "All doors",
 });
