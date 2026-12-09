@@ -28,8 +28,9 @@ test("real server: ✨ assistant in the composer — upsell, not-enabled note, t
   await p.waitForSelector("#mp-sub", { timeout: 10000 });
   const sh = await p.textContent("#sheet");
   assert.match(sh, /مجتمع بلس Plus/); assert.match(sh, /المساعد الذكي غير مفعّل بعد/); assert.match(sh, /المساعد الذكي: صياغة/);
-  await p.click("#mp-sub");
-  await until(() => /مدفوعات Pi غير مفعّلة بعد/.test(document.querySelector("#mp-sub-n")?.textContent || ""));
+  // v2.186: no AI provider → Plus is not sold: a disabled «قريباً» button + the honest note; the Pi «غير مفعّلة بعد» note stays
+  assert.equal(await p.$eval("#mp-sub", (b) => b.disabled && b.textContent.trim()), "قريباً");
+  assert.match(sh, /خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً/); assert.match(sh, /مدفوعات Pi غير مفعّلة بعد/);
   await p.click("#mp-not");
   // API truth: 402 for non-subscribers
   const st = await p.evaluate(async () => (await fetch("/api/assistant/write", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ text: "مرحبا", mode: "improve" }) })).status);

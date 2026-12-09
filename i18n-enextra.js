@@ -4265,4 +4265,15 @@ Object.assign(window.MPI18N.en, {
 "متاجر يملكها رواد وثّقنا هويتهم": "Members we verified",
 /* v2.184 «تصميم تفاصيل المنشور» (post-ui.js) */
 "ترتيب التعليقات": "Sort comments",
+/* v2.186 honest Plus: real feature status, sale paused while the AI is off */
+"شغّالة": "Working",
+"خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً": "AI services aren't switched on yet — subscriptions are paused for now",
+"حالة خدمات الذكاء": "AI services status",
+"اختبر الآن": "Test now",
+"جارٍ الاختبار…": "Testing…",
+"بيع Plus": "Plus sales",
+"متاح": "Open",
+"موقوف حتى تعمل الخدمات": "Paused until the services work",
+"تعويض المشتركين": "Subscriber credit",
+"الاستخدام المجاني في مركز الذكاء": "AI Hub free use",
 });

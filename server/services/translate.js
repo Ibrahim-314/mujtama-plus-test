@@ -18,7 +18,7 @@ const KINDS = ["post", "comment", "message"];
 /** @param {any} ctx @param {{ env?: Record<string,string|undefined>, fetch?: typeof fetch, provider?: any, now?: () => Date }} [opts] */
 module.exports = (ctx, opts = {}) => {
   const { db, bus, rl } = ctx;
-  const env = opts.env || process.env;
+  const env = require("../lib/ai-defaults").aiEnv(opts.env || process.env, opts.env ? undefined : require("../lib/secrets").secret); // v2.186: OPENROUTER_API_KEY
   const A = ctx.requireUser, R = ctx.router;
   const clock = () => (opts.now ? opts.now() : new Date());
   const nowIso = () => clock().toISOString();
@@ -30,6 +30,12 @@ module.exports = (ctx, opts = {}) => {
   const ai = () => ctx.services.ai;
   const parse = (v, d) => { if (v && typeof v === "object") return v; try { const x = JSON.parse(v); return x ?? d; } catch { return d; } };
   const status = () => ({ available: !!provider, provider: provider ? provider.name : null, private: !!provider?.private });
+  /** v2.186 admin «اختبر الآن»: one tiny translation (not metered, nothing stored) */
+  async function probe() {
+    if (!provider) return { ok: false, code: "not_configured", ms: 0, provider: null };
+    const r = await require("../lib/ai-defaults").probe(async () => { const o = await provider.translate("Hello", "ar", "en"); if (!o || typeof o.text !== "string" || !o.text.trim()) throw Object.assign(new Error("shape"), { code: "provider_error" }); });
+    return { ...r, provider: provider.name, model: provider.model || null };
+  }
 
   /* ---------- prefs ---------- */
   async function prefsOf(uid) {
@@ -166,5 +172,5 @@ module.exports = (ctx, opts = {}) => {
   R.get("/api/ai/translate/prefs", A(async (req) => prefsOf(req.user.id)));
   R.put("/api/ai/translate/prefs", A(async (req) => putPrefs(req.user, req.body || {})));
 
-  return { status, prefsOf, translate, batch, legacy, purge, setProvider: (p) => { provider = p; }, providerTranslate: (text, target) => { if (!provider) throw fail(503, "not_configured", NOT_ON); return provider.translate(text, target, null); } }; // phase 52: admin test
+  return { status, probe, prefsOf, translate, batch, legacy, purge, setProvider: (p) => { provider = p; }, providerTranslate: (text, target) => { if (!provider) throw fail(503, "not_configured", NOT_ON); return provider.translate(text, target, null); } }; // phase 52: admin test
 };

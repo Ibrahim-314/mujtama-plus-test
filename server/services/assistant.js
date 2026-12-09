@@ -5,6 +5,10 @@
  *   otherwise (SQLite, or PG without the extension) JS cosine over base64 Float32 arrays. Never installs the extension unless
  *   ASSISTANT_PGVECTOR=create (and it is available); ASSISTANT_PGVECTOR=off forces the JS path.
  * • Provider: lib/assistant-lib.js (OpenAI-compatible, env key only). No key → 503 not_configured «المساعد الذكي غير مفعّل بعد».
+ *   v2.186: OPENROUTER_API_KEY alone switches it on (lib/ai-defaults.js; specific ASSISTANT_* / OPENAI_* still win). Cited Q&A uses
+ *   the SMART model (AI_MODEL_SMART → ASSISTANT_MODEL_SMART). No embedding model, or an embedding error, or an empty vector index →
+ *   keyword retrieval over recent public posts/comments (lib/arabic tokens); ask then answers from those with citations, and a
+ *   chat failure falls back to verbatim extractive points. available:true as soon as chat works, embeddings or not.
  * • Gate: ai.requireFeature(uid, "assistant") → 402 subscription_required + upsell. Caps/cost via ai.checkCaps / ai.meter
  *   (plan.limits.assistant or AI_ASSISTANT_MONTHLY_CHARS / AI_ASSISTANT_MONTHLY_USD). Index cost → ai_period_stats (no user ids).
  * • Privacy: only the user's own draft, public posts/comments (not paid, not in private communities) and the query ever reach
@@ -12,11 +16,13 @@
 const { E, HttpError, str } = require("../lib/core");
 const L = require("../lib/assistant-lib");
 const { verify, extractive } = require("../lib/llm");
+const AR = require("../lib/arabic");
+const D = require("../lib/ai-defaults");
 
 /** @param {any} ctx @param {{ env?: Record<string,string|undefined>, fetch?: typeof fetch, provider?: any, now?: () => Date, jobs?: boolean }} [opts] */
 module.exports = (ctx, opts = {}) => {
   const { db, bus, rl } = ctx;
-  const env = opts.env || process.env;
+  const env = D.aiEnv(opts.env || process.env, opts.env ? undefined : require("../lib/secrets").secret); // v2.186: OPENROUTER_API_KEY
   const A = ctx.requireUser, R = ctx.router;
   const clock = () => (opts.now ? opts.now() : new Date());
   const nowIso = () => clock().toISOString();
@@ -24,7 +30,7 @@ module.exports = (ctx, opts = {}) => {
   const num = (k, d) => { const v = Number(env[k]); return env[k] !== undefined && env[k] !== "" && Number.isFinite(v) && v >= 0 ? v : d; };
   const parse = (v, d) => { if (v && typeof v === "object") return v; try { const x = JSON.parse(v); return x ?? d; } catch { return d; } };
   const cfg = { chars: Math.floor(num("AI_ASSISTANT_MONTHLY_CHARS", 100000)), usd: num("AI_ASSISTANT_MONTHLY_USD", 0.5), maxInput: Math.max(200, Math.floor(num("ASSISTANT_MAX_INPUT_CHARS", 4000))),
-    docChars: 1500, k: 6, scanMax: Math.max(100, Math.floor(num("ASSISTANT_VECTOR_SCAN_MAX", 5000))), batch: Math.max(1, Math.floor(num("ASSISTANT_INDEX_BATCH", 32))), pgvector: env.ASSISTANT_PGVECTOR || "auto" };
+    docChars: 1500, k: 6, kwScan: Math.max(50, Math.floor(num("ASSISTANT_KEYWORD_SCAN_MAX", 600))), scanMax: Math.max(100, Math.floor(num("ASSISTANT_VECTOR_SCAN_MAX", 5000))), batch: Math.max(1, Math.floor(num("ASSISTANT_INDEX_BATCH", 32))), pgvector: env.ASSISTANT_PGVECTOR || "auto" };
   let provider = L.createProvider(env, { fetch: opts.fetch, provider: opts.provider });
   const ai = () => ctx.services.ai;
   const logger = (() => { try { return require("../lib/log").log; } catch { return console; } })();
@@ -61,6 +67,12 @@ module.exports = (ctx, opts = {}) => {
     const out = await guarded(() => provider.chat(messages, o));
     await ai().meter(user.id, "assistant", { chars, costMicros: out.costMicros || 0, provider: provider.name });
     return out;
+  }
+  /** v2.186: null when there is no embedding model or the embedding call fails (caps / budget errors still throw) */
+  async function tryEmbed(user, ent, text) {
+    if (provider?.canEmbed === false) return null;
+    try { return await embedFor(user, ent, text); }
+    catch (e) { if (e instanceof HttpError && ["usage_limit", "budget_exhausted"].includes(e.code)) throw e; return null; }
   }
   async function embedFor(user, ent, text) {
     await ai().checkCaps(user.id, "assistant", ent.limits, text.length);
@@ -120,6 +132,7 @@ module.exports = (ctx, opts = {}) => {
   /** index pending public posts + comments (newest first). Cost → ai_period_stats feature assistant_index (no user ids). */
   async function indexPending(limit = cfg.batch) {
     if (!provider) return { indexed: 0, skipped: "not_configured" };
+    if (provider.canEmbed === false) return { indexed: 0, skipped: "no_embeddings" }; // v2.186: keyword retrieval instead
     await initStore();
     try { await ai().checkCaps(null, "assistant", null, 0); } catch { return { indexed: 0, skipped: "budget" }; } // global provider budget
     const posts = await db.all(`SELECT p.* FROM posts p LEFT JOIN assistant_vectors v ON v.doc_id = 'post:' || p.id WHERE p.status='published' AND p.visibility='public' AND v.doc_id IS NULL ORDER BY p.created_at DESC LIMIT $1`, [limit * 2]);
@@ -152,6 +165,32 @@ module.exports = (ctx, opts = {}) => {
     }
     return out;
   }
+  /** v2.186 keyword retrieval (no embeddings): recent public posts + comments scored by shared normalised tokens */
+  async function keywordRetrieve(user, q, k) {
+    const qt = [...new Set(AR.queryTokens(q))].filter((w) => w.length > 1); if (!qt.length) return [];
+    const score = (t) => { const set = new Set(AR.tokens(t, { keepStop: true })); let n = 0; for (const w of qt) if (set.has(w) || [...set].some((x) => x.length > 3 && w.length > 3 && (x.startsWith(w) || w.startsWith(x)))) n++; return n; };
+    const cands = [];
+    for (const p of await db.all("SELECT id, title, text FROM posts WHERE status='published' AND visibility='public' ORDER BY created_at DESC LIMIT $1", [cfg.kwScan])) {
+      const n = score([p.title, p.text].filter(Boolean).join(" ")); if (n) cands.push({ kind: "post", ref: p.id, n });
+    }
+    for (const c of await db.all("SELECT c.id, c.text FROM comments c JOIN posts p ON p.id=c.post WHERE c.status='published' AND p.status='published' AND p.visibility='public' ORDER BY c.created_at DESC LIMIT $1", [cfg.kwScan])) {
+      const n = score(c.text || ""); if (n) cands.push({ kind: "comment", ref: c.id, n });
+    }
+    cands.sort((a, b) => b.n - a.n);
+    const out = [];
+    for (const h of cands) {
+      if (out.length >= k) break;
+      try { const s = await publicSource(h.kind, h.ref, user.id); out.push({ kind: h.kind, id: h.ref, postId: s.postId, score: Math.round((h.n / qt.length) * 1000) / 1000, text: s.text }); }
+      catch { /* hidden / private / blocked: skip */ }
+    }
+    return out;
+  }
+  /** semantic first; keyword when there is no vector (no embedding model / provider error) or the index has nothing yet */
+  async function find(user, ent, q, k) {
+    const e = await tryEmbed(user, ent, q);
+    if (e) { const hits = await retrieve(user, e.vec, e.model, k); if (hits.length) return { hits, mode: "semantic" }; }
+    return { hits: await keywordRetrieve(user, q, k), mode: "keyword" };
+  }
   const snippet = (t) => (t.length > 220 ? t.slice(0, 220).replace(/\s+\S*$/, "") + "…" : t);
 
   /* ---------- features ---------- */
@@ -174,27 +213,27 @@ module.exports = (ctx, opts = {}) => {
   async function search(user, b) {
     const ent = await gate(user);
     const q = str(b.q, 300, { required: true }).trim(); if (q.length < 2) throw E.bad("عبارة البحث قصيرة");
-    const e = await embedFor(user, ent, q);
-    const hits = await retrieve(user, e.vec, e.model, Math.min(20, Math.max(1, Number(b.limit) || 10)));
-    return { q, store: store.mode, items: hits.map((h) => ({ kind: h.kind, id: h.id, postId: h.postId, score: h.score, snippet: snippet(h.text), href: "#/post/" + h.postId })), ai: true };
+    const { hits, mode } = await find(user, ent, q, Math.min(20, Math.max(1, Number(b.limit) || 10)));
+    return { q, store: store.mode, mode, items: hits.map((h) => ({ kind: h.kind, id: h.id, postId: h.postId, score: h.score, snippet: snippet(h.text), href: "#/post/" + h.postId })), ai: true };
   }
   async function ask(user, b) {
     const ent = await gate(user);
     const q = str(b.q, 500, { required: true }).trim(); if (q.length < 3) throw E.bad("السؤال قصير");
-    const e = await embedFor(user, ent, q);
-    const hits = await retrieve(user, e.vec, e.model, cfg.k);
-    if (!hits.length) return { q, points: [], sources: [], grounded: "none", note: "لم أجد في محتوى المجتمع العام ما يجيب عن سؤالك", ai: true, label: L.LABEL };
+    const { hits, mode } = await find(user, ent, q, cfg.k);
+    if (!hits.length) return { q, points: [], sources: [], grounded: "none", mode, note: "لم أجد في محتوى المجتمع العام ما يجيب عن سؤالك", ai: true, label: L.LABEL };
     const srcs = hits.map((h, i) => ({ id: "s" + (i + 1), text: h.text }));
-    const out = await chat(user, ent, L.askPrompt(q, srcs), q.length + srcs.reduce((s, x) => s + x.text.length, 0), { maxTokens: 500, json: true });
+    let out = { text: "" };
+    try { out = await chat(user, ent, L.askPrompt(q, srcs), q.length + srcs.reduce((s, x) => s + x.text.length, 0), { maxTokens: 500, json: true, model: provider.smartModel || undefined }); }
+    catch (e) { if (!(e instanceof HttpError) || e.code !== "provider_error") throw e; } // v2.186: the model is down → verbatim extractive points below
     let { kept } = verify(L.parseJson(out.text)?.points, srcs), grounded = "model";
     if (!kept.length) { kept = extractive({ sources: srcs, maxPoints: 3 }).points; grounded = "extractive"; } // verbatim sentences rather than an unsupported answer
     const used = new Set(kept.flatMap((p) => p.cites));
-    return { q, points: kept, grounded, store: store.mode, ai: true, label: L.LABEL,
+    return { q, points: kept, grounded, mode, store: store.mode, ai: true, label: L.LABEL,
       sources: hits.map((h, i) => ({ id: "s" + (i + 1), kind: h.kind, refId: h.id, postId: h.postId, snippet: snippet(h.text), href: "#/post/" + h.postId, cited: used.has("s" + (i + 1)) })) };
   }
   async function config() {
     await seed();
-    return { available: !!provider, provider: provider ? provider.name : null, ...(provider ? {} : { note: L.NOT_ON }), modes: Object.keys(L.MODES), label: L.LABEL, store: (await initStore(), store.mode), transparency: L.TRANSPARENCY };
+    return { available: !!provider, provider: provider ? provider.name : null, semantic: !!provider && provider.canEmbed !== false, ...(provider ? {} : { note: L.NOT_ON }), modes: Object.keys(L.MODES), label: L.LABEL, store: (await initStore(), store.mode), transparency: L.TRANSPARENCY };
   }
   async function me(user) {
     await seed();
@@ -208,7 +247,13 @@ module.exports = (ctx, opts = {}) => {
   async function status() {
     await initStore();
     const n = await db.get("SELECT COUNT(*) AS n FROM assistant_vectors");
-    return { available: !!provider, provider: provider ? provider.name : null, store: store.mode, docs: Number(n.n) };
+    return { available: !!provider, provider: provider ? provider.name : null, model: provider?.model || null, semantic: !!provider && provider.canEmbed !== false, store: store.mode, docs: Number(n.n) };
+  }
+  /** v2.186 admin «اختبر الآن»: one tiny chat request (not metered, nothing stored or logged) */
+  async function probe() {
+    if (!provider) return { ok: false, code: "not_configured", ms: 0, provider: null };
+    const r = await D.probe(() => provider.chat([{ role: "user", content: "ping" }], { maxTokens: 5 }));
+    return { ...r, provider: provider.name, model: provider.model || null };
   }
 
   /* ---------- events + job ---------- */
@@ -227,5 +272,5 @@ module.exports = (ctx, opts = {}) => {
   R.get("/api/admin/assistant/status", admin(async () => status()));
   R.post("/api/admin/assistant/reindex", admin(async () => indexPending()));
 
-  return { indexPending, status, store, seed, setProvider: (p) => { provider = p; }, eligiblePost };
+  return { indexPending, status, probe, isAvailable: () => !!provider, store, seed, setProvider: (p) => { provider = p; }, eligiblePost };
 };

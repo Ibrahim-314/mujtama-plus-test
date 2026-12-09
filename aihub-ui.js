@@ -45,6 +45,10 @@
     minor: ["حسابك لمن دون 18: الردود مقيّدة بمحتوى آمن ومناسب.", "Under-18 account: replies are kept safe and age-appropriate."],
     help: ["كيف يعمل؟", "How it works"], admin: ["إدارة مركز الذكاء", "AI Hub admin"], freeDaily: ["الحد المجاني اليومي لكل عضو", "Free daily limit per member"],
     freeKey: ["مفتاح الاستخدام المجاني (AIHUB_FREE_KEY)", "Free-use key (AIHUB_FREE_KEY)"], set: ["مضبوط", "Set"], unset: ["غير مضبوط", "Not set"],
+    svc: ["حالة خدمات الذكاء", "AI services status"], testNow: ["اختبر الآن", "Test now"], testing: ["جارٍ الاختبار…", "Testing…"],
+    svcOk: ["يعمل", "Working"], svcOff: ["غير مفعّل", "Not set up"], svcErr: ["خطأ", "Error"], sell: ["بيع Plus", "Plus sales"], sellOn: ["متاح", "Open"],
+    sellOff: ["موقوف حتى تعمل الخدمات", "Paused until the services work"], outage: ["تعويض المشتركين", "Subscriber credit"], days: ["يوم", "days"],
+    tAssistant: ["المساعد الذكي", "AI assistant"], tTranslate: ["الترجمة الآلية", "Machine translation"], tFree: ["الاستخدام المجاني في مركز الذكاء", "AI Hub free use"],
     enabled: ["مفعّل للأعضاء", "On for members"], links: ["ربط", "links"], todayU: ["اليوم", "Today"], req: ["طلب", "requests"], mem: ["عضو", "members"], none: ["لا استخدام اليوم", "No use today"],
     linkErr: { denied: ["ألغيت الربط من OpenRouter.", "You cancelled the link on OpenRouter."], missing: ["رجع الربط ناقصاً. حاول مرة أخرى.", "The link came back incomplete. Try again."],
       expired: ["انتهت مهلة الربط (10 دقائق). اضغط «ربط بضغطة واحدة» من جديد.", "The link timed out (10 minutes). Tap «Link in one tap» again."],
@@ -293,10 +297,29 @@
       <section class="card"><div class="list flat">${a.providers.map((p) => `<label class="ah-row ah-adm-p"><span class="ah-grow"><b>${esc(p.name)}</b><small class="muted">${UI.num(p.links)} ${esc(t("links"))}</small></span><input type="checkbox" data-en="${p.id}"${p.enabled ? " checked" : ""} aria-label="${esc(t("enabled"))}: ${esc(p.name)}"></label>`).join("")}</div></section>
       <section class="card"><h3>${esc(t("todayU"))}</h3>${a.today.length ? a.today.map((x) => `<p class="ah-row"><span class="ah-grow" dir="ltr">${esc(x.provider)}</span><span>${UI.num(x.requests)} ${esc(t("req"))} · ${UI.num(x.members)} ${esc(t("mem"))}</span></p>`).join("") : `<p class="muted">${esc(t("none"))}</p>`}</section>
       <button class="btn" type="button" id="ah-asave">${esc(en() ? "Save" : "حفظ")}</button>`;
+    svcCard(box);
     box.querySelector("#ah-asave").addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true;
       const enabled = Object.fromEntries([...box.querySelectorAll("[data-en]")].map((x) => [x.dataset.en, x.checked]));
       try { await api("PUT", "/api/admin/aihub", { freeDaily: Number(box.querySelector("#ah-fd").value), enabled }); toastT(t("saved")); } catch (err) { toastT(errText(err)); } finally { b.disabled = false; }
+    });
+  }
+
+  /* v2.186 «اختبر الآن»: each server provider's status and one tiny live request (admin only, GET/POST /api/admin/ai/providers) */
+  async function svcCard(box) {
+    const sec = document.createElement("section"); sec.className = "card"; sec.id = "ah-svc"; box.prepend(sec);
+    const NAME = { assistant: "tAssistant", translate: "tTranslate", aihub_free: "tFree" };
+    const badge = (x) => (x.ok === true ? `<span class="sbadge ok">${esc(t("svcOk"))} · <bdi dir="ltr">${UI.num(x.ms)} ms</bdi></span>` : x.ok === false ? `<span class="sbadge warn">${esc(x.code === "not_configured" ? t("svcOff") : t("svcErr"))} · <bdi dir="ltr">${esc(x.code || "")}</bdi></span>` : "");
+    let st; try { st = await api("GET", "/api/admin/ai/providers"); } catch (e) { sec.innerHTML = `<p class="muted">${esc(errText(e))}</p>`; return; }
+    sec.innerHTML = `<h3>${esc(t("svc"))}</h3><p class="ah-fine">${esc(t("sell"))}: <b>${esc(st.sellable ? t("sellOn") : t("sellOff"))}</b>${st.outage ? ` · ${esc(t("outage"))}: <b>${UI.num(st.outage.creditedDays)} ${esc(t("days"))}</b>` : ""}</p>
+      <div class="list flat">${st.providers.map((p) => `<div class="ah-row" data-svc="${esc(p.target)}"><span class="ah-grow"><b>${esc(t(NAME[p.target] || p.target))}</b><small class="muted" dir="ltr">${esc(p.provider || "—")}${p.model ? " · " + esc(p.model) : ""}</small></span>
+        <span class="sbadge ${p.available ? "ok" : "warn"}">${esc(p.available ? t("svcOk") : t("svcOff"))}</span><span data-res role="status"></span>
+        <button class="btn ghost sm" type="button" data-test="${esc(p.target)}">${esc(t("testNow"))}</button></div>`).join("")}</div>`;
+    sec.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-test]"); if (!b || b.disabled) return;
+      const out = b.parentElement.querySelector("[data-res]"); b.disabled = true; out.textContent = t("testing");
+      try { const r = await api("POST", "/api/admin/ai/providers/test", { target: b.dataset.test }); out.innerHTML = badge(r.results[0] || {}); }
+      catch (err) { out.textContent = errText(err); } finally { b.disabled = false; }
     });
   }
 

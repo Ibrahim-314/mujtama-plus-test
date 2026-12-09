@@ -9,7 +9,14 @@
  * • Staff grants (no money), leased job ai.maintain: renewal reminder 3 days before the end (once per period), expiry.
  * • Metering: meter(uid, feature, {chars, costMicros, cached, provider}) → ai_usage (user's own) + ai_period_stats (operator, no ids);
  *   caps per plan.limits[feature] (chars, costUsd) with env defaults; a global monthly provider budget (AI_PROVIDER_MONTHLY_USD).
- * • Minors cannot buy (403 minor_restricted), like tips/paid/ads. Pi off → 409 not_configured «مدفوعات Pi غير مفعّلة بعد». */
+ * • Minors cannot buy (403 minor_restricted), like tips/paid/ads. Pi off → 409 not_configured «مدفوعات Pi غير مفعّلة بعد».
+ * • v2.186 honesty: a plan whose CORE AI features (assistant, translate — whichever it bundles) are not all working is not sold:
+ *   subscribe / renew → 409 ai_unavailable «خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً»; every plan in /api/ai/config
+ *   carries sellable + featureStatus [{key, label, available, status «شغّالة» | «قريباً»}]. Existing subscribers keep access.
+ *   Compensation (in ai.maintain): while unavailable, live subscriptions get +1 day per full day of outage (assistant_meta
+ *   'ai_outage' = {start, credited}; conditional update → idempotent; audit ai_outage_credit, no money, no ledger).
+ *   Admin: GET /api/admin/ai/providers (status) and POST /api/admin/ai/providers/test {target?} — one tiny live request per
+ *   provider (assistant, translate, aihub_free) → ok / error code + latency. */
 const { E, HttpError, id } = require("../lib/core");
 const { toUnits, pi, ACC, createLedger } = require("../lib/ledger");
 const DEF = require("../config/app-defaults");
@@ -21,6 +28,9 @@ const FEATURES = { translate: "ترجمة آلية للمنشورات والتع
   studio_extended: "تحليلات استوديو المنشئ لفترات أطول (حتى 365 يوماً بدل 90)" }; // v2.156: Plus membership feature keys (stable names)
 const DEFAULT_PLAN = { slug: "ai_plus", name: "مجتمع بلس Plus", features: ["translate"] }; // v2.156: the one paid membership (slug kept: existing subscribers are Plus)
 const LEGACY_NAME = "مجتمع بلس Plus";
+const CORE = ["assistant", "translate"]; // v2.186: a plan bundling one of these is sold only while it works
+const UNAVAILABLE = "خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً";
+const ST_ON = "شغّالة", ST_SOON = "قريباً";
 
 /** @param {any} ctx @param {{ env?: Record<string,string|undefined>, now?: () => Date, jobs?: boolean }} [opts] */
 module.exports = (ctx, opts = {}) => {
@@ -76,7 +86,18 @@ module.exports = (ctx, opts = {}) => {
     return { translate: { chars: Number.isFinite(+t.chars) && +t.chars >= 0 ? Math.floor(+t.chars) : cfg.translateChars, costUsd: Number.isFinite(+t.costUsd) && +t.costUsd >= 0 ? +t.costUsd : cfg.translateUsd },
       assistant: aOk ? { chars: Math.floor(+a.chars), costUsd: +a.costUsd } : null };
   }
+  /* v2.186: is each feature really working right now (read live from the services, so a key set at boot or setProvider counts) */
+  function featureOn(k) {
+    try {
+      if (k === "translate") return !!ctx.services.translate?.status?.()?.available;
+      if (k === "assistant") return !!ctx.services.assistant?.isAvailable?.();
+    } catch { return false; }
+    return true; // studio_extended and other non-provider features work without a provider
+  }
+  const featureStatus = (keys) => keys.map((k) => { const on = featureOn(k); return { key: k, label: FEATURES[k] || k, available: on, status: on ? ST_ON : ST_SOON }; });
+  const sellable = (p) => parse(p?.features, []).filter((k) => CORE.includes(k)).every(featureOn);
   const planClient = (p) => ({ slug: p.slug, name: p.name, features: parse(p.features, []), featureLabels: parse(p.features, []).map((k) => FEATURES[k] || k),
+    featureStatus: featureStatus(parse(p.features, [])), sellable: sellable(p), ...(sellable(p) ? {} : { unavailableNote: UNAVAILABLE }),
     price: p.price == null ? null : pi(p.price), ...(p.price == null ? { priceNote: "السعر يُحدد قريباً" } : {}), currency: "PI", periodDays: Number(p.period_days), limits: limitsOf(p), active: !!Number(p.active) });
 
   /* ======================= subscriptions ======================= */
@@ -116,6 +137,7 @@ module.exports = (ctx, opts = {}) => {
     const plan = await planBySlug(typeof b?.plan === "string" && b.plan ? b.plan : DEFAULT_PLAN.slug);
     if (!plan) throw fail(404, "plan_not_found", "الخطة غير موجودة");
     if (!Number(plan.active)) throw fail(409, "plan_inactive", "هذه الخطة غير متاحة للاشتراك حالياً");
+    if (!sellable(plan)) throw fail(409, "ai_unavailable", UNAVAILABLE, { features: featureStatus(parse(plan.features, [])) }); // v2.186: never sell (or renew) a service that does not work
     if (!piOn()) throw fail(409, "not_configured", OFF);
     if (plan.price == null || !(Number(plan.price) > 0)) throw fail(409, "price_unset", "لم يُحدَّد سعر الاشتراك بعد");
     if (!rl.hit("ai_sub", user.id)) throw E.rate();
@@ -208,8 +230,10 @@ module.exports = (ctx, opts = {}) => {
     await ensurePlans();
     const plans = await db.all("SELECT * FROM ai_plans WHERE active=1 ORDER BY created_at");
     const tr = ctx.services.translate?.status?.() || { available: false, provider: null, private: false };
-    return { piEnabled: piOn(), ...(piOn() ? {} : { piNote: OFF }), currency: "PI", plans: plans.map(planClient),
-      features: { translate: { ...tr, ...(tr.available ? {} : { note: "خدمة الترجمة غير مفعّلة بعد" }) } },
+    const asOn = featureOn("assistant");
+    return { piEnabled: piOn(), ...(piOn() ? {} : { piNote: OFF }), currency: "PI", plans: plans.map(planClient), sellable: plans.every(sellable),
+      features: { translate: { ...tr, ...(tr.available ? {} : { note: "خدمة الترجمة غير مفعّلة بعد" }) },
+        assistant: { available: asOn, ...(asOn ? {} : { note: "المساعد الذكي غير مفعّل بعد" }) } },
       languages: require("../lib/translate").LANGS, label: "ترجمة آلية",
       disclosure: { messages: "عند ترجمة رسالة يُرسل نصها إلى مزود الترجمة المفعّل فقط لترجمتها، ولا تُستخدم لأي غرض آخر.",
         e2ee: "هذه المحادثة مشفّرة طرفياً. للترجمة سيُرسل جهازك نص هذه الرسالة فقط إلى خادم مجتمع بلس ومزود الترجمة، ولن يُخزَّن." } };
@@ -303,8 +327,43 @@ module.exports = (ctx, opts = {}) => {
       piUsdRate: cfg.piUsd, marginUsd: cfg.piUsd ? Math.round((pi(net) * cfg.piUsd - costUsd) * 1e4) / 1e4 : null, months };
   }
 
+  /* ======================= outage compensation (v2.186) ======================= */
+  const OUTAGE = "ai_outage";
+  /** while a sold plan's core features are off: +1 day per FULL day of outage to every live subscription of such a plan.
+   * State in assistant_meta 'ai_outage' = {"start": iso, "credited": days}; advanced with a conditional UPDATE on the old value,
+   * so two runs (or two workers) never credit the same day twice. Back on → the row is removed (a new outage starts afresh). */
+  async function compensate() {
+    await ensurePlans();
+    const plans = (await db.all("SELECT * FROM ai_plans")).filter((p) => parse(p.features, []).some((k) => CORE.includes(k)));
+    const off = plans.filter((p) => !sellable(p));
+    const row = await db.get("SELECT value FROM assistant_meta WHERE key=$1", [OUTAGE]);
+    if (!off.length) { if (row) await db.run("DELETE FROM assistant_meta WHERE key=$1", [OUTAGE]); return { outage: false, credited: 0, days: 0 }; }
+    const at = nowIso();
+    if (!row) { await db.run("INSERT INTO assistant_meta(key,value,updated_at) VALUES($1,$2,$3) ON CONFLICT (key) DO NOTHING", [OUTAGE, JSON.stringify({ start: at, credited: 0 }), at]); return { outage: true, credited: 0, days: 0, since: at }; }
+    const st = parse(row.value, {}) || {}, start = ms(st.start), done = Math.max(0, Math.floor(Number(st.credited) || 0));
+    if (!Number.isFinite(start)) { await db.run("UPDATE assistant_meta SET value=$1, updated_at=$2 WHERE key=$3", [JSON.stringify({ start: at, credited: 0 }), at, OUTAGE]); return { outage: true, credited: 0, days: 0, since: at }; }
+    const full = Math.floor((clock().getTime() - start) / DAY), add = full - done;
+    if (add <= 0) return { outage: true, credited: 0, days: done, since: iso(st.start) };
+    let n = 0;
+    const ok = await db.tx(async (t) => {
+      const r = await t.run("UPDATE assistant_meta SET value=$1, updated_at=$2 WHERE key=$3 AND value=$4", [JSON.stringify({ start: st.start, credited: full }), at, OUTAGE, row.value]);
+      if (!r.changes) return false; // another run already credited these days
+      for (const p of off) {
+        for (const s of await t.all("SELECT id, user_id, period_end FROM ai_subscriptions WHERE plan_id=$1 AND state='active' AND period_end > $2", [p.id, at])) {
+          await t.run("UPDATE ai_subscriptions SET period_end=$1, updated_at=$2 WHERE id=$3", [new Date(ms(s.period_end) + add * DAY).toISOString(), at, s.id]);
+          n++;
+        }
+      }
+      return true;
+    });
+    if (ok && n) audit("ai_outage_credit", "ai_plus", `+${add}d × ${n} subscriptions (outage since ${iso(st.start)}, ${full}d credited in total)`, "system");
+    return { outage: true, credited: ok ? n : 0, days: ok ? full : done, since: iso(st.start), added: ok ? add : 0 };
+  }
+
   /* ======================= jobs ======================= */
   async function maintain() {
+    let compensation = null;
+    try { compensation = await compensate(); } catch (e) { logger.warn?.("ai compensation failed", { err: e.message }); } // before expiry: a credited day can keep a period alive
     const t = clock().getTime(), at = nowIso();
     let reminded = 0, expired = 0;
     const soon = new Date(t + cfg.remindDays * DAY).toISOString();
@@ -317,7 +376,7 @@ module.exports = (ctx, opts = {}) => {
       const r = await db.run("UPDATE ai_subscriptions SET state='expired', updated_at=$1 WHERE id=$2 AND state='active'", [at, s.id]);
       if (r.changes) { expired++; const p = await planById(s.plan_id); await notify(s.user_id, "ai_expired", { ref: p?.slug || null }); bus.emit("AI_SUBSCRIPTION_EXPIRED", { user: s.user_id, plan: p?.slug }); }
     }
-    return { reminded, expired };
+    return { reminded, expired, compensated: compensation?.credited || 0 };
   }
   const jobsOn = opts.jobs !== undefined ? opts.jobs : env.AI_JOBS !== "0";
   if (jobsOn && ctx.scheduler) ctx.scheduler.every("ai.maintain", +(env.AI_JOB_INTERVAL_MS || 10 * 60e3), maintain);
@@ -339,8 +398,36 @@ module.exports = (ctx, opts = {}) => {
   R.post("/api/ai/subscription/cancel", A(async (req) => cancel(req.user, req.body || {}, true)));
   R.post("/api/ai/subscription/resume", A(async (req) => cancel(req.user, req.body || {}, false)));
   // v2.167: the admin AI API (plans / price, grants, subscribers, finance) was removed — price and limits are fixed in app-defaults
+  /* v2.186 admin «اختبر الآن»: provider status + one tiny live request per provider (admin only; never member text, never keys) */
+  const admin = (fn) => A(async (req, res) => { if (req.user?.role !== "admin") throw E.forbid("للإدارة فقط"); return fn(req, res); });
+  const TARGETS = { assistant: () => ctx.services.assistant?.probe?.(), translate: () => ctx.services.translate?.probe?.(), aihub_free: () => ctx.services.aihub?.probeFree?.() };
+  async function providers() {
+    await ensurePlans();
+    const tr = ctx.services.translate?.status?.() || {}, ast = (await ctx.services.assistant?.status?.().catch(() => null)) || {};
+    const row = await db.get("SELECT value FROM assistant_meta WHERE key=$1", [OUTAGE]).catch(() => null), o = row ? parse(row.value, {}) : null;
+    const plan = await planBySlug(DEFAULT_PLAN.slug);
+    return { sellable: plan ? sellable(plan) : false, ...(plan && !sellable(plan) ? { note: UNAVAILABLE } : {}),
+      outage: o ? { since: iso(o.start), creditedDays: Number(o.credited) || 0 } : null,
+      providers: [
+        { target: "assistant", available: featureOn("assistant"), provider: ast.provider || null, model: ast.model || null, semantic: !!ast.semantic },
+        { target: "translate", available: !!tr.available, provider: tr.provider || null },
+        { target: "aihub_free", available: !!ctx.services.aihub?.freeAvailable?.(), provider: ctx.services.aihub?.freeVia?.() || null }] };
+  }
+  async function testProviders(b, user) {
+    const want = typeof b?.target === "string" && b.target ? b.target : null;
+    if (want && !TARGETS[want]) throw fail(400, "bad_request", "مزوّد غير معروف");
+    const results = [];
+    for (const k of want ? [want] : Object.keys(TARGETS)) {
+      let r; try { r = (await TARGETS[k]()) || { ok: false, code: "not_configured", ms: 0, provider: null }; } catch { r = { ok: false, code: "provider_error", ms: 0, provider: null }; }
+      results.push({ target: k, ...r });
+    }
+    audit("ai_provider_test", want || "all", results.map((r) => `${r.target}:${r.ok ? "ok" : r.code}`).join(" "), user?.id || null);
+    return { at: nowIso(), results };
+  }
+  R.get("/api/admin/ai/providers", admin(async () => providers()));
+  R.post("/api/admin/ai/providers/test", admin(async (req) => testProviders(req.body || {}, req.user)));
 
-  return { config: cfg, updatePlan, grant, revoke, subscribers, entitled, requireFeature, checkCaps, meter, maintain, settle, finance, FEATURES, ensurePlans,
+  return { config: cfg, sellable, featureStatus, compensate, providers, testProviders, updatePlan, grant, revoke, subscribers, entitled, requireFeature, checkCaps, meter, maintain, settle, finance, FEATURES, ensurePlans,
     subscribe, cancel, planBySlug, planClient, subRow, subClient, isLive, liveSubs, piOn, isMinor }; // v2.156: used by services/membership.js
 };
-Object.assign(module.exports, { FEATURES, DEFAULT_PLAN });
+Object.assign(module.exports, { FEATURES, DEFAULT_PLAN, CORE, UNAVAILABLE });
