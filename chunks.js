@@ -126,7 +126,7 @@
     if (!postDone && /^#\/post\//.test(location.hash) && !(window.MPSession && !MPSession.signedIn()) && POST_DECOR.some((n) => has(n) && !loaded[n] && !failed[n])) {
       if (typeof view !== "undefined" && view && !view.querySelector(".skel")) view.innerHTML = `<div class="wrap" aria-busy="true" aria-label="جارٍ التحميل…"><div class="skel"></div><div class="skel"></div></div>`;
       const w = (n) => load(n).catch(() => { });
-      postGate ||= Promise.race([Promise.all([w("protcore").then(() => w("protection")), w("ai").then(() => w("assistant")), w("tips"), w("series"), w("discovery")]), new Promise((r) => setTimeout(r, 1500))]).then(() => { postDone = true; postGate = null; route(); });
+      postGate ||= Promise.race([Promise.all([w("protcore").then(() => w("protection")), w("ai").then(() => w("assistant")), w("tips"), w("series"), w("discovery").then(() => w("post"))]), new Promise((r) => setTimeout(r, 1500))]).then(() => { postDone = true; postGate = null; route(); });
       return;
     }
     const need = needFor();

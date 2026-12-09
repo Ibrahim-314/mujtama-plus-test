@@ -4263,4 +4263,6 @@ Object.assign(window.MPI18N.en, {
 "ينظّمها رواد المجتمع": "Run by members",
 "الغرف والفعاليات ينظّمها رواد المجتمع": "Run by members",
 "متاجر يملكها رواد وثّقنا هويتهم": "Members we verified",
+/* v2.184 «تصميم تفاصيل المنشور» (post-ui.js) */
+"ترتيب التعليقات": "Sort comments",
 });
