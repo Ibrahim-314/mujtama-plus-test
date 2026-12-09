@@ -155,7 +155,7 @@
   function build() {
     const el = document.createElement("div");
     el.id = "hub"; el.className = "hub"; el.dataset.me = DB.me;
-    el.innerHTML = `<div class="hb-top"><a class="hb-me" href="#/me" aria-label="ملفي الشخصي">${avData(S.me())}</a><form class="hb-search" role="search" action="#/search"><input type="search" name="q" enterkeyhint="search" autocomplete="off" placeholder="ابحث في مجتمع بلس..." aria-label="ابحث في مجتمع بلس"><button type="submit" class="hb-sb" aria-label="بحث">${ic("search")}</button></form></div>
+    el.innerHTML = `<div class="hb-top"><form class="hb-search" role="search" action="#/search"><input type="search" name="q" enterkeyhint="search" autocomplete="off" placeholder="ابحث في مجتمع بلس..." aria-label="ابحث في مجتمع بلس"><button type="submit" class="hb-sb" aria-label="بحث">${ic("search")}</button></form></div>
       <div id="hub-st"></div>${R.welcome()}${visible().map((k) => { try { return R[k](); } catch (e) { console.warn("hub " + k, e); return ""; } }).join("")}
       <button type="button" class="hb-cust" data-hb="customize">${ic("list")}<span>تخصيص صفحتي الرئيسية</span></button>
       <div class="hb-sh hb-feedh"><h2>من المجتمع</h2></div>`;

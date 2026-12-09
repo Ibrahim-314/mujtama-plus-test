@@ -19,8 +19,6 @@ html[data-theme=dark] :is(.hub, body.on-home #view > .wrap) { --xc-bd: 1px solid
 
 /* ---------- header: my avatar + search on one row ---------- */
 .hb-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
-.hb-me { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-sm); text-decoration: none; }
-.hb-me .av { width: 40px; height: 40px; border-radius: var(--r-sm); font-size: var(--fs-md); box-shadow: var(--xc-sh); }
 .hb-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s1); min-height: var(--h-md); padding-inline: var(--s4) 4px; background: var(--card); border: var(--xc-bd); border-radius: var(--r-pill); box-shadow: var(--xc-sh); transition: border-color .15s, box-shadow .15s; }
 .hb-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .hb-search input { flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-md); padding: 0; outline: none; box-shadow: none; }
@@ -204,7 +202,7 @@ body.on-home .wrap > .post-card > .actions > :is(button, .act) > span:empty { di
 body.on-home .wrap > .post-card > .actions > .views > span { margin: 0 !important; }
 
 /* ---------- focus: a visible ring on every interactive part, inside where a rail or a scrolling strip would clip it ---------- */
-:is(.hb-me, .hb-pill, .hb-more, .hb-cust, .hb-sb, .hb-link):focus-visible, body.on-home #view > .wrap > .tabs :is(.tab, .d-tabedit):focus-visible, body.on-home #hcomp :is(.fake, .h2c-b):focus-visible, body.on-home .wrap > .post-card :is(.actions > button, .more, .pt-shield):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.hb-pill, .hb-more, .hb-cust, .hb-sb, .hb-link):focus-visible, body.on-home #view > .wrap > .tabs :is(.tab, .d-tabedit):focus-visible, body.on-home #hcomp :is(.fake, .h2c-b):focus-visible, body.on-home .wrap > .post-card :is(.actions > button, .more, .pt-shield):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hb-pill:focus-visible { outline-color: var(--on-accent); }
 :is(.hb-q, .hb-pc, .hb-cc, .hb-list a, .hub .hb-seg .tab):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 body.on-home #view > .wrap > .tabs :is(.tab, .d-tabedit):focus-visible { outline-offset: 1px; }

@@ -54,12 +54,12 @@ const smallTargets = (p, sel) => p.evaluate((sel) => [...document.querySelectorA
   return Math.max(h, r.height) < 44 || Math.max(w, r.width) < 44;
 }).map((e) => `${(e.getAttribute("aria-label") || e.textContent).trim().slice(0, 20)} ${e.className}`), sel);
 
-test("header: avatar + search on one row, compact welcome; section heads fit their box (Arabic and English)", async () => {
+test("header: full-width search (single avatar in app bar), compact welcome; section heads fit their box (Arabic and English)", async () => {
   const { c, p, errors } = await open("hd_head", { all: true });
   await fill(p);
-  const top = await p.evaluate(() => { const me = document.querySelector(".hb-top .hb-me"), f = document.querySelector(".hb-top .hb-search"), a = me.getBoundingClientRect(), b = f.getBoundingClientRect(); return { dy: Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)), href: me.getAttribute("href"), label: me.getAttribute("aria-label"), hi: Math.round(document.querySelector("#hb-s-welcome").getBoundingClientRect().height), av: !!document.querySelector("#hb-s-welcome .av"), first: document.querySelector("#view .hub > section").id }; });
-  assert.ok(top.dy <= 2, "avatar and search share one row: " + top.dy); assert.equal(top.href, "#/me"); assert.equal(top.label, "ملفي الشخصي");
-  assert.ok(top.hi <= 132, "compact welcome card: " + top.hi); assert.equal(top.av, false, "the avatar moved next to the search"); assert.equal(top.first, "hb-s-welcome");
+  const top = await p.evaluate(() => { const f = document.querySelector(".hb-top .hb-search"), b = f.getBoundingClientRect(); return { me: document.querySelectorAll("#view .hub .hb-me, #view .hub .hb-top .av").length, sw: Math.round(b.width), vw: document.querySelector("#view .hub").getBoundingClientRect().width, hi: Math.round(document.querySelector("#hb-s-welcome").getBoundingClientRect().height), av: !!document.querySelector("#hb-s-welcome .av"), first: document.querySelector("#view .hub > section").id }; });
+  assert.equal(top.me, 0, "no second avatar in the hub (the app bar already shows it)"); assert.ok(top.sw >= top.vw - 2, "search spans the hub width: " + top.sw + "/" + top.vw);
+  assert.ok(top.hi <= 132, "compact welcome card: " + top.hi); assert.equal(top.av, false, "no avatar in the welcome card"); assert.equal(top.first, "hb-s-welcome");
   const fit = () => p.evaluate(() => {
     const bad = [];
     for (const h of document.querySelectorAll("#view .hub .hb-sh")) {
@@ -123,7 +123,7 @@ test("feed post card: name → handle · time, verified on the name's line, fixe
     assert.ok(k.icons.length >= 4 && k.icons.every((x) => x === k.icons[0]), "one icon size in the action bar: " + k.icons);
   }
   assert.deepEqual(await smallTargets(p, "#view .wrap > .post-card :is(.actions > button, .actions > .act, .post-head > .more, .post-head > .pt-shield)"), [], "44 px targets on the feed actions");
-  assert.deepEqual(await smallTargets(p, "#view .wrap > .tabs :is(.tab, .d-tabedit), #hcomp :is(.fake, .h2c-b), #view .hub :is(.hb-me, .hb-sb, .hb-pill, .hb-more, .hb-q, .hb-cust, .hb-seg .tab)"), [], "44 px targets on Home's own controls");
+  assert.deepEqual(await smallTargets(p, "#view .wrap > .tabs :is(.tab, .d-tabedit), #hcomp :is(.fake, .h2c-b), #view .hub :is(.hb-sb, .hb-pill, .hb-more, .hb-q, .hb-cust, .hb-seg .tab)"), [], "44 px targets on Home's own controls");
   /* the actions are spread evenly across the card */
   const gaps = await p.evaluate(() => { const xs = [...document.querySelector("#view .wrap > .post-card .actions").children].map((e) => e.getBoundingClientRect()); return xs.slice(1).map((r, i) => Math.round(Math.abs(r.left - xs[i].left))); });
   assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 40, "evenly spaced actions: " + gaps);
