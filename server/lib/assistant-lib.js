@@ -36,35 +36,46 @@ const pgVector = (arr) => "[" + Array.from(arr, (x) => (Number.isFinite(x) ? +x.
 const hashText = (model, text) => crypto.createHash("sha256").update(model + "\n" + text).digest("hex");
 
 /* ---------- provider (OpenAI-compatible) ---------- */
-/** @param {{ key: string, base?: string, model?: string, embedModel?: string, rates?: { in?: number, out?: number, embed?: number }, fetchImpl?: typeof fetch, timeoutMs?: number }} o */
-function openaiProvider({ key, base = "https://api.openai.com/v1", model = "gpt-4o-mini", embedModel = "text-embedding-3-small", rates = {}, fetchImpl = fetch, timeoutMs = 20000 }) {
+/** @param {{ key: string, base?: string, model?: string, smartModel?: string, embedModel?: string|null, name?: string, headers?: Record<string,string>, rates?: { in?: number, out?: number, embed?: number }, fetchImpl?: typeof fetch, timeoutMs?: number }} o
+ * v2.186: `name` (openai | openrouter), extra `headers` (OpenRouter attribution), a SMART model for cited Q&A (chat({model})),
+ * `canEmbed` false when no embedding model (embedModel "off" / "none" / null) → services/assistant.js uses keyword retrieval.
+ * Cost: the provider's own `usage.cost` (USD; OpenRouter reports it) wins over the env rates. */
+function openaiProvider({ key, base = "https://api.openai.com/v1", model = "gpt-4o-mini", smartModel, embedModel = "text-embedding-3-small", name = "openai", headers = {}, rates = {}, fetchImpl = fetch, timeoutMs = 20000 }) {
   const url = (p) => base.replace(/\/$/, "") + p;
   const post = async (p, body) => {
-    const r = await fetchImpl(url(p), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
-    if (!r.ok) throw new Error("provider " + r.status);
+    const r = await fetchImpl(url(p), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key, ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
+    if (!r.ok) throw Object.assign(new Error("provider " + r.status), { status: r.status });
     return r.json();
   };
   const cost = (tokIn, tokOut, perIn, perOut) => Math.round((tokIn || 0) * (perIn || 0) + (tokOut || 0) * (perOut || 0)); // micro-USD (rate = USD per 1M tokens)
+  const billed = (u) => (u && Number.isFinite(+u.cost) && +u.cost >= 0 ? Math.round(+u.cost * 1e6) : null);
+  const emb = embedModel && !/^(off|none|0)$/i.test(String(embedModel)) ? embedModel : null;
   return {
-    name: "openai", private: true, model, embedModel,
-    async chat(messages, { maxTokens = 400, json = false } = {}) {
-      const j = await post("/chat/completions", { model, temperature: 0.3, max_tokens: maxTokens, ...(json ? { response_format: { type: "json_object" } } : {}), messages });
-      return { text: String(j?.choices?.[0]?.message?.content || ""), costMicros: cost(j?.usage?.prompt_tokens, j?.usage?.completion_tokens, rates.in, rates.out) };
+    name, private: true, model, smartModel: smartModel || model, embedModel: emb, canEmbed: !!emb,
+    /** @param {any[]} messages @param {{ maxTokens?: number, json?: boolean, model?: string }} [o] */
+    async chat(messages, { maxTokens = 400, json = false, model: m } = {}) {
+      const j = await post("/chat/completions", { model: m || model, temperature: 0.3, max_tokens: maxTokens, ...(json ? { response_format: { type: "json_object" } } : {}), messages });
+      return { text: String(j?.choices?.[0]?.message?.content || ""), costMicros: billed(j?.usage) ?? cost(j?.usage?.prompt_tokens, j?.usage?.completion_tokens, rates.in, rates.out) };
     },
     async embed(texts) {
-      const j = await post("/embeddings", { model: embedModel, input: texts });
-      return { vectors: (j?.data || []).sort((a, b) => a.index - b.index).map((d) => d.embedding), costMicros: cost(j?.usage?.prompt_tokens || j?.usage?.total_tokens, 0, rates.embed, 0), model: embedModel };
+      if (!emb) throw Object.assign(new Error("no embedding model"), { code: "no_embeddings" });
+      const j = await post("/embeddings", { model: emb, input: texts });
+      return { vectors: (j?.data || []).sort((a, b) => a.index - b.index).map((d) => d.embedding), costMicros: billed(j?.usage) ?? cost(j?.usage?.prompt_tokens || j?.usage?.total_tokens, 0, rates.embed, 0), model: emb };
     }
   };
 }
-/** env key only: ASSISTANT_API_KEY (or the shared OPENAI_API_KEY), ASSISTANT_BASE_URL / OPENAI_BASE_URL, ASSISTANT_MODEL, ASSISTANT_EMBED_MODEL */
+/** env key only: ASSISTANT_API_KEY (or the shared OPENAI_API_KEY), ASSISTANT_BASE_URL / OPENAI_BASE_URL, ASSISTANT_MODEL, ASSISTANT_MODEL_SMART,
+ * ASSISTANT_EMBED_MODEL ("off" = no embeddings). v2.186: OPENROUTER_API_KEY fills these through lib/ai-defaults.js aiEnv(). */
 /** @param {Record<string,string|undefined>} env @param {{ fetch?: typeof fetch, provider?: any }} [o] */
 function createProvider(env, { fetch: f, provider } = {}) {
   if (provider) return provider;
   const key = env.ASSISTANT_API_KEY || env.OPENAI_API_KEY;
   if (!key) return null;
   const rate = (k) => { const v = Number(env[k]); return Number.isFinite(v) && v > 0 ? v : 0; };
-  return openaiProvider({ key, base: env.ASSISTANT_BASE_URL || env.OPENAI_BASE_URL || undefined, model: env.ASSISTANT_MODEL || undefined, embedModel: env.ASSISTANT_EMBED_MODEL || undefined,
+  const base = env.ASSISTANT_BASE_URL || env.OPENAI_BASE_URL || undefined;
+  const viaOR = /openrouter\.ai/i.test(base || "");
+  return openaiProvider({ key, base, model: env.ASSISTANT_MODEL || undefined, smartModel: env.ASSISTANT_MODEL_SMART || undefined, embedModel: env.ASSISTANT_EMBED_MODEL || undefined,
+    name: viaOR ? "openrouter" : "openai", headers: viaOR ? require("./ai-defaults").openrouterHeaders(env) : {},
     rates: { in: rate("ASSISTANT_USD_PER_MTOK_IN"), out: rate("ASSISTANT_USD_PER_MTOK_OUT"), embed: rate("ASSISTANT_USD_PER_MTOK_EMBED") }, fetchImpl: f || fetch });
 }
 

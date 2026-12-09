@@ -67,8 +67,9 @@ test("real P41 server: non-subscriber upsell (service off, Pi off) → grant + p
   await p.waitForSelector("#mp-sub", { timeout: 10000 });
   const sh = await p.textContent("#sheet");
   assert.match(sh, /مجتمع بلس Plus/); assert.match(sh, /خدمة الترجمة غير مفعّلة بعد/); assert.match(sh, /10 Pi \/ 30 يوم/); // v2.167: fixed Plus price (owner, 10 Pi / 30 days)
-  await p.click("#mp-sub");
-  await until(() => /مدفوعات Pi غير مفعّلة بعد/.test(document.querySelector("#mp-sub-n")?.textContent || ""));
+  // v2.186: no AI provider → Plus is not sold: a disabled «قريباً» button + the honest note; the Pi «غير مفعّلة بعد» note stays
+  assert.equal(await p.$eval("#mp-sub", (b) => b.disabled && b.textContent.trim()), "قريباً");
+  assert.match(sh, /خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً/); assert.match(sh, /مدفوعات Pi غير مفعّلة بعد/);
   await p.click("#mp-not");
   // API truth: 402 for non-subscribers
   const r402 = await p.evaluate(async (id) => (await fetch("/api/ai/translate", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ kind: "post", id }) })).status, pid);

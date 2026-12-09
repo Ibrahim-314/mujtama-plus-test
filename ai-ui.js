@@ -104,21 +104,27 @@
     });
   }
   /* ---------- upsell + subscribe ---------- */
+  /* v2.186: each feature with its real state («شغّالة» / «قريباً») and a disabled «قريباً» button while the plan is not sold */
+  const featRows = (p, fallback) => (p?.featureStatus?.length ? p.featureStatus.map((f) => `<li>${esc(f.label)} <span class="sbadge ${f.available ? "ok" : "warn"}" data-fst="${f.available ? "on" : "soon"}">${esc(MPT(f.status))}</span></li>`).join("")
+    : (p?.featureLabels || fallback).map((f) => `<li>${esc(f)}</li>`).join(""));
+  const soon = (p) => p && p.sellable === false;
+  const subBtn = (p, label) => (soon(p) ? `<button class="btn" type="button" id="mp-sub" disabled data-soon="1" aria-describedby="mp-sub-off">${esc(MPT("قريباً"))}</button>` : `<button class="btn" type="button" id="mp-sub">${label}</button>`);
+  const offNote = (p) => (soon(p) ? `<p class="muted" id="mp-sub-off" role="note">${esc(MPT(p.unavailableNote || "خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً"))}</p>${cfg && !cfg.piEnabled ? `<p class="muted">${esc(MPT(OFF_PI))}</p>` : ""}` : "");
   async function upsell() {
     await loadMe();
     const p = cfg?.plans?.[0], trOff = cfg && !cfg.features?.translate?.available;
     const price = p?.price != null ? `${p.price} Pi / ${p.periodDays} يوم` : "لم يُحدَّد سعر الاشتراك بعد";
     const s = sheet(`<h3><svg class="ic hi" aria-hidden="true"><use href="#i-sparkle"/></svg>${esc(p?.name || "مجتمع بلس Plus")}</h3><p>${esc(MPT("الترجمة الآلية ميزة لمشتركي"))} «${esc(p?.name || "مجتمع بلس Plus")}» · <a href="#/membership">${esc(MPT("قارن Free وPlus"))}</a></p>
-      <p class="muted">اشتراك شهري اختياري بعملة Pi</p><ul class="mp-ai-feat">${(p?.featureLabels || ["ترجمة آلية للمنشورات والتعليقات والرسائل"]).map((f) => `<li>${esc(f)}</li>`).join("")}${(p?.features || []).includes("assistant") ? "" : "<li>المساعد الذكي (قريباً)</li>"}</ul>
+      <p class="muted">اشتراك شهري اختياري بعملة Pi</p><ul class="mp-ai-feat">${featRows(p, ["ترجمة آلية للمنشورات والتعليقات والرسائل"])}${(p?.features || []).includes("assistant") ? "" : "<li>المساعد الذكي (قريباً)</li>"}</ul>
       <p><b data-noi18n>${esc(MPT(price))}</b></p><p class="muted">واجهة التطبيق بكل اللغات مجانية للجميع</p>
-      ${trOff ? `<p class="muted" role="status">${esc(OFF_TR)}</p>` : ""}<p id="mp-sub-n" class="muted" role="status"></p>
-      <div class="u-g8 row"><button class="btn" type="button" id="mp-sub">اشترك الآن</button><button class="btn ghost" type="button" id="mp-not">ليس الآن</button></div>`);
+      ${trOff ? `<p class="muted" role="status">${esc(OFF_TR)}</p>` : ""}${offNote(p)}<p id="mp-sub-n" class="muted" role="status"></p>
+      <div class="u-g8 row">${subBtn(p, "اشترك الآن")}<button class="btn ghost" type="button" id="mp-not">ليس الآن</button></div>`);
     s.querySelector("#mp-not").addEventListener("click", closeSheet);
     s.querySelector("#mp-sub").addEventListener("click", () => subscribe(s.querySelector("#mp-sub"), s.querySelector("#mp-sub-n")));
     window.MPI18n?.apply(s);
   }
   async function subscribe(btn, note) {
-    if (btn.disabled) return; btn.disabled = true; note.textContent = "";
+    if (btn.disabled || btn.dataset.soon) return; btn.disabled = true; note.textContent = "";
     try {
       if (me?.minor) throw new Error("الاشتراكات المدفوعة غير متاحة لمن هم دون ١٨ سنة");
       if (cfg && !cfg.piEnabled) throw Object.assign(new Error(OFF_PI), { code: "not_configured" });
@@ -129,6 +135,7 @@
       await loadMe(true); toast("تم تفعيل الاشتراك ✓"); closeSheet(); if (/^#\/ai/.test(location.hash)) subView();
     } catch (e) {
       btn.disabled = false;
+      if (e.code === "ai_unavailable") { btn.disabled = true; btn.dataset.soon = "1"; btn.textContent = MPT("قريباً"); loadMe(true); } // v2.186: the server stopped the sale since this sheet opened
       note.textContent = MPT(e.code === "price_unset" ? "لم يُحدَّد سعر الاشتراك بعد" : e.cancelled ? "أُلغيت عملية الدفع، لم يُخصم شيء." : e.message || OFF_PI);
     }
   }
@@ -200,10 +207,10 @@
     const s = me.subscription, live = s?.state === "active", u = me.usage.translate, p = cfg.plans[0];
     box.innerHTML = `<div class="card"><h3 class="u-m0 u-mb6 u-t-lg">${esc(p?.name || "مجتمع بلس Plus")}</h3>
       <p>${live ? `<b>فعّال</b> · <span data-noi18n>${esc(new Date(s.periodEnd).toLocaleDateString())}</span>` : s ? "<b>منتهٍ</b>" : esc(p?.price != null ? p.price + " Pi" : "لم يُحدَّد سعر الاشتراك بعد")}</p>
-      <ul class="mp-ai-feat">${(p?.featureLabels || []).map((f) => `<li>${esc(f)}</li>`).join("")}<li>المساعد الذكي (قريباً)</li></ul>
+      <ul class="mp-ai-feat">${featRows(p, [])}${(p?.features || []).includes("assistant") ? "" : "<li>المساعد الذكي (قريباً)</li>"}</ul>
       ${cfg.features?.translate?.available ? "" : `<p class="muted">${esc(OFF_TR)}</p>`}${me.piEnabled ? "" : `<p class="muted">${esc(OFF_PI)}</p>`}
-      <p id="mp-sub-n" class="muted" role="status"></p>
-      <div class="u-g8 u-fww row"><button class="btn" type="button" id="mp-sub">${live ? "تجديد الاشتراك" : "اشترك الآن"}</button>
+      ${offNote(p)}<p id="mp-sub-n" class="muted" role="status"></p>
+      <div class="u-g8 u-fww row">${subBtn(p, live ? "تجديد الاشتراك" : "اشترك الآن")}
       ${live && s.source === "pi" ? `<button class="btn ghost" type="button" id="mp-cancel">${s.cancelAtPeriodEnd ? "استئناف التجديد" : "إلغاء التجديد"}</button>` : ""}</div></div>
       <div class="card"><h3 class="u-m0 u-mb6 u-t-lg">الاستخدام هذا الشهر</h3><div class="mp-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${u.pct}"><i style="width:${u.pct}%"></i></div>
       <p class="muted">${UI.num(u.chars)} / ${UI.num(u.limitChars)} حرف · ${UI.num(u.requests)} طلب · ${UI.num(u.cacheHits)} من الذاكرة المؤقتة</p></div>

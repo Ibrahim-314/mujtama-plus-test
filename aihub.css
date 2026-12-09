@@ -126,3 +126,5 @@
 .ah-p > .ah-row:first-child { flex-wrap: wrap; align-items: flex-start; }
 .ah-p > .ah-row:first-child > .ah-grow { flex: 1 1 9rem; }
 .ah-p > .ah-row:first-child > .ah-chip { margin-inline-start: auto; }
+/* v2.186 admin «اختبر الآن» rows wrap on narrow screens */
+#ah-svc .ah-row { flex-wrap: wrap; }

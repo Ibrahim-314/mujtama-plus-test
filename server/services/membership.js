@@ -211,7 +211,8 @@ module.exports = (ctx, opts = {}) => {
     const plan = await planInfo();
     return { free: { name: "Free", label: "المجانية", price: 0, features: FREE },
       plus: plan ? { name: "Plus", label: plan.name, price: plan.price, priceNote: plan.priceNote, currency: "PI", periodDays: plan.periodDays,
-        features: plan.features.map((k) => ({ key: k, label: ai().FEATURES[k] || k })), limits: plan.limits,
+        features: plan.features.map((k) => { const f = (plan.featureStatus || []).find((x) => x.key === k); return { key: k, label: ai().FEATURES[k] || k, ...(f ? { available: f.available, status: f.status } : {}) }; }),
+        sellable: plan.sellable !== false, ...(plan.sellable === false ? { unavailableNote: plan.unavailableNote } : {}), limits: plan.limits, // v2.186: honest feature status; not sold while off
         quotas: Object.entries(await quotas()).map(([key, x]) => ({ key, label: x.label, free: x.free, plus: Math.max(x.plus, x.free) })), renewal: "تجديد يدوي كل شهر — لا خصم تلقائي" } : null };
   }
 

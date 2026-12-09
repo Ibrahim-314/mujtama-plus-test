@@ -66,11 +66,18 @@
     const price = p && p.price != null ? `${amt(p.price)} / ${h(p.periodDays)} يوماً` : h(p?.priceNote || "السعر يُحدد قريباً");
     return `<div class="mb-cmp"><div class="mb-col"><h3>Free</h3><div class="muted">مجانية دائماً</div><ul>${c.free.features.map((f) => `<li>${h(f)}</li>`).join("")}</ul></div>
       ${p ? `<div class="mb-col plus"><h3>Plus</h3><div><b>${price}</b></div><div class="muted">${h(p.renewal)}</div><div class="muted">كل مزايا Free، وفوقها:</div>
-        <ul>${p.features.map((f) => `<li>${h(f.label)}</li>`).join("")}${(p.quotas || []).filter((q) => q.plus > q.free).map((q) => `<li>${h(q.label)}: ${h(q.plus)} <small class="muted">(Free ${h(q.free)})</small></li>`).join("")}</ul>
+        <ul>${p.features.map((f) => `<li>${h(f.label)}${chip(f)}</li>`).join("")}${(p.quotas || []).filter((q) => q.plus > q.free).map((q) => `<li>${h(q.label)}: ${h(q.plus)} <small class="muted">(Free ${h(q.free)})</small></li>`).join("")}</ul>
         <div class="mb-acts">${actions(m, p)}</div><p id="mb-n" class="muted" role="status"></p></div>` : ""}</div>`;
   }
+  /* v2.186: each Plus feature with its real state (server featureStatus) — «شغّالة» or «قريباً» */
+  const chip = (f) => (f.status ? ` <span class="sbadge ${f.available ? "ok" : "warn"}" data-fst="${f.available ? "on" : "soon"}">${h(f.status)}</span>` : "");
   function actions(m, p) {
     if (m.minor) return `<p class="muted">الاشتراكات المدفوعة غير متاحة لمن هم دون ١٨ سنة.</p>`;
+    if (p.sellable === false) { // v2.186: not sold (nor renewed) while its AI is off — a disabled «قريباً», the Pi note kept as before
+      const plus = m.tier === "plus";
+      return `<button class="btn" type="button" id="mb-soon" disabled aria-describedby="mb-off">قريباً</button><p class="muted" id="mb-off" role="note">${h(p.unavailableNote || "خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً")}</p>${m.piEnabled ? "" : `<p class="muted">${h(m.piNote || "مدفوعات Pi غير مفعّلة بعد")}</p>`}
+        ${plus ? (m.state === "plus_cancelling" ? `<button class="btn ghost" type="button" id="mb-res">استئناف التجديد</button>` : `<button class="btn ghost" type="button" id="mb-can">إيقاف التجديد</button>`) : ""}`;
+    }
     if (!m.piEnabled) return `<p class="muted">${h(m.piNote || "مدفوعات Pi غير مفعّلة بعد")}</p>`;
     if (p.price == null) return `<button class="btn" type="button" id="mb-buy" disabled>رقِّ إلى Plus</button><p class="muted">السعر يُحدد قريباً</p>`; // v2.167: the button stays visible
     const net = m.network !== "mainnet" ? `<small class="muted">على الشبكة التجريبية (Testnet) — لا أموال حقيقية.</small>` : "";
@@ -114,6 +121,6 @@
   async function toggle(k) { try { await api("POST", "/api/membership/" + k, {}); say(k === "cancel" ? "أُوقف التجديد" : "استؤنف التجديد"); page(); } catch (e) { say(e.message); } }
 
   MPRoutes.extend(() => ({ membership: () => page() }));
-  window.MPMembership = { page, note, fresh, version: "2.161.0" };
+  window.MPMembership = { page, note, fresh, version: "2.186.0" };
   if (/^#\/membership\b/.test(location.hash) && typeof DB !== "undefined" && DB.onboarded) route();
 })();

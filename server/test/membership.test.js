@@ -58,7 +58,7 @@ async function payFull(c, intent) {
 }
 
 test.before(async () => {
-  H = await boot({ piOpts: { env: PI_ENV, fetch: fakeFetch, jobs: false }, aiOpts: { env: {}, now, jobs: false }, membershipOpts: { now } });
+  H = await boot({ piOpts: { env: PI_ENV, fetch: fakeFetch, jobs: false }, aiOpts: { env: {}, now, jobs: false }, membershipOpts: { now }, ...require("./ai-stubs").aiOn() }); // v2.186: Plus is sold only while its AI works
   H.Client.prototype.req = async function (method, path, body, headers = {}) { // status last: Pi routes return their own `status` field
     const r = await fetch(H.base + path, { method, headers: { "X-Requested-With": "mujtama", "Content-Type": "application/json", "User-Agent": this.ua, Cookie: this.cookie, Origin: H.base, ...headers }, body: body ? JSON.stringify(body) : undefined });
     const sc = r.headers.get("set-cookie"); if (sc) this.cookie = sc.split(";")[0];

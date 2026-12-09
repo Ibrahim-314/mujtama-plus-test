@@ -34,7 +34,7 @@ const MSG = {
 /** @param {any} ctx @param {{ env?: Record<string,string|undefined>, fetch?: typeof fetch, now?: () => Date, freeProvider?: any }} [opts] */
 module.exports = (ctx, opts = {}) => {
   const { db, rl } = ctx;
-  const env = opts.env || process.env;
+  const env = require("../lib/ai-defaults").aiEnv(opts.env || process.env, opts.env ? undefined : secret); // v2.186: OPENROUTER_API_KEY → free allowance
   const A = ctx.requireUser, R = ctx.router;
   const fetchImpl = opts.fetch || fetch;
   const clock = () => (opts.now ? opts.now() : new Date());
@@ -42,7 +42,7 @@ module.exports = (ctx, opts = {}) => {
   const today = () => nowIso().slice(0, 10);
   const fail = (status, code, msg, details) => Object.assign(new HttpError(status, msg, code), details ? { details } : {});
   const parse = (v, d) => { if (v && typeof v === "object") return v; try { return JSON.parse(v) ?? d; } catch { return d; } };
-  const sec = (k) => (opts.env ? env[k] : secret(k));
+  const sec = (k) => (opts.env ? env[k] : (secret(k) ?? env[k])); // v2.186: env[k] carries the OPENROUTER_API_KEY defaults
   const logger = (() => { try { return require("../lib/log").log; } catch { return console; } })();
   const audit = (action, target, reason, by) => { try { ctx.audit?.(action, target, reason, by); } catch { /* best effort */ } };
 
@@ -92,8 +92,14 @@ module.exports = (ctx, opts = {}) => {
     if (opts.freeProvider) return opts.freeProvider;
     const key = sec("AIHUB_FREE_KEY"); if (!key) return null;
     const base = L.byId(env.AIHUB_FREE_PROVIDER || "groq") || L.byId("groq");
-    return L.chatProvider({ provider: base, key, model: env.AIHUB_FREE_MODEL || base.defaultModel, fetchImpl });
+    return L.chatProvider({ provider: base, key, model: env.AIHUB_FREE_MODEL || base.defaultModel, fetchImpl, referer: require("../lib/ai-defaults").appOrigin(env) });
   })();
+  /** v2.186 admin «اختبر الآن»: one tiny chat on the app's free allowance (not counted against anyone, nothing stored) */
+  async function probeFree() {
+    if (!freeP) return { ok: false, code: "not_configured", ms: 0, provider: null };
+    const r = await require("../lib/ai-defaults").probe(() => freeP.chat([{ role: "user", content: "ping" }], { maxTokens: 5 }));
+    return { ...r, provider: opts.freeProvider ? (opts.freeProvider.name || "stub") : (L.byId(env.AIHUB_FREE_PROVIDER || "groq") || L.byId("groq")).id, model: freeP.model || null };
+  }
   const freeName = () => (opts.freeProvider ? opts.freeProvider.label || "مجتمع بلس" : freeP ? (L.byId(env.AIHUB_FREE_PROVIDER || "groq") || L.byId("groq")).name : null);
 
   /* ---------- data ---------- */
@@ -807,5 +813,5 @@ module.exports = (ctx, opts = {}) => {
   R.get("/api/admin/aihub", admin(async () => adminView()));
   R.put("/api/admin/aihub", admin(async (req) => ({ settings: await saveSettings(req.user, req.body || {}) })));
 
-  return { providerFor, overview, settings, chat, studio, brief, queryPlan, MSG };
+  return { providerFor, overview, settings, chat, studio, brief, queryPlan, MSG, probeFree, freeAvailable: () => !!freeP, freeVia: () => freeName() };
 };

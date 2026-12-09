@@ -10,7 +10,7 @@ const db = () => H.app.ctx.db, S = () => H.app.ctx.services;
 const settle = async () => { await S().ai.settle?.(); await S().transfers.settle?.(); await S().market.settle(); for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
 test.before(async () => {
   H = await boot({ piOpts: { env: stub.env, fetch: stub.fetch, jobs: false }, tipsOpts: { jobs: false }, marketOpts: { jobs: false }, adsOpts: { jobs: false }, creatorSubsOpts: { jobs: false },
-    transfersOpts: { env: { TRANSFER_HOLD_NEW: "0", TRANSFER_HOLD_AMOUNT: "1000" } }, aiOpts: { jobs: false }, pricingOpts: { jobs: false, now: () => new Date(T) } });
+    transfersOpts: { env: { TRANSFER_HOLD_NEW: "0", TRANSFER_HOLD_AMOUNT: "1000" } }, aiOpts: { jobs: false }, pricingOpts: { jobs: false, now: () => new Date(T) }, ...require("./ai-stubs").aiOn() }); // v2.186: Plus is sold only while its AI works
   U = users(H, stub);
   admin = await U.mk("pr_admin"); ali = await U.mk("pr_ali"); bea = await U.mk("pr_bea"); cem = await U.mk("pr_cem");
   await db().run("UPDATE users SET role='admin' WHERE id=$1", [admin.id]);
