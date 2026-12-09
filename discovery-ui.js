@@ -1196,6 +1196,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
     kit: { ic, h, enc, nf, api, online, live, ensureUsers, card, points, aiLabel, topicGlyph, thumbBg, postText, ago, errBox, bindRetry, loadFollows, followed: () => followedTopics, resetRanked: () => { FD.ranked = {}; } } };
   // v2.170: warm the explore sub-chunk once the browser is idle, so the first tap on «استكشف» is instant
   (window.requestIdleCallback || ((f) => setTimeout(f, 2000)))(() => window.MPChunks?.load("explore").catch(() => { }));
+  window.MPChunks?.load("post").catch(() => { }); // v2.184: the post page's design layer (post-ui.js + post.css), a sub-chunk of this one
   /* boot once the app is talking to the server (the chunk can load before or after sign-in) */
   let booted = null, bootedFor = null;
   const authed = () => online() && !!Remote.snap && !!DB.me;

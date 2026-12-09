@@ -293,11 +293,10 @@ const Views = {
       </section>
       <div class="cm-pad"></div></div>
       <div class="chatbar"><input id="cin" placeholder="${p.type === "question" ? "اكتب إجابتك…" : "اكتب تعليقاً…"}"><button class="btn" id="csend">إرسال</button></div>`;
-    let replyTo = null;
-    $("#csend").onclick = () => { const t = $("#cin").value.trim(); if (!t) return; const r = Cmd.comment(id, t, replyTo); if (r.error) return toast(r.error); rerender(); };
+    $("#csend").onclick = () => { const t = $("#cin").value.trim(); if (!t) return; const r = Cmd.comment(id, t, $("#cin").dataset.re); if (r.error) return toast(r.error); rerender(); };
     $("#cin").onkeydown = e => { if (e.key === "Enter") $("#csend").click(); };
     view.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { view._csort = b.dataset.sort; rerender(); });
-    view.querySelectorAll("[data-reply]").forEach(b => b.onclick = () => { replyTo = b.dataset.reply; $("#cin").placeholder = "ردّ على " + b.dataset.name; $("#cin").focus(); });
+    view.querySelectorAll("[data-reply]").forEach(b => b.onclick = () => { $("#cin").dataset.re = b.dataset.reply; $("#cin").placeholder = "ردّ على " + b.dataset.name; $("#cin").focus(); });
     view.querySelectorAll("[data-cr]").forEach(b => b.onclick = () => { Cmd.react(b.dataset.cr, "like"); const on = !!S.myReaction(b.dataset.cr), n = S.reactionsOf(b.dataset.cr).length; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.innerHTML = `${UI.icon(on ? "heartF" : "heart", "sm")} ${n ? UI.num(n) : ""}`; });
     view.querySelectorAll("[data-accept]").forEach(b => b.onclick = () => { p.acceptedAnswer = p.acceptedAnswer === b.dataset.accept ? null : b.dataset.accept; save(); rerender(); });
     view.querySelectorAll("[data-crep]").forEach(b => b.onclick = () => reportFlow(b.dataset.crep, "comment"));
