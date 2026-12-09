@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.185.1 — 2026-12-09 (fix: small icons)
+- Fix: the lazy `explore.css` (Explore symbol strokes) and `trust.css` (safety page root) used a bare `.xs` selector that also matched the app-wide small icon `.ic.xs` once those chunks loaded, so small icons elsewhere lost their stroke and got 40 px of bottom padding and a gradient `::before`. Both rules are now `.xs:not(.ic)`; Explore's own strokes are unchanged. Home's v2.185 override stays as a guard.
+- Tests: new `xs-icons-v2185-1` e2e.
+
 ## 2.185.0 — 2026-12-09 (Home design: «تصميم الرئيسية»)
 - Design only, for Home `#/home`: one design layer in the lazy `homehub` chunk (`homehub.css` + `homehub-ui.js`) for the hub, the composer, the feed tabs and the feed post card. Every id, data-attribute, handler, route and ALIAS keeps working (`#hub`, `#hb-s-*`, `[data-hb]`, `#hcomp`, `#cbar`, `[data-q]`, `[data-mode]`, `#d-tabmore`, `#d-tabedit`, `[data-react]` / `[data-go]` / `[data-share]` / `[data-save]` / `[data-more]` / `[data-safety]`); nothing added or removed; the post page (v2.184) is unchanged.
 - Lighter header: a full-width search row (44 px pill field, 36 px search button with a 44 px hit area); no second avatar — the app bar already shows it; the welcome card is compact (greeting `--fs-lg`, one-line tagline, 32 px glass pills with 44 px hit areas, a soft highlight) and no longer carries the avatar.

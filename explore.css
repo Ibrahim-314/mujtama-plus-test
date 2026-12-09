@@ -11,7 +11,7 @@
 }
 /* the album icon set (explore-ui.js sprite): duotone — --i1 line, --i2 tint at --io opacity */
 .xb-sprite { position: absolute; }
-.xs { fill: none; stroke: var(--i1); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.xs:not(.ic) { fill: none; stroke: var(--i1); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .xs16 { stroke-width: 1.6; } .xs19 { stroke-width: 1.9; } .xs22 { stroke-width: 2.2; }
 .xf { fill: var(--i2); opacity: var(--io, .85); } .xf35 { opacity: .35; } .xf50 { opacity: .5; } .xf30 { opacity: .3; } .xf1 { opacity: 1; }
 .xg { fill: var(--i1); }
