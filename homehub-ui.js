@@ -83,9 +83,9 @@
   HomeHooks.feed("hub-dedupe", 5, (arr) => { if (!on("attention")) return arr; const ids = new Set(pickPosts().map((x) => x.p.id)); return ids.size ? arr.filter((p) => !ids.has(p.id)) : arr; });
 
   /* ---------- section renderers (each returns one <section>) ---------- */
-  const sh = (title, href, more) => `<div class="hb-sh"><h2>${h(title)}</h2>${href ? `<a class="hb-more" href="${href}">${h(more || "عرض الكل")}</a>` : ""}</div>`;
+  const sh = (title, href, more) => `<div class="hb-sh"><h2>${h(title)}</h2>${href ? `<a class="hb-more" href="${href}"><span>${h(more || "عرض الكل")}</span><i class="hb-chev" aria-hidden="true"></i></a>` : ""}</div>`;
   const avData = (u) => /* no link inside a card link; the colour is painted after insertion (no inline style in source) */ av(u, "sm").replace(/^<a [^>]*?style="background:([^"]*)"[^>]*>/, '<span class="av sm" aria-hidden="true" data-bg="$1">').replace(/<\/a>$/, "</span>");
-  const state = (c, empty) => !c || c.st === "idle" || c.st === "loading" ? `<div class="hb-load" aria-busy="true"><div class="skel line"></div><div class="skel line"></div><div class="skel line"></div></div>`
+  const state = (c, empty) => !c || c.st === "idle" || c.st === "loading" ? `<div class="hb-load hb-list" aria-busy="true"><span class="hb-sr">جارٍ التحميل…</span>${'<span class="hb-k" aria-hidden="true"><i class="hb-kb hb-k1"></i><i class="hb-kb hb-k2"></i></span>'.repeat(3)}</div>`
     : c.st === "off" ? `<p class="hb-note">يظهر هذا القسم عند الاتصال بالإنترنت.</p>`
     : c.st === "error" ? `<p class="hb-note">تعذّر تحميل هذا القسم. <button type="button" class="hb-link" data-hb="retry">إعادة المحاولة</button></p>` : `<p class="hb-note">${h(empty)}</p>`;
   const greet = () => { const hr = new Date().getHours(); return hr >= 4 && hr < 12 ? "صباح الخير،" : "مساء الخير،"; };
@@ -95,7 +95,7 @@
     welcome() {
       const me = S.me(), m = C.mjt;
       const coin = m && m.st === "ok" && m.d && m.d.balance && !m.d.frozen ? `<a class="hb-pill" href="#/mjt">${ic("coin")}<span>مجتمع كوين</span> <b data-noi18n dir="ltr">${h(m.d.balance.mjt)}</b></a>` : "";
-      return `<section class="hb-hi" id="hb-s-welcome" aria-label="الترحيب">${avData(me)}<div class="hb-hi-t"><p class="hb-hi-g"><span>${greet()}</span> <b data-noi18n>${h(me.name)}</b></p><p class="hb-hi-s">مجتمعك، عملك، ونموّك</p>
+      return `<section class="hb-hi" id="hb-s-welcome" aria-label="الترحيب"><div class="hb-hi-t"><p class="hb-hi-g"><span>${greet()}</span> <b data-noi18n>${h(me.name)}</b></p><p class="hb-hi-s">مجتمعك، عملك، ونموّك</p>
         <div class="hb-hi-a"><a class="hb-pill" href="#/me">${ic("user")}<span>ملفي الشخصي</span></a>${coin}</div></div></section>`;
     },
     quick() {
@@ -106,12 +106,12 @@
       const list = pickPosts();
       const card = ({ p, rx, cm, why }) => { const u = S.user(p.author); if (!u) return ""; const t = (p.title || p.text || "").replace(/\s+/g, " ").trim();
         return `<a class="hb-pc" href="#/post/${enc(p.id)}"><span class="hb-pa">${avData(u)}<span><b data-noi18n>${h(u.name)}</b><small>${h(rel(p.createdAt))}</small></span></span><p class="hb-pt" data-noi18n dir="auto">${h(t.slice(0, 140))}${t.length > 140 ? "…" : ""}</p>
-          <span class="hb-pm">${ic("heart", "xs")} ${rx} · ${ic("comment", "xs")} ${cm}${why ? ` · <span class="hb-why">${h(why)}</span>` : ""}</span></a>`; };
+          <span class="hb-pm"><span class="hb-n">${ic("heart", "xs")}<b>${rx}</b></span><span class="hb-n">${ic("comment", "xs")}<b>${cm}</b></span>${why ? `<span class="hb-why">${h(why)}</span>` : ""}</span></a>`; };
       return `<section class="hb-sec" id="hb-s-attention">${sh("يستحق اهتمامك", "#/explore", "المزيد")}${list.length ? `<div class="hb-row">${list.map(card).join("")}</div>` : `<p class="hb-note">لا يوجد ما نرشحه الآن. تابع أشخاصًا واختر اهتماماتك ليصبح هذا القسم أذكى.</p>`}</section>`;
     },
     communities() {
       const list = DB.communities.filter((c) => c.type === "public" && !S.membership(c.id)).map((c) => ({ c, n: S.members(c.id).length, s: (DB.interests.includes(c.topic) ? 5 : 0) + Math.log2(1 + S.members(c.id).length) })).sort((a, b) => b.s - a.s).slice(0, 6);
-      const card = ({ c, n }) => `<a class="hb-cc" href="#/c/${enc(c.id)}"><span class="hb-ci" data-bg="${h(c.color || "")}">${ic("users")}</span><b data-noi18n>${h(c.name)}</b>${c.desc ? `<small class="hb-cd" data-noi18n dir="auto">${h(c.desc)}</small>` : ""}${n ? `<small>${n} عضو</small>` : ""}<span class="btn sm">زيارة</span></a>`;
+      const card = ({ c, n }) => `<a class="hb-cc" href="#/c/${enc(c.id)}"><span class="hb-ci" data-bg="${h(c.color || "")}">${ic("users")}</span><b data-noi18n>${h(c.name)}</b>${c.desc ? `<small class="hb-cd" data-noi18n dir="auto">${h(c.desc)}</small>` : ""}${n ? `<small class="hb-cm">${n} عضو</small>` : ""}<span class="hb-go">زيارة</span></a>`;
       return `<section class="hb-sec" id="hb-s-communities">${sh("اكتشف مجتمعات تهمك", "#/communities")}${list.length ? `<div class="hb-row">${list.map(card).join("")}</div>` : `<p class="hb-note">انضممت إلى كل المجتمعات المقترحة لك. <a href="#/communities">تصفّح المجتمعات</a></p>`}</section>`;
     },
     opps() {
@@ -155,7 +155,7 @@
   function build() {
     const el = document.createElement("div");
     el.id = "hub"; el.className = "hub"; el.dataset.me = DB.me;
-    el.innerHTML = `<form class="hb-search" role="search" action="#/search"><input type="search" name="q" enterkeyhint="search" autocomplete="off" placeholder="ابحث في مجتمع بلس..." aria-label="ابحث في مجتمع بلس"><button type="submit" class="hb-sb" aria-label="بحث">${ic("search")}</button></form>
+    el.innerHTML = `<div class="hb-top"><form class="hb-search" role="search" action="#/search"><input type="search" name="q" enterkeyhint="search" autocomplete="off" placeholder="ابحث في مجتمع بلس..." aria-label="ابحث في مجتمع بلس"><button type="submit" class="hb-sb" aria-label="بحث">${ic("search")}</button></form></div>
       <div id="hub-st"></div>${R.welcome()}${visible().map((k) => { try { return R[k](); } catch (e) { console.warn("hub " + k, e); return ""; } }).join("")}
       <button type="button" class="hb-cust" data-hb="customize">${ic("list")}<span>تخصيص صفحتي الرئيسية</span></button>
       <div class="hb-sh hb-feedh"><h2>من المجتمع</h2></div>`;
@@ -186,10 +186,21 @@
     const slot = view.querySelector("#hub-slot");
     if (slot) slot.replaceWith(node); else if (node.nextElementSibling !== anchor || !node.isConnected) anchor.before(node);
     view.querySelectorAll(".hub").forEach((x) => { if (x !== node) x.remove(); });
-    hubEl = node; observe(node);
+    hubEl = node; observe(node); tabsUp();
     if (!soft) { if (online()) want("mjt", "/api/mjt/me"); pullPrefs(); }
     requestAnimationFrame(() => { if (node.isConnected) try { localStorage.setItem("mp_hub_h", String(Math.round(node.offsetHeight))); } catch { /* */ } });
   }
+  /* v2.185: the feed tabs are a labelled toggle group (aria-pressed), sticky under the bar; .hb-stuck draws their glass edge only
+   * once they stick (one passive scroll listener, read in a frame — no layout work while the page scrolls otherwise) */
+  let tick = 0;
+  const stuck = () => { tick = 0; const t = isHome() && view.querySelector(".wrap > .tabs"); if (!t) return; const top = parseFloat(getComputedStyle(t).top) || 0; t.classList.toggle("hb-stuck", t.getBoundingClientRect().top <= top + 1 && scrollY > 0); };
+  function tabsUp() {
+    const t = view.querySelector(".wrap > .tabs"); if (!t) return;
+    if (!t.getAttribute("role")) t.setAttribute("role", "group");
+    if (!t.getAttribute("aria-label")) t.setAttribute("aria-label", "تبويبات الخلاصة");
+    stuck();
+  }
+  addEventListener("scroll", () => { if (!tick) tick = requestAnimationFrame(stuck); }, { passive: true });
   function remount(force) {
     if (!hubEl || !hubEl.isConnected) return;
     const n = build(), sb = hubEl.querySelector(".stories-bar"); hubEl.replaceWith(n); if (sb) n.querySelector("#hub-st").before(sb); hubEl = n; hubSig = sig(); observe(n);
