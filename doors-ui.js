@@ -133,12 +133,18 @@
     if (!t) return `<nav class="xd-list xu-card xu-list" aria-label="${h(T("أبواب الاكتشاف", "Discovery doors"))}">${TH.map(row).join("")}</nav>`;
     return `<div class="xn-grid xu-card xu-grid">${t.pages.map((r) => app(r, t)).join("")}</div><a class="xn-open dr-${t.id}" href="#/explore/door/${t.id}"><span>${T("افتح باب", "Open")} «${h(tname(t))}»</span>${pill(doorHint(t))}${xic("arrow", "chev")}</a>`;
   }
-  function html(solo) {
+  function body() {
     const cur = tabNow(), tab = (id, label, i) => `<button type="button" role="tab" class="xn-tab xu-tab${id === "all" ? "" : " dr-" + id}" id="xd-t-${id}" data-xt="${id}" aria-controls="xd-p" aria-selected="${id === cur}" tabindex="${id === cur ? 0 : -1}">${i ? `<span class="ti" aria-hidden="true">${ic(i)}</span>` : ""}<span>${h(label)}</span></button>`;
-    return `<section class="xb-doors xn-dir${solo ? " solo" : ""}" id="xb-doors" aria-labelledby="xd-h"><div class="xb-sh xd-sh"><h2 id="xd-h">${ic("grid")}<span>${T("أبواب الاكتشاف", "Discovery doors")}</span></h2>${XK().src("of")}<small class="xd-cnt xu-badge" data-noi18n>${T(`${n0(Object.keys(PG).length)} صفحة`, `${Object.keys(PG).length} pages`)}</small></div>
-      <div class="xn-seg xu-tabs" role="tablist" aria-label="${h(T("أبواب الاكتشاف", "Discovery doors"))}">${tab("all", T("الكل", "All"), "")}${TH.map((t) => tab(t.id, tname(t), t.i)).join("")}</div>
-      <div class="xd-pane" id="xd-p" role="tabpanel" aria-labelledby="xd-t-${cur}" tabindex="-1">${pane(cur)}</div></section>`;
+    return `<div class="xn-seg xu-tabs" role="tablist" aria-label="${h(T("أبواب الاكتشاف", "Discovery doors"))}">${tab("all", T("الكل", "All"), "")}${TH.map((t) => tab(t.id, tname(t), t.i)).join("")}</div>
+      <div class="xd-pane" id="xd-p" role="tabpanel" aria-labelledby="xd-t-${cur}" tabindex="-1">${pane(cur)}</div>`;
   }
+  /* v2.183: html(solo, skel) — with a skeleton the head renders now and the tabs + pane arrive with fill(section) (the Explore feed
+   * fills it as it nears the screen, or at once for #/explore/doors) */
+  function html(solo, skel) {
+    return `<section class="xb-doors xn-dir${solo ? " solo" : ""}" id="xb-doors" aria-labelledby="xd-h"${skel ? ' aria-busy="true" data-xlz' : ""}><div class="xb-sh xd-sh"><h2 id="xd-h">${ic("grid")}<span>${T("أبواب الاكتشاف", "Discovery doors")}</span></h2>${XK().src("of")}<small class="xd-cnt xu-badge" data-noi18n>${T(`${n0(Object.keys(PG).length)} صفحة`, `${Object.keys(PG).length} pages`)}</small></div>
+      ${skel || body()}</section>`;
+  }
+  function fill(sec) { const k = sec?.querySelector(":scope > .xk"); if (k) k.outerHTML = body(); }
   /* v2.180 «هيكل استكشف الجديد»: the app launcher — the six doors + «مركز الأمان» + «المجرّة» as a 4×2 grid of icon tiles
    * (rounded square in the door's colour, short label under it); «كل الأبواب» opens the full directory (#/explore/doors) */
   function launcher() {
@@ -209,5 +215,5 @@
     }).filter((x) => x.score).sort((a, b) => b.score - a.score).slice(0, max);
   }
 
-  window.MPDoors = { data, html, launcher, show, match, icon: ic, hint, themes: () => TH.map((t) => ({ id: t.id, t: t.t, pages: [...t.pages] })), pages: () => Object.keys(PG), state: () => ({ hints: G.hints }) };
+  window.MPDoors = { data, html, fill, launcher, show, match, icon: ic, hint, themes: () => TH.map((t) => ({ id: t.id, t: t.t, pages: [...t.pages] })), pages: () => Object.keys(PG), state: () => ({ hints: G.hints }) };
 })();

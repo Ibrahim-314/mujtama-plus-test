@@ -59,7 +59,7 @@
   function mag(c, small, k = 0) {
     const label = `${title(c)} — ${c.kind === "editorial" ? T("منتقى بعناية", "Hand-picked") : T("جمعناه لك", "Gathered for you")}${T("، ", ", ")}${stories(c.stories)}`;
     return `<a class="mag xu-card${small ? " sm" : ""}" href="#/explore/c/${enc(c.id)}" data-id="${h(c.id)}" aria-label="${h(label)}"${tone(c)}>
-      <span class="mph">${img(c.img, small ? "s" : "m", c.pos, "", !small && k < 2)}</span><span class="mast" aria-hidden="true">ملف الأسبوع</span>
+      <span class="mph">${img(c.img, small ? "s" : "m", c.pos, "", false)}</span><span class="mast" aria-hidden="true">ملف الأسبوع</span>
       ${small ? "" : `<b class="iss" aria-hidden="true" data-noi18n><small>${T("أسبوع", "Week")}</small>${T(n0(c.issue), c.issue)}</b><b class="tagst ${c.tag === "for" ? "fy" : "nw"}" aria-hidden="true">${c.tag === "for" ? "لك" : "جديد"}</b>`}
       <span class="mbody" aria-hidden="true" data-noi18n><b class="mt" dir="auto">${h(title(c))}</b><span class="mm"><span>${ic("stack")}<span>${stories(c.stories)}</span></span><span>${ic("clock")}<span>${mins(c.minutes)}</span></span></span></span>
       <span aria-hidden="true">${cur(c.kind)}</span></a>`;

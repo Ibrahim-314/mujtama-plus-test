@@ -19,7 +19,9 @@ async function open(name, o = {}) {
   S.app.ctx.rl?.w?.clear?.();
   await onboard(p, S.base, name, "رائدة");
   if (o.en) { await p.evaluate(() => window.MPI18n.setLang("en")); await p.waitForFunction(() => document.documentElement.dir === "ltr"); await p.waitForTimeout(800); }
-  await p.evaluate(() => { location.hash = "#/explore"; }); await p.waitForSelector("#xb-doors .dr", { timeout: 30000 });
+  await p.evaluate(() => { location.hash = "#/explore"; }); await p.waitForSelector("#xb-doors", { timeout: 30000 });
+  await p.evaluate(() => document.querySelector("#xb-doors").scrollIntoView({ block: "start" })); // v2.183: the directory's tabs + pane fill as it nears the screen
+  await p.waitForSelector("#xb-doors .dr", { timeout: 30000 });
   return { c, p, errors };
 }
 

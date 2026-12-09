@@ -281,10 +281,10 @@ html[data-theme=dark] .xb .acts .s { background: var(--xp-save-d); --i1: var(--x
 /* «تباين عالٍ» (a11y setting) recolours every <small> to the page's muted colour; on the album's own coloured cards keep the card's ink */
 html[data-a11y~=contrast] .xb :is(.spot, .comm, .bt, .st-2) small { color: var(--xp-white) !important; }
 /* v2.173 «ملفات الأسبوع»: room for the shelf (collections.css draws it) so nothing below jumps when the lazy chunk lands */
-.xb-mags { min-height: 470px; }
+.xb-mags { min-height: 430px; }
 .xb-mags:not([aria-busy]) { min-height: 0; }
 /* v2.174 «تطبيقات وتجّار»: room for the section (trust.css draws it) */
-.xb-trust { min-height: 860px; }
+.xb-trust { min-height: 990px; }
 .xb-trust:not([aria-busy]) { min-height: 0; }
 
 /* =====================================================================================================================
@@ -528,9 +528,6 @@ html .xb.xv .xb-end p { margin-top: 2px; font-size: var(--fs-xs); color: var(--m
 html .xb.xv.xb-skel .xb-hdr { display: flex; flex-direction: column; gap: var(--s3); }
 html .xb.xv.xb-skel .xv-sk1 { height: 30px; width: 40%; margin: 0; }
 html .xb.xv.xb-skel .xb-srch { display: block; margin: 0; }
-html .xb.xv .xv-skg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s6); }
-html .xb.xv .xv-skg .skel { height: 128px; margin: 0; }
-html .xb.xv .xv-sk2 { display: block; height: 300px; margin-top: var(--s6); }
 @media (min-width: 760px) { html .xb.xv { padding-inline: var(--s4); } html .xb.xv .xb-deck { max-width: 420px; } }
 @media (forced-colors: active) { html .xb.xv :is(.b, .xb-cover, .dk) { border: 1px solid CanvasText; } }
 html[data-a11y~=contrast] .xb.xv .guide small { color: var(--text) !important; }
@@ -614,3 +611,32 @@ html[data-a11y~=contrast] .xb.xv .xn-hero :is(small, p) { color: var(--on-accent
 /* v2.180 «هيكل استكشف الجديد»: «غلاف اليوم» sits right under the hero as a compact card */
 html .xb.xv.xv2 .xb-cover { height: 272px; }
 html .xb.xv.xv2 .xb-cover .card { height: 176px; } /* v2.181: the photo fills the whole card again (v2.180 left a dark band under a 148px photo) */
+
+/* v2.183 «أداء ووصول استكشف» — section skeletons, lazy sections, a11y.
+ * .xk = a section's placeholder in its final shape (shared .xu-card / .xu-row / .xu-tile + --xc-* tokens), aria-hidden; its blocks
+ * (.xk-b) breathe with opacity only, and stand still under «تقليل الحركة». Sizes match the real parts so nothing jumps when they fill. */
+html .xb.xv .xk { display: block; grid-column: 1 / -1; flex: 1 1 100%; min-width: 0; pointer-events: none; }
+html .xb.xv .xk-b { display: block; border-radius: var(--xc-r-sm); background: var(--bg-2); animation: xk 1.4s ease-in-out infinite; }
+@keyframes xk { 50% { opacity: .5; } }
+html .xb.xv.still .xk-b, html .xb.xv .xk .xk-b.still { animation: none; }
+@media (prefers-reduced-motion: reduce) { html .xb.xv .xk-b { animation: none; } }
+html .xb.xv .xk-sh { margin: var(--xc-sh-m); } html .xb.xv .xk-h { width: 44%; height: 22px; }
+html .xb.xv .xk .xu-row { pointer-events: none; } html .xb.xv .xk-ic { flex: none; width: var(--xc-row-h); height: var(--xc-row-h); border-radius: 14px; }
+html .xb.xv .xk-tx { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+html .xb.xv .xk-l1 { width: 58%; height: 12px; } html .xb.xv .xk-l2 { width: 82%; height: 10px; }
+html .xb.xv .xk-ti { width: var(--xc-tile); height: var(--xc-tile); border-radius: var(--xc-tile-r); } html .xb.xv .xk-tl { width: 70%; height: 10px; margin-inline: auto; }
+html .xb.xv .xk-tabs { display: flex; gap: var(--s2); overflow: hidden; margin-block-end: var(--s3); } html .xb.xv .xk-tab { flex: none; width: 76px; height: var(--xc-tab-h); border-radius: var(--r-pill); }
+html .xb.xv .xk-rail { display: flex; gap: var(--s3); overflow: hidden; } html .xb.xv .xk-rc { flex: none; width: min(72%, 280px); overflow: hidden; }
+html .xb.xv .xk-rail .xk-rc:only-child { width: 100%; } html .xb.xv .xk-ph { height: 150px; border-radius: 0; } html .xb.xv .xk-rc .xu-pad { display: flex; flex-direction: column; gap: 8px; }
+html .xb.xv .xk-rings { display: flex; gap: var(--s3); overflow: hidden; padding-block: 6px 2px; } html .xb.xv .xk-ring { flex: none; width: 68px; display: flex; flex-direction: column; gap: 8px; }
+html .xb.xv .xk-rd { width: 64px; height: 64px; border-radius: 22px; }
+html .xb.xv .xk-bento { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); } html .xb.xv .xk-bb { height: 180px; } html .xb.xv .xk-w { grid-column: 1 / -1; height: 220px; }
+html .xb.xv.xb-skel .xk { margin-block-start: var(--s3); }
+html .xb.xv #xb-bento[aria-busy] { min-height: 1440px; } html .xb.xv #xb-doors[aria-busy] { min-height: 520px; } /* the filled heights at 390 px: nothing below jumps */
+/* focus: a visible ring on every interactive part, drawn inside where a card or a scrolling strip would clip it */
+html .xb.xv :is(.xu-row, .xu-tab, .xu-chip, .xu-tile, .xu-more):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r); }
+html .xb.xv :is([role=tabpanel], [role=list], .alrail)[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* touch targets: small controls keep their look and get an invisible hit area of at least 44 × 44 px */
+html .xb.xv :is(.xb-srch .go, #xb-bento .b a:not([class]), #xb-bento :is(.s, .end), .xb-pulse .tkt h3 a, #xb-trust .mc .mn, #xt-sh li > a, .xc-staff a, .xt-staff a) { position: relative; }
+html .xb.xv :is(.xb-srch .go, .xb-pulse .whyc, #xb-bento .b a:not([class]), #xb-bento :is(.s, .end), .xb-pulse .tkt h3 a, #xb-trust .mc .mn, #xt-sh li > a, .xc-staff a, .xt-staff a)::after {
+  content: ""; position: absolute; inset-block: min(0px, calc((100% - 44px) / 2)); inset-inline: min(0px, calc((100% - 44px) / 2)); }
