@@ -81,7 +81,8 @@ test("c: #/admin/ops readable at 390 (tables stack, no overflow); 1440 keeps the
   assert.deepEqual(await axe(p), [], "axe #/admin/ops 390");
   const d = await S.browser.newContext({ ...DESKTOP, colorScheme: "dark", reducedMotion: "reduce" });
   const q = await d.newPage();
-  await q.goto(S.base + "/?nosw");
+  // the session cookie goes in before the first load: a goto that only adds a hash to the page already open is a same-document
+  // navigation, so the signed-out gate painted by a first bare load would stay (no reload, no bootstrap with the cookie)
   await d.addCookies(await ctx.cookies());
   await q.goto(S.base + "/?nosw#/admin/ops");
   await q.waitForSelector(".ops-stack tbody tr", { timeout: 20000 });

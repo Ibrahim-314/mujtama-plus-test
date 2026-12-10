@@ -214,7 +214,7 @@ test("every registered route is reachable from the hub (or is a content page tha
   for (const h of r.hub) { const top = h.split("?")[0].split("/")[0]; assert.ok(keys.includes(top), "hub entry " + h + " is a registered route"); }
   for (const h of r.hub) assert.ok(r.hrefs.includes("#/" + h) || r.inHub.includes(h) || r.pi.includes(h) || r.door.includes(h), "#/" + h + " is a link in the hub page, a tab of its hub, a Pi screen (hidden while Pi is off) or a page behind an Explore door"); // v2.168; v2.176: doors
   for (const h of r.door.filter((x) => x !== "explore" && x !== "search")) assert.ok(r.doorPages.includes(h), "#/" + h + " is in an Explore door");
-  assert.ok(r.hub.length >= 126, "hub size " + r.hub.length); // v2.168.0: 118 member rows + owner + 7 staff tools (v2.167 removed ~35 admin pages together with their routes, so the old ≥ 140 floor no longer applies)
+  assert.ok(r.hub.length >= 124, "hub size " + r.hub.length); // v2.188.1: 116 member rows (− ai, − settings/translate); v2.168.0: 118 member rows + owner + 7 staff tools (v2.167 removed ~35 admin pages together with their routes, so the old ≥ 140 floor no longer applies)
   assert.equal(new Set(r.hub).size, r.hub.length, "each entry once");
 });
 

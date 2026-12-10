@@ -26,6 +26,11 @@
 /* v2.137 bubble (toggletip) under «i»: inverted colours (dark on the light theme, light on the dark theme), arrow points at «i» */
 .hp-pop { position: fixed; z-index: 90; left: var(--hp-x, 12px); top: var(--hp-y, 72px); width: max-content; max-width: min(300px, calc(100vw - 24px)); padding: 10px 14px; border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 10px 28px rgb(0 0 0 / .28); animation: hpIn .14s var(--ease, ease-out) both; margin-top: 8px; }
 .hp-pop.up { margin-top: -8px; }
+/* v2.188.1: the bubble and its arrow never transition. With «reduce motion» theme.css gives every element transition-duration .01ms
+ * (transition-property stays «all»), so placing the bubble (place() measures it first, at the 72 px fallback, then sets --hp-y)
+ * started a one-frame transition of top/left from the fallback: for that frame the bubble sat ~19 px too high over «i» with its
+ * arrow centred (help.e2e «mobile 390 light» / «desktop 1440 dark» read it in that frame about 1 run in 2, also before v2.188.1) */
+.hp-pop, .hp-arrow { transition: none; }
 .hp-pop:focus { outline: none; } .hp-pop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hp-arrow { position: absolute; top: -6px; left: calc(var(--hp-ax, 50%) - 7px); width: 14px; height: 14px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
 .hp-pop.up .hp-arrow { top: auto; bottom: -6px; }

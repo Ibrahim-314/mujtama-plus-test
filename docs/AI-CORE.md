@@ -59,7 +59,7 @@ Plus plan: feature keys `translate` / `assistant` → `ai_hub` (old list archive
 
 `down()` drops the ten new tables (connections, keys, conversations created after the upgrade are lost — export first).
 
-Note: `verify-migrations --static` only captures statements issued before the migration's first `await`; migration 100 checks table existence first, so the static pass sees 0 statements for it. The two renames per archived table are listed as REVIEWED in `server/scripts/verify-migrations.js`. `--apply` (PostgreSQL) would report the archived tables as «disappeared» (they are renamed, not lost). The migration has been exercised on SQLite by the test suite; **PostgreSQL has not been tested yet.**
+Note: `verify-migrations --static` only captures statements issued before the migration's first `await`; migration 100 checks table existence first, so the static pass sees 0 statements for it. The two renames per archived table are listed as REVIEWED in `server/scripts/verify-migrations.js`. `--apply` (PostgreSQL) would report the archived tables as «disappeared» (they are renamed, not lost). The migration has been exercised on SQLite by the test suite and, in the v2.188.1 close-out, on a local throwaway PostgreSQL 17 (prior schema 001–099 + seeded legacy rows → up → AI Core use → down → up → down → up: archived rows byte-identical, plan features restored, indexes/FKs/constraints as designed; `verify-migrations --apply` now recognises `<t>` → `<t>_legacy` as an archive, not a loss).
 
 ## 5. Environment variables on Render
 
@@ -73,7 +73,9 @@ Note: `verify-migrations --static` only captures statements issued before the mi
 
 **No longer used for the assistant / tools / translation:** `OPENROUTER_API_KEY`, `ASSISTANT_API_KEY`, `AIHUB_FREE_KEY`, `AIHUB_FREE_DAILY`, `AI_MODEL_FAST`, `AI_MODEL_SMART`, `ASSISTANT_EMBED_MODEL`, `DEEPL_API_KEY`, `TRANSLATE_*`, `AI_TRANSLATE_*`, `AI_ASSISTANT_MONTHLY_*`. They can be removed from Render.
 
-**Still on an app key (owner decision pending):** `ctx.llm` (`server/lib/llm.js`: summaries, automod) and `OPENAI_API_KEY` for visual description / ASR.
+**No app key anywhere (v2.188.1):** `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` (`server/lib/llm.js` summaries), `A11Y_VISION_KEY` (image descriptions), `A11Y_ASR_KEY` / `WHISPER_API_KEY` (captions, voice transcripts) are ignored. Summaries use the built-in extractive provider (verbatim source sentences, no external call); alt text falls back to the post-text heuristic; transcription only with a self-hosted, keyless `WHISPER_URL` (operator infrastructure, no third-party AI account). `AUTOMOD_LLM` calls `ctx.llm.classify`, which does not exist — that path is inert. These return later as AI Core tools on the member's own connection, on the member's request only (never in a background job).
+
+**Translation (future):** the removed machine translation is **not** restored. It is planned as an AI Core tool (`feature: "translate"`) that runs only when the member taps «ترجم», on the member's own connection and model, billed by their provider, with no shared app cache of member content.
 
 ## 6. How to add a provider
 

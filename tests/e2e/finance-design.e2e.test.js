@@ -70,7 +70,11 @@ test("P60: wallet → statement (filter, CSV) → invoice (print) → annual →
 test("P55: tap targets ≥ 44 px on core screens, logical chip margins, busy skeleton", async () => {
   await p.goto(S.base + "/?nosw#/home");
   await p.waitForSelector(".topbar .top-actions .icon-btn:not(.hp-slot)", { timeout: 20000 }); // v2.52: the bar starts with the (hidden on tab roots) back button
-  const small = await p.evaluate(() => [...document.querySelectorAll(".topbar .icon-btn, .tab, .btn, .seg button, .bottomnav a")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return { c: e.className, h: Math.round(r.height), w: Math.round(r.width) }; }).filter((x) => x.h < 44 || x.w < 44));
+  const small = await p.evaluate(() => [...document.querySelectorAll(".topbar .icon-btn, .tab, .btn, .seg button, .bottomnav a")].filter((e) => e.offsetParent).map((e) => {
+    /* v2.185: the home feed tabs draw 40 px pills and extend their hit area to 44 px with an absolute ::after (inset −2px 0) —
+     * measure the tappable box (the element's box grown by a positioned ::after's negative insets), not only the painted pill */
+    const r = e.getBoundingClientRect(), a = getComputedStyle(e, "::after"), ext = (v) => (a.content !== "none" && a.position === "absolute" && parseFloat(v) < 0 ? -parseFloat(v) : 0);
+    return { c: e.className, h: Math.round(r.height + ext(a.top) + ext(a.bottom)), w: Math.round(r.width + ext(a.left) + ext(a.right)) }; }).filter((x) => x.h < 44 || x.w < 44));
   assert.deepEqual(small, []);
   const m = await p.evaluate(() => { const c = document.createElement("span"); c.className = "chip"; document.body.append(c); const s = getComputedStyle(c); const r = [s.marginLeft, s.marginRight]; c.remove(); return r; });
   assert.deepEqual(m, ["4px", "0px"], "RTL: chip end margin is on the left");

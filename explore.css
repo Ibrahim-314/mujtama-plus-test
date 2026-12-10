@@ -572,6 +572,9 @@ html .xb.xv .xb-cover .cin { inset: var(--s3) var(--s4) var(--s4); }
 html .xb.xv .xb-cover .chip { background: rgba(255, 255, 255, .2); color: var(--white); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); --i1: currentColor; --i2: currentColor; }
 html .xb.xv .xb-cover .ctitle { color: var(--white); margin: var(--s2) 0 0; }
 html .xb.xv .xb-cover .ctitle a { color: inherit; }
+/* v2.188.1: the clamped two-line title is tappable across its whole box (the centre of a wrapped link can fall between its line boxes) */
+html .xb.xv .xb-cover .ctitle { position: relative; }
+html .xb.xv .xb-cover .ctitle a::after { content: ""; position: absolute; inset: 0; }
 html .xb.xv .xb-cover mark { color: inherit; }
 html .xb.xv .xb-cover .dek { display: none; }
 html .xb.xv .xb-cover .who b, html .xb.xv .xb-cover .who small { color: var(--white); }

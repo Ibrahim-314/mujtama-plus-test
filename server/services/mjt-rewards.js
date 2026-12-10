@@ -227,7 +227,8 @@ module.exports = (ctx, opts = {}) => {
     if (await wants("daily_activity")) await offer("daily_activity", uid, day);
     if (await wants("active_week")) {
       const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
-      const rows = await db.all(`SELECT DISTINCT SUBSTR(created_at,1,10) d FROM mjt_reward_entries WHERE user_id=$1 AND kind='earn' AND status='posted' AND decides IS NULL AND created_at >= $2 AND source NOT IN ('daily_activity','active_week')`, [uid, x.toISOString()]);
+      // v2.188.1: SUBSTR() on a PostgreSQL timestamptz is an error (the active-week bonus never paid there); same UTC day string as SQLite
+      const rows = await db.all(`SELECT DISTINCT ${db.dialect === "postgres" ? "to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD')" : "SUBSTR(created_at,1,10)"} d FROM mjt_reward_entries WHERE user_id=$1 AND kind='earn' AND status='posted' AND decides IS NULL AND created_at >= $2 AND source NOT IN ('daily_activity','active_week')`, [uid, x.toISOString()]);
       const need = SF() ? (await SF().settings()).activeWeek.days : 5;
       if (rows.length >= need) await offer("active_week", uid, isoWeek(d));
     }

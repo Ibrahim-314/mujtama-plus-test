@@ -1,10 +1,11 @@
-/* Speech-to-text adapter (Phase 14): Arabic transcription through any OpenAI-compatible
- * /audio/transcriptions endpoint — OpenAI Whisper (OPENAI_API_KEY) or a self-hosted
- * faster-whisper / whisper.cpp server (WHISPER_URL). Without either, transcription is "unavailable". */
-const fs = require("node:fs"); const { secret } = require("./secrets");
+/* Speech-to-text adapter (Phase 14): Arabic transcription through an OpenAI-compatible /audio/transcriptions endpoint.
+ * v2.188.1 «AI Core» close-out: the app-key path (OPENAI_API_KEY / WHISPER_API_KEY → api.openai.com) is OFF — the app pays no AI
+ * provider for member content. Only a self-hosted, keyless faster-whisper / whisper.cpp server (WHISPER_URL, operator infrastructure)
+ * is used; without it, transcription is "unavailable". Member-paid transcription comes later as an AI Core tool (docs/AI-CORE.md). */
+const fs = require("node:fs");
 function createASR() {
-  const url = process.env.WHISPER_URL || (secret("OPENAI_API_KEY") ? "https://api.openai.com/v1/audio/transcriptions" : null);
-  const key = secret("OPENAI_API_KEY") || secret("WHISPER_API_KEY");
+  const url = process.env.WHISPER_URL || null;
+  const key = null; // never an app key
   return {
     available: !!url,
     async transcribe(file, { lang = "ar" } = {}) {

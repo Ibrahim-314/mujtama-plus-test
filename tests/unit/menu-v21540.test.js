@@ -7,9 +7,11 @@ const BEFORE = ["me","city","aihub","library","lists","interests","purchases","p
 
 test("every destination listed before stays in the hub (moved, never removed), once each", () => {
   const m = load(), member = m.items().filter((x) => !x.staff).map((x) => x.r);
-  assert.deepEqual(BEFORE.filter((r) => !member.includes(r)), []);
+  const GONE = ["ai", "settings/translate"]; // v2.188.1: machine translation removed; #/ai and #/settings/translate are only redirects now
+  assert.deepEqual(BEFORE.filter((r) => !member.includes(r) && !GONE.includes(r)), []);
+  assert.deepEqual(GONE.filter((r) => member.includes(r)), []);
   assert.equal(new Set(member).size, member.length, "no duplicate rows");
-  assert.equal(member.length, 118); // v2.156.0: + membership; v2.160.0: + rewards; v2.161.0: + mjt/services; v2.164.0: − rewards (now #/mjt), + mjt/earn, + mjt/terms
+  assert.equal(member.length, 116); // v2.188.1: − ai, − settings/translate; v2.156.0: + membership; v2.160.0: + rewards; v2.161.0: + mjt/services; v2.164.0: − rewards (now #/mjt), + mjt/earn, + mjt/terms
 });
 
 test("v2.178 «الملف الشخصي»: ten member sections (wallet first), each showing at most six core rows; the rest sit under «أدوات أخرى»", () => {

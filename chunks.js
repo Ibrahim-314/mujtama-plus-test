@@ -81,7 +81,7 @@
     // stylesheet first: a chunk may enhance the current screen as soon as its script runs
     return pending[name] ||= css(name).then(() => src && new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.dataset.chunk = name; s.onload = res; s.onerror = () => { delete pending[name]; failed[name] = true; rej(new Error("chunk " + name)); }; document.head.appendChild(s); })).then(() => { loaded[name] = true; });
   }
-  window.MPChunks = { load, loaded, reroute: (n) => rerouteAfter(n), lang: () => langGate }; // lang(): the saved English catalogue still loading (the sign-in gate waits on it too)
+  window.MPChunks = { load, loaded, reroute: (n) => rerouteAfter([].concat(n)), lang: () => langGate }; // lang(): the saved English catalogue still loading (the sign-in gate waits on it too)
   /* v2.149.2 «ولا ومضة»: a saved English UI fetches its whole catalogue (three parts + the language module) in parallel at boot,
    * and screens wait on the loading skeleton until it is in, so a cold open never paints Arabic text first (it used to for
    * ~1.5 s: language module → catalogue → its two halves → the server's overrides, one after another) */
@@ -103,7 +103,14 @@
   const admOps = () => (window.MPOps ? Promise.resolve() : new Promise((res) => { let s = document.getElementById("ops-js"); if (!s) { s = Object.assign(document.createElement("script"), { id: "ops-js", src: "/ops-ui.js" }); document.head.appendChild(s); } s.addEventListener("load", res); s.addEventListener("error", res); }));
   const ADM_HUB = ["pi", "tips", "paid", "ads", "ai", "aihub", "i18n", "launch", "market", "transfers", "discovery"]; let admGate = null, admDone = false;
   const POST_DECOR = ["protcore", "protection", "ai", "assistant", "tips", "series", "discovery"]; let postGate = null, postDone = false; // v2.149.6: modules that decorate a post page // v2.149.5: modules that add a row to the #/admin hub
-  const rerouteAfter = (n) => (rr[n] ||= load(n).then(() => { delete rr[n]; route(); }, (e) => { delete rr[n]; throw e; }));
+  /* v2.188.1 «شاشة المركز ترسم مرة»: «hubs» only DECORATES a screen in place (its MutationObserver adds the hub's tab row whenever
+   * #view changes) — but as one more ROUTES entry it counted as a landing chunk, so the first visit to a hub screen (#/mjt, #/wallet,
+   * #/transfers, #/jobs …) rendered the screen when its own chunk landed and AGAIN when hubs landed. The second render put the
+   * skeleton back, refetched, lost the scroll position and threw away whatever the first one was showing (jobs-nav,
+   * mjt-services-v2161 and transfers failed intermittently in the full E2E run). Now a route waits for ALL its missing chunks
+   * together and renders once; a decorator that is all a screen already on show lacks just loads (it paints in place). */
+  const DECOR = new Set(["hubs"]);
+  const rerouteAfter = (names) => { const k = names.join("+"); return (rr[k] ||= Promise.all(names.map((n) => (DECOR.has(n) ? load(n).catch(() => { }) : load(n)))).then(() => { delete rr[k]; route(); }, (e) => { delete rr[k]; throw e; })); };
   const _route = route;
   route = function () {
     const self = this, args = arguments;
@@ -129,21 +136,25 @@
       postGate ||= Promise.race([Promise.all([w("protcore").then(() => w("protection")), w("ai").then(() => w("assistant")), w("tips"), w("series"), w("discovery").then(() => w("post"))]), new Promise((r) => setTimeout(r, 1500))]).then(() => { postDone = true; postGate = null; route(); });
       return;
     }
-    const need = needFor();
+    const all = needAll();
     /* v2.81 («first clip opens twice»): a chunk ends with its own «if this is my route, route()» for development. In
      * production that call ran while the chunk was still executing, so it painted the skeleton and queued a second render
-     * beside the loader's own re-route: the screen (the clips viewer, its first video) was built twice. While the chunk this
-     * route needs is executing, its self-route is a no-op — the loader re-routes exactly once when it lands. */
-    const cs = document.currentScript; if (need && cs && cs.dataset && cs.dataset.chunk === need) return;
-    if (!need) return _route.apply(self, args);
+     * beside the loader's own re-route: the screen (the clips viewer, its first video) was built twice. While a chunk this
+     * route needs is executing, its self-route is a no-op — the loader re-routes exactly once when they have all landed. */
+    const cs = document.currentScript; if (all.length && cs && cs.dataset && all.includes(cs.dataset.chunk)) return;
+    if (!all.length) return _route.apply(self, args);
+    // v2.188.1: only a decorator is missing and this screen is already on show (a re-render): draw it now, the decorator paints in place
+    if (all.every((n) => DECOR.has(n)) && typeof view !== "undefined" && view && view._route === (location.hash.replace(/^#\/?/, "").split("?")[0] || "home")) { all.forEach((n) => load(n).catch(() => { })); return _route.apply(self, args); }
     if (typeof view !== "undefined" && view) view.innerHTML = `<div class="wrap" aria-busy="true" aria-label="جارٍ التحميل…"><div class="skel"></div><div class="skel"></div></div>`;
-    rerouteAfter(need).then(null, () => _route.apply(self, args));
+    rerouteAfter(all).then(null, () => _route.apply(self, args));
   };
   // the app's own hashchange listener and first render may hold the original route(): make sure a
   // route that needs a chunk re-renders once the chunk arrives
   // a two-segment route ("admin/market") wins over its first segment ("admin")
-  const needFor = () => { const s = location.hash.slice(2).split("?")[0].split("/"), r = [s[0] + "/" + s[1], s[0] || "home"].find(x => Object.values(ROUTES).some(l => l.includes(x))); return Object.keys(ROUTES).find(n => ROUTES[n].includes(r) && has(n) && !loaded[n]); };
-  const ensure = () => { const n = needFor(); if (n) rerouteAfter(n).catch(() => { }); };
+  const needAll = () => { const s = location.hash.slice(2).split("?")[0].split("/"), r = [s[0] + "/" + s[1], s[0] || "home"].find(x => Object.values(ROUTES).some(l => l.includes(x))); return Object.keys(ROUTES).filter(n => ROUTES[n].includes(r) && has(n) && !loaded[n]); };
+  const needFor = () => needAll()[0];
+  // on a hashchange the app's own listener has already drawn the screen when only a decorator is missing: load it, no second render
+  const ensure = () => { const all = needAll(); if (!all.length) return; if (all.every((n) => DECOR.has(n))) all.forEach((n) => load(n).catch(() => { })); else rerouteAfter(all).catch(() => { }); };
   /* v2.55: the app's own hashchange listener runs the original route() first; for a screen whose chunk is still on its way
    * that drew «الصفحة غير موجودة» until the chunk arrived (a 404 flash, and a race in nav-routes.e2e). Show the loading
    * skeleton instead while a chunk for this route is pending; ensure() re-renders once it lands. */

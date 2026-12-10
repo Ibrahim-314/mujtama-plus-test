@@ -107,8 +107,8 @@
   fab.type = "button"; fab.id = "pl-fab"; fab.className = "pl-fab"; fab.hidden = true;
   fab.setAttribute("aria-haspopup", "dialog"); fab.setAttribute("aria-label", T("مساعد بلس وأدوات هذه الصفحة")); fab.title = T("مساعد بلس");
   fab.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>';
-  st.textContent += `.pl-fab{position:fixed;z-index:19;inset-inline-end:max(12px,calc(50% - var(--col) / 2 + 12px));bottom:calc(var(--pl-b,90px) + env(safe-area-inset-bottom));width:48px;height:48px;padding:0;border:0;border-radius:16px;display:grid;place-items:center;cursor:pointer;color:var(--accent-ink);background:var(--elev);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 24px -10px color-mix(in srgb,var(--accent) 60%,transparent),var(--sh-1);transition:bottom .3s var(--ease),transform .2s var(--spring),opacity .2s;-webkit-tap-highlight-color:transparent}
-.pl-fab .ic{width:24px;height:24px;stroke-width:2}.pl-fab::after{content:"";position:absolute;inset:-4px;border-radius:20px}.pl-fab:active{transform:scale(.92)}.pl-fab:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  st.textContent += `.pl-fab{position:fixed;z-index:19;inset-inline-end:max(12px,calc(50% - var(--col) / 2 + 12px));bottom:calc(16px + env(safe-area-inset-bottom));transform:translateY(calc(16px - var(--pl-b,90px)));width:48px;height:48px;padding:0;border:0;border-radius:16px;display:grid;place-items:center;cursor:pointer;color:var(--accent-ink);background:var(--elev);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 24px -10px color-mix(in srgb,var(--accent) 60%,transparent),var(--sh-1);transition:transform .3s var(--ease),opacity .2s;-webkit-tap-highlight-color:transparent}
+.pl-fab .ic{width:24px;height:24px;stroke-width:2}.pl-fab::after{content:"";position:absolute;inset:-4px;border-radius:20px}.pl-fab:active{transform:translateY(calc(16px - var(--pl-b,90px))) scale(.92)}.pl-fab:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .pl-fab[hidden]{display:none}body.calm .pl-fab,body.composing .pl-fab{opacity:0;pointer-events:none}
 @media (min-width:760px){.pl-fab{inset-inline-end:calc(100% - max(96px,calc(50% - 310px)) - var(--col) + 16px)}}@media (min-width:1180px){.pl-fab{inset-inline-end:calc(100% - var(--cx,250px) - var(--col) + 16px)}}
 @media (prefers-reduced-motion:reduce){.pl-fab{transition:none}}`;
@@ -124,6 +124,8 @@
       avoid.push(el);
     }
   }
+  /* v2.188.1: the lift above the bottom bar is a transform (translateY of --pl-b), not `bottom`: moving `bottom` while the bar hides and
+   * shows on scroll was a layout shift on every scroll step (home CLS 0.038, all from #pl-fab); a transform is not one */
   function place() {
     if (fab.hidden) return;
     const H = innerHeight, f = fab.getBoundingClientRect(); let occ = 0;

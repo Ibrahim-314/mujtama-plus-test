@@ -36,6 +36,8 @@ test.after(async () => { await ctx?.close(); await S?.close(); });
 test("one wallet page: #/rewards and ?tab=earn redirect; no buy entry; services link instead of a second balance", async () => {
   rl(); await go(p, "#/rewards"); await until(p, () => location.hash === "#/mjt" && !!document.querySelector(".mj-big"));
   assert.equal(await p.evaluate(() => !!document.querySelector("#mj-buy, #mj-buy-n")), false, "no «شراء بـ Pi»");
+  // the first visit draws #/mjt twice (the mjt and hubs chunks each re-route once they land); read the page once its body is in
+  await textHas(p, /بلا قيمة نقدية/); await textHas(p, /مكافآت المساهمات اليوم/);
   const txt = await p.textContent("#view");
   assert.doesNotMatch(txt, /شراء بـ Pi|التجريبية|مرحلة لاحقة|له قيمة/); assert.match(txt, /بلا قيمة نقدية/); assert.match(txt, /مكافآت المساهمات اليوم/);
   for (const h of ["#/mjt/earn", "#/mjt/services", "#/mjt/terms", "#/mjt?tab=review"]) assert.equal(await p.evaluate((x) => !!document.querySelector(`#view a[href="${x}"]`), h), true, h);

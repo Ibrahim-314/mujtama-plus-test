@@ -38,7 +38,10 @@ const watch = (pg, sel) => pg.evaluate((sel) => {
 test("list → job → back is instant, keeps the scroll, never blank", async () => {
   await p.evaluate(() => { location.hash = "#/jobs"; }); await until(p, () => document.querySelectorAll("#view .wk-card").length >= 8);
   // scroll to the 8th card and open it
-  const y = await p.evaluate(() => { const c = document.querySelectorAll("#view .wk-card")[7]; c.scrollIntoView({ block: "center" }); return Math.round(scrollY); });
+  /* v2.188.1: the app records where the reader is from the page's «scroll» event (nav.js), which the browser dispatches on the next
+   * frame — opening the card in the same task as the programmatic scroll (no finger can) left the list's saved position at 0, so back
+   * restored the top (seen as «1884 → 0» in a loaded full run). Wait for that event, as any real scroll delivers it before a tap. */
+  const y = await p.evaluate(() => new Promise((res) => { addEventListener("scroll", () => requestAnimationFrame(() => res(Math.round(scrollY))), { once: true }); document.querySelectorAll("#view .wk-card")[7].scrollIntoView({ block: "center" }); }));
   assert.ok(y > 300, "scrolled down " + y);
   const title = await p.evaluate(() => document.querySelectorAll("#view .wk-card")[7].querySelector(".wk-ttl").textContent);
   await watch(p, ".wk-jhero .wk-jt");

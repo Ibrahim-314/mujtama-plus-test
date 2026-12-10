@@ -58,7 +58,7 @@ test.beforeEach(() => H.app.ctx.rl.w.clear());
 
 test("migration 100: up → down → up on the same DB; old tables archived (renamed, rows kept), Plus features restored", async () => {
   const mig = require("../lib/migrations");
-  const has = async (t) => !!(await db().get("SELECT name FROM sqlite_master WHERE type='table' AND name=$1", [t]));
+  const has = async (t) => db().dialect === "postgres" ? !!(await db().get("SELECT to_regclass($1) AS t", ["public." + t]))?.t : !!(await db().get("SELECT name FROM sqlite_master WHERE type='table' AND name=$1", [t])); // v2.188.1: also on PostgreSQL (TEST_DATABASE_URL)
   for (const t of ["ai_providers", "ai_provider_connections", "ai_credentials", "ai_oauth_states", "ai_models", "ai_model_capabilities", "ai_conversations", "ai_messages", "ai_usage_records", "ai_audit_logs"]) assert.ok(await has(t), t);
   for (const t of ["ai_links", "ai_link_prefs", "ai_link_usage", "ai_usage", "ai_period_stats", "translations_cache", "translate_prefs"]) { assert.ok(await has(t + "_legacy"), t); assert.ok(!(await has(t)), t); }
   assert.ok(await has("ai_oauth_states_legacy"));
@@ -283,7 +283,7 @@ test("legacy import: v2.77 links (sealed with the old key) re-encrypted into the
   assert.deepEqual(await imp(args), { imported: 0, relink: 0 }, "idempotent");
   const rows = await db().all("SELECT * FROM ai_provider_connections WHERE user_id=$1 ORDER BY provider_id", [free.id]);
   const gem = rows.find((r) => r.provider_id === "gemini"), gq = rows.find((r) => r.provider_id === "groq");
-  assert.equal(gem.status, "active"); assert.equal(Number(gem.is_default), 1); assert.deepEqual(JSON.parse(gem.features), ["assistant"]);
+  assert.equal(gem.status, "active"); assert.equal(Number(gem.is_default), 1); assert.deepEqual(typeof gem.features === "string" ? JSON.parse(gem.features) : gem.features, ["assistant"]); // JSONB on PostgreSQL
   assert.equal(await c.connections.secretOf(free.id, gem.id), GEMINI);
   assert.equal(gq.status, "needs_relink"); assert.equal(await db().get("SELECT 1 AS x FROM ai_credentials WHERE connection_id=$1", [gq.id]), undefined);
   assert.equal(Number((await db().get("SELECT COUNT(*) AS n FROM ai_links_legacy WHERE user_id=$1", [free.id])).n), 2, "legacy rows untouched");

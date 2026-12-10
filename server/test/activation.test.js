@@ -96,11 +96,10 @@ test("translation removed in v2.188 (owner's order): admin routes answer 410; ch
   assert.equal((await user.req("GET", "/api/providers/status")).translate, false);
 });
 
-test("/status lists push + translate; subscriptions answer 501 while Pi payments are off", async () => {
+test("/status lists push (v2.188.1: no translate component); subscriptions answer 501 while Pi payments are off", async () => {
   await H.app.ctx.services.observability.checkComponents?.();
   const s = await user.req("GET", "/api/status/public"); assert.equal(s.status, 200);
-  const ids = s.components.map((c) => c.id); assert.ok(ids.includes("push") && ids.includes("translate"));
-  assert.equal(s.components.find((c) => c.id === "translate").state, "not_configured");
+  const ids = s.components.map((c) => c.id); assert.ok(ids.includes("push") && !ids.includes("translate"));
   assert.equal((await user.req("POST", "/api/subs/act_admin/renew", { tierId: "x" })).status, 501);
   assert.equal((await user.req("POST", "/api/subs/act_admin/change", { tierId: "x" })).status, 501);
 });

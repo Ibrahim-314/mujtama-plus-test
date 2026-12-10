@@ -311,6 +311,9 @@
   // v2.51: on /about this chunk now loads before boot finishes, so the guest auth screen (showAuth → MPSession "out") would paint
   // over the landing; re-show the public page right after it (same result as v2.50, where the chunk simply arrived later).
   addEventListener("mp:session", (e) => { if (e.detail === "out") setTimeout(pub, 0); });
+  // v2.188.1: since v2.149.13 the signed-out gate (lazy "gate" chunk) paints after its chunk and the Pi config arrive — later than
+  // "mp:session" — so it covered /about, #/waitlist and #/faq for visitors. It fires "mp:auth" after every paint: re-show the page.
+  document.addEventListener("mp:auth", () => setTimeout(pub, 0));
   window.MPLaunch = { help: helpView, tickets: ticketsView, ambassadors: ambassadorsView, waitlist: waitlistView, about: aboutView, staff: staffView, config };
   if (location.pathname === "/about" && !location.hash) { history.replaceState(null, "", "/#/about"); pub(); }
   if (/^#\/(faq|tickets|ambassadors|waitlist|about|staff)(\/|$|\?)/.test(location.hash) && typeof route === "function" && typeof DB !== "undefined" && DB.onboarded) route();

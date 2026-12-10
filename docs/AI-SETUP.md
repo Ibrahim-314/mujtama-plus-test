@@ -31,9 +31,13 @@
 ## متغيرات لم تعد مستخدمة (يمكن حذفها من Render)
 `OPENROUTER_API_KEY` و`ASSISTANT_API_KEY` و`AIHUB_FREE_KEY` و`AIHUB_FREE_DAILY` و`AI_MODEL_FAST` و`AI_MODEL_SMART` و`ASSISTANT_EMBED_MODEL` و`DEEPL_API_KEY` و`TRANSLATE_*` و`AI_TRANSLATE_*` و`AI_ASSISTANT_MONTHLY_*` و`AI_PROVIDER_MONTHLY_USD`.
 
-## ما زال على مفتاح التطبيق (قرار معلّق للمالك)
-- `ctx.llm` (`server/lib/llm.js`): الملخّصات والإشراف الآلي.
-- `OPENAI_API_KEY`: وصف الصور (الإتاحة) وتحويل الصوت إلى نص.
+## لا مفتاح للتطبيق إطلاقاً (v2.188.1)
+- `OPENAI_API_KEY` و`OPENAI_BASE_URL` و`OPENAI_MODEL` و`A11Y_VISION_KEY` و`A11Y_ASR_KEY` و`WHISPER_API_KEY` **لم تعد تُقرأ**:
+  - الملخّصات (`ctx.llm` في `server/lib/llm.js`) تعمل بالطريقة الاستخراجية المدمجة فقط (جمل حرفية من المصدر، بلا أي مزوّد خارجي وبلا تكلفة).
+  - وصف الصور للإتاحة: الوصف التقريبي من نص المنشور فقط؛ الوصف بنموذج رؤية متوقف مؤقتاً.
+  - التفريغ الصوتي والترجمة النصية الآلية للفيديو: فقط بخادم Whisper ذاتي الاستضافة بلا مفتاح (`WHISPER_URL`)، وإلا فهي «غير متاحة» والإدخال يدوي.
+  - الإشراف الآلي: `ctx.llm.classify` غير موجود أصلاً، فمسار `AUTOMOD_LLM` لا يعمل (القواعد فقط).
+- ستعود هذه الميزات لاحقاً كأدوات في AI Core على **اتصال العضو نفسه** (بطلبه، وتُحتسب على حسابه لدى المزوّد).
 
 ## مساعد بلس وزر ✨
 - يعمل على حساب العضو المربوط في مركز الذكاء فقط: عضو Plus نشط + اتصال مربوط. بدون Plus ← `402 plus_required`؛ بدون اتصال ← `409 no_connection` مع رابط #/aihub؛ بدون `AI_VAULT_KEY` ← «غير مفعّل بعد».
@@ -42,4 +46,4 @@
 ---
 
 # AI setup (English, short)
-Since v2.188 there is **no app AI key** for the assistant or tools, no app-paid free allowance and no translation. Each Plus member links **their own** provider account in `#/aihub` and is billed by that provider. The server needs **`AI_VAULT_KEY`** (32 random bytes, base64; or `AI_VAULT_KEY_FILE`) and `PUBLIC_ORIGIN`. Without the vault key nothing is stored, AI answers `503 vault_not_configured` and Plus is not sold (`409 ai_unavailable`). Never change the key without a rotation (`AI_VAULT_KEY_PREVIOUS` + versions). `OPENROUTER_API_KEY` and the old assistant / translation variables are no longer used. Still on an app key (owner decision pending): `lib/llm.js` summaries / automod and `OPENAI_API_KEY` for image description / ASR. Details: `docs/AI-CORE.md`.
+Since v2.188 there is **no app AI key** for the assistant or tools, no app-paid free allowance and no translation. Each Plus member links **their own** provider account in `#/aihub` and is billed by that provider. The server needs **`AI_VAULT_KEY`** (32 random bytes, base64; or `AI_VAULT_KEY_FILE`) and `PUBLIC_ORIGIN`. Without the vault key nothing is stored, AI answers `503 vault_not_configured` and Plus is not sold (`409 ai_unavailable`). Never change the key without a rotation (`AI_VAULT_KEY_PREVIOUS` + versions). `OPENROUTER_API_KEY` and the old assistant / translation variables are no longer used. Since v2.188.1 no app key is read anywhere: `OPENAI_API_KEY` / `A11Y_VISION_KEY` / `A11Y_ASR_KEY` / `WHISPER_API_KEY` are ignored — summaries are extractive (no external call), image descriptions heuristic, transcription only with a self-hosted keyless `WHISPER_URL`; they return as AI Core tools on the member's own connection. Details: `docs/AI-CORE.md`.

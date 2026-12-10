@@ -31,9 +31,11 @@
   }
 
   /* ---------- style (kept in the chunk: zero bytes in the core CSS budget) ---------- */
+  /* v2.188.1: !important — the v2.185 home card styles (body.on-home … .actions > :is(button, .act) { display: inline-flex }) are more
+   * specific than these rules, so «إخفاء الأعداد» left the views pill on Home */
   const st = document.createElement("style");
   const H = 'body[data-wb-hide="1"]', F = 'body[data-wb-focus="1"]';
-  st.textContent = `${[H, F].map((b) => `${b} .actions .a-like>span:last-child,${b} .actions .a-com>span,${b} .actions .a-rep>span,${b} .actions .views,${b} .stats a[href*="/follows/"] b`).join(",")}{display:none}
+  st.textContent = `${[H, F].map((b) => `${b} .actions .a-like>span:last-child,${b} .actions .a-com>span,${b} .actions .a-rep>span,${b} .actions .views,${b} .stats a[href*="/follows/"] b`).join(",")}{display:none!important}
 ${F} #more-sentinel,${F} .wrap>.card.discover,${F} #notifBadge,${F} #msgBadge,${F} .d-digest{display:none!important}
 ${F} *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 .wb-fold{display:none!important}

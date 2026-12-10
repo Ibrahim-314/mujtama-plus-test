@@ -14,3 +14,6 @@ shots-e2e/
 __pycache__/
 *.pyc
 tmp-*/
+
+# v2.188.1: e2e report of untranslated LTR strings (written only when SHOTS is set, into SHOTS)
+ltr-leftovers.json

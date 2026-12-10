@@ -48,7 +48,7 @@ function msgAiSetting() {
  * order (the v2.36 row-order fix). A MutationObserver files late arrivals while #/settings is open. Nothing is removed:
  * every setting stays reachable from its section and from the search. */
 const SET_SECS = [["acct", "الحساب", "user", "التوثيق، الحسابات المتعددة، أدوات المبدع والنقاط"], ["privacy", "الخصوصية والأمان", "lock", "الدخول والأجهزة، من يراك ويراسلك، الحظر، بياناتك"],
-  ["notif", "الإشعارات والوقت", "bell", "ما يصلك وأوقات الهدوء، الرفاهية الرقمية"], ["content", "المحتوى والخلاصة", "target", "الاهتمامات والمكتوم، ترتيب الخلاصة، الترجمة، الإعلانات"],
+  ["notif", "الإشعارات والوقت", "bell", "ما يصلك وأوقات الهدوء، الرفاهية الرقمية"], ["content", "المحتوى والخلاصة", "target", "الاهتمامات والمكتوم، ترتيب الخلاصة، الإعلانات"],
   ["display", "المظهر واللغة", "palette", "اللغة والسمة، الخط وإمكانية الوصول، التطبيق"], ["money", "المدفوعات والمحفظة", "wallet", "مجتمع كوين، حساب Pi، مشترياتي، الاشتراكات"],
   ["family", "الأسرة والحماية", "users", "العمر والمحتوى الحساس، ربط وليّ الأمر"], ["help", "المساعدة والقانوني", "help", "المساعدة والدعم، السياسات والشروط، عن التطبيق"],
   ["admin", "الإدارة", "shield", "لوحة الإدارة وأدوات المشرفين"]];
@@ -92,7 +92,9 @@ function orgSettings() {
     if (svg) { svg.setAttribute("class", "ic sm"); el.firstChild.append(svg); }
     if (inp) { inp.classList.add("switch"); if (!inp.getAttribute("aria-label")) inp.setAttribute("aria-label", m[2] || t); el.append(inp); } else if (el.getAttribute("href")) el.insertAdjacentHTML("beforeend", `<span class="chev" aria-hidden="true">←</span>`);
     put(el, key); };
-  if (!w.querySelector('a[href="#/membership"]')) w.insertAdjacentHTML("beforeend", `<a class="card" href="#/membership"><b>العضوية</b></a>`); // v2.156: Free / Plus page (no module renders it)
+  /* v2.156: Free / Plus page (no module renders it). v2.188.1: the AI Hub and the interface language were linked from the old Plus
+   * card in the lazy `ai` chunk, removed in v2.188 — they are filed here too (titles from SET_ROWS), whichever chunk loads first. */
+  for (const [h, t] of [["#/membership", "العضوية"], ["#/aihub", "مركز الذكاء"], ["#/settings/language", "لغة الواجهة"]]) if (!w.querySelector(`a[href="${h}"]`)) w.insertAdjacentHTML("beforeend", `<a class="card" href="${h}"><b>${t}</b></a>`);
   for (const el of [...w.children]) {
     if (el === head || el.matches(".set-hub, .set-grps, .set-foot") || el.dataset.org) continue;
     const title = UI.noEmo((el.querySelector(":scope > b, :scope > h3, :scope .set-h, :scope > .row b")?.textContent || el.querySelector("b")?.textContent || "").trim());

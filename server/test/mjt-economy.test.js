@@ -63,8 +63,11 @@ test("migration 092 is additive (indexes only) and reversible", async () => {
   assert.deepEqual(await mig.down(db(), later.length + 1), [...[...later].reverse(), "092_mjt_economy"]);
   await db().get("SELECT 1 FROM mjt_tx"); await db().get("SELECT 1 FROM mjt_entries"); await db().get("SELECT 1 FROM mjt_service_purchases"); // nothing else touched
   assert.deepEqual(await mig.up(db()), ["092_mjt_economy", ...later]);
-  const idx = (await db().all("SELECT name FROM sqlite_master WHERE type='index' AND name IN ('mjt_tx_created','mjt_entries_created')")).map((r) => r.name).sort();
-  if (db().dialect !== "postgres") assert.deepEqual(idx, ["mjt_entries_created", "mjt_tx_created"]);
+  // v2.188.1: dialect-safe (sqlite_master does not exist on PostgreSQL; there the catalogue is pg_indexes)
+  const idx = (await db().all(db().dialect === "postgres"
+    ? "SELECT indexname AS name FROM pg_indexes WHERE schemaname = current_schema() AND indexname IN ('mjt_tx_created','mjt_entries_created')"
+    : "SELECT name FROM sqlite_master WHERE type='index' AND name IN ('mjt_tx_created','mjt_entries_created')")).map((r) => r.name).sort();
+  assert.deepEqual(idx, ["mjt_entries_created", "mjt_tx_created"]);
 });
 
 test("v2.167: the admin economy page and its API are gone (404 for everyone, 401 signed out); nothing written", async () => {

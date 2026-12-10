@@ -34,7 +34,12 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000,
       })).filter((m) => m.id && !HIDE.test(m.id)).slice(0, 400);
     },
     async chat(messages, { maxTokens = 800, json = false, temperature = 0.4, model: m } = {}) {
-      const j = await call("POST", "/chat/completions", { model: m || model || p.defaultModel, messages, max_tokens: maxTokens, temperature, ...(json ? { response_format: { type: "json_object" } } : {}) });
+      /* v2.188.1: Anthropic's OpenAI-compatibility layer answers 400 to response_format json_object (only json_schema + strict) and,
+       * on Claude 4.7+, to any temperature below 1 (docs: platform.claude.com «OpenAI SDK compatibility»). For Anthropic the JSON
+       * request stays in the prompt (every caller already asks for JSON in its text and parses leniently) and the provider default
+       * temperature is used. Other providers unchanged. */
+      const strictCompat = p.id === "anthropic";
+      const j = await call("POST", "/chat/completions", { model: m || model || p.defaultModel, messages, max_tokens: maxTokens, ...(strictCompat ? {} : { temperature }), ...(json && !strictCompat ? { response_format: { type: "json_object" } } : {}) });
       return { text: String(j?.choices?.[0]?.message?.content ?? ""), model: j?.model || m || model, usage: { in: Number(j?.usage?.prompt_tokens) || 0, out: Number(j?.usage?.completion_tokens) || 0 } };
     }
   };

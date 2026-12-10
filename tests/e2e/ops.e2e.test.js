@@ -84,7 +84,9 @@ test("admin ops dashboard: charts, SLOs, rules, incident → public /status, pro
   const build = JSON.parse(fs.readFileSync(path.join(ROOT, "dist", "build.json"), "utf8"));
   const core = build.files.find(f => /^assets\/app-.*\.js$/.test(f.file));
   assert.ok(core.br <= 92160, "core JS budget");
-  assert.ok(!fs.readFileSync(path.join(ROOT, "dist", core.file), "utf8").includes("MPOps"), "ops UI not in core");
+  // v2.149.5: the core may name window.MPOps to load /ops-ui.js for the admin hub; the ops UI itself (module object, #ops-body) stays out
+  const coreSrc = fs.readFileSync(path.join(ROOT, "dist", core.file), "utf8");
+  assert.ok(!/MPOps\s*=/.test(coreSrc) && !coreSrc.includes("ops-body"), "ops UI not in core");
   assert.deepEqual(errors, []);
   assert.deepEqual(csp, []);
 });

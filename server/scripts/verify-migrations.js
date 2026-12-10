@@ -23,7 +23,7 @@ const REVIEWED = new Set([
   // 2026-12-10 v2.188 «Mujtama+ AI Core» (owner's order): the old AI tables are ARCHIVED, not dropped — renamed to <t>_legacy with every
   // row kept (reversible by down()); on PostgreSQL the primary-key index is renamed too so the new ai_oauth_states can reuse its name.
   // Note: up() awaits a table-existence check before its first exec, so the static pass captures 0 statements of 100 and these
-  // entries are documentation of the review; `--apply` reports the renamed tables as «disappeared» (renamed, rows intact).
+  // entries are documentation of the review; `--apply` checks each renamed table's rows and columns under its *_legacy name (v2.188.1).
   "100_ai_core.js: ALTER TABLE ai_oauth_states RENAME TO ai_oauth_states_legacy",
   "100_ai_core.js: ALTER INDEX IF EXISTS ai_oauth_states_pkey RENAME TO ai_oauth_states_legacy_pkey",
   "100_ai_core.js: ALTER TABLE ai_links RENAME TO ai_links_legacy",
@@ -80,6 +80,13 @@ async function applyCheck(db, log = console.log) {
   for (const [t, b] of Object.entries(before)) {
     const a = after[t];
     if (t === "schema_migrations") continue; // gains one row per applied migration by design
+    // v2.188.1: an archive (migration 100 renames <t> → <t>_legacy, rows kept) is checked on the archived table; a new table may reuse the name
+    const arch = !before[t + "_legacy"] && after[t + "_legacy"];
+    if (arch) {
+      if (arch.rows !== b.rows) problems.push(`table ${t} (archived as ${t}_legacy): ${b.rows} → ${arch.rows} rows`);
+      for (const c of b.cols) if (!arch.cols.includes(c)) problems.push(`table ${t} (archived as ${t}_legacy): column ${c} disappeared`);
+      continue;
+    }
     if (!a) { problems.push(`table ${t} disappeared`); continue; }
     if (a.rows !== b.rows) problems.push(`table ${t}: ${b.rows} → ${a.rows} rows`);
     for (const c of b.cols) if (!a.cols.includes(c)) problems.push(`table ${t}: column ${c} disappeared`);
