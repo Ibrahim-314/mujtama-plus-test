@@ -1,9 +1,11 @@
-/* v2.135 «الذكاء في الرسائل» المرحلة 2 end-to-end (production build, phone width, fake model behind the AI Hub free allowance):
- * a scam-like message shows a red warning → «ليش؟» explains; the bubble's «ترجمة» button (paid service off) uses the free
- * AI Hub translator and toggles back; ✨ → «مواعيد ومهام» lists cited items with «أضف للتقويم» (an .ics download, nothing saved). */
+/* v2.135 «الذكاء في الرسائل» المرحلة 2 end-to-end (production build, phone width; v2.188: fake model behind the AI Core — the
+ * member's own connection, stub provider): a scam-like message shows a red warning → «ليش؟» explains; translation was removed
+ * in v2.188 (no «ترجمة» button on the bubble, the messages translate tool answers 410); ✨ → «مواعيد ومهام» lists cited items
+ * with «أضف للتقويم» (an .ics download, nothing saved). */
 const test = require("node:test"), assert = require("node:assert");
 const path = require("node:path"), fs = require("node:fs");
 const { startStack, onboard, MOBILE } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 const { id } = require("../../server/lib/core");
 
 let firstMsg = "";
@@ -21,15 +23,15 @@ const fake = {
 let S, A, dm; const errors = [];
 const SHOTS = process.env.SHOTS_DIR;
 const shot = async (n) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await A.waitForTimeout(300); await A.screenshot({ path: path.join(SHOTS, n + ".png") }); };
-const until = async (fn, arg, ms = 10000) => { const end = Date.now() + ms; for (;;) { if (await A.evaluate(fn, arg).catch(() => false)) return; if (Date.now() > end) throw new Error("timeout: " + fn); await A.waitForTimeout(150); } };
+const _until = async (fn, arg, ms = 10000) => { const end = Date.now() + ms; for (;;) { if (await A.evaluate(fn, arg).catch(() => false)) return; if (Date.now() > end) throw new Error("timeout: " + fn); await A.waitForTimeout(150); } };
 
 test.before(async () => {
-  S = await startStack({ aihubOpts: { env: { AIHUB_SEAL_KEY: "e2e" }, freeProvider: fake } });
+  S = await startStack({ ...coreOpts() });
   const { db } = S.app.ctx, ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
   const ctx = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce", acceptDownloads: true }); A = await ctx.newPage(); A.on("pageerror", (e) => errors.push(e.message));
   await onboard(A, S.base, "hemo_ai2", "هيمو");
+  await linkStub(S, "hemo_ai2", fake);
   const me = (await A.evaluate(async () => (await (await fetch("/api/me")).json()).user.id));
-  await db.run("UPDATE ai_link_usage SET requests=0").catch(() => { });
   const d = id("u"); await db.run("INSERT INTO users(id,handle,name,bio,color,role,prefs,created_at) VALUES($1,'daniel_ai2','Daniel Carter','','#1d4ed8','user',$2,$3)", [d, { onboarded: true }, ago(9000)]);
   dm = id("cv"); await db.run("INSERT INTO conversations(id,kind,created_at,updated_at) VALUES($1,'dm',$2,$2)", [dm, ago(60)]);
   await db.run("INSERT INTO conversation_members(conv,user_id,state,last_read_at) VALUES($1,$2,'accepted',$4),($1,$3,'accepted',$4)", [dm, d, me, ago(1)]);
@@ -51,12 +53,11 @@ test("scam warning on the message, «ليش؟» explains", async () => {
   await A.click("#ai-rc");
 });
 
-test("the bubble's «ترجمة» uses the free messages translator, then shows the original again", async () => {
-  const btn = `#cm-thread [data-id="${firstMsg}"] .mp-trb`;
-  await A.waitForSelector(btn); await A.click(btn); await A.waitForSelector(".mp-tr-out:not([hidden])");
-  assert.match(await A.textContent(".mp-tr-out"), /نشرتنا/);
-  await shot("s2-3-translate");
-  await A.click(btn); await until(() => document.querySelector(".mp-tr-out")?.hidden === true);
+test("translation removed (v2.188): no «ترجمة» on the bubble, the messages translate tool answers 410", async () => {
+  await A.waitForSelector(`#cm-thread [data-id="${firstMsg}"]`);
+  assert.equal(await A.locator(`#cm-thread [data-id="${firstMsg}"] .mp-trb`).count(), 0);
+  const st = await A.evaluate(async (mid) => (await fetch("/api/aihub/messages", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mujtama", "content-type": "application/json" }, body: JSON.stringify({ tool: "translate", id: mid }) })).status, firstMsg);
+  assert.equal(st, 410);
 });
 
 test("✨ → مواعيد ومهام → add to calendar downloads an .ics", async () => {

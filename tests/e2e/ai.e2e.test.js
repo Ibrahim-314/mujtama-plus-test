@@ -1,9 +1,9 @@
-/* Phase 41 e2e against the REAL Phase 41 server (production build, no AI/i18n stubs; Pi payments off and no translation
- * provider, exactly like production). Then a stub provider is installed server-side (services.translate.setProvider) and a
- * staff grant is given, to prove the subscriber path end to end: translate → toggle original ⇄ translation.
+/* Phase 41 e2e against the REAL Phase 41 server (production build, no AI/i18n stubs; Pi payments off, no AI_VAULT_KEY, exactly
+ * like production before the key is set). v2.188: automatic translation was removed — no «ترجمة» button on posts and
+ * /api/ai/translate answers 410; the #/ai upsell stays honest (not sold, Pi off) and a staff grant shows Plus.
  * Covers: language switcher ar → en (LTR) → ar (v2.67: Arabic + English only; a legacy fr / ur opens in English), /api/me/lang persisted, catalogue strings in the shell,
- * upsell sheet for non-subscribers with «خدمة الترجمة غير مفعّلة بعد» / «مدفوعات Pi غير مفعّلة بعد», #/ai page, subscriber
- * translation + toggle, no page errors, no inline handlers in the new chunks, core budget untouched. */
+ * #/ai → #/membership for non-subscribers with «خدمات الذكاء غير مفعّلة بعد» / «مدفوعات Pi غير مفعّلة بعد» and for a granted
+ * subscriber, translation removed (410), no page errors, no inline handlers in the new chunks, core budget untouched. */
 const test = require("node:test"), assert = require("node:assert");
 const fs = require("node:fs"), path = require("node:path");
 const { startStack, onboard, MOBILE, ROOT } = require("./harness");
@@ -58,40 +58,29 @@ test("real P41 server: language switcher ar → en (LTR) → ar, only ar + en of
   await p.setViewportSize({ width: MOBILE.viewport?.width || 390, height: MOBILE.viewport?.height || 844 });
 });
 
-test("real P41 server: non-subscriber upsell (service off, Pi off) → grant + provider → translate and toggle", async () => {
+test("real P41 server (v2.188): translation removed (no button, 410); #/ai → #/membership honest (not sold, Pi off) → grant → Plus", async () => {
   const mk = await p.evaluate(async () => { const r = await fetch("/api/posts", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ text: "Learning to code step by step is the best way to start your career in tech" }) }); return r.json(); });
   const pid = mk.post.id;
   await p.goto(S.base + "/?nosw#/post/" + pid);
-  await p.waitForSelector(`[data-aitr="post:${pid}"]`, { timeout: 20000 });
-  await p.click(`[data-aitr="post:${pid}"]`);
-  await p.waitForSelector("#mp-sub", { timeout: 10000 });
-  const sh = await p.textContent("#sheet");
-  assert.match(sh, /مجتمع بلس Plus/); assert.match(sh, /خدمة الترجمة غير مفعّلة بعد/); assert.match(sh, /10 Pi \/ 30 يوم/); // v2.167: fixed Plus price (owner, 10 Pi / 30 days)
-  // v2.186: no AI provider → Plus is not sold: a disabled «قريباً» button + the honest note; the Pi «غير مفعّلة بعد» note stays
-  assert.equal(await p.$eval("#mp-sub", (b) => b.disabled && b.textContent.trim()), "قريباً");
+  await p.waitForSelector(".post-open .body", { timeout: 20000 });
+  assert.equal(await p.locator(`[data-aitr="post:${pid}"]`).count(), 0, "no «ترجمة» button");
+  const r410 = await p.evaluate(async (id) => (await fetch("/api/ai/translate", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ kind: "post", id }) })).status, pid);
+  assert.equal(r410, 410);
+  // #/ai (v2.188: the old AI page redirects to #/membership) — no vault key → Plus not sold: disabled «قريباً» + the honest note; Pi note stays
+  await p.goto(S.base + "/?nosw#/ai"); await until(() => location.hash === "#/membership", null, 15000);
+  await p.waitForSelector("#mb-soon", { timeout: 15000 });
+  const sh = await p.textContent(".mb-col.plus");
+  assert.match(sh, /Plus/); assert.match(sh, /10 π \/ 30 يوماً/); // v2.167: fixed Plus price (owner, 10 Pi / 30 days)
+  assert.equal(await p.$eval("#mb-soon", (b) => b.disabled && b.textContent.trim()), "قريباً");
   assert.match(sh, /خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً/); assert.match(sh, /مدفوعات Pi غير مفعّلة بعد/);
-  await p.click("#mp-not");
-  // API truth: 402 for non-subscribers
-  const r402 = await p.evaluate(async (id) => (await fetch("/api/ai/translate", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ kind: "post", id }) })).status, pid);
-  assert.equal(r402, 402);
-  // staff grant (DB) + a provider installed on the real server
+  // staff grant (DB) → the membership page shows Plus
   const { db } = S.app.ctx; const uid = (await db.get("SELECT id FROM users WHERE handle='ai_e2e'")).id;
   await S.app.ctx.services.ai.ensurePlans();
   const plan = await db.get("SELECT id FROM ai_plans WHERE slug='ai_plus'");
   const now = new Date();
   await db.run("INSERT INTO ai_subscriptions(id,user_id,plan_id,state,source,period_start,period_end,created_at,updated_at) VALUES('aisub_e2e',$1,$2,'active','grant',$3,$4,$3,$3)", [uid, plan.id, now.toISOString(), new Date(+now + 7 * 864e5).toISOString()]);
-  S.app.ctx.services.translate.setProvider({ name: "stub", private: true, supports: () => true, async translate(t, to) { return { text: `[${to}] تعلم البرمجة خطوة بخطوة`, costMicros: 1 }; } });
-  await p.evaluate(() => window.MPAI.refresh());
-  await p.click(`[data-aitr="post:${pid}"]`);
-  await until(() => !!document.querySelector(".mp-tr-out:not([hidden])"), null, 10000);
-  assert.match(await p.textContent(".mp-tr-out"), /\[ar\] تعلم البرمجة/);
-  assert.match(await p.textContent(".mp-tr-out .mp-tr-lbl"), /ترجمة آلية/);
-  assert.equal(await p.textContent(`[data-aitr="post:${pid}"]`), "عرض الأصل");
-  await p.click(`[data-aitr="post:${pid}"]`);
-  await until((id) => document.querySelector(`[data-aitr="post:${id}"]`)?.textContent === "ترجمة" && !document.querySelector(".post-open .body").hidden, pid);
-  // #/ai page
-  await p.goto(S.base + "/?nosw#/ai"); await p.waitForSelector("#mp-sub", { timeout: 15000 });
-  assert.match(await p.textContent("#mp-ai"), /فعّال/);
+  await p.goto(S.base + "/?nosw#/home"); await p.goto(S.base + "/?nosw#/membership"); await p.reload();
+  await until(() => document.querySelector("#mb-t")?.textContent.trim() === "Plus", null, 15000);
   assert.deepEqual(errors, []);
 });
 

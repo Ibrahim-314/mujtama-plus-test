@@ -20,9 +20,9 @@ module.exports = (ctx) => {
   const userBy = (h) => db.get("SELECT id, handle, name, role, status FROM users WHERE LOWER(handle)=LOWER($1)", [String(h || "").replace(/^@/, "").trim().slice(0, 60)]);
 
   /** what each AI feature still needs (names only — never values) */
-  function missingKeys(S) {
+  function missingKeys() { // v2.188: translation removed; every AI feature runs on the member's own account through the AI Core vault
     const out = [];
-    if (!S.translate?.status?.().available) out.push("الترجمة: DEEPL_API_KEY أو OPENAI_API_KEY أو TRANSLATE_URL");
+    if (!ctx.aiCore?.vault?.configured?.()) out.push("مركز الذكاء (Plus): AI_VAULT_KEY");
     return out;
   }
   /** v2.167: database size in bytes (+ the 5 largest tables by rows) — for checking the hosting plan's storage limit. Read only. */
@@ -50,11 +50,10 @@ module.exports = (ctx) => {
       version: config.version, network: DEF.network, database: db.dialect, dbSize: await dbSize(),
       pi: { enabled: !!pi.enabled, apiKeyPresent: !!pi.apiKeyPresent, sandbox: !!pi.sandbox, authEnabled: pi.authEnabled !== false },
       plus: { pricePi: plan?.price === null || plan?.price === undefined ? null : Number(plan.price) / 1e7, periodDays: DEF.plus.periodDays, autoRenew: false, subscribers: await n("SELECT COUNT(DISTINCT s.user_id) n FROM ai_subscriptions s JOIN ai_plans p ON p.id=s.plan_id WHERE p.slug='ai_plus' AND s.period_end > $1", [new Date().toISOString()]) },
-      ai: { translate: !!S.translate?.status?.().available, assistant: !!(await S.assistant?.status?.().catch(() => null))?.available, missingKeys: missingKeys(S) },
+      ai: { translate: false, aiCore: !!ctx.aiCore?.vault?.configured?.(), assistant: !!ctx.aiCore?.vault?.configured?.(), missingKeys: missingKeys() },
       counts: { users: await n("SELECT COUNT(*) n FROM users"), suspended: await n("SELECT COUNT(*) n FROM users WHERE status='suspended'"), posts: await n("SELECT COUNT(*) n FROM posts WHERE status='published'"), openReports: await n("SELECT COUNT(*) n FROM reports WHERE status='open'") },
       mjt: supply ? { circulating: format(supply.circulating), minted: format(supply.minted), burned: format(supply.burned), holders: supply.holders } : null,
       waiting: { earns: await n("SELECT COUNT(*) n FROM mjt_reward_entries p WHERE p.status='pending' AND p.decides IS NULL AND NOT EXISTS (SELECT 1 FROM mjt_reward_entries d WHERE d.decides=p.id)"), transfers: await n("SELECT COUNT(*) n FROM mjt_transfer_holds WHERE status='pending'"), heldContent: await n("SELECT COUNT(*) n FROM automod_items WHERE state IN ('held','delayed')"), escalated: await n("SELECT COUNT(*) n FROM automod_items WHERE state='escalated'") },
-      ...(await (async () => { const a = !!(await S.assistant?.status?.().catch(() => null))?.available; return a ? {} : { assistantNeeds: "المساعد: ASSISTANT_API_KEY أو OPENAI_API_KEY" }; })()),
       autoRules: { lastRun: auto.at || null, last: auto.result || null, rules: DEF.auto },
       defaults: { caps: DEF.mjt.safety.caps, sources: DEF.mjt.sources, services: { studio_extended: DEF.mjt.services.studio_extended, course: DEF.mjt.services.course.tiers.map((t) => t.cost), quota: Object.fromEntries(Object.entries(DEF.mjt.services.quota).map(([k, v]) => [k, v.cost])), appreciation: DEF.mjt.services.appreciation.amounts } },
       note: "كل القيم ثابتة في ملف app-defaults.js وتُطبَّق تلقائياً. هذه الصفحة للقراءة، وللإيقاف الطارئ لحساب فقط."

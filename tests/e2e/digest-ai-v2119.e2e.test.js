@@ -2,6 +2,7 @@
  * (browser speechSynthesis, stubbed here: speaks headline + sections in Arabic, second tap stops). */
 const test = require("node:test"), assert = require("node:assert");
 const { startStack, onboard, meId, MOBILE } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 
 let calls = 0, last = "";
 const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
@@ -11,7 +12,7 @@ const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
 let S, c1, c2, p, q; const errors = [];
 const call = (pg, method, url, body) => pg.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { "X-Requested-With": "mujtama", "content-type": "application/json" }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status }; }, [method, url, body]);
 test.before(async () => {
-  S = await startStack({ aihubOpts: { freeProvider } });
+  S = await startStack({ ...coreOpts() });
   c1 = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" }); c2 = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" });
   await c1.addInitScript(() => {
     window.__said = []; let speaking = false;
@@ -21,6 +22,7 @@ test.before(async () => {
   });
   p = await c1.newPage(); p.on("pageerror", (e) => errors.push(e.message)); q = await c2.newPage();
   await onboard(p, S.base, "dlen_reader", "قارئ"); await onboard(q, S.base, "dlen_sara", "سارة");
+  await linkStub(S, "dlen_reader", freeProvider);
   assert.ok((await call(p, "PUT", "/api/follows/" + (await meId(q)), {})).status < 300);
   assert.ok((await call(q, "POST", "/api/posts", { id: "p_dlen" + Date.now().toString(36), type: "general", text: "جربت اليوم محمصة جديدة في جدة والقهوة كانت ممتازة" })).status < 300);
 });

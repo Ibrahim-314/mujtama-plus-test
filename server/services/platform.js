@@ -1,6 +1,6 @@
 /* Analytics Engine, Creator Engine, Translation Layer, AI Layer, Economy Layer (Pi payments),
  * and the client bootstrap (a viewer-scoped snapshot that hydrates the web app). */
-const { E, str, now, TOPICS } = require("../lib/core");
+const { E, HttpError, str, now, TOPICS } = require("../lib/core");
 const ALLOWED = ["feed_viewed", "post_opened", "video_start", "video_complete", "video_watch", "search_performed", "community_joined", "post_created", "impression", "share", "session_start"];
 
 module.exports = (ctx) => {
@@ -37,9 +37,8 @@ module.exports = (ctx) => {
 
   /* ---- Translation Layer: provider-agnostic (LibreTranslate-compatible API via TRANSLATE_URL). Originals are never overwritten. ---- */
   async function translate(user, b) {
-    // phase 41: machine translation is a subscriber feature with a pluggable provider and a shared cache (services/translate.js)
-    if (ctx.services.translate) return ctx.services.translate.legacy(user, b || {});
-    throw E.off("خدمة الترجمة غير مفعّلة بعد");
+    // v2.188: the translate feature was removed (owner's order) — the legacy endpoint answers 410 gone
+    throw Object.assign(new HttpError(410, "أُزيلت ميزة الترجمة الآلية", "gone"), { details: { moved: "#/aihub" } });
   }
 
   /* ---- AI Layer (extractive today; LLM provider plugs in here) ---- */

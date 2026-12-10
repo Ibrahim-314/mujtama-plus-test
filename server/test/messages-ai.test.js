@@ -4,6 +4,7 @@
  * tone validation, nothing stored. */
 const test = require("node:test"), assert = require("node:assert");
 const { boot } = require("./helpers");
+const { coreOpts, linkStub } = require("./ai-core-stub"); // v2.188: AI Core (BYOK) with a stub provider
 const { id } = require("../lib/core");
 
 const prompts = [];
@@ -27,10 +28,10 @@ const ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
 let g, enc; const ids = [];
 
 test.before(async () => {
-  H = await boot({ aiOpts: { jobs: false }, assistantOpts: { jobs: false, env: {} }, aihubOpts: { env: { AIHUB_SEAL_KEY: "t" }, freeProvider: freeStub } });
+  H = await boot({ aiOpts: { jobs: false }, ...coreOpts() });
   sara = await mk("mai_sara"); bob = await mk("mai_bob"); out = await mk("mai_out");
+  for (const u of [sara, bob, out]) await linkStub(H, u, freeStub);
   const admin = await mk("mai_admin"); await db().run("UPDATE users SET role='admin' WHERE id=$1", [admin.id]);
-  assert.equal((await admin.req("PUT", "/api/admin/aihub", { freeDaily: 50 })).status, 200);
   g = (await sara.req("POST", "/api/chat/groups", { title: "فريق جدة", members: [bob.id] })).conversation.id;
   const lines = ["نسوي اجتماع المراجعة الخميس ٨ مساءً؟", "سارة تقدرين تجهزين ملف العرض؟", "يناسبني", "تمام"];
   for (const [i, t] of lines.entries()) { const mid = id("ms"); ids.push(mid); await db().run("INSERT INTO messages(id,conv,sender,text,created_at,kind) VALUES($1,$2,$3,$4,$5,'text')", [mid, g, i % 2 ? bob.id : bob.id, t, ago(60 - i)]); }

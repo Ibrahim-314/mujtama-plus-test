@@ -7,7 +7,7 @@
  * • switchableMailer(m): a stable object every service can hold (services/mail.js destructures ctx.mailer once) whose
  *   transport can be swapped at runtime when an admin saves or clears SMTP settings.
  * • smtpUrlFrom(fields): builds smtp(s)://user:pass@host:port from form fields (no free-text URL needed on a phone).
- * • translateEnv(cfg): maps a stored translation config onto the env keys lib/translate.js already understands. */
+ * (v2.188: translateEnv removed with the translate feature.) */
 const crypto = require("node:crypto");
 
 const vapidPolicy = (env = process.env) => (env.VAPID_ENV_ONLY === "1" ? "env-only" : "auto");
@@ -47,14 +47,4 @@ function smtpUrlFrom(f = {}) {
 }
 const maskSmtp = (url) => { try { const u = new URL(url); return { host: u.hostname, port: Number(u.port) || (u.protocol === "smtps:" ? 465 : 587), secure: u.protocol === "smtps:", user: decodeURIComponent(u.username || ""), passSet: !!u.password }; } catch { return null; } };
 
-/** stored translate config → env-shaped object for lib/translate.createProvider (only the chosen provider's keys) */
-function translateEnv(c = {}) {
-  const e = { AI_TRANSLATE_PROVIDER: c.provider };
-  if (c.provider === "libre") { e.TRANSLATE_URL = c.url; if (c.key) e.TRANSLATE_KEY = c.key; if (c.private) e.TRANSLATE_PRIVATE = "1"; }
-  if (c.provider === "deepl") e.DEEPL_API_KEY = c.key;
-  if (c.provider === "openai") { e.OPENAI_API_KEY = c.key; if (c.baseUrl) e.OPENAI_BASE_URL = c.baseUrl; if (c.model) e.TRANSLATE_MODEL = c.model; e.TRANSLATE_USD_PER_MTOK_IN = String(c.rateIn ?? 0); e.TRANSLATE_USD_PER_MTOK_OUT = String(c.rateOut ?? 0); }
-  return e;
-}
-const TRANSLATE_ENV_KEYS = ["AI_TRANSLATE_PROVIDER", "DEEPL_API_KEY", "OPENAI_API_KEY", "TRANSLATE_URL"];
-
-module.exports = { vapidPolicy, seal, unseal, switchableMailer, smtpUrlFrom, maskSmtp, translateEnv, TRANSLATE_ENV_KEYS };
+module.exports = { vapidPolicy, seal, unseal, switchableMailer, smtpUrlFrom, maskSmtp };

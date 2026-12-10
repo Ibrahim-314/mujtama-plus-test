@@ -139,15 +139,12 @@ test("membership changes: upgrade raises at once; expiry and revoke return Free 
   assert.equal(u.over, true); assert.equal(u.full, true);
 });
 
-test("AI: the assistant's per-member cap is unset until an admin sets one; then the server enforces it", async () => {
-  const AI = H.app.ctx.services.ai, c = await mk("p3_ai");
+test("AI (v2.188): no app-paid AI caps on Plus any more — the member's own provider sets its limits; old caps can only be cleared", async () => {
+  const AI = H.app.ctx.services.ai;
   clear(); const pl = (await AD(admin, "GET", "/api/admin/ai/plans")); const cur = (pl.plans || pl).find((x) => x.slug === "ai_plus");
-  assert.equal(cur.limits.assistant, null, "not set yet → no invented number");
-  clear(); const up = await AD(admin, "PUT", "/api/admin/ai/plans/ai_plus", { limits: { assistant: { chars: 500, costUsd: 1 } } });
-  assert.equal(up.status, 200, up.error); assert.equal(up.plan.limits.assistant.chars, 500);
-  await AI.meter(c.id, "assistant", { chars: 480 });
-  await assert.rejects(AI.checkCaps(c.id, "assistant", up.plan.limits.assistant, 50), (x) => x.status === 429);
-  clear(); assert.equal((await AD(c, "PUT", "/api/admin/ai/plans/ai_plus", { limits: { assistant: { chars: 1e7, costUsd: 9 } } })).status, 404);
+  assert.deepEqual(cur.limits, {});
+  assert.equal(AI.meter, undefined); assert.equal(AI.checkCaps, undefined);
   clear(); const off = await AD(admin, "PUT", "/api/admin/ai/plans/ai_plus", { limits: { assistant: null } });
-  assert.equal(off.status, 200, off.error); assert.equal(off.plan.limits.assistant, null);
+  assert.equal(off.status, 200, off.error); assert.deepEqual(off.plan.limits, {});
+  clear(); assert.equal((await AD(admin, "PUT", "/api/admin/ai/plans/ai_plus", { limits: { assistant: { chars: 500, costUsd: 1 } } })).status, 400, "no new AI caps");
 });

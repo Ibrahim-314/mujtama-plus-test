@@ -22,9 +22,9 @@ const SECS = ["acct", "privacy", "notif", "content", "display", "money", "family
 // every entry of the v2.37 Settings page (admin account, server mode) → the section it must be in now
 const EXPECT = { "#/verify": "acct", "#/integrity": "acct", "#/orgs": "acct", "#/studio": "acct", "#/points": "acct", "#/leaderboard": "acct",
   "#/security": "privacy", "#/privacy": "privacy", "#/protection": "privacy", "#/mydata": "privacy", "#/decisions": "privacy",
-  "#/notifsettings": "notif", "#/wellbeing": "notif", "#/feedprefs": "content", "#/settings/translate": "content", "#/settings/ads": "content",
+  "#/notifsettings": "notif", "#/wellbeing": "notif", "#/feedprefs": "content", "#/settings/ads": "content", // v2.188: #/settings/translate removed with translation
   "#/settings/language": "display", "#/settings/appearance": "display", "#/settings/display": "display", "#/app": "display", ds: "display",
-  "#/me/purchases": "money", "#/me/paid-posts": "money", "#/ai": "money", "#/creator": "money", "#/ads": "money", "#/age": "family", "#/family": "family",
+  "#/me/purchases": "money", "#/me/paid-posts": "money", "#/aihub": "money", /* v2.188: #/ai → the AI Hub entry */ "#/creator": "money", "#/ads": "money", "#/age": "family", "#/family": "family",
   "#/faq": "help", "#/tickets": "help", "#/help": "help", "bt-fab": "help", "replay-tour": "help", "#/beta": "help", "#/ambassadors": "help", "#/policies": "help", "#/legal": "help",
   "#/developers": "help", "#/developers/docs": "help", "#/about": "help", "#/admin": "admin", "#/safety-cases": "admin", "#/admin/beta": "admin", "#/admin/points": "admin" };
 

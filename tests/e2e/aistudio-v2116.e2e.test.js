@@ -3,6 +3,7 @@
  * the creator presses «جدولة»). Free-allowance stub, no real provider. */
 const test = require("node:test"), assert = require("node:assert");
 const { startStack, onboard, MOBILE } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 
 let mode = "ok", lastAsk = "";
 const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
@@ -20,10 +21,11 @@ const openTab = async () => {
   await p.click('[data-stab="ai"]'); await p.waitForSelector("#sai3-time [data-sched]", { timeout: 10000 });
 };
 test.before(async () => {
-  S = await startStack({ aihubOpts: { freeProvider } });
+  S = await startStack({ ...coreOpts() });
   ctx = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" });
   p = await ctx.newPage(); p.on("pageerror", (e) => errors.push(e.message));
   await onboard(p, S.base, "sai3_owner", "منشئ المرحلة الثالثة");
+  await linkStub(S, "sai3_owner", freeProvider);
   await call("POST", "/api/posts", { id: "p_sai3" + Date.now().toString(36), type: "general", text: "أفضل قهوة مختصة جربتها في جدة هذا الشهر" });
 });
 test.after(async () => { await ctx?.close(); await S?.close(); });

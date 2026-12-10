@@ -4,6 +4,7 @@
 process.env.SMTP_URL = "memory:";
 const test = require("node:test"), assert = require("node:assert");
 const { boot } = require("./helpers");
+const { coreOpts, linkStub } = require("./ai-core-stub"); // v2.188: AI Core (BYOK) with a stub provider
 const { id } = require("../lib/core");
 let H, db, A, B; const calls = [], K = {};
 const free = { label: "مجتمع بلس", async chat(msgs) {
@@ -24,8 +25,9 @@ async function post(k, text, vis = "public") {
   await H.app.ctx.services.search.indexPost(pid);
 }
 test.before(async () => {
-  H = await boot({ aiOpts: { jobs: false }, assistantOpts: { jobs: false, env: {} }, aihubOpts: { env: { AIHUB_SEAL_KEY: "t" }, freeProvider: free } });
+  H = await boot({ aiOpts: { jobs: false }, ...coreOpts() });
   db = H.app.ctx.db; A = await mk("ask_a"); B = await mk("ask_b");
+  await linkStub(H, A, free);
   await post("pyB", "أفضل طريقة لتعلم بايثون للمبتدئين: ابدأ بمشاريع صغيرة");
   await post("pyPro", "بايثون للمحترفين: الأنماط المتقدمة والأداء");
   await post("js", "تعلم جافاسكربت من الصفر عبر بناء صفحات بسيطة");

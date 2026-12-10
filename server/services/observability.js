@@ -127,7 +127,7 @@ module.exports = (ctx, opts = {}) => {
 
   /* ---------------- component checks + uptime ---------------- */
   const lastCheck = Object.fromEntries(COMPONENTS.map(c => [c[0], null]));
-  const pushOn = () => !!ctx.services.activation?.state?.().push.on, translateOn = () => !!ctx.services.translate?.status?.().available; // phase 52
+  const pushOn = () => !!ctx.services.activation?.state?.().push.on, translateOn = () => false; // v2.188: translate removed // phase 52
   async function checkComponents() {
     const res = {};
     const timed = async (fn, ms = 3000) => { try { return !!(await Promise.race([fn(), new Promise((_, rj) => setTimeout(() => rj(new Error("timeout")), ms).unref?.())])); } catch { return false; } };

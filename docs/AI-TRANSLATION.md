@@ -1,3 +1,5 @@
+> **أرشيف — أُزيلت الترجمة الآلية في v2.188** (بطلب المالك). نقاطها القديمة ترجع `410 gone`، وجداولها مؤرشفة باسم `translations_cache_legacy` و`translate_prefs_legacy`. الذكاء اليوم بحساب العضو الخاص: انظر `docs/AI-CORE.md` و`docs/AI-SETUP.md`. لغات الواجهة (ar/en) لم تتغيّر.
+
 # AI subscriptions & real translation (Phase 41)
 
 ## What is free and what is paid

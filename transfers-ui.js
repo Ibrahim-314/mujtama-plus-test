@@ -170,28 +170,24 @@
   }
 
 
-  /* ---------- #/admin/activation (phase 52): unified checklist — Pi, push, email, translation ---------- */
+  /* ---------- #/admin/activation (phase 52): unified checklist — Pi, push, email (v2.188: translation removed) ---------- */
   async function activationHub() {
     page("التفعيل", `<div class="skel"></div><div class="skel"></div>`, ["#/admin", "الإدارة"]);
-    let c, em, ts; try { [c, em, ts] = await Promise.all([api("GET", "/api/admin/activation"), api("GET", "/api/admin/activation/email"), api("GET", "/api/admin/activation/translate")]); }
+    let c, em; try { [c, em] = await Promise.all([api("GET", "/api/admin/activation"), api("GET", "/api/admin/activation/email")]); }
     catch (e) { view.querySelectorAll(".skel").forEach((x) => x.remove()); $(".wrap").insertAdjacentHTML("beforeend", errBox(e)); return; }
     view.querySelectorAll(".skel").forEach((x) => x.remove());
-    const G = { pi: "مدفوعات Pi", push: "إشعارات الجهاز (Push)", email: "البريد الإلكتروني", translate: "الترجمة الآلية" };
+    const G = { pi: "مدفوعات Pi", push: "إشعارات الجهاز (Push)", email: "البريد الإلكتروني" };
     const li = (i) => `<li><span class="ic ${i.ok ? "ok" : i.blocks ? "no" : "opt"}" aria-hidden="true">${i.ok ? "✓" : i.blocks ? "✗" : "!"}</span><span><b>${h(i.label)}</b>${i.ok ? "" : `<small>${h(i.fix || "")}</small>`}${i.link ? ` <a href="${h(i.link)}">فتح</a>` : ""}</span><span class="pi-sr">${i.ok ? "جاهز" : "غير مكتمل"}</span></li>`;
     const steps = (k) => (c.steps[k] ? `<details><summary>خطوات التفعيل من الجوال</summary><ol class="tr-steps">${c.steps[k].map((x) => `<li>${h(x)}</li>`).join("")}</ol></details>` : "");
     const sec = (g, extra = "") => `<h3 style="font-size:16px;margin:16px 4px 6px">${G[g]} ${c.groups.find((x) => x.id === g)?.ready ? `<span class="tr-chip ok">مفعّل</span>` : `<span class="tr-chip wait">غير مفعّل</span>`}</h3><ul class="tr-ck card">${c.items.filter((i) => i.group === g).map(li).join("")}</ul>${steps(g)}${extra}`;
-    const st = em.stored || {}, tst = ts.stored || {};
+    const st = em.stored || {};
     const emailForm = em.envOverrides ? `<p class="tr-note">البريد مضبوط من متغير SMTP_URL في Railway.</p>` : `<form id="ac-em" class="u-p12 tr-form card"><label for="em-h">خادم SMTP</label><input id="em-h" dir="ltr" required placeholder="smtp.gmail.com" value="${h(st.host || "")}">
       <label for="em-p">المنفذ</label><input id="em-p" type="number" dir="ltr" value="${h(st.port || 465)}"><label for="em-u">اسم المستخدم (البريد)</label><input id="em-u" dir="ltr" autocomplete="off" value="${h(st.user || "")}">
       <label for="em-w">كلمة المرور ${st.passSet ? "(محفوظة — اتركها فارغة للإبقاء)" : ""}</label><input id="em-w" type="password" dir="ltr" autocomplete="new-password"><label for="em-f">المرسل</label><input id="em-f" placeholder="مجتمع بلس <you@example.com>" value="${h(st.from || "")}">
       <button class="btn">حفظ البريد</button></form>`;
     const emailActs = `<div class="tr-acts"><button type="button" class="btn ghost" id="ac-emt" ${em.enabled ? "" : "disabled"}>إرسال رسالة تجريبية</button>${st.host ? `<button type="button" class="btn ghost" id="ac-emx">إيقاف البريد</button>` : ""}<select id="ac-tpl" aria-label="معاينة قالب">${em.templates.map((t) => `<option>${t}</option>`).join("")}</select><button type="button" class="btn ghost" id="ac-prev">معاينة القالب</button></div>`;
-    const trForm = ts.envOverrides ? `<p class="tr-note">الترجمة مضبوطة من متغيرات Railway.</p>` : `<form id="ac-tr" class="u-p12 tr-form card"><label for="tr-pv">المزود</label><select id="tr-pv"><option value="deepl" ${tst.provider === "deepl" ? "selected" : ""}>DeepL API Free (مفتاح ينتهي بـ :fx)</option><option value="libre" ${tst.provider === "libre" ? "selected" : ""}>LibreTranslate (رابط خادم)</option><option value="openai" ${tst.provider === "openai" ? "selected" : ""}>خادم متوافق مع OpenAI</option></select>
-      <label for="tr-url">الرابط (LibreTranslate / خادم OpenAI)</label><input id="tr-url" dir="ltr" placeholder="https://…" value="${h(tst.url || tst.baseUrl || "")}"><label for="tr-key">المفتاح ${tst.keySet ? "(محفوظ — اتركه فارغاً للإبقاء)" : ""}</label><input id="tr-key" type="password" dir="ltr" autocomplete="new-password">
-      <label for="tr-md">النموذج (OpenAI فقط)</label><input id="tr-md" dir="ltr" value="${h(tst.model || "")}"><label class="tr-sw"><input type="checkbox" id="tr-pr" ${tst.private ? "checked" : ""}> الخادم لي (مسموح بترجمة الرسائل الخاصة)</label>
-      <div class="tr-acts"><button type="button" class="btn ghost" id="ac-trt">تجربة</button><button class="btn">حفظ الترجمة</button></div></form>${tst.provider ? `<button type="button" class="btn ghost" id="ac-trx">إيقاف الترجمة</button>` : ""}`;
     $(".wrap").insertAdjacentHTML("beforeend", `<section class="tr-hero"><b>المفعّل الآن:</b> ${Object.entries(c.active).filter(([, v]) => v).map(([k]) => G[k]).join("، ") || "لا شيء بعد"}</section>
-      ${sec("pi")}${sec("push", `<div class="tr-acts"><button type="button" class="btn ghost" id="ac-pt">إشعار تجريبي لأجهزتي</button></div>`)}${sec("email", emailForm + emailActs)}${sec("translate", trForm)}<div id="ac-out" role="status" aria-live="polite"></div>`);
+      ${sec("pi")}${sec("push", `<div class="tr-acts"><button type="button" class="btn ghost" id="ac-pt">إشعار تجريبي لأجهزتي</button></div>`)}${sec("email", emailForm + emailActs)}<div id="ac-out" role="status" aria-live="polite"></div>`);
     const out = $("#ac-out"), show = (x) => { out.innerHTML = `<div class="u-p12 card">${x}</div>`; out.scrollIntoView?.({ block: "nearest" }); };
     const run = (sel, fn) => $(sel)?.addEventListener("click", async (e) => { e.preventDefault(); try { await fn(); } catch (x) { show("✗ " + h(x.message)); } });
     run("#ac-pt", async () => { const r = await api("POST", "/api/push/test"); show(`✓ أُرسل إشعار تجريبي إلى ${r.devices} جهاز`); });
@@ -199,10 +195,6 @@
     run("#ac-emt", async () => { const to = prompt("أرسل الرسالة التجريبية إلى:", ""); if (to === null) return; const r = await api("POST", "/api/admin/activation/email/test", to ? { to } : {}); show(r.ok ? `✓ أُرسلت إلى ${h(r.to)} (${r.ms} ms)` : `✗ فشل الإرسال: ${h(r.error)}`); });
     run("#ac-emx", async () => { await api("DELETE", "/api/admin/activation/email"); activationHub(); });
     run("#ac-prev", async () => { const r = await api("GET", "/api/admin/activation/email/preview/" + enc($("#ac-tpl").value)); show(`<b>${h(r.subject)}</b><iframe title="معاينة القالب" sandbox="" style="width:100%;height:420px;border:0;margin-top:8px" srcdoc="${h(r.html)}"></iframe>`); });
-    const trBody = () => { const p = $("#tr-pv").value, u = $("#tr-url").value.trim(); return { provider: p, ...(p === "libre" ? { url: u } : p === "openai" ? { baseUrl: u, model: $("#tr-md").value.trim() } : {}), key: $("#tr-key").value, private: $("#tr-pr").checked }; };
-    run("#ac-trt", async () => { const r = await api("POST", "/api/admin/activation/translate/test", trBody()); show(r.ok ? `✓ ${h(r.provider)}: «${h(r.text)}» (${r.ms} ms)` : `✗ ${h(r.error)}`); });
-    $("#ac-tr")?.addEventListener("submit", async (e) => { e.preventDefault(); try { await api("PUT", "/api/admin/activation/translate", trBody()); say("حُفظت الترجمة ✓"); activationHub(); } catch (x) { show("✗ " + h(x.message)); } });
-    run("#ac-trx", async () => { await api("DELETE", "/api/admin/activation/translate"); activationHub(); });
   }
 
   /* ---------- recovery on sign-in (phase 51) ---------- */

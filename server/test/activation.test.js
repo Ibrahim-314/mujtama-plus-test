@@ -88,21 +88,12 @@ test("email: admin-only, form → sealed storage, hot swap, test send, previews,
   assert.equal((await user.req("GET", "/api/providers/status")).fallback, "inapp");
 });
 
-test("translation: DeepL paid refused, LibreTranslate test before save, save → active, clear", async () => {
-  assert.equal((await admin.req("PUT", "/api/admin/activation/translate", { provider: "deepl", key: "abc-paid" })).code, "deepl_paid");
-  assert.equal((await admin.req("PUT", "/api/admin/activation/translate", { provider: "google" })).code, "provider_invalid");
-  assert.equal((await admin.req("POST", "/api/admin/activation/translate/test", {})).code, "not_configured");
-  const url = `http://127.0.0.1:${ltSrv.port}`;
-  const t = await admin.req("POST", "/api/admin/activation/translate/test", { provider: "libre", url, text: "مرحبا" }); assert.equal(t.ok, true, t.error); assert.equal(t.text, "[en] مرحبا");
-  assert.equal(got.lt[0].source, "auto");
-  const s = await admin.req("PUT", "/api/admin/activation/translate", { provider: "libre", url, key: "lt-key-1" }); assert.equal(s.status, 200, s.error);
-  assert.equal(s.available, true); assert.equal(s.source, "db"); assert.equal(s.provider, "libre"); assert.equal(s.private, true); assert.equal(s.stored.keySet, true); assert.ok(!JSON.stringify(s).includes("lt-key-1"));
-  const t2 = await admin.req("POST", "/api/admin/activation/translate/test", { target: "fr" }); assert.equal(t2.ok, true); assert.equal(t2.text, "[fr] مرحباً بكم في مجتمع بلس"); assert.equal(got.lt.at(-1).api_key, "lt-key-1");
-  const c = await admin.req("GET", "/api/admin/activation"); assert.equal(c.active.translate, true); assert.equal(c.active.push, true);
-  assert.deepEqual(c.groups.map((g) => g.id), ["pi", "push", "email", "translate"]); assert.ok(c.steps.email.length && c.steps.translate.length);
+test("translation removed in v2.188 (owner's order): admin routes answer 410; checklist has no translate group", async () => {
+  for (const [m, p] of [["GET", ""], ["PUT", ""], ["DELETE", ""], ["POST", "/test"]]) assert.equal((await admin.req(m, "/api/admin/activation/translate" + p, m === "GET" || m === "DELETE" ? undefined : {})).status, 410, m + p);
+  const c = await admin.req("GET", "/api/admin/activation"); assert.equal(c.active.translate, undefined); assert.equal(c.active.push, true);
+  assert.deepEqual(c.groups.map((g) => g.id), ["pi", "push", "email"]); assert.equal(c.steps.translate, undefined);
   assert.ok(c.items.find((i) => i.key === "pi_payments" && i.ok === false));
-  await admin.req("DELETE", "/api/admin/activation/translate");
-  assert.equal(H.app.ctx.services.translate.status().available, false);
+  assert.equal((await user.req("GET", "/api/providers/status")).translate, false);
 });
 
 test("/status lists push + translate; subscriptions answer 501 while Pi payments are off", async () => {

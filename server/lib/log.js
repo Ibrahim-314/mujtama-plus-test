@@ -1,14 +1,14 @@
 /* Structured JSON logging (Phase 1) with request correlation. LOG_FORMAT=pretty for humans. */
 const crypto = require("node:crypto");
+const { redact } = require("../ai-core/redact"); // v2.188: keys, tokens, verifiers and bearer headers never reach a log line
 const LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
 const min = LEVELS[process.env.LOG_LEVEL || "info"] || 20;
 const pretty = process.env.LOG_FORMAT === "pretty";
 function write(level, msg, fields = {}) {
   if (LEVELS[level] < min || process.env.LOG_SILENT === "1") return;
   /** @type {Record<string, any>} */
-  const rec = { t: new Date().toISOString(), level, msg, ...fields };
-  if (rec.err instanceof Error) rec.err = { message: rec.err.message, stack: rec.err.stack, code: /** @type {any} */ (rec.err).code };
-  const line = pretty ? `${rec.t} ${level.toUpperCase().padEnd(5)} ${msg} ${Object.keys(fields).length ? JSON.stringify(fields) : ""}` : JSON.stringify(rec);
+  const rec = { t: new Date().toISOString(), level, msg: typeof msg === "string" ? redact(msg) : msg, ...redact(fields || {}) };
+  const line = pretty ? `${rec.t} ${level.toUpperCase().padEnd(5)} ${rec.msg} ${Object.keys(fields || {}).length ? JSON.stringify(redact(fields)) : ""}` : JSON.stringify(rec);
   (level === "error" || level === "warn" ? process.stderr : process.stdout).write(line + "\n");
 }
 const log = {

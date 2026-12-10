@@ -519,7 +519,19 @@ const DATA_MAP = [
     retention: "سنتان كسجل إشراف",
     erase: "keep"
   },
-  // phase 41 — AI subscriptions + translation. translations_cache, ai_period_stats and ui_string_misses hold no user ids (system register).
+  // v2.188 «Mujtama+ AI Core» (BYOK): the member's own provider connections, encrypted keys (never exported), conversations, usage.
+  { t: "ai_provider_connections", user: "user_id=$1", cols: ["id", "provider_id", "label", "method", "status", "default_model", "is_default", "features", "created_at", "updated_at", "last_used_at"], purpose: "service",
+    category: "اتصالاتك بمزوّدي الذكاء في مركز الذكاء (المزوّد والاسم والحالة — بلا مفاتيح)", retention: "حتى تحذفها أو تحذف حسابك", erase: "delete" },
+  { t: "ai_credentials", user: "user_id=$1", export: false, purpose: "service", category: "مفاتيح مزوّدي الذكاء الخاصة بك، مشفّرة AES-256-GCM (لا تُصدَّر ولا تُعرض لأحد)", retention: "حتى تحذف الاتصال أو حسابك", erase: "delete" },
+  { t: "ai_oauth_states", user: "user_id=$1", export: false, purpose: "security", category: "حالات ربط مؤقتة بضغطة واحدة (تنتهي خلال 10 دقائق)", retention: "10 دقائق", erase: "delete" },
+  { t: "ai_conversations", user: "user_id=$1", cols: ["id", "title", "feature", "status", "created_at", "updated_at"], purpose: "service", category: "محادثاتك في مركز الذكاء", retention: "حتى تحذفها أو تحذف حسابك", erase: "delete" },
+  { t: "ai_messages", user: "user_id=$1", cols: ["id", "conversation_id", "role", "content", "model_key", "created_at"], purpose: "service", category: "رسائل محادثاتك في مركز الذكاء وردود النموذج", retention: "حتى تحذف المحادثة أو حسابك", erase: "delete" },
+  { t: "ai_usage_records", user: "user_id=$1", cols: ["provider_id", "model_key", "feature", "requests", "input_tokens", "output_tokens", "status", "day"], purpose: "service", category: "سجل طلباتك على اتصالاتك بالذكاء (بلا نصوص)", retention: "13 شهراً", erase: "delete" },
+  { t: "ai_audit_logs", user: "subject_user_id=$1", cols: ["action", "target_type", "target_id", "created_at"], purpose: "security", category: "سجل العمليات الحساسة على اتصالاتك بالذكاء (بلا مفاتيح)", retention: "سنتان", erase: "keep" },
+  { t: "ai_links_legacy", user: "user_id=$1", cols: ["provider", "method", "hint", "model", "state", "created_at", "updated_at"], purpose: "service", category: "أرشيف ربط مركز الذكاء القديم (v2.77) — بلا مفاتيح", retention: "أرشيف حتى حذف الحساب", erase: "delete" },
+  { t: "ai_link_prefs_legacy", user: "user_id=$1", cols: ["default_provider", "features", "updated_at"], purpose: "personalization", category: "أرشيف تفضيلات مركز الذكاء القديم", retention: "أرشيف حتى حذف الحساب", erase: "delete" },
+  { t: "ai_link_usage_legacy", user: "user_id=$1", cols: ["day", "provider", "requests"], purpose: "service", category: "أرشيف عدّاد طلبات مركز الذكاء القديم", retention: "أرشيف حتى حذف الحساب", erase: "delete" },
+  // phase 41 — AI subscriptions (= Plus membership). translations_cache, ai_period_stats (archived as *_legacy in v2.188) and ui_string_misses hold no user ids.
   {
     t: "ai_subscriptions",
     user: "user_id=$1",
@@ -539,7 +551,7 @@ const DATA_MAP = [
     erase: "keep"
   },
   {
-    t: "ai_usage",
+    t: "ai_usage_legacy", // v2.188: archived (was ai_usage — app-paid AI metering, migration 100)
     user: "user_id=$1",
     cols: ["period", "feature", "requests", "chars", "cache_hits", "cost_micros", "updated_at"],
     purpose: "service",
@@ -548,7 +560,7 @@ const DATA_MAP = [
     erase: "delete"
   },
   {
-    t: "translate_prefs",
+    t: "translate_prefs_legacy", // v2.188: archived (the translate feature was removed)
     user: "user_id=$1",
     cols: ["auto", "target", "skip", "updated_at"],
     purpose: "personalization",
@@ -764,8 +776,8 @@ const SYSTEM_RECORDS = [
   { t: "ad_stats_daily", purpose: "service", category: "إحصاءات الإعلانات اليومية لكل حملة (أرقام مجمّعة فقط، بلا معرّفات مستخدمين)", retention: "طوال وجود الحملة" },
   { t: "ad_feedback", purpose: "service", category: "أسباب إخفاء الإعلانات مجمّعة لكل حملة ويوم (بلا معرّفات مستخدمين)", retention: "طوال وجود الحملة" },
   { t: "ad_freq / ad_tokens", purpose: "service", category: "عدّادات حد تكرار الإعلانات بمعرّف مموّه بملح يومي يتغيّر (لا يمكن ربطه بحساب بعد حذف الملح)", retention: "7 أيام" },
-  { t: "translations_cache", purpose: "service", category: "ترجمات آلية مخزّنة مؤقتاً بمفتاح بصمة النص واللغة (لا تُخزَّن الرسائل المشفّرة ولا المحتوى المدفوع)", retention: "رسائل المحادثات 30 يوماً وتُحذف عند حذف الرسالة؛ المحتوى العام حتى يتغيّر" },
-  { t: "ai_period_stats", purpose: "service", category: "إحصاءات شهرية مجمّعة لاستخدام الذكاء وتكلفة المزود (بلا معرّفات مستخدمين)", retention: "حسب الأنظمة المالية" },
+  { t: "translations_cache_legacy", purpose: "service", category: "(أرشيف v2.188) ترجمات آلية مخزّنة مؤقتاً بمفتاح بصمة النص واللغة (لا تُخزَّن الرسائل المشفّرة ولا المحتوى المدفوع)", retention: "رسائل المحادثات 30 يوماً وتُحذف عند حذف الرسالة؛ المحتوى العام حتى يتغيّر" },
+  { t: "ai_period_stats_legacy", purpose: "service", category: "(أرشيف v2.188) إحصاءات شهرية مجمّعة لاستخدام الذكاء وتكلفة المزود (بلا معرّفات مستخدمين)", retention: "حسب الأنظمة المالية" },
   { t: "ui_string_misses", purpose: "service", category: "نصوص واجهة لم تُترجم بعد، مجمّعة لكل لغة (بلا معرّفات مستخدمين)", retention: "حتى تُترجم" },
   { t: "assistant_vectors", purpose: "service", category: "فهرس البحث بالمعنى للمحتوى العام فقط (متجهات بلا نصوص ولا معرّفات مستخدمين)", retention: "يُحذف عند حذف المنشور أو تعديله أو خروجه من العموم" },
   { t: "help_articles", purpose: "service", category: "مقالات مركز المساعدة والأسئلة الشائعة (محتوى عام يحرره الفريق)", retention: "حتى تُحذف" },

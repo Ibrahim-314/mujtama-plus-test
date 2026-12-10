@@ -1,5 +1,5 @@
 /* Provider activation at zero cost (phase 52). One admin checklist «التفعيل» for everything that needs switching on:
- * Pi payments (phase 51 checklist, summarised), web push, email (SMTP) and machine translation.
+ * Pi payments (phase 51 checklist, summarised), web push and email (SMTP).
  * 1. Push: the VAPID pair is generated and stored on first start (lib/providers.vapidPolicy, production included) — this
  *    service warms it at boot so /api/pwa/config reports push on at once. Env keys override; VAPID_ENV_ONLY=1 opts out.
  *    Admin test: the existing POST /api/push/test (sends to the admin's own devices).
@@ -7,15 +7,11 @@
  *    provider_settings (password sealed, never returned). Saved settings hot-swap ctx.mailer (no restart). Test send to the
  *    admin's own verified address (or one typed), template previews, and GET /api/providers/status so screens fall back to
  *    in-app notifications when mail is off. No external account is ever created by the app.
- * 3. Translation: env keys (lib/translate.js), or an admin-stored provider: LibreTranslate URL (self-hosted / free instance),
- *    DeepL Free key (only keys ending ":fx" — the paid API is refused here), or any OpenAI-compatible endpoint (e.g. a
- *    self-hosted model; cost rates default to 0). Test button translates a sample before or after saving. Hot-swapped via
- *    translate.setProvider. Env always wins over stored settings.
+ * 3. Translation: REMOVED in v2.188 (owner's order). /api/admin/activation/translate* answer 410 gone; publicStatus.translate is false.
  * 4. Unified checklist GET /api/admin/activation (+ phone-friendly steps), public GET /api/providers/status (booleans only). */
 const crypto = require("node:crypto");
 const { E, HttpError, str, now } = require("../lib/core");
 const P = require("../lib/providers");
-const T = require("../lib/translate");
 const { secret } = require("../lib/secrets");
 const { createMailer } = require("../lib/mailer");
 
@@ -29,7 +25,7 @@ module.exports = (ctx, opts = {}) => {
   const logger = (() => { try { return require("../lib/log").log; } catch { return console; } })();
   const admin = (fn) => A(async (req, res) => { if (req.user.role !== "admin") throw E.forbid("للإدارة فقط"); return fn(req, res); });
   const fail = (status, code, msg) => new HttpError(status, msg, code);
-  const state = { push: { on: false, source: "none" }, email: { source: ctx.mailer?.enabled ? "env" : "none" }, translate: { source: "none" } };
+  const state = { push: { on: false, source: "none" }, email: { source: ctx.mailer?.enabled ? "env" : "none" } };
 
   /* ---------- sealed settings ---------- */
   let keyP = null;
@@ -138,57 +134,9 @@ module.exports = (ctx, opts = {}) => {
     return ET.weekly({ name: nm, counts: { posts: 3, comments: 5, followers: 2 }, posts: [], label: "هذا الأسبوع", origin, unsubscribeUrl: origin + "/api/email/unsubscribe?t=sample", prefsUrl: origin + "/#/emailprefs" });
   }
 
-  /* ======================= 3. translation ======================= */
-  const envTranslate = () => P.TRANSLATE_ENV_KEYS.some((k) => !!env[k]);
-  function buildTranslate(c) {
-    return T.createProvider(P.translateEnv(c), { fetch: opts.fetch });
-  }
-  function validTranslate(b, cur) {
-    const provider = String(b.provider || "").toLowerCase();
-    if (!["libre", "deepl", "openai"].includes(provider)) throw fail(400, "provider_invalid", "اختر مزوداً: LibreTranslate أو DeepL Free أو خادم متوافق مع OpenAI");
-    const keep = (k) => (b[k] === undefined || b[k] === "") && cur?.provider === provider ? cur[k] : b[k];
-    const c = { provider };
-    const url = (u) => { try { const x = new URL(String(u)); if (!["https:", "http:"].includes(x.protocol)) throw 0; return x.toString(); } catch { throw fail(400, "url_invalid", "رابط غير صالح"); } };
-    if (provider === "libre") { c.url = url(b.url || cur?.url); if (!/\/translate\/?$/.test(new URL(c.url).pathname)) c.url = c.url.replace(/\/?$/, "/translate"); c.key = keep("key") ? String(keep("key")).slice(0, 300) : ""; c.private = !!b.private; }
-    if (provider === "deepl") { c.key = String(keep("key") || "").trim().slice(0, 300); if (!/:fx$/.test(c.key)) throw fail(400, "deepl_paid", "يُقبل مفتاح DeepL API Free فقط (ينتهي بـ :fx) — الخطة المدفوعة غير مسموحة"); }
-    if (provider === "openai") { c.key = String(keep("key") || "").trim().slice(0, 300); if (!c.key) throw fail(400, "key_required", "أدخل مفتاح الخادم"); c.baseUrl = b.baseUrl ? url(b.baseUrl).replace(/\/+$/, "") : cur?.baseUrl || ""; c.model = str(b.model, 100) || cur?.model || ""; }
-    return c;
-  }
-  async function applyTranslate() {
-    const ts = ctx.services.translate; if (!ts?.setProvider) return;
-    if (envTranslate()) { state.translate.source = "env"; return; }
-    const s = await getStored("translate");
-    if (!s) { if (state.translate.source === "db") ts.setProvider(null); state.translate.source = "none"; return; }
-    const c = { ...s, key: s.secret || "" }; const p = buildTranslate(c);
-    ts.setProvider(p); state.translate.source = p ? "db" : "none";
-  }
-  async function translateStatus() {
-    const st = ctx.services.translate?.status ? ctx.services.translate.status() : { available: false };
-    const s = envTranslate() ? null : await getStored("translate");
-    return { ...st, source: st.available ? (envTranslate() ? "env" : "db") : "none", envOverrides: envTranslate(),
-      stored: s ? { provider: s.provider, url: s.url || null, baseUrl: s.baseUrl || null, model: s.model || null, private: !!s.private, keySet: !!s.secret, updatedAt: s.updatedAt } : null };
-  }
-  async function saveTranslate(user, b) {
-    if (envTranslate()) throw fail(409, "env_overrides", "الترجمة مضبوطة من متغيرات Railway؛ عدّلها هناك");
-    const cur = await getStored("translate"); const c = validTranslate(b, cur ? { ...cur, key: cur.secret } : null);
-    const { key, ...rest } = c;
-    await putStored("translate", { ...rest, secret: key || null }, user.id);
-    await applyTranslate();
-    return translateStatus();
-  }
-  async function clearTranslate(user) { await delStored("translate", user.id); await applyTranslate(); return translateStatus(); }
-  async function testTranslate(user, b) {
-    let p;
-    if (b.provider) { const cur = await getStored("translate"); p = buildTranslate(validTranslate(b, cur ? { ...cur, key: cur.secret } : null)); }
-    else { const st = ctx.services.translate?.status?.(); if (!st?.available) throw fail(409, "not_configured", "الترجمة غير مفعّلة بعد"); p = null; }
-    throttle("tr:" + user.id, 60e3, 10);
-    const text = str(b.text, 500) || "مرحباً بكم في مجتمع بلس", target = T.LANGS.includes(b.target) ? b.target : "en";
-    const started = Date.now();
-    try {
-      const out = p ? await p.translate(text, target, null) : await ctx.services.translate.providerTranslate(text, target);
-      return { ok: true, provider: p ? p.name : ctx.services.translate.status().provider, text: out.text, target, ms: Date.now() - started };
-    } catch (e) { return { ok: false, error: String(e.message || e).slice(0, 200), ms: Date.now() - started }; }
-  }
+  /* ======================= 3. translation — REMOVED in v2.188 (owner's order; AI Core is BYOK). The stored provider_settings
+   * row «translate» is kept untouched (archive), nothing is read from it any more; the admin routes answer 410 gone. ======================= */
+  const gone = () => { throw Object.assign(new HttpError(410, "أُزيلت ميزة الترجمة الآلية", "gone"), { details: { moved: "#/aihub" } }); };
 
   /* ======================= 4. unified checklist ======================= */
   async function checklist(req) {
@@ -208,28 +156,22 @@ module.exports = (ctx, opts = {}) => {
     add("email", "public_origin", es.publicOrigin, "رابط الموقع العام لروابط البريد (PUBLIC_ORIGIN)", "أضف PUBLIC_ORIGIN=https://mjt.up.railway.app في Railway لتكون روابط الرسائل صحيحة.", false);
     add("email", "dkim", es.dkim, "توقيع DKIM (اختياري)", "اختياري: يحسّن وصول الرسائل عند استخدام نطاقك الخاص.", false);
     add("email", "fallback", true, "بديل داخل التطبيق عند توقف البريد", "", false);
-    const ts = await translateStatus();
-    add("translate", "provider", ts.available, "مزود الترجمة الآلية", "اختر LibreTranslate (رابط خادم مجاني أو مستضاف ذاتياً) أو مفتاح DeepL API Free أو خادماً متوافقاً مع OpenAI في نموذج الترجمة أدناه.", false, { value: ts.provider });
-    add("translate", "private", !ts.available || ts.private, "مزود خاص لترجمة الرسائل", "الرسائل الخاصة لا تُرسل إلى خادم LibreTranslate عام بلا مفتاح؛ فعّل «خادم خاص» فقط إن كان الخادم لك.", false);
-    let price = false; try { price = !!(await db.get("SELECT 1 x FROM ai_plans WHERE active=1 AND price > 0 LIMIT 1")); } catch { /* table/column may differ */ }
-    add("translate", "plan_price", price, "سعر اشتراك «مجتمع بلس Plus»", "حدّد سعر الخطة من #/admin/ai (الترجمة متاحة للمشتركين).", false, { link: "#/admin/ai" });
-    const MAIN = { pi: "pi_payments", push: "vapid", email: "smtp", translate: "provider" };
+    const MAIN = { pi: "pi_payments", push: "vapid", email: "smtp" };
     const groups = Object.entries(MAIN).map(([g, k]) => ({ id: g, ready: !!items.find((i) => i.key === k)?.ok }));
     return {
       groups, items, checkedAt: new Date().toISOString(),
-      active: { pi: !!pi?.paymentsReady, push: ps.on, email: es.enabled, translate: ts.available },
+      active: { pi: !!pi?.paymentsReady, push: ps.on, email: es.enabled },
       steps: {
         push: ["لا يحتاج أي إعداد: المفاتيح تُولّد تلقائياً وتُحفظ في قاعدة البيانات.", "من جوالك: الإعدادات ← الإشعارات ← فعّل إشعارات الجهاز ← «إشعار تجريبي». على iPhone أضف التطبيق للشاشة الرئيسية أولاً (iOS 16.4+)."],
         email: ["أنشئ أنت (لا التطبيق) كلمة مرور تطبيق لبريد تملكه، مثلاً Gmail: myaccount.google.com ← الأمان ← التحقق بخطوتين ← كلمات مرور التطبيقات.", "في هذه الصفحة ← البريد: الخادم smtp.gmail.com، المنفذ 465، المستخدم بريدك، كلمة المرور = كلمة مرور التطبيق، ثم «حفظ».", "اضغط «إرسال رسالة تجريبية» وتأكد من وصولها.", "(اختياري) أضف PUBLIC_ORIGIN في Railway."],
-        translate: ["الخيار المجاني الأسهل: DeepL API Free (deepl.com/pro-api ← Free؛ قد يطلب الموقع بطاقة للتحقق دون خصم) ← انسخ المفتاح المنتهي بـ :fx.", "أو رابط خادم LibreTranslate تستضيفه أنت.", "في هذه الصفحة ← الترجمة: اختر المزود والصق المفتاح/الرابط ← «تجربة» ثم «حفظ».", "حدّد سعر «مجتمع بلس Plus» من #/admin/ai لتصل الترجمة للمشتركين."]
       }
     };
   }
-  const publicStatus = async () => ({ push: state.push.on, email: !!ctx.mailer?.enabled, translate: !!ctx.services.translate?.status?.().available, fallback: ctx.mailer?.enabled ? null : "inapp",
+  const publicStatus = async () => ({ push: state.push.on, email: !!ctx.mailer?.enabled, translate: false, fallback: ctx.mailer?.enabled ? null : "inapp",
     note: ctx.mailer?.enabled ? null : "البريد غير مفعّل حالياً؛ تصلك كل الإشعارات داخل التطبيق" });
 
   /* ---------- boot ---------- */
-  const ready = (async () => { await warmPush(); await applyEmail().catch(() => { }); await applyTranslate().catch(() => { }); })().catch(() => { });
+  const ready = (async () => { await warmPush(); await applyEmail().catch(() => { }); })().catch(() => { });
 
   /* ---------- routes ---------- */
   R.get("/api/providers/status", async () => { await ready; return publicStatus(); });
@@ -240,10 +182,7 @@ module.exports = (ctx, opts = {}) => {
   R.del("/api/admin/activation/email", admin(async (req) => clearEmail(req.user)));
   R.post("/api/admin/activation/email/test", admin(async (req) => testEmail(req.user, req.body || {})));
   R.get("/api/admin/activation/email/preview/:tpl", admin(async (req) => { if (!TPL.includes(req.params.tpl)) throw E.nf(); const t = preview(req.params.tpl, { name: req.user.name }); return { template: req.params.tpl, subject: t.subject, html: t.html, text: t.text }; }));
-  R.get("/api/admin/activation/translate", admin(async () => translateStatus()));
-  R.put("/api/admin/activation/translate", admin(async (req) => saveTranslate(req.user, req.body || {})));
-  R.del("/api/admin/activation/translate", admin(async (req) => clearTranslate(req.user)));
-  R.post("/api/admin/activation/translate/test", admin(async (req) => testTranslate(req.user, req.body || {})));
+  for (const [m, pth] of [["get", ""], ["put", ""], ["del", ""], ["post", "/test"]]) R[m]("/api/admin/activation/translate" + pth, admin(async () => gone())); // v2.188: translate removed
 
-  return { checklist, publicStatus, pushStatus, emailStatus, translateStatus, ready, state: () => state, applyEmail, applyTranslate };
+  return { checklist, publicStatus, pushStatus, emailStatus, ready, state: () => state, applyEmail };
 };

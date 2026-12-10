@@ -1,5 +1,6 @@
 /* v2.187 «مساعد بلس» — one chat that knows the app + the ✨ page tools (POST /api/assistant/chat, /api/assistant/tool,
- * GET /api/assistant/chat/state). Stub providers only (server/test/ai-stubs.js style; no real key).
+ * GET /api/assistant/chat/state). Stub provider only (server/test/ai-core-stub.js; no real key).
+ * v2.188: runs on the AI Core (BYOK) — the member's own connection; no app key, no free allowance, Plus via the current membership.
  * Covers: pure helpers (dialect tokens, link stripping, citations, history, quiz), honesty (no provider → 503 not_configured
  * «مساعد بلس غير مفعّل بعد», state available:false), 402 + upsell for a non-subscriber while Plus is on sale, Plus chat with
  * server-side retrieval over posts / communities / jobs / courses / app pages (only real hrefs; invented links and unknown
@@ -9,6 +10,7 @@
 "use strict";
 const test = require("node:test"), assert = require("node:assert");
 const { boot } = require("./helpers");
+const { coreOpts, linkStub } = require("./ai-core-stub");
 const PA = require("../lib/plus-assistant");
 
 const seen = []; // every message list the Plus stub received
@@ -30,7 +32,7 @@ const stub = {
   }
 };
 
-let H, admin, sara, bob, kid;
+let H, admin, sara, bob, _kid;
 const db = () => H.app.ctx.db;
 const P = {};
 const mk = async (Hx, handle) => {
@@ -44,9 +46,8 @@ const post = async (c, text, extra = {}) => { H.app.ctx.rl.w.clear(); const r = 
 const at = new Date().toISOString();
 
 test.before(async () => {
-  H = await boot({ piOpts: { jobs: false }, marketOpts: { jobs: false }, adsOpts: { jobs: false }, aiOpts: { env: { AI_PROVIDER_MONTHLY_USD: "5" }, jobs: false },
-    translateOpts: { env: {} }, assistantOpts: { jobs: false, env: {} }, aihubOpts: { env: { AIHUB_SEAL_KEY: "test-seal" } } });
-  admin = await mk(H, "pa_admin"); sara = await mk(H, "pa_sara"); bob = await mk(H, "pa_bob"); kid = await mk(H, "pa_kid");
+  H = await boot({ piOpts: { jobs: false }, marketOpts: { jobs: false }, adsOpts: { jobs: false }, aiOpts: { jobs: false }, ...coreOpts() });
+  admin = await mk(H, "pa_admin"); sara = await mk(H, "pa_sara"); bob = await mk(H, "pa_bob"); _kid = await mk(H, "pa_kid");
   await db().run("UPDATE users SET role='admin' WHERE id=$1", [admin.id]);
   P.code = await post(bob, "تعلم البرمجة بلغة بايثون خطوة بخطوة هو أفضل طريق لبدء مسيرتك في التقنية");
   P.priv = await post(sara, "خطة البرمجة السرية للمتابعين فقط بايثون", { visibility: "followers" });
@@ -80,37 +81,30 @@ test("pure helpers: dialect tokens, app pages, link stripping, citations, histor
   assert.ok(!/#593B8B|#8A348E|#FBB44A|#252525/i.test(JSON.stringify(PA)), "no Pi palette");
 });
 
-test("honesty: no provider → state available:false + 503 not_configured «مساعد بلس غير مفعّل بعد» (chat and tools)", async () => {
-  H.app.ctx.services.assistant.setProvider(null);
+test("honesty (v2.188): no Plus → 402 plus_required; Plus without a connection → 409 no_connection; state says why", async () => {
   assert.equal((await new H.Client().req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "مرحبا" }] })).status, 401);
   const st = await sara.req("GET", "/api/assistant/chat/state");
-  assert.equal(st.status, 200); assert.equal(st.available, false); assert.equal(st.note, "مساعد بلس غير مفعّل بعد"); assert.equal(st.name, "مساعد بلس");
+  assert.equal(st.status, 200); assert.equal(st.available, false); assert.equal(st.reason, "plus_required"); assert.equal(st.name, "مساعد بلس"); assert.equal(st.free, null);
   assert.ok(st.transparency.actions.some((a) => a.key === "chat"));
   const r = await sara.req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "ابغى وظايف بايثون" }] });
-  assert.equal(r.status, 503); assert.equal(r.code, "not_configured"); assert.equal(r.error, "مساعد بلس غير مفعّل بعد");
+  assert.equal(r.status, 402); assert.equal(r.code, "plus_required");
   const t = await sara.req("POST", "/api/assistant/tool", { tool: "summarize", kind: "post", id: P.code });
-  assert.equal(t.status, 503); assert.equal(t.code, "not_configured");
-  // a subscriber is told the same (nothing can answer) — no silent failure
+  assert.equal(t.status, 402);
   await H.app.ctx.services.ai.grant(admin, { user: bob.handle, days: 30 });
+  const sb = await bob.req("GET", "/api/assistant/chat/state");
+  assert.equal(sb.available, false); assert.equal(sb.reason, "no_connection"); assert.equal(sb.href, "#/aihub");
   const b = await bob.req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "مرحبا" }] });
-  assert.equal(b.code, "not_configured");
+  assert.equal(b.status, 409); assert.equal(b.code, "no_connection");
   assert.equal((await sara.req("POST", "/api/assistant/chat", { messages: [] })).status, 400);
-});
-
-test("non-subscriber while Plus is on sale → 402 subscription_required with the upsell", async () => {
-  H.app.ctx.services.assistant.setProvider(stub);
-  const st = await sara.req("GET", "/api/assistant/chat/state");
-  assert.equal(st.available, false); assert.equal(st.sellable, true);
-  const r = await sara.req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "مرحبا" }] });
-  assert.equal(r.status, 402); assert.equal(r.code, "subscription_required");
+  await linkStub(H, bob, stub, { plus: false });
 });
 
 test("Plus chat: server-side retrieval (posts, communities, jobs, courses, app pages), only real links, dialect + Arabic-first prompt", async () => {
-  H.app.ctx.services.assistant.setProvider(stub); seen.length = 0;
+  seen.length = 0;
   const st = await bob.req("GET", "/api/assistant/chat/state");
-  assert.equal(st.available, true); assert.equal(st.via, "plus");
+  assert.equal(st.available, true); assert.equal(st.via, "own");
   const r = await bob.req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "السلام عليكم" }, { role: "assistant", content: "وعليكم السلام" }, { role: "user", content: "ابغى وظيفة أو كورس بايثون، وش عندكم؟" }] });
-  assert.equal(r.status, 200, r.error); assert.equal(r.via, "plus"); assert.equal(r.lang, "ar"); assert.equal(r.grounded, "model");
+  assert.equal(r.status, 200, r.error); assert.equal(r.via, "own"); assert.equal(r.lang, "ar"); assert.equal(r.grounded, "model");
   assert.ok(!/https?:|#\//.test(r.reply), "no link in the model text: " + r.reply);
   assert.ok(!/\[s99\]/.test(r.reply), "unknown citation dropped");
   const kinds = new Set(r.sources.map((s) => s.kind));
@@ -124,12 +118,11 @@ test("Plus chat: server-side retrieval (posts, communities, jobs, courses, app p
   assert.match(msgs[0].content, /اللهجة السعودية/); assert.equal(msgs[1].content, "السلام عليكم"); assert.equal(msgs[2].role, "assistant");
   const all = msgs.map((m) => m.content).join("\n");
   assert.ok(!all.includes("السرية للمتابعين"), "followers-only post never sent"); assert.ok(!all.includes("قيد المراجعة"), "unpublished job never sent"); assert.ok(!all.includes("سرية"), "private community never sent");
-  const u = await db().get("SELECT requests FROM ai_usage WHERE user_id=$1 AND feature='assistant'", [bob.id]);
-  assert.ok(Number(u.requests) >= 1, "metered on the Plus allowance");
+  const u = await db().get("SELECT COUNT(*) AS n FROM ai_usage_records WHERE user_id=$1 AND feature='assistant' AND provider_id='stub'", [bob.id]);
+  assert.ok(Number(u.n) >= 1, "recorded on the member's own connection");
 });
 
 test("English message → English reply instruction + lang en; model down → the found items as a list", async () => {
-  H.app.ctx.services.assistant.setProvider(stub);
   const r = await bob.req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "Any python jobs or courses?" }] });
   assert.equal(r.status, 200, r.error); assert.equal(r.lang, "en"); assert.match(seen[seen.length - 1][0].content, /reply in English/);
   assert.ok(!/https?:|#\//.test(r.reply));
@@ -137,11 +130,10 @@ test("English message → English reply instruction + lang en; model down → th
   const d = await bob.req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "دورة بايثون" }] });
   assert.equal(d.status, 200, d.error); assert.equal(d.grounded, "list"); assert.equal(d.reply, "هذا ما وجدته في التطبيق:"); assert.ok(d.sources.length && d.sources.every((s) => s.cited));
   const none = await bob.req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "زززقق ثثثغغ" }] });
-  assert.equal(none.status, 503); assert.equal(none.code, "provider_error");
+  assert.ok([502, 503].includes(none.status)); assert.equal(none.code, "provider_error");
 });
 
 test("page tools: public content only, paid lesson refused, quiz, fit tips, polite replies, writing modes", async () => {
-  H.app.ctx.services.assistant.setProvider(stub);
   const s = await bob.req("POST", "/api/assistant/tool", { tool: "summarize", kind: "post", id: P.code });
   assert.equal(s.status, 200, s.error); assert.ok(s.text.includes("نقطة أولى")); assert.ok(!/https?:|#\//.test(s.text), s.text);
   const pr = await sara.req("POST", "/api/assistant/tool", { tool: "explain", kind: "post", id: P.priv });
@@ -168,29 +160,15 @@ test("page tools: public content only, paid lesson refused, quiz, fit tips, poli
 });
 
 test("rate limit: 12 chat / tool calls a minute per member", async () => {
-  H.app.ctx.services.assistant.setProvider(stub);
   let last;
   for (let i = 0; i < 13; i++) last = await bob.req("POST", "/api/assistant/tool", { tool: "shorter", text: "نص قصير " + i });
   assert.equal(last.status, 429);
 });
 
-test("AI Hub free allowance: a non-subscriber chats on the free daily quota (counted, then 429 free_limit)", async () => {
-  let calls = 0;
-  const free = { label: "مجتمع بلس", async chat(messages) { calls++; if (/نتائج البحث/.test(messages[messages.length - 1].content)) assert.match(messages[0].content, /مساعد بلس[\s\S]*اللهجة السعودية/); return { text: JSON.stringify({ reply: "تفضل [s1] https://bad.example", cites: ["s1"] }), model: "free-m" }; } };
-  const F = await boot({ piOpts: { jobs: false }, marketOpts: { jobs: false }, adsOpts: { jobs: false }, aiOpts: { jobs: false }, translateOpts: { env: {} },
-    assistantOpts: { jobs: false, env: {} }, aihubOpts: { env: { AIHUB_SEAL_KEY: "test-seal", AIHUB_FREE_DAILY: "2" }, freeProvider: free } });
-  try {
-    const u = await mk(F, "pa_free");
-    const st = await u.req("GET", "/api/assistant/chat/state");
-    assert.equal(st.available, true); assert.equal(st.via, "free"); assert.equal(st.free.left, 2);
-    F.app.ctx.rl.w.clear();
-    const r = await u.req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "وين القى الإعدادات؟" }] });
-    assert.equal(r.status, 200, r.error); assert.equal(r.via, "free"); assert.equal(r.free.left, 1);
-    assert.ok(!/https?:/.test(r.reply)); assert.equal(r.sources[0].href, "#/settings");
-    const tl = await u.req("POST", "/api/assistant/tool", { tool: "shorter", text: "نص طويل نوعاً ما" });
-    assert.equal(tl.status, 200, tl.error); assert.equal(tl.via, "free"); assert.equal(tl.free.left, 0);
-    const over = await u.req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "مرحبا" }] });
-    assert.equal(over.status, 429); assert.equal(over.code, "free_limit");
-    assert.equal(calls, 2);
-  } finally { await F.app.close(); }
+test("no app-paid free allowance any more: a member without Plus never gets a free quota", async () => {
+  const u = await mk(H, "pa_free");
+  const st = await u.req("GET", "/api/assistant/chat/state");
+  assert.equal(st.available, false); assert.equal(st.free, null); assert.equal(st.reason, "plus_required");
+  const r = await u.req("POST", "/api/assistant/chat", { messages: [{ role: "user", content: "وين القى الإعدادات؟" }] });
+  assert.equal(r.status, 402);
 });

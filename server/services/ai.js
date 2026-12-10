@@ -1,5 +1,9 @@
 /* AI subscriptions & entitlements — «مجتمع بلس Plus» (phase 41, generic for phase 42+). Contract: docs/integration/p41-contract.md.
- * • Plans bundle feature keys (`translate` now; `assistant` and later AI systems just add keys). Monthly period (AI_PERIOD_DAYS).
+ * • Plans bundle feature keys (v2.188: `ai_hub` = «مركز الذكاء بحسابك الخاص», `studio_extended`). Monthly period (AI_PERIOD_DAYS).
+ *   v2.188 «Mujtama+ AI Core»: the app-paid AI parts were removed from this file — the translate / assistant feature keys (migration
+ *   100 maps them to ai_hub), per-member AI metering + caps (ai_usage → ai_usage_legacy), the global provider budget and the operator
+ *   provider-cost stats (ai_period_stats → ai_period_stats_legacy), the admin provider probes. The membership engine itself (plans,
+ *   subscriptions, Pi payments, ledger, renewal reminders, expiry, refunds, outage credit) is unchanged.
  *   v2.167: the price comes from server/config/app-defaults.js plusPricePi(): env PLUS_PRICE_PI (AI_PLAN_PRICE as an alias),
  *   default 10 Pi / 30 days (owner, 2026-11-27); it is re-applied at every boot (price_set_by='defaults'). No admin pricing,
  *   no admin grants. Manual renewal only (no auto-renew). A non-number in the env → no price → 409 price_unset.
@@ -7,16 +11,15 @@
  *   PI_PAYMENT_COMPLETED / CANCELLED / REFUNDED. Renewing early extends from the current end. Cancel = no renewal, access to the end.
  * • Ledger (lib/ledger.js): `user:<id>:pi_out` → `platform:ai` (source ai); refunds post the reversing journal and cut the period.
  * • Staff grants (no money), leased job ai.maintain: renewal reminder 3 days before the end (once per period), expiry.
- * • Metering: meter(uid, feature, {chars, costMicros, cached, provider}) → ai_usage (user's own) + ai_period_stats (operator, no ids);
- *   caps per plan.limits[feature] (chars, costUsd) with env defaults; a global monthly provider budget (AI_PROVIDER_MONTHLY_USD).
+ * • Metering: REMOVED in v2.188 (usage of the member's own AI connection is recorded by the AI Core in ai_usage_records).
  * • Minors cannot buy (403 minor_restricted), like tips/paid/ads. Pi off → 409 not_configured «مدفوعات Pi غير مفعّلة بعد».
- * • v2.186 honesty: a plan whose CORE AI features (assistant, translate — whichever it bundles) are not all working is not sold:
+ * • v2.186 honesty: a plan whose CORE AI features (v2.188: ai_hub — needs the AI Core vault) are not all working is not sold:
  *   subscribe / renew → 409 ai_unavailable «خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً»; every plan in /api/ai/config
  *   carries sellable + featureStatus [{key, label, available, status «شغّالة» | «قريباً»}]. Existing subscribers keep access.
  *   Compensation (in ai.maintain): while unavailable, live subscriptions get +1 day per full day of outage (assistant_meta
  *   'ai_outage' = {start, credited}; conditional update → idempotent; audit ai_outage_credit, no money, no ledger).
  *   Admin: GET /api/admin/ai/providers (status) and POST /api/admin/ai/providers/test {target?} — one tiny live request per
- *   provider (assistant, translate, aihub_free) → ok / error code + latency. */
+ *   provider (v2.188: removed — 410; no app-paid provider exists, every member uses their own account). */
 const { E, HttpError, id } = require("../lib/core");
 const { toUnits, pi, ACC, createLedger } = require("../lib/ledger");
 const DEF = require("../config/app-defaults");
@@ -24,11 +27,11 @@ const DEF = require("../config/app-defaults");
 const DAY = 864e5;
 const OFF = "مدفوعات Pi غير مفعّلة بعد";
 const PLATFORM = "platform:ai";
-const FEATURES = { translate: "ترجمة آلية للمنشورات والتعليقات والرسائل", assistant: "المساعد الذكي: صياغة وردود مهذبة وأسئلة وبحث بالمعنى",
+const FEATURES = { ai_hub: "مركز الذكاء بحسابك الخاص: تربط مزوّدك (OpenRouter وغيره) وتدفع له مباشرة — مجتمع بلس لا يبيع رصيد ذكاء", // v2.188 (AI Core, BYOK)
   studio_extended: "تحليلات استوديو المنشئ لفترات أطول (حتى 365 يوماً بدل 90)" }; // v2.156: Plus membership feature keys (stable names)
-const DEFAULT_PLAN = { slug: "ai_plus", name: "مجتمع بلس Plus", features: ["translate"] }; // v2.156: the one paid membership (slug kept: existing subscribers are Plus)
+const DEFAULT_PLAN = { slug: "ai_plus", name: "مجتمع بلس Plus", features: ["ai_hub"] }; // v2.156: the one paid membership (slug kept: existing subscribers are Plus)
 const LEGACY_NAME = "مجتمع بلس Plus";
-const CORE = ["assistant", "translate"]; // v2.186: a plan bundling one of these is sold only while it works
+const CORE = ["ai_hub"]; // v2.186: a plan bundling one of these is sold only while it works (v2.188: ai_hub works when the AI Core vault is configured)
 const UNAVAILABLE = "خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً";
 const ST_ON = "شغّالة", ST_SOON = "قريباً";
 
@@ -46,9 +49,6 @@ module.exports = (ctx, opts = {}) => {
   const cfg = {
     periodDays: Math.max(1, Math.floor(num("AI_PERIOD_DAYS", 30))),
     remindDays: num("AI_REMIND_DAYS", 3),
-    translateChars: Math.floor(num("AI_TRANSLATE_MONTHLY_CHARS", 200000)),
-    translateUsd: num("AI_TRANSLATE_MONTHLY_USD", 0.5),
-    budgetUsd: num("AI_PROVIDER_MONTHLY_USD", 5),
     piUsd: env.AI_PI_USD_RATE ? num("AI_PI_USD_RATE", 0) || null : null,
     envPrice: (() => { const p = DEF.plusPricePi(env); return p ? toUnits(p) : null; })()
   };
@@ -78,19 +78,11 @@ module.exports = (ctx, opts = {}) => {
   })().catch((e) => { ready = null; throw e; }));
   const planBySlug = async (slug) => { await ensurePlans(); return db.get("SELECT * FROM ai_plans WHERE slug=$1", [slug]); };
   const planById = (pid) => db.get("SELECT * FROM ai_plans WHERE id=$1", [pid]);
-  function limitsOf(plan) {
-    const l = parse(plan?.limits, {}) || {};
-    const t = l.translate || {};
-    /* v2.158: the assistant has NO per-member cap until an admin sets one (no invented numbers); the global provider budget still applies */
-    const a = l.assistant, aOk = a && Number.isInteger(+a.chars) && +a.chars >= 0 && Number.isFinite(+a.costUsd) && +a.costUsd >= 0;
-    return { translate: { chars: Number.isFinite(+t.chars) && +t.chars >= 0 ? Math.floor(+t.chars) : cfg.translateChars, costUsd: Number.isFinite(+t.costUsd) && +t.costUsd >= 0 ? +t.costUsd : cfg.translateUsd },
-      assistant: aOk ? { chars: Math.floor(+a.chars), costUsd: +a.costUsd } : null };
-  }
+  function limitsOf() { return {}; } // v2.188: no app-paid AI caps (the member's own provider account sets its own limits)
   /* v2.186: is each feature really working right now (read live from the services, so a key set at boot or setProvider counts) */
   function featureOn(k) {
     try {
-      if (k === "translate") return !!ctx.services.translate?.status?.()?.available;
-      if (k === "assistant") return !!ctx.services.assistant?.isAvailable?.();
+      if (k === "ai_hub") return !!ctx.aiCore?.vault?.configured?.();
     } catch { return false; }
     return true; // studio_extended and other non-provider features work without a provider
   }
@@ -118,7 +110,7 @@ module.exports = (ctx, opts = {}) => {
     const rows = await db.all("SELECT s.*, p.features AS p_features, p.limits AS p_limits, p.slug AS p_slug FROM ai_subscriptions s JOIN ai_plans p ON p.id=s.plan_id WHERE s.user_id=$1 AND s.state='active' AND s.period_end > $2", [uid, nowIso()]);
     return rows;
   }
-  /** generic entitlement check used by every AI feature (translate now, assistant in phase 42) */
+  /** generic entitlement check for a Plus feature key (ai_hub, studio_extended, …) */
   async function entitled(uid, feature) {
     const subs = await liveSubs(uid);
     const s = subs.find((x) => parse(x.p_features, []).includes(feature));
@@ -202,53 +194,20 @@ module.exports = (ctx, opts = {}) => {
     return { subscription: await subClient(await subRow(user.id, plan.id)) };
   }
 
-  /* ======================= metering & caps ======================= */
-  async function usageRow(uid, feature, period = periodOf()) {
-    return (await db.get("SELECT * FROM ai_usage WHERE user_id=$1 AND period=$2 AND feature=$3", [uid, period, feature])) || { requests: 0, chars: 0, cache_hits: 0, cost_micros: 0 };
-  }
-  async function providerSpendMicros(period = periodOf()) {
-    return Number((await db.get("SELECT COALESCE(SUM(cost_micros),0) AS c FROM ai_period_stats WHERE period=$1", [period])).c);
-  }
-  /** throws 429 usage_limit / 503 budget_exhausted before a provider call of `chars` characters */
-  async function checkCaps(uid, feature, limits, chars) {
-    const u = await usageRow(uid, feature);
-    if (limits && Number(u.chars) + chars > limits.chars) throw fail(429, "usage_limit", "بلغت حدّ الاستخدام الشهري لهذه الميزة", { usage: { chars: Number(u.chars), limitChars: limits.chars } });
-    if (limits && Number(u.cost_micros) >= limits.costUsd * 1e6) throw fail(429, "usage_limit", "بلغت حدّ التكلفة الشهري لهذه الميزة", { usage: { chars: Number(u.chars), limitChars: limits.chars } });
-    if ((await providerSpendMicros()) >= cfg.budgetUsd * 1e6) throw fail(503, "budget_exhausted", "توقفت الخدمة مؤقتاً لبلوغ ميزانيتها الشهرية");
-  }
-  async function meter(uid, feature, { chars = 0, costMicros = 0, cached = false, provider = "none" } = {}) {
-    const period = periodOf(), at = nowIso();
-    const ch = cached ? 0 : Math.max(0, Math.floor(chars)), cost = cached ? 0 : Math.max(0, Math.round(costMicros));
-    await db.run(`INSERT INTO ai_usage(user_id,period,feature,requests,chars,cache_hits,cost_micros,updated_at) VALUES($1,$2,$3,1,$4,$5,$6,$7)
-      ON CONFLICT (user_id, period, feature) DO UPDATE SET requests=ai_usage.requests+1, chars=ai_usage.chars+$4, cache_hits=ai_usage.cache_hits+$5, cost_micros=ai_usage.cost_micros+$6, updated_at=$7`, [uid, period, feature, ch, cached ? 1 : 0, cost, at]);
-    await db.run(`INSERT INTO ai_period_stats(period,feature,provider,requests,chars,cache_hits,cost_micros) VALUES($1,$2,$3,1,$4,$5,$6)
-      ON CONFLICT (period, feature, provider) DO UPDATE SET requests=ai_period_stats.requests+1, chars=ai_period_stats.chars+$4, cache_hits=ai_period_stats.cache_hits+$5, cost_micros=ai_period_stats.cost_micros+$6`, [period, feature, cached ? "cache" : provider, ch, cached ? 1 : 0, cost]);
-  }
-
   /* ======================= read models ======================= */
   async function config() {
     await ensurePlans();
     const plans = await db.all("SELECT * FROM ai_plans WHERE active=1 ORDER BY created_at");
-    const tr = ctx.services.translate?.status?.() || { available: false, provider: null, private: false };
-    const asOn = featureOn("assistant");
+    const hubOn = featureOn("ai_hub");
     return { piEnabled: piOn(), ...(piOn() ? {} : { piNote: OFF }), currency: "PI", plans: plans.map(planClient), sellable: plans.every(sellable),
-      features: { translate: { ...tr, ...(tr.available ? {} : { note: "خدمة الترجمة غير مفعّلة بعد" }) },
-        assistant: { available: asOn, ...(asOn ? {} : { note: "المساعد الذكي غير مفعّل بعد" }) } },
-      languages: require("../lib/translate").LANGS, label: "ترجمة آلية",
-      disclosure: { messages: "عند ترجمة رسالة يُرسل نصها إلى مزود الترجمة المفعّل فقط لترجمتها، ولا تُستخدم لأي غرض آخر.",
-        e2ee: "هذه المحادثة مشفّرة طرفياً. للترجمة سيُرسل جهازك نص هذه الرسالة فقط إلى خادم مجتمع بلس ومزود الترجمة، ولن يُخزَّن." } };
+      features: { ai_hub: { available: hubOn, byok: true, ...(hubOn ? {} : { note: "مركز الذكاء غير مفعّل بعد" }) } } }; // v2.188: translate removed, assistant is BYOK
   }
   async function me(user) {
     await ensurePlans();
     const plan = await planBySlug(DEFAULT_PLAN.slug);
     const s = plan ? await subRow(user.id, plan.id) : null;
-    const tr = await entitled(user.id, "translate"), as = await entitled(user.id, "assistant");
-    const u = await usageRow(user.id, "translate"), ua = await usageRow(user.id, "assistant");
-    const lim = tr.limits || limitsOf(plan).translate, alim = as.ok ? as.limits : limitsOf(plan).assistant;
-    return { subscription: await subClient(s), entitlements: { translate: tr.ok, assistant: as.ok },
-      usage: { period: periodOf(), translate: { requests: Number(u.requests), chars: Number(u.chars), cacheHits: Number(u.cache_hits), limitChars: lim.chars, pct: lim.chars ? Math.min(100, Math.round((Number(u.chars) / lim.chars) * 100)) : 0 },
-        assistant: { requests: Number(ua.requests), chars: Number(ua.chars), limitChars: alim ? alim.chars : null, pct: alim?.chars ? Math.min(100, Math.round((Number(ua.chars) / alim.chars) * 100)) : null } },
-      prefs: ctx.services.translate ? await ctx.services.translate.prefsOf(user.id) : null, minor: await isMinor(user.id), piEnabled: piOn(), ...(piOn() ? {} : { piNote: OFF }) };
+    const hub = await entitled(user.id, "ai_hub");
+    return { subscription: await subClient(s), entitlements: { ai_hub: hub.ok }, usage: null, minor: await isMinor(user.id), piEnabled: piOn(), ...(piOn() ? {} : { piNote: OFF }) };
   }
 
   /* ======================= admin ======================= */
@@ -265,14 +224,7 @@ module.exports = (ctx, opts = {}) => {
     if (b.limits !== undefined) {
       const L = b.limits, next = { ...parse(p.limits, {}) }; let n = 0;
       if (!L || typeof L !== "object" || Array.isArray(L)) throw bad();
-      for (const f of ["translate", "assistant"]) {
-        const t = L[f]; if (t === undefined) continue;
-        if (t === null && f === "assistant") { delete next[f]; n++; continue; } // back to «not set yet»
-        if (!t || typeof t !== "object") throw bad();
-        const chars = Number(t.chars), usd = Number(t.costUsd);
-        if (!Number.isInteger(chars) || chars < 0 || chars > 1e8 || !Number.isFinite(usd) || usd < 0 || usd > 1000) throw bad();
-        next[f] = { chars, costUsd: usd }; n++;
-      }
+      for (const f of Object.keys(L)) { if (L[f] === null) { delete next[f]; n++; } } // v2.188: no AI caps any more — only clearing old ones
       if (!n) throw bad();
       set.limits = JSON.stringify(next);
     }
@@ -314,15 +266,14 @@ module.exports = (ctx, opts = {}) => {
     const period = typeof q.period === "string" && /^\d{4}-\d{2}$/.test(q.period) ? q.period : periodOf();
     const pays = await db.all("SELECT status, amount FROM ai_payments WHERE period=$1 AND status IN ('completed','refunded')", [period]);
     const revenue = pays.reduce((s, p) => s + Number(p.amount), 0), refunds = pays.filter((p) => p.status === "refunded").reduce((s, p) => s + Number(p.amount), 0);
-    const stats = await db.all("SELECT * FROM ai_period_stats WHERE period=$1 ORDER BY feature, provider", [period]);
-    const costMicros = stats.reduce((s, r) => s + Number(r.cost_micros), 0);
+    const stats = [], costMicros = 0; // v2.188: the app pays no AI provider any more (ai_period_stats archived as ai_period_stats_legacy)
     const at = nowIso();
     const active = Number((await db.get("SELECT COUNT(*) AS n FROM ai_subscriptions WHERE state='active' AND period_end > $1", [at])).n);
     const grants = Number((await db.get("SELECT COUNT(*) AS n FROM ai_subscriptions WHERE state='active' AND period_end > $1 AND source='grant'", [at])).n);
     const net = revenue - refunds, costUsd = costMicros / 1e6;
     const months = []; const d = new Date(period + "-01T00:00:00Z"); for (let i = 0; i < 6; i++) { months.push(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7)); }
     return { period, currency: "PI", revenue: pi(revenue), refunds: pi(refunds), net: pi(net), payments: pays.length, activeSubscribers: active, grants,
-      providerCostUsd: Math.round(costUsd * 1e4) / 1e4, budgetUsd: cfg.budgetUsd,
+      providerCostUsd: Math.round(costUsd * 1e4) / 1e4, budgetUsd: 0,
       byFeature: stats.map((r) => ({ feature: r.feature, provider: r.provider, requests: Number(r.requests), chars: Number(r.chars), cacheHits: Number(r.cache_hits), costUsd: Number(r.cost_micros) / 1e6 })),
       piUsdRate: cfg.piUsd, marginUsd: cfg.piUsd ? Math.round((pi(net) * cfg.piUsd - costUsd) * 1e4) / 1e4 : null, months };
   }
@@ -400,34 +351,23 @@ module.exports = (ctx, opts = {}) => {
   // v2.167: the admin AI API (plans / price, grants, subscribers, finance) was removed — price and limits are fixed in app-defaults
   /* v2.186 admin «اختبر الآن»: provider status + one tiny live request per provider (admin only; never member text, never keys) */
   const admin = (fn) => A(async (req, res) => { if (req.user?.role !== "admin") throw E.forbid("للإدارة فقط"); return fn(req, res); });
-  const TARGETS = { assistant: () => ctx.services.assistant?.probe?.(), translate: () => ctx.services.translate?.probe?.(), aihub_free: () => ctx.services.aihub?.probeFree?.() };
-  async function providers() {
+  async function providers() { // v2.188: no app-paid AI provider exists; the AI Core vault state decides whether ai_hub works
     await ensurePlans();
-    const tr = ctx.services.translate?.status?.() || {}, ast = (await ctx.services.assistant?.status?.().catch(() => null)) || {};
     const row = await db.get("SELECT value FROM assistant_meta WHERE key=$1", [OUTAGE]).catch(() => null), o = row ? parse(row.value, {}) : null;
     const plan = await planBySlug(DEFAULT_PLAN.slug);
     return { sellable: plan ? sellable(plan) : false, ...(plan && !sellable(plan) ? { note: UNAVAILABLE } : {}),
-      outage: o ? { since: iso(o.start), creditedDays: Number(o.credited) || 0 } : null,
-      providers: [
-        { target: "assistant", available: featureOn("assistant"), provider: ast.provider || null, model: ast.model || null, semantic: !!ast.semantic },
-        { target: "translate", available: !!tr.available, provider: tr.provider || null },
-        { target: "aihub_free", available: !!ctx.services.aihub?.freeAvailable?.(), provider: ctx.services.aihub?.freeVia?.() || null }] };
+      outage: o ? { since: iso(o.start), creditedDays: Number(o.credited) || 0 } : null, byok: true,
+      providers: [{ target: "ai_hub", available: featureOn("ai_hub"), provider: "member", model: null }] };
   }
-  async function testProviders(b, user) {
-    const want = typeof b?.target === "string" && b.target ? b.target : null;
-    if (want && !TARGETS[want]) throw fail(400, "bad_request", "مزوّد غير معروف");
-    const results = [];
-    for (const k of want ? [want] : Object.keys(TARGETS)) {
-      let r; try { r = (await TARGETS[k]()) || { ok: false, code: "not_configured", ms: 0, provider: null }; } catch { r = { ok: false, code: "provider_error", ms: 0, provider: null }; }
-      results.push({ target: k, ...r });
-    }
-    audit("ai_provider_test", want || "all", results.map((r) => `${r.target}:${r.ok ? "ok" : r.code}`).join(" "), user?.id || null);
-    return { at: nowIso(), results };
-  }
+  const gone = (m = "انتقلت هذه الخدمة إلى مركز الذكاء الجديد") => { throw fail(410, "gone", m, { moved: "#/aihub" }); };
+  async function testProviders() { return gone("لا يوجد مزوّد ذكاء على حساب التطبيق لاختباره — كل عضو يستخدم حسابه الخاص"); }
   R.get("/api/admin/ai/providers", admin(async () => providers()));
-  R.post("/api/admin/ai/providers/test", admin(async (req) => testProviders(req.body || {}, req.user)));
+  R.post("/api/admin/ai/providers/test", admin(async () => testProviders()));
+  /* v2.188: the translate feature was removed (owner's order) — clean 410s for old clients */
+  const trGone = A(async () => gone("أُزيلت ميزة الترجمة الآلية"));
+  R.post("/api/ai/translate", trGone); R.post("/api/ai/translate/batch", trGone); R.get("/api/ai/translate/prefs", trGone); R.put("/api/ai/translate/prefs", trGone);
 
-  return { config: cfg, sellable, featureStatus, compensate, providers, testProviders, updatePlan, grant, revoke, subscribers, entitled, requireFeature, checkCaps, meter, maintain, settle, finance, FEATURES, ensurePlans,
+  return { config: cfg, sellable, featureStatus, compensate, providers, testProviders, updatePlan, grant, revoke, subscribers, entitled, requireFeature, maintain, settle, finance, FEATURES, ensurePlans,
     subscribe, cancel, planBySlug, planClient, subRow, subClient, isLive, liveSubs, piOn, isMinor }; // v2.156: used by services/membership.js
 };
 Object.assign(module.exports, { FEATURES, DEFAULT_PLAN, CORE, UNAVAILABLE });

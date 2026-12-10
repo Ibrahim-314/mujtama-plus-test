@@ -240,7 +240,7 @@
   }
 
   /* v2.114 «✨ مساعد الذكاء» — studio AI tools. All AI comes from «مركز الذكاء» (#/aihub): the member's own linked account for the
-   * «studio» feature, else the app's free daily allowance. POST /api/aihub/studio {tool: meta|translate|check, text, lang}. Text is not stored. */
+   * «studio» feature, else the app's free daily allowance. POST /api/aihub/studio {tool: meta|check|repurpose, text, lang} (v2.188: translate removed; runs on the member's own AI connection — AI Core). Text is not stored. */
   const AI_KIND = { spelling: "إملاء", clarity: "وضوح", tone: "نبرة", sensitive: "حساس", privacy: "خصوصية", length: "طول" };
   /* AI-tab styles load with the tab (keeps the main stylesheet under its 16 KB budget) */
   const SAI_CSS = ".sai-sub{display:block;margin:14px 0 6px}.sai-idea{padding:10px 0;border-top:1px solid var(--line)}.sai-idea .btn{margin-top:6px;min-height:40px}.sai-time{margin-top:10px}.sai-time .btn{min-height:40px}.sai .sai-in{width:100%;margin:10px 0;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg-2,transparent);color:inherit;font:inherit;resize:vertical;min-height:120px}.sai-acts{display:flex;flex-wrap:wrap;gap:8px}.sai-acts .btn{min-height:44px}.sai-res b{display:block;margin:12px 0 6px}.sai-res b:first-child{margin-top:0}.sai-row{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.sai-row:last-child{border-bottom:0}.sai-row .btn,.sai-res .row .btn,.sai-err .btn{min-height:40px}.sai-pre{white-space:pre-wrap}.sai-score{font-weight:700;padding:4px 10px;border-radius:999px;background:var(--bg-2)}.sai-score.ok{color:var(--ok-ink)}.sai-score.mid{color:var(--warn)}.sai-score.low{color:var(--danger-ink)}.sai-issue{display:flex;gap:8px;align-items:flex-start;padding:8px 0}.sai-warn{color:var(--danger-ink);font-weight:600}.sai-tip p{margin:6px 0 0}.sai-free{margin:6px 4px}.sai-main{background:linear-gradient(135deg,var(--accent),var(--brand-2));border:0;color:var(--on-accent,white)}.sai2 .sai-sub{display:block;margin:14px 0 6px}.sai-posts{display:flex;flex-direction:column;gap:6px}.sai-post{display:flex;gap:8px;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg-2);color:inherit;font:inherit;text-align:start}.sai-post:disabled{opacity:.55}.sai-head{font-weight:600;margin:0 0 6px}.sai-ul{margin:4px 0 8px;padding-inline-start:20px}.sai-reply{padding:10px 0;border-top:1px solid var(--line)}.sai-reply .sai-in{margin:6px 0;min-height:64px}";
@@ -253,8 +253,6 @@
       <div class="sai-acts">
         <button class="btn sai-main" data-sai="meta">${ic("sparkle", "xs")} اقترح عناوين ووصفاً وهاشتاقات</button>
         <button class="btn outline" data-sai="check">${ic("eye", "xs")} افحص قبل النشر</button>
-        <button class="btn outline" data-sai="translate" data-lang="en">ترجم إلى English</button>
-        <button class="btn outline" data-sai="translate" data-lang="ar">ترجم إلى العربية</button>
       </div>
       <b class="sai-sub">حوّل منشورك إلى</b><div class="sai-acts">
         <button class="btn outline" data-sai="repurpose" data-to="thread">سلسلة</button><button class="btn outline" data-sai="repurpose" data-to="story">قصة</button>
@@ -381,7 +379,6 @@
       if (x.parts?.length) return `<div class="card sai-res"><b>السلسلة المقترحة</b>${x.parts.map((t, i) => `<div class="sai-row"><span class="chip">${i + 1}</span><bdi class="grow sai-pre">${esc(t)}</bdi>${copyBtn(t)}</div>`).join("")}<div class="row">${copyBtn(x.parts.join("\n\n"), "نسخ الكل")}</div></div>`;
       return `<div class="card sai-res"><b>النسخة الجديدة</b><div class="sai-row"><bdi class="grow sai-pre">${esc(x.text)}</bdi></div><div class="row">${copyBtn(x.text)}${useBtn(x.text)}</div></div>`;
     }
-    if (r.tool === "translate") return `<div class="card sai-res"><b>الترجمة</b><div class="sai-row"><bdi class="grow sai-pre">${esc(x.text)}</bdi></div><div class="row">${copyBtn(x.text)}${useBtn(x.text)}</div></div>`;
     const tone = x.score >= 80 ? "ok" : x.score >= 55 ? "mid" : "low";
     return `<div class="card sai-res"><div class="row"><b class="grow">جاهزية النشر</b><span class="sai-score ${tone}">${x.score}/100</span></div>
       ${x.safe === false ? `<p class="sai-warn">في النص ما قد يخالف الإرشادات أو يكشف معلومات شخصية. راجعه قبل النشر.</p>` : ""}

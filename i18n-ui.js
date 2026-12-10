@@ -188,8 +188,7 @@
     e.preventDefault(); setLang(b.dataset.mplang).then(() => { if (/^#\/settings\/language/.test(location.hash)) languageView(); });
   });
   function languageView() {
-    view.innerHTML = `<div class="wrap">${UI.pageHead({ back: ["#/settings", "الإعدادات"], title: "اللغة" })}<div class="card"><h3 class="u-m0 u-mb6 u-t-lg">لغة الواجهة</h3><p class="muted">الواجهة مجانية بكل اللغات. اختيار اللغة يغيّر اتجاه الصفحة تلقائياً.</p>${list(cur())}</div>
-      <div class="card"><a class="btn ghost" href="#/settings/translate">تفضيلات الترجمة</a></div></div>`;
+    view.innerHTML = `<div class="wrap">${UI.pageHead({ back: ["#/settings", "الإعدادات"], title: "اللغة" })}<div class="card"><h3 class="u-m0 u-mb6 u-t-lg">لغة الواجهة</h3><p class="muted">الواجهة مجانية بكل اللغات. اختيار اللغة يغيّر اتجاه الصفحة تلقائياً.</p>${list(cur())}</div></div>`;
     apply(view);
   }
   function enhanceSettings() {

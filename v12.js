@@ -191,14 +191,6 @@ Trends.multi = (scope = "global", key) => {
 };
 Trends.rising = () => Trends.multi().filter(t => t.last6 > 0).sort((a, b) => b.velocity - a.velocity || b.last6 - a.last6).slice(0, 4);
 
-/* ---------- Translation layer (keeps originals; server MT replaces the stub) ---------- */
-const Translate = {
-  get(p) {
-    const target = DB.settings.lang; if (langOf(p) === target) return null;
-    return (p.translations || {})[target] || null;
-  }
-};
-
 /* ---------- Post card v2 ---------- */
 
 PostHooks.inner("v12#1", 70, (_inner) => function (p, opts = {}) {
@@ -223,8 +215,6 @@ PostHooks.inner("v12#1", 70, (_inner) => function (p, opts = {}) {
   if (p.series) {
     extra += `<a href="#/series/${p.series}" class="series"><svg class=ei aria-hidden=true><use href=#i-layers /></svg> سلسلة · الجزء ${p.part} من ${p.parts} · عرض السلسلة كاملة</a>`;
   }
-  const tr = Translate.get(p);
-  if (tr) extra += `<div class="translate-box"><button class="btn ghost" data-tr="${p.id}" style="padding:4px 10px;font-size:13px;margin-top:6px"><svg class=ei aria-hidden=true><use href=#i-globe /></svg> ترجمة إلى العربية</button><div class="body" id="tr-${p.id}" style="display:none;border-inline-start:3px solid var(--accent);padding-inline-start:8px">${esc(tr)}<div class="muted">ترجمة آلية · النص الأصلي محفوظ</div></div></div>`;
   if (p.location) extra += `<div class="muted"><svg class=ei aria-hidden=true><use href=#i-mapPin /></svg> ${esc(p.location)}</div>`;
   // v2.49.0: «العوالم» removed from the UI (owner decision 2026-10-18); old posts keep the field but no label is shown.
   if (p.status === "scheduled") extra += `<div class="chip"><svg class=ei aria-hidden=true><use href=#i-clock /></svg> مجدول: ${fmtDate(p.publishAt)}</div>`;
@@ -249,9 +239,8 @@ function afterRender() {
 
 /* extra delegated actions */
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-tr],[data-reveal],[data-play],[data-stance],[data-hist],[data-going],[data-interested]"); if (!t) return;
+  const t = e.target.closest("[data-reveal],[data-play],[data-stance],[data-hist],[data-going],[data-interested]"); if (!t) return;
   e.preventDefault(); e.stopPropagation(); const d = t.dataset;
-  if (d.tr) { const box = document.getElementById("tr-" + d.tr); const on = box.style.display === "none"; box.style.display = on ? "block" : "none"; t.textContent = on ? "عرض النص الأصلي فقط" : "ترجمة إلى العربية"; }
   if (d.reveal) { (window._revealed ||= {})[d.reveal] = true; rerender(); }
   if (d.play) playVideo(d.play);
   if (d.stance) { const [pid, i] = d.stance.split(":"); const p = S.post(pid); if (p.stanceVoters[DB.me] === undefined) { p.stanceVoters[DB.me] = +i; p.stances[i].v++; save(); } rerender(); }

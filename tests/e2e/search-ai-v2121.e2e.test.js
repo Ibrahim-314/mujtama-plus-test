@@ -2,6 +2,7 @@
  * a follow-up chip searches and asks again; a short keyword query gets only the small button. Free allowance stub. */
 const test = require("node:test"), assert = require("node:assert");
 const { startStack, onboard, MOBILE } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 let n = 0;
 const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
   n++; const q = msgs[msgs.length - 1].content, ids = [...q.matchAll(/"id":"(p_[a-z0-9]+)"/g)].map((m) => m[1]);
@@ -11,9 +12,10 @@ const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
 let S, p, pid; const errors = [];
 const call = (pg, m, u, b) => pg.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { "X-Requested-With": "mujtama", "Content-Type": "application/json" }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; }, [m, u, b]);
 test.before(async () => {
-  S = await startStack({ aihubOpts: { freeProvider } });
+  S = await startStack({ ...coreOpts() });
   const c = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" }); p = await c.newPage(); p.on("pageerror", (e) => errors.push(e.message));
   await onboard(p, S.base, "sai_user", "باحث القهوة");
+  await linkStub(S, "sai_user", freeProvider);
   pid = (await call(p, "POST", "/api/posts", { text: "مين يعرف محمصة زينة في جدة؟ جربت النخبة في الروضة" })).post?.id;
   assert.ok(pid);
 });

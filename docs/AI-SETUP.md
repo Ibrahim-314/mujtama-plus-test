@@ -1,55 +1,45 @@
-# تشغيل خدمات الذكاء — مفتاح واحد (v2.186)
+# تشغيل خدمات الذكاء — مركز الذكاء بحساب العضو (v2.188)
 
 ## الخلاصة
-مفتاح واحد من OpenRouter يشغّل: **المساعد الذكي** (صياغة، ردود، اسأل المجتمع، بحث بالمعنى) + **الترجمة الآلية** + **الاستخدام المجاني في مركز الذكاء**.
-بدونه تبقى هذه الخدمات «قريباً»، ويبقى بيع اشتراك Plus **موقوفاً تلقائياً** (لا أحد يدفع على خدمة لا تعمل)، والمشتركون الحاليون يُعوَّضون بيوم إضافي عن كل يوم توقّف كامل.
+منذ v2.188 «Mujtama+ AI Core» **لا يوجد مفتاح ذكاء خاص بالتطبيق** للمساعد أو الأدوات، ولا حصة مجانية يدفعها التطبيق، ولا ترجمة آلية (أُزيلت بطلب المالك).
+كل عضو Plus يربط **حسابه الخاص** لدى مزوّد الذكاء من **#/aihub** (OpenRouter بضغطة واحدة، أو مفتاح Gemini / Groq / OpenAI / Claude / DeepSeek / Mistral / Grok)، والاستخدام يُحتسب على حسابه لدى المزوّد مباشرة.
+على الخادم يلزم متغير واحد فقط: **`AI_VAULT_KEY`** (مفتاح تشفير الخزنة). بدونه لا تُحفظ أي مفاتيح، وكل طلب ذكاء يرجع `503 vault_not_configured`، و**بيع Plus موقوف تلقائياً** (`409 ai_unavailable`)، والمشتركون الحاليون يُعوَّضون بيوم عن كل يوم توقّف كامل (`ai.maintain`).
+
+التفاصيل التقنية: `docs/AI-CORE.md`.
 
 ## الخطوات
-1. أنشئ حساباً في https://openrouter.ai واشحن رصيداً صغيراً (Credits). ضع حدّاً للإنفاق من إعدادات الحساب إن أردت.
-2. من https://openrouter.ai/keys اضغط **Create Key** وانسخ المفتاح (يبدأ بـ `sk-or-`). **لا ترسله في أي محادثة.**
-3. في Render: الخدمة ← **Environment** ← **Add Environment Variable**:
-   - `OPENROUTER_API_KEY` = المفتاح.
+1. أنشئ مفتاحاً عشوائياً بطول ٣٢ بايت (على جهازك، لا ترسله في أي محادثة):
+   `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
+2. في Render: الخدمة ← **Environment** ← **Add Environment Variable**:
+   - `AI_VAULT_KEY` = الناتج (أو ضعه في Secret File واستخدم `AI_VAULT_KEY_FILE`).
+   - `PUBLIC_ORIGIN` = رابط التطبيق العام (مثل `https://mujtama.plus`) — يُستخدم لرابط الرجوع في ربط OpenRouter.
    - احفظ؛ Render يعيد تشغيل الخدمة.
-4. تحقّق:
-   - افتح `/api/assistant/config` ← يجب أن يظهر `"available": true` و`"provider": "openrouter"`.
-   - افتح `/api/ai/config` ← `"sellable": true` وكل ميزة `"status": "شغّالة"`.
-   - من الإدارة: **#/admin/aihub** ← بطاقة «حالة خدمات الذكاء» ← **اختبر الآن** لكل مزوّد (يُرسل طلباً صغيراً جداً ويعرض «يعمل» مع الزمن بالمللي ثانية، أو رمز الخطأ).
+3. تحقّق:
+   - `/api/ai/config` ← `"sellable": true` وميزة «مركز الذكاء» `"status": "شغّالة"`.
+   - من الإدارة: `GET /api/admin/ai-core` ← `"vault": { "configured": true, … }` (لا يظهر المفتاح أبداً).
+   - كعضو Plus: افتح **#/aihub** واربط حساباً، ثم جرّب زر ✨.
+
+> ⚠️ **لا تغيّر `AI_VAULT_KEY` ولا تحذفه** بعد أن يربط الأعضاء حساباتهم: المفاتيح المشفّرة لن تُفتح. للتدوير: ضع المفتاح القديم في `AI_VAULT_KEY_PREVIOUS` (و`AI_VAULT_KEY_PREVIOUS_VERSION`)، والجديد في `AI_VAULT_KEY` مع رفع `AI_VAULT_KEY_VERSION`.
 
 ## متغيرات اختيارية
-| المتغير | الافتراضي | المعنى |
-|---|---|---|
-| `AI_MODEL_FAST` | `google/gemini-3.1-flash-lite` | الصياغة والردود والترجمة ومحادثة مركز الذكاء المجانية |
-| `AI_MODEL_SMART` | = `AI_MODEL_FAST` | «اسأل المجتمع» (إجابات بمصادر) |
-| `ASSISTANT_EMBED_MODEL` | `openai/text-embedding-3-small` | البحث بالمعنى. `off` = بحث بالكلمات فقط (المساعد يبقى يعمل) |
-| `AI_PROVIDER_MONTHLY_USD` | `5` | **سقف التكلفة الشهري** لكل خدمات الذكاء؛ عند بلوغه تتوقف مؤقتاً حتى الشهر التالي |
-| `AI_ASSISTANT_MONTHLY_CHARS` / `AI_ASSISTANT_MONTHLY_USD` | `100000` / `0.5` | حدّ كل مشترك شهرياً للمساعد |
-| `AI_TRANSLATE_MONTHLY_CHARS` / `AI_TRANSLATE_MONTHLY_USD` | `200000` / `0.5` | حدّ كل مشترك شهرياً للترجمة |
-| `AIHUB_FREE_DAILY` | `5` | طلبات مجانية يومياً لكل عضو في مركز الذكاء (تُعدَّل من الإدارة أيضاً) |
-| `PUBLIC_ORIGIN` أو `PUBLIC_URL` | `https://mujtama.plus` | رابط التطبيق الذي يظهر لـ OpenRouter (ترويسة `HTTP-Referer`، والعنوان `X-Title: Mujtama Plus`) |
+| المتغير | المعنى |
+|---|---|
+| `AI_VAULT_KEY_VERSION` | رقم إصدار المفتاح الحالي (الافتراضي 1) يُحفظ مع كل نص مشفّر |
+| `AI_VAULT_KEY_PREVIOUS` / `AI_VAULT_KEY_PREVIOUS_VERSION` | المفتاح السابق أثناء التدوير (فك تشفير فقط) |
+| `AIHUB_SEAL_KEY` أو `PROVIDER_SEAL_KEY` | مفتاح ختم v2.77 القديم — فقط لنقل الحسابات المربوطة سابقاً إلى الخزنة الجديدة مرة واحدة عند التشغيل |
 
-النماذج تُحسب تكلفتها من رقم OpenRouter نفسه (`usage.cost`)، فتظهر في لوحة التكلفة ويعمل السقف الشهري بدقة.
+## متغيرات لم تعد مستخدمة (يمكن حذفها من Render)
+`OPENROUTER_API_KEY` و`ASSISTANT_API_KEY` و`AIHUB_FREE_KEY` و`AIHUB_FREE_DAILY` و`AI_MODEL_FAST` و`AI_MODEL_SMART` و`ASSISTANT_EMBED_MODEL` و`DEEPL_API_KEY` و`TRANSLATE_*` و`AI_TRANSLATE_*` و`AI_ASSISTANT_MONTHLY_*` و`AI_PROVIDER_MONTHLY_USD`.
 
-## الأولوية (المتغيرات الخاصة تغلب)
-- لو وُضع `ASSISTANT_API_KEY` أو `OPENAI_API_KEY` ← المساعد يستخدمه بدل OpenRouter.
-- لو وُضع `DEEPL_API_KEY` أو `OPENAI_API_KEY` ← الترجمة تستخدمه أولاً. `AI_TRANSLATE_PROVIDER=openrouter` يفرض OpenRouter.
-- لو وُضع `AIHUB_FREE_KEY` ← مركز الذكاء المجاني يستخدمه مع `AIHUB_FREE_PROVIDER`.
-- المفتاح يمكن أن يُقرأ من ملف: `OPENROUTER_API_KEY_FILE`.
+## ما زال على مفتاح التطبيق (قرار معلّق للمالك)
+- `ctx.llm` (`server/lib/llm.js`): الملخّصات والإشراف الآلي.
+- `OPENAI_API_KEY`: وصف الصور (الإتاحة) وتحويل الصوت إلى نص.
 
-## ماذا يحدث بدون المفتاح
-- `/api/ai/config` ← `sellable: false` وكل ميزة ذكاء «قريباً»؛ زر الاشتراك معطّل ومكتوب عليه «قريباً».
-- `POST /api/ai/subscribe` و`/api/membership/subscribe` (اشتراك أو تجديد) ← `409 ai_unavailable` «خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً».
-- المشترك الحالي لا يُلغى اشتراكه؛ مهمة `ai.maintain` تمدّ نهاية اشتراكه يوماً عن كل يوم توقّف كامل (مرة واحدة لكل يوم، تُسجَّل في سجل التدقيق `ai_outage_credit`). يبدأ عدّ التوقف من أول تشغيل لهذا الإصدار.
-
-## مساعد بلس وزر ✨ (v2.187)
-- **المحادثة** (زر ✨ ← «اسأل مساعد بلس»): يفهم الفصحى واللهجة السعودية والإنجليزية، ويبحث في التطبيق قبل أن يرد (منشورات ومجتمعات ووظائف ودورات عامة + صفحات التطبيق). كل رابط يظهر من نتائج التطبيق نفسها، لا من النموذج.
-- **أدوات الصفحة** (زر ✨): منشور ← لخّص / اشرح / فكرة رد · وظيفة ← ملخّص / «هل تناسبني؟» · دورة أو درس ← اشرح / اختبرني · وأنت تكتب ← إعادة صياغة / تحسين / أقصر / أكثر تهذيباً.
-- **من يستخدمه (بالترتيب):** حساب العضو المربوط في مركز الذكاء ← مشترك Plus (ضمن حدود المساعد الشهرية) ← الحصة المجانية اليومية `AIHUB_FREE_DAILY` (نفس عدّاد مركز الذكاء) ← وإلا «مساعد بلس غير مفعّل بعد» (`503 not_configured`). لا يحتاج متغيراً جديداً: يكفي `OPENROUTER_API_KEY`.
-- **الحد:** ١٢ رسالة/أداة في الدقيقة لكل عضو. لا تُحفظ المحادثات على الخادم.
-- **تحقّق:** `GET /api/assistant/chat/state` ← `"available": true` و`"via"`.
+## مساعد بلس وزر ✨
+- يعمل على حساب العضو المربوط في مركز الذكاء فقط: عضو Plus نشط + اتصال مربوط. بدون Plus ← `402 plus_required`؛ بدون اتصال ← `409 no_connection` مع رابط #/aihub؛ بدون `AI_VAULT_KEY` ← «غير مفعّل بعد».
+- تحقّق: `GET /api/assistant/chat/state` و`GET /api/ai-core/state` (`ready: true`).
 
 ---
 
-# AI setup — one key (English, short)
-Set **`OPENROUTER_API_KEY`** in Render → Environment (key from https://openrouter.ai/keys). That switches on the assistant, translation and the AI Hub free allowance. Optional: `AI_MODEL_FAST`, `AI_MODEL_SMART`, `ASSISTANT_EMBED_MODEL` (`off` = keyword search), cost cap `AI_PROVIDER_MONTHLY_USD` (default 5). Verify with `/api/assistant/config` (`available: true`), `/api/ai/config` (`sellable: true`) and **Test now** in `#/admin/aihub`. Without it, Plus is not sold (409 `ai_unavailable`) and live subscribers get +1 day per full outage day.
-
-**Plus Assistant + ✨ (v2.187):** one chat (`POST /api/assistant/chat`) and page tools (`POST /api/assistant/tool`) on the same key — no new variable. Order: the member's own AI Hub account → Plus → the free daily allowance → «not available yet» (503). 12 requests / min per member; nothing stored. Check `GET /api/assistant/chat/state` (`available`, `via`).
+# AI setup (English, short)
+Since v2.188 there is **no app AI key** for the assistant or tools, no app-paid free allowance and no translation. Each Plus member links **their own** provider account in `#/aihub` and is billed by that provider. The server needs **`AI_VAULT_KEY`** (32 random bytes, base64; or `AI_VAULT_KEY_FILE`) and `PUBLIC_ORIGIN`. Without the vault key nothing is stored, AI answers `503 vault_not_configured` and Plus is not sold (`409 ai_unavailable`). Never change the key without a rotation (`AI_VAULT_KEY_PREVIOUS` + versions). `OPENROUTER_API_KEY` and the old assistant / translation variables are no longer used. Still on an app key (owner decision pending): `lib/llm.js` summaries / automod and `OPENAI_API_KEY` for image description / ASR. Details: `docs/AI-CORE.md`.

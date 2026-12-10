@@ -20,6 +20,26 @@ const REVIEWED = new Set([
   "082_drop_game.js: DROP INDEX IF EXISTS game_missions_user",
   "082_drop_game.js: DROP TABLE IF EXISTS game_missions",
   "082_drop_game.js: DROP TABLE IF EXISTS game_players",
+  // 2026-12-10 v2.188 «Mujtama+ AI Core» (owner's order): the old AI tables are ARCHIVED, not dropped — renamed to <t>_legacy with every
+  // row kept (reversible by down()); on PostgreSQL the primary-key index is renamed too so the new ai_oauth_states can reuse its name.
+  // Note: up() awaits a table-existence check before its first exec, so the static pass captures 0 statements of 100 and these
+  // entries are documentation of the review; `--apply` reports the renamed tables as «disappeared» (renamed, rows intact).
+  "100_ai_core.js: ALTER TABLE ai_oauth_states RENAME TO ai_oauth_states_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_oauth_states_pkey RENAME TO ai_oauth_states_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE ai_links RENAME TO ai_links_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_links_pkey RENAME TO ai_links_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE ai_link_prefs RENAME TO ai_link_prefs_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_link_prefs_pkey RENAME TO ai_link_prefs_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE ai_link_usage RENAME TO ai_link_usage_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_link_usage_pkey RENAME TO ai_link_usage_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE ai_usage RENAME TO ai_usage_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_usage_pkey RENAME TO ai_usage_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE ai_period_stats RENAME TO ai_period_stats_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_period_stats_pkey RENAME TO ai_period_stats_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE translations_cache RENAME TO translations_cache_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS translations_cache_pkey RENAME TO translations_cache_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE translate_prefs RENAME TO translate_prefs_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS translate_prefs_pkey RENAME TO translate_prefs_legacy_pkey",
 ]);
 function staticCheck(from = FROM) {
   const dir = path.join(__dirname, "..", "migrations"), problems = [], seen = [];

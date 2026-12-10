@@ -2,6 +2,7 @@
  * no sources) and «ليش رائج؟» (why a tag trends + angles, each citing visible posts; cached per reader+tag). Free allowance stub. */
 const test = require("node:test"), assert = require("node:assert");
 const { startStack, onboard, meId, MOBILE } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 
 let calls = 0, last = "", junk = false;
 const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
@@ -17,10 +18,11 @@ const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
 let S, c1, c2, p, q; const posts = []; const errors = [];
 const call = (pg, method, url, body) => pg.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { "X-Requested-With": "mujtama", "content-type": "application/json" }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, body: await r.json().catch(() => null) }; }, [method, url, body]);
 test.before(async () => {
-  S = await startStack({ aihubOpts: { freeProvider } });
+  S = await startStack({ ...coreOpts() });
   c1 = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" }); c2 = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" });
   p = await c1.newPage(); p.on("pageerror", (e) => errors.push(e.message)); q = await c2.newPage();
   await onboard(p, S.base, "dask_reader", "قارئ"); await onboard(q, S.base, "dask_sara", "سارة");
+  await linkStub(S, "dask_reader", freeProvider);
   assert.ok((await call(p, "PUT", "/api/follows/" + (await meId(q)), {})).status < 300);
   for (const t of ["جربت محمصة جديدة في جدة والقهوة ممتازة #قهوة_جدة", "الأسعار صارت غالية في المحامص الجديدة #قهوة_جدة"]) {
     const id = "p_dask" + Math.random().toString(36).slice(2, 8); posts.push(id);
