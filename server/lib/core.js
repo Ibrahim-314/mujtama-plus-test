@@ -109,6 +109,7 @@ const LIMITS = {
   community: [3, 3600e3],
   qoe: [12, 60e3], // v2.70: video QoE beacons (≤20 playbacks each) per member
   guardcheck: [20, 60e3], // v2.62 T6: live «الحارس التلقائي» pre-check in the composer (per member)
+  assistant_chat: [12, 60e3], // v2.187: «مساعد بلس» chat messages + ✨ page tools per member per minute
   ai_hub: [20, 60e3], // v2.77: «مركز الذكاء» chat requests per member per minute
   ai_hub_link: [10, 600e3], // v2.77: link attempts (key checks / one-tap starts) per member per 10 min
   clip_draft: [30, 60e3], // v2.80: Vidtik draft saves per member per minute

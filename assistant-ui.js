@@ -101,6 +101,62 @@
     window.MPI18n?.apply(s);
   }
 
-  window.MPAssistant = { open, why, refresh: () => load(true), attach, version: "2.24.0" };
+  /* ---------- v2.187 «مساعد بلس»: the ✨ button on every page (bootstrap only; the sheet + chat are the lazy `plusai` chunk,
+   * fetched on the first tap). It sits at the inline-end corner above whatever is fixed at the bottom of the screen (the bottom
+   * bar, a chat / comment compose bar), measured on each route change and when the bars slide, so it never covers them. ---------- */
+  let lastField = null;
+  document.addEventListener("focusin", (e) => { const t = e.target; if (t && t.matches?.("textarea, input#cin, input#mi") && !t.closest("#sheet")) lastField = t; });
+  const HIDE = /^#\/(shorts|clips|city)(?:[/?]|$)/;
+  const fab = document.createElement("button");
+  fab.type = "button"; fab.id = "pl-fab"; fab.className = "pl-fab"; fab.hidden = true;
+  fab.setAttribute("aria-haspopup", "dialog"); fab.setAttribute("aria-label", T("مساعد بلس وأدوات هذه الصفحة")); fab.title = T("مساعد بلس");
+  fab.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>';
+  st.textContent += `.pl-fab{position:fixed;z-index:19;inset-inline-end:max(12px,calc(50% - var(--col) / 2 + 12px));bottom:calc(var(--pl-b,90px) + env(safe-area-inset-bottom));width:48px;height:48px;padding:0;border:0;border-radius:16px;display:grid;place-items:center;cursor:pointer;color:var(--accent-ink);background:var(--elev);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 24px -10px color-mix(in srgb,var(--accent) 60%,transparent),var(--sh-1);transition:bottom .3s var(--ease),transform .2s var(--spring),opacity .2s;-webkit-tap-highlight-color:transparent}
+.pl-fab .ic{width:24px;height:24px;stroke-width:2}.pl-fab::after{content:"";position:absolute;inset:-4px;border-radius:20px}.pl-fab:active{transform:scale(.92)}.pl-fab:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.pl-fab[hidden]{display:none}body.calm .pl-fab,body.composing .pl-fab{opacity:0;pointer-events:none}
+@media (min-width:760px){.pl-fab{inset-inline-end:calc(100% - max(96px,calc(50% - 310px)) - var(--col) + 16px)}}@media (min-width:1180px){.pl-fab{inset-inline-end:calc(100% - var(--cx,250px) - var(--col) + 16px)}}
+@media (prefers-reduced-motion:reduce){.pl-fab{transition:none}}`;
+  let avoid = [];
+  const SKIP = "#pl-fab, #sheet, .sheet, .toast, .mp-swipe, .mp-skip, #nf-toasts, .ptr, .mp-off";
+  /** fixed / sticky boxes in the lower part of the screen (bottom bar, compose bars, players); refreshed per route */
+  function scan() {
+    const H = innerHeight; avoid = [];
+    for (const el of document.querySelectorAll("body > *, #view > *, #view > * > *, #view > * > * > *, .chatbar, .bottomnav")) {
+      if (el.matches(SKIP) || el.closest("#sheet")) continue;
+      const cs = getComputedStyle(el); if (cs.position !== "fixed" && cs.position !== "sticky") continue;
+      const r = el.getBoundingClientRect(); if (r.width < 40 || r.height < 20 || r.height > H * 0.6 || r.bottom < H * 0.55) continue;
+      avoid.push(el);
+    }
+  }
+  function place() {
+    if (fab.hidden) return;
+    const H = innerHeight, f = fab.getBoundingClientRect(); let occ = 0;
+    for (const el of avoid) {
+      if (!el.isConnected) continue; const cs = getComputedStyle(el); if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) continue;
+      const r = el.getBoundingClientRect(); if (!r.width || r.top >= H - 1 || r.bottom < H * 0.55 || r.right < f.left - 4 || r.left > f.right + 4) continue;
+      occ = Math.max(occ, H - r.top);
+    }
+    fab.style.setProperty("--pl-b", Math.round((occ ? occ + 12 : 16)) + "px");
+  }
+  function sync() {
+    const show = on() && (typeof DB === "undefined" || DB.onboarded !== false) && !HIDE.test(location.hash) && !document.body.classList.contains("ob");
+    fab.hidden = !show; if (!show) return;
+    if (!fab.isConnected) document.body.appendChild(fab);
+    scan(); place();
+  }
+  let pt = 0; const soon = () => { clearTimeout(pt); pt = setTimeout(sync, 60); setTimeout(sync, 700); };
+  fab.addEventListener("click", async () => {
+    fab.setAttribute("aria-busy", "true");
+    try { if (!window.MPPlusAI) await window.MPChunks?.load("plusai"); window.MPPlusAI ? window.MPPlusAI.open({ field: lastField && lastField.isConnected ? lastField : null, opener: fab }) : toast(T("تعذّر فتح مساعد بلس")); }
+    catch { toast(T("تعذّر فتح مساعد بلس")); } finally { fab.removeAttribute("aria-busy"); }
+  });
+  addEventListener("hashchange", soon); addEventListener("resize", soon);
+  new MutationObserver(() => { place(); setTimeout(place, 320); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  let vt = 0; const rescan = () => { clearTimeout(vt); vt = setTimeout(() => { if (!fab.hidden) { scan(); place(); } }, 120); };
+  const vw = document.getElementById("view"); if (vw) new MutationObserver(rescan).observe(vw, { childList: true });
+  new MutationObserver(rescan).observe(document.body, { childList: true });
+  soon();
+
+  window.MPAssistant = { open, why, refresh: () => load(true), attach, field: () => (lastField && lastField.isConnected ? lastField : null), fab: sync, version: "2.187.0" };
   load();
 })();

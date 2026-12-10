@@ -18,6 +18,7 @@ const L = require("../lib/assistant-lib");
 const { verify, extractive } = require("../lib/llm");
 const AR = require("../lib/arabic");
 const D = require("../lib/ai-defaults");
+const PA = require("../lib/plus-assistant"); // v2.187 «مساعد بلس»
 
 /** @param {any} ctx @param {{ env?: Record<string,string|undefined>, fetch?: typeof fetch, provider?: any, now?: () => Date, jobs?: boolean }} [opts] */
 module.exports = (ctx, opts = {}) => {
@@ -256,6 +257,151 @@ module.exports = (ctx, opts = {}) => {
     return { ...r, provider: provider.name, model: provider.model || null };
   }
 
+  /* ---------- v2.187 «مساعد بلس»: one chat that knows the app + the ✨ page tools ----------
+   * Gate (same rules as the rest of the assistant): the member's own linked account (AI Hub) → Plus with `assistant`
+   * (caps + metering, semantic retrieval) → the AI Hub free daily allowance (counted, keyword retrieval) → nothing:
+   * 503 not_configured «مساعد بلس غير مفعّل بعد» when no provider can answer, else 402 subscription_required + upsell.
+   * Retrieval happens HERE, before the model: public posts / comments (find / keyword), public communities, open jobs
+   * (jobs.search: blocks, minors, flags), published courses of public communities and fixed app pages. The model only
+   * writes text; every link the client shows is an `href` of a returned item. */
+  const hub = () => ctx.services.aihub;
+  async function plusGate(user) {
+    if (!rl.hit("assistant_chat", user.id)) throw E.rate();
+    const own = await hub()?.providerFor?.(user.id, "assistant").catch(() => null);
+    if (own) return { via: "own", own };
+    await seed();
+    const ent = await ai().entitled(user.id, "assistant");
+    if (ent.ok && provider) return { via: "plus", ...ent, limits: await limitsFor(ent) };
+    const fs = hub()?.freeAvailable?.() ? await hub().freeState(user.id).catch(() => null) : null;
+    if (fs?.enabled) return { via: "free" };
+    if (!provider || ent.ok) throw fail(503, "not_configured", PA.NOT_ON); // honest: nothing can answer (and Plus is not sold)
+    await ai().requireFeature(user.id, "assistant"); // throws 402 subscription_required + upsell
+    throw fail(503, "not_configured", PA.NOT_ON);
+  }
+  /** one model call on whichever path the gate chose; returns { text, free? } */
+  async function plusCall(user, g, messages, chars, o = {}) {
+    if (g.via === "free") {
+      const [sys, ...rest] = messages[0]?.role === "system" ? messages : [null, ...messages];
+      const out = await hub().runFree(user, rest, { system: sys?.content, feature: "chat", freeMax: o.maxTokens || 700 });
+      return { text: out.text || "", free: out.free || null };
+    }
+    if (g.via === "own") { const out = await g.own.chat(messages, o); return { text: out.text || "" }; }
+    const out = await chat(user, g, messages, chars, o);
+    return { text: out.text || "" };
+  }
+  async function plusState(user) {
+    await seed();
+    const own = await hub()?.providerFor?.(user.id, "assistant").catch(() => null);
+    const ent = await ai().entitled(user.id, "assistant");
+    const free = hub()?.freeAvailable?.() ? await hub().freeState(user.id).catch(() => null) : null;
+    const via = own ? "own" : ent.ok && provider ? "plus" : free?.enabled ? "free" : null;
+    const available = !!via;
+    return { name: PA.NAME, available, via, entitled: !!ent.ok, sellable: !!provider, free: free?.enabled ? { daily: free.daily, left: free.left, resetsAt: free.resetsAt } : null,
+      ...(available ? {} : { note: PA.NOT_ON }), transparency: { ...L.TRANSPARENCY, actions: [PA.TRANSPARENCY_CHAT, PA.TRANSPARENCY_TOOLS, ...L.TRANSPARENCY.actions] } };
+  }
+  async function minorUser(uid) { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } }
+  /** everything the chat may cite, as numbered sources (ids s1…); never more than 10 */
+  async function plusRetrieve(user, g, q) {
+    const qt = PA.toks(q), out = [];
+    const push = (x) => { if (out.length < 10) out.push({ id: "s" + (out.length + 1), ...x }); };
+    if (qt.length) {
+      // posts + comments: semantic for Plus, keyword otherwise (no app-paid embeddings for the free / own paths)
+      let hits = [];
+      try { hits = g.via === "plus" ? (await find(user, g, qt.join(" "), 4)).hits : await keywordRetrieve(user, qt.join(" "), 4); }
+      catch (e) { if (e instanceof HttpError && ["usage_limit", "budget_exhausted"].includes(e.code)) throw e; hits = await keywordRetrieve(user, qt.join(" "), 4).catch(() => []); }
+      const seenPost = new Set();
+      for (const h of hits) { if (seenPost.has(h.postId)) continue; seenPost.add(h.postId); push({ kind: h.kind, refId: h.id, title: null, text: h.text, href: "#/post/" + h.postId }); }
+      // public communities
+      const cs = (await db.all("SELECT id, name, descr, topic FROM communities WHERE type='public' AND archived_at IS NULL ORDER BY created_at DESC LIMIT 400").catch(() => []))
+        .map((c) => ({ c, n: PA.score(qt, `${c.name} ${c.descr || ""} ${c.topic || ""}`) })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 3);
+      for (const { c } of cs) push({ kind: "community", refId: c.id, title: c.name, text: c.descr || c.name, href: "#/c/" + encodeURIComponent(c.id) });
+      // open jobs, through the board's own search (blocks, minors, flagged and expired ads already filtered)
+      const js = ctx.services.jobs ? await ctx.services.jobs.search(user, { q: qt.join(" ") }).catch(() => null) : null;
+      for (const j of (js?.jobs || []).slice(0, 3)) {
+        const body = (await db.get("SELECT body FROM jobs WHERE id=$1", [j.id]).catch(() => null))?.body || "";
+        push({ kind: "job", refId: j.id, title: j.title, text: [j.title, j.category?.label, j.mode?.label, j.city, body].filter(Boolean).join(" · "), href: "#/job/" + encodeURIComponent(j.id) });
+      }
+      // published courses of public communities
+      const crs = (await db.all("SELECT c.id, c.title, c.subtitle, c.descr FROM courses c JOIN communities cm ON cm.id=c.community_id WHERE c.status='published' AND cm.type='public' ORDER BY c.enrolled DESC, c.published_at DESC LIMIT 300").catch(() => []))
+        .map((c) => ({ c, n: PA.score(qt, `${c.title} ${c.subtitle || ""} ${c.descr || ""}`) })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 3);
+      for (const { c } of crs) push({ kind: "course", refId: c.id, title: c.title, text: [c.title, c.subtitle, PA.plain(c.descr)].filter(Boolean).join(" — "), href: "#/course/" + encodeURIComponent(c.id) });
+    }
+    for (const pg of PA.appPages(q, 2)) push({ kind: "page", refId: pg.id, title: pg.title, titleEn: pg.en, text: pg.text, href: pg.href });
+    return out;
+  }
+  async function plusChat(user, b) {
+    const history = PA.cleanHistory(b.messages); if (!history) throw fail(400, "bad_request", "اكتب رسالتك أولاً");
+    const g = await plusGate(user);
+    const last = history[history.length - 1].content;
+    const lang = PA.LANG(last, b.lang === "en" ? "en" : "ar");
+    const sources = await plusRetrieve(user, g, last);
+    const ids = new Set(sources.map((s) => s.id));
+    const msgs = PA.chatPrompt(history, sources, lang);
+    const chars = msgs.reduce((s, m) => s + m.content.length, 0);
+    let out = null, grounded = "model";
+    try { out = await plusCall(user, g, msgs, chars, { maxTokens: 700, json: g.via !== "free", model: g.via === "plus" ? provider.smartModel || undefined : undefined }); }
+    catch (e) { if (!(e instanceof HttpError) || (e.status || 0) < 500 || ["budget_exhausted", "not_configured"].includes(e.code) || !sources.length) throw e; } // the model is down → the found items as a list
+    let { text, cites } = out ? PA.cleanReply(out.text, ids) : { text: "", cites: [] };
+    if (!text) {
+      if (!sources.length) throw fail(503, "provider_error", "تعذّر الوصول إلى المساعد الآن، حاول لاحقاً");
+      text = lang === "en" ? "Here is what I found in the app:" : "هذا ما وجدته في التطبيق:"; cites = sources.map((s) => s.id); grounded = "list";
+    }
+    const used = new Set(cites);
+    return { reply: text, lang, grounded, via: g.via, ...(out?.free ? { free: out.free } : {}), ai: true, label: PA.LABEL,
+      sources: sources.map((s) => ({ id: s.id, kind: s.kind, refId: s.refId, title: s.title || null, ...(s.titleEn ? { titleEn: s.titleEn } : {}), snippet: PA.snippet(s.text), href: s.href, cited: used.has(s.id) })) };
+  }
+  /** the ✨ sheet's page tools: the content is read here from its id (public only), never trusted from the client */
+  async function toolSource(user, kind, ref) {
+    if (typeof ref !== "string" || !ref || ref.length > 100) throw fail(400, "bad_request", "نوع أو معرّف غير صالح");
+    if (kind === "post" || kind === "comment") return (await publicSource(kind, ref, user.id)).text;
+    if (kind === "job") {
+      const j = await db.get("SELECT * FROM jobs WHERE id=$1", [ref]);
+      if (!j || j.status !== "open" || ((await minorUser(user.id)) && !Number(j.minors_ok))) throw E.nf();
+      const skills = (() => { try { return JSON.parse(j.skills || "[]"); } catch { return []; } })();
+      return [j.title, j.body, skills.length ? "المهارات: " + skills.join("، ") : "", [j.mode, j.city, j.employment].filter(Boolean).join(" · ")].filter(Boolean).join("\n").slice(0, 3000);
+    }
+    if (kind === "course" || kind === "lesson") {
+      const l = kind === "lesson" ? await db.get("SELECT * FROM course_lessons WHERE id=$1 AND status='published'", [ref]) : null;
+      if (kind === "lesson" && !l) throw E.nf();
+      const c = await db.get("SELECT c.*, cm.type gtype FROM courses c JOIN communities cm ON cm.id=c.community_id WHERE c.id=$1", [kind === "lesson" ? l.course_id : ref]);
+      if (!c || c.status !== "published") throw E.nf();
+      if (c.gtype !== "public" || (kind === "lesson" && c.access !== "free")) throw fail(409, "private_content", "لا يُرسل المساعد المحتوى غير العام إلى مزود الذكاء");
+      if (kind === "lesson") return [l.title, PA.plain(l.body)].filter(Boolean).join("\n").slice(0, 3000);
+      const ls = await db.all("SELECT title FROM course_lessons WHERE course_id=$1 AND status='published' ORDER BY position LIMIT 30", [c.id]);
+      return [c.title, c.subtitle, PA.plain(c.descr), ls.length ? "الدروس: " + ls.map((x) => x.title).join("، ") : ""].filter(Boolean).join("\n").slice(0, 3000);
+    }
+    throw fail(400, "bad_request", "نوع أو معرّف غير صالح");
+  }
+  const TOOL_KINDS = { summarize: ["post", "comment", "job", "course", "lesson"], explain: ["post", "comment", "course", "lesson"], reply: ["post", "comment"], fit: ["job"], quiz: ["course", "lesson"] };
+  async function plusTool(user, b) {
+    const tool = typeof b.tool === "string" ? b.tool : "";
+    const lang = b.lang === "en" ? "en" : "ar";
+    if (L.MODES[tool]) { // the writing modes on the member's own text (composer, comment box, message draft)
+      const text = str(b.text, cfg.maxInput, { required: true }).trim(); if (!text) throw E.bad("اكتب نصاً أولاً");
+      const g = await plusGate(user);
+      const out = await plusCall(user, g, L.writePrompt(tool, text), text.length, { maxTokens: Math.min(1200, Math.ceil(text.length * 1.5) + 50) });
+      const t = PA.stripLinks(out.text).trim() || (out.text || "").trim(); if (!t) throw fail(503, "provider_error", "تعذّر الوصول إلى المساعد الآن، حاول لاحقاً");
+      return { tool, text: t.slice(0, cfg.maxInput * 2), via: g.via, ...(out.free ? { free: out.free } : {}), ai: true, label: PA.LABEL };
+    }
+    if (!TOOL_KINDS[tool]) throw fail(400, "bad_request", "أداة غير معروفة");
+    if (!TOOL_KINDS[tool].includes(b.kind)) throw fail(400, "bad_request", "هذه الأداة لا تناسب هذه الصفحة");
+    const src = await toolSource(user, b.kind, b.id); // 404 / 409 before any allowance is used
+    const g = await plusGate(user);
+    if (tool === "reply") {
+      const draft = b.draft == null || b.draft === "" ? "" : str(b.draft, 1000).trim();
+      const out = await plusCall(user, g, L.repliesPrompt(src, draft), src.length + draft.length, { maxTokens: 400, json: g.via !== "free" });
+      const list = L.cleanReplies(out.text).map((x) => PA.stripLinks(x)).filter(Boolean); if (!list.length) throw fail(503, "provider_error", "تعذّر الوصول إلى المساعد الآن، حاول لاحقاً");
+      return { tool, kind: b.kind, id: b.id, suggestions: list, via: g.via, ...(out.free ? { free: out.free } : {}), ai: true, label: PA.LABEL };
+    }
+    const T = PA.TOOLS[tool];
+    const out = await plusCall(user, g, PA.toolPrompt(tool, src, lang), src.length, { maxTokens: T.max, json: !!T.json && g.via !== "free" });
+    const base = { tool, kind: b.kind, id: b.id, via: g.via, ...(out.free ? { free: out.free } : {}), ai: true, label: PA.LABEL };
+    if (tool === "quiz") { const quiz = PA.cleanQuiz(out.text); if (quiz.length) return { ...base, quiz }; }
+    const text = PA.stripLinks(tool === "quiz" ? (PA.parseJson(out.text) ? "" : out.text) : out.text).trim();
+    if (!text) throw fail(503, "provider_error", "تعذّر الوصول إلى المساعد الآن، حاول لاحقاً");
+    return { ...base, text: text.slice(0, 4000) };
+  }
+
   /* ---------- events + job ---------- */
   bus.on("POST_DELETED", (e) => e?.post && forget(e.post));
   bus.on("POST_UPDATED", (e) => e?.post && forget(e.post)); // re-indexed by the next run with the new text (and only if still public)
@@ -269,8 +415,11 @@ module.exports = (ctx, opts = {}) => {
   R.post("/api/assistant/replies", A(async (req) => replies(req.user, req.body || {})));
   R.post("/api/assistant/ask", A(async (req) => ask(req.user, req.body || {})));
   R.post("/api/assistant/search", A(async (req) => search(req.user, req.body || {}))); // POST: the query never lands in access logs
+  R.get("/api/assistant/chat/state", A(async (req) => plusState(req.user))); // v2.187 «مساعد بلس»
+  R.post("/api/assistant/chat", A(async (req) => plusChat(req.user, req.body || {})));
+  R.post("/api/assistant/tool", A(async (req) => plusTool(req.user, req.body || {})));
   R.get("/api/admin/assistant/status", admin(async () => status()));
   R.post("/api/admin/assistant/reindex", admin(async () => indexPending()));
 
-  return { indexPending, status, probe, isAvailable: () => !!provider, store, seed, setProvider: (p) => { provider = p; }, eligiblePost };
+  return { indexPending, status, probe, plusState, plusChat, plusTool, isAvailable: () => !!provider, store, seed, setProvider: (p) => { provider = p; }, eligiblePost };
 };

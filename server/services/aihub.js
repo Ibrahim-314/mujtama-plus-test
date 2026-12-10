@@ -813,5 +813,8 @@ module.exports = (ctx, opts = {}) => {
   R.get("/api/admin/aihub", admin(async () => adminView()));
   R.put("/api/admin/aihub", admin(async (req) => ({ settings: await saveSettings(req.user, req.body || {}) })));
 
-  return { providerFor, overview, settings, chat, studio, brief, queryPlan, MSG, probeFree, freeAvailable: () => !!freeP, freeVia: () => freeName() };
+  /** v2.187 «مساعد بلس»: the app's free daily allowance for a member (same counter as the hub chat) */
+  async function freeState(uid) { const st = await settings(); const used = await usedToday(uid, "free"); return { enabled: !!freeP && st.freeDaily > 0, daily: st.freeDaily, used, left: Math.max(0, st.freeDaily - used), resetsAt: nextReset() }; }
+  return { providerFor, overview, settings, chat, studio, brief, queryPlan, MSG, probeFree, freeAvailable: () => !!freeP, freeVia: () => freeName(), freeState,
+    /** v2.187: one call on the free allowance (counted; 429 free_limit; minors rule added by run) */ runFree: (user, messages, o = {}) => run(user, messages, { ...o, provider: "free" }) };
 };
