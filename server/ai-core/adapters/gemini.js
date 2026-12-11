@@ -13,7 +13,7 @@
  * Note (Google): models.list only proves the key exists; it does not prove the project may run inference — the member-consented
  * live test in the connection check is the only proof. */
 "use strict";
-const { ProviderError, request } = require("./errors");
+const { ProviderError, classify, request, sse, jsonOr } = require("./errors");
 
 /** OpenAI-style messages → Gemini systemInstruction + contents (roles user/model, consecutive same roles merged) */
 function toGemini(messages) {
@@ -64,6 +64,34 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000 
       const text = (c?.content?.parts || []).map((x) => (typeof x?.text === "string" && !x.thought ? x.text : "")).join("");
       if (!text && /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/.test(String(c?.finishReason || ""))) throw new ProviderError("blocked", 200);
       return { text, model: j?.modelVersion || id, usage: { in: Number(j?.usageMetadata?.promptTokenCount) || 0, out: Number(j?.usageMetadata?.candidatesTokenCount) || 0 } };
+    },
+    /* v2.190 (phase 3) — streamed generateContent: POST /models/{m}:streamGenerateContent?alt=sse (same body; the key stays in the
+     * x-goog-api-key header, never in the URL). Each `data:` is a GenerateContentResponse chunk: text parts are shown, `thought` parts
+     * only switch to «thinking»; usageMetadata (last one wins) and modelVersion are read when present; a prompt blocked for safety
+     * → blocked; an error object mid-stream → the stable code. */
+    async chatStream(messages, { maxTokens = 800, json = false, model: m, signal, onDelta = () => {}, onPhase = () => {} } = {}) {
+      const id = String(m || model || p.defaultModel || "").replace(/^models\//, "");
+      if (!/^[\w.:@+-]{1,200}$/.test(id)) throw new ProviderError("model_not_found", 404);
+      let text = "", served = null, usage = null, finish = null;
+      const body = JSON.stringify({ ...toGemini(messages), generationConfig: { maxOutputTokens: maxTokens, ...(json ? { responseMimeType: "application/json" } : {}) } });
+      for await (const e of sse(fetchImpl, `${base}/models/${encodeURIComponent(id)}:streamGenerateContent?alt=sse`, { method: "POST", headers, body }, { signal, firstByteMs: timeoutMs })) {
+        if (e.event === "comment") { onPhase("alive"); continue; }
+        const parsed = jsonOr(e.data); if (!parsed) continue;
+        for (const j of Array.isArray(parsed) ? parsed : [parsed]) { // one piece (JSON array) or one chunk per event
+          if (j?.error) throw new ProviderError(classify(Number(j.error.code) || 500, String(j.error.status || "") + " " + String(j.error.message || "")), Number(j.error.code) || 500);
+          if (j?.promptFeedback?.blockReason) throw new ProviderError("blocked", 200);
+          if (!served && typeof j?.modelVersion === "string") served = j.modelVersion.slice(0, 200);
+          const c = j?.candidates?.[0];
+          for (const x of c?.content?.parts || []) {
+            if (x?.thought) { onPhase("thinking"); continue; }
+            if (typeof x?.text === "string" && x.text) { text += x.text; onDelta(x.text); }
+          }
+          if (c?.finishReason) finish = String(c.finishReason);
+          if (j?.usageMetadata) usage = { in: Number(j.usageMetadata.promptTokenCount) || 0, out: Number(j.usageMetadata.candidatesTokenCount) || 0 };
+        }
+      }
+      if (!text && /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/.test(String(finish || ""))) throw new ProviderError("blocked", 200);
+      return { text, model: served || id, served, usage, finish };
     }
   };
 }

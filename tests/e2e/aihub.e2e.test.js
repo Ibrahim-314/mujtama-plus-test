@@ -18,7 +18,7 @@ async function stubFetch(url, init = {}) {
   // v2.189: Gemini is called on its native API (x-goog-api-key · GET /v1beta/models · POST …:generateContent)
   if (u.startsWith("https://generativelanguage.googleapis.com/") && (init.headers || {})["x-goog-api-key"] !== GEM) return J({ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } }, 400); // as Google answers an unknown key (the shape check passes: Google documents no key prefix)
   if (u.startsWith("https://generativelanguage.googleapis.com/v1beta/models?")) return J({ models: [{ name: "models/gemini-4-hydrogen", displayName: "Gemini 4 Hydrogen", supportedGenerationMethods: ["generateContent"] }] });
-  if (/generativelanguage\.googleapis\.com\/v1beta\/models\/[^/]+:generateContent$/.test(u)) return J({ candidates: [{ content: { role: "model", parts: [{ text: "أهلاً! هذا رد من حسابك المرتبط." }] } }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 5 } });
+  if (/generativelanguage\.googleapis\.com\/v1beta\/models\/[^/]+:(?:generateContent|streamGenerateContent\?alt=sse)$/.test(u)) /* v2.190: the hub chat streams (a one-piece JSON answer is read too) */ return J({ candidates: [{ content: { role: "model", parts: [{ text: "أهلاً! هذا رد من حسابك المرتبط." }] } }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 5 } });
   if (u.includes("openrouter.ai/api/v1/auth/keys")) { const b = JSON.parse(init.body || "{}"); return b.code === "good-code" && b.code_verifier ? J({ key: "sk-or-v1-" + "a".repeat(48) }) : J({ error: "bad" }, 400); }
   if (u.endsWith("/models")) return J({ data: [{ id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" }, { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" }, { id: "openrouter/auto", name: "Auto" }] });
   if (u.endsWith("/chat/completions")) return J({ model: "gemini-2.5-flash", choices: [{ message: { role: "assistant", content: "أهلاً! هذا رد من حسابك المرتبط." } }] });
@@ -84,7 +84,7 @@ test("chat on the member's own key; the conversation is kept for the member", as
   await p.waitForSelector("#ah-in", { timeout: 10000 });
   await p.fill("#ah-in", "اختبار"); await p.click(".ah-send");
   await p.waitForFunction(() => /من حسابك المرتبط/.test(document.querySelector("#ah-log")?.textContent || ""), null, { timeout: 15000 });
-  assert.ok(calls.some((c) => c.u.endsWith(":generateContent") && c.auth === GEM), "Gemini native call with the member's own key in x-goog-api-key");
+  assert.ok(calls.some((c) => /:(?:generateContent|streamGenerateContent\?alt=sse)$/.test(c.u) && c.auth === GEM), "Gemini native call (v2.190: streamed) with the member's own key in x-goog-api-key");
   const convs = await p.evaluate(() => Remote.api("GET", "/api/ai-core/conversations"));
   assert.equal(convs.conversations.length, 1);
 });

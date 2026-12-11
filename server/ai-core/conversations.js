@@ -8,10 +8,17 @@
 "use strict";
 const MAX_LEN = 8000, HISTORY = 30;
 const MODEL_RE = /^[\w./:@+-]{1,200}$/;
+/* v2.190: the member's send id (one per tap, reused on reconnect) — letters, digits, - and _, 8–80 chars */
+const RID_RE = /^[A-Za-z0-9_-]{8,80}$/;
+/* v2.190: only finished turns go back to the model as context — a message still pending, failed or interrupted (no answer) is not
+ * sent again behind the member's back; a stopped (cancelled) or cut-off (partial) answer is kept as what the member saw. */
+const IN_CONTEXT = "(status IS NULL OR status='complete' OR (role='assistant' AND status IN ('partial','cancelled')))";
 module.exports = function createConversations({ db, router, perms, now, newId, connections }) {
   const { fail } = perms;
   const view = (c) => ({ id: c.id, title: c.title || "محادثة جديدة", connectionId: c.connection_id || null, provider: c.provider_id || null, model: c.model_key || null, feature: c.feature, status: c.status, createdAt: c.created_at, updatedAt: c.updated_at });
-  const msgView = (m) => ({ id: m.id, role: m.role, content: m.content, model: m.model_key || null, createdAt: m.created_at });
+  const msgView = (m) => ({ id: m.id, role: m.role, content: m.content, model: m.model_key || null, createdAt: m.created_at,
+    ...(m.status && m.status !== "complete" ? { status: m.status, ...(m.error_code ? { code: m.error_code } : {}) } : {}), ...(m.request_id ? { requestId: m.request_id } : {}) });
+  const cleanRid = (v) => (v === undefined || v === null || v === "" ? null : typeof v === "string" && RID_RE.test(v) ? v : (() => { throw fail(400, "bad_request", "معرّف الطلب غير صالح"); })());
   const clean = (v) => (typeof v === "string" ? v.split(String.fromCharCode(0)).join("").trim() : "");
   const cleanModel = (v) => { if (v === undefined || v === null || v === "") return null; if (typeof v !== "string" || !MODEL_RE.test(v.trim())) throw fail(400, "bad_model", "اسم النموذج غير صالح"); return v.trim(); };
   async function checkModel(uid, conn, model, keep = null) {
@@ -56,8 +63,8 @@ module.exports = function createConversations({ db, router, perms, now, newId, c
     await db.tx(async (t) => { await t.run("DELETE FROM ai_messages WHERE conversation_id=$1 AND user_id=$2", [c.id, user.id]); await t.run("DELETE FROM ai_conversations WHERE id=$1 AND user_id=$2", [c.id, user.id]); });
     return { ok: true };
   }
-  async function send(user, id, b = {}) {
-    const c = await perms.ownConversation(user.id, id);
+  /** what a send needs before the provider is called (shared with streaming): content, connection, model, the context history */
+  async function prepareSend(user, c, b = {}) {
     const content = clean(b.content);
     if (!content) throw fail(400, "bad_request", "اكتب رسالتك أولاً");
     if (content.length > MAX_LEN) throw fail(413, "too_long", "الرسالة طويلة جداً");
@@ -65,19 +72,30 @@ module.exports = function createConversations({ db, router, perms, now, newId, c
     if (!c.connection_id && c.provider_id && !b.connectionId) throw fail(409, "connection_gone", "الاتصال الذي كانت تعمل عليه هذه المحادثة حُذف. اختر اتصالاً لمتابعتها.", { href: "#/aihub" });
     const connectionId = c.connection_id || b.connectionId || null;
     const model = b.model !== undefined ? cleanModel(b.model) : c.model_key || null;
-    const hist = (await db.all("SELECT role, content FROM ai_messages WHERE conversation_id=$1 AND user_id=$2 ORDER BY created_at DESC, id DESC LIMIT $3", [c.id, user.id, HISTORY])).reverse();
-    const out = await router.complete(user, { feature: "chat", connectionId, model: model || undefined, messages: [...hist.map((m) => ({ role: m.role, content: m.content })), { role: "user", content }] });
+    const hist = (await db.all(`SELECT role, content FROM ai_messages WHERE conversation_id=$1 AND user_id=$2 AND ${IN_CONTEXT} ORDER BY created_at DESC, id DESC LIMIT $3`, [c.id, user.id, HISTORY])).reverse();
+    return { content, connectionId, model, messages: [...hist.map((m) => ({ role: m.role, content: m.content })), { role: "user", content }] };
+  }
+  async function send(user, id, b = {}) {
+    const c = await perms.ownConversation(user.id, id);
+    const rid = cleanRid(b.requestId);
+    if (rid) { // v2.190: the same tap sent twice → the stored answer, never a second provider request
+      const prev = await db.get("SELECT * FROM ai_messages WHERE user_id=$1 AND request_id=$2 AND role='assistant'", [user.id, rid]);
+      if (prev && prev.conversation_id === c.id) return { conversation: c.id, reply: { ...msgView(prev), replayed: true }, provider: c.provider_id };
+      if (await db.get("SELECT 1 AS x FROM ai_messages WHERE user_id=$1 AND request_id=$2", [user.id, rid])) throw fail(409, "duplicate_request", "أُرسلت هذه الرسالة من قبل.");
+    }
+    const prep = await prepareSend(user, c, b);
+    const out = await router.complete(user, { feature: "chat", connectionId: prep.connectionId, model: prep.model || undefined, messages: prep.messages });
     const t1 = now(), t2 = new Date(Date.parse(t1) + 1).toISOString();
     const um = newId("aimsg"), am = newId("aimsg");
     await db.tx(async (t) => {
-      await t.run("INSERT INTO ai_messages(id,conversation_id,user_id,role,content,model_key,input_tokens,output_tokens,created_at) VALUES($1,$2,$3,'user',$4,NULL,$5,0,$6)", [um, c.id, user.id, content, out.usage?.in || 0, t1]);
-      await t.run("INSERT INTO ai_messages(id,conversation_id,user_id,role,content,model_key,input_tokens,output_tokens,created_at) VALUES($1,$2,$3,'assistant',$4,$5,0,$6,$7)", [am, c.id, user.id, String(out.text).slice(0, 20000), out.model, out.usage?.out || 0, t2]);
-      await t.run("UPDATE ai_conversations SET updated_at=$1, connection_id=COALESCE(connection_id,$2), provider_id=COALESCE(provider_id,$3), model_key=COALESCE(model_key,$4), title=COALESCE(title,$5) WHERE id=$6 AND user_id=$7", [t2, out.connectionId, out.provider, out.requestedModel || out.model, content.slice(0, 60), c.id, user.id]);
+      await t.run("INSERT INTO ai_messages(id,conversation_id,user_id,role,content,model_key,input_tokens,output_tokens,created_at,request_id) VALUES($1,$2,$3,'user',$4,NULL,$5,0,$6,$7)", [um, c.id, user.id, prep.content, out.usage?.in || 0, t1, rid]);
+      await t.run("INSERT INTO ai_messages(id,conversation_id,user_id,role,content,model_key,input_tokens,output_tokens,created_at,request_id) VALUES($1,$2,$3,'assistant',$4,$5,0,$6,$7,$8)", [am, c.id, user.id, String(out.text).slice(0, 20000), out.model, out.usage?.out || 0, t2, rid]);
+      await t.run("UPDATE ai_conversations SET updated_at=$1, connection_id=COALESCE(connection_id,$2), provider_id=COALESCE(provider_id,$3), model_key=COALESCE(model_key,$4), title=COALESCE(title,$5) WHERE id=$6 AND user_id=$7", [t2, out.connectionId, out.provider, out.requestedModel || out.model, prep.content.slice(0, 60), c.id, user.id]);
     });
     // v2.189.2: what the provider's response itself said, shown right after the reply — the actual model (null if not reported),
     // the model the member chose, tokens, and OpenRouter's reported cost (credits) when the response carries it. Never a guess.
     const meta = { requestedModel: out.requestedModel || null, actualModel: out.actualModel || null, routed: !!out.routed, usage: out.usage || null, ...(out.reportedCost ? { cost: out.reportedCost } : {}) };
     return { conversation: c.id, reply: { id: am, role: "assistant", content: out.text, model: out.model, createdAt: t2, ...meta }, provider: out.provider, ...(out.estimate ? { estimate: out.estimate } : {}) };
   }
-  return { list, create, update, get, remove, send };
+  return { list, create, update, get, remove, send, prepareSend, msgView, cleanRid, view };
 };

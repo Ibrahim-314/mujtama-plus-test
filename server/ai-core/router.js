@@ -12,7 +12,9 @@
  *    quota / revoked OAuth link marks the connection so the hub can say so. Minors get a stricter system line. Inputs/outputs are
  *    never logged. A cost ESTIMATE is attached only when the provider's own model list states prices (never an invoice).
  * 5. v2.189.2: `actualModel` = the model the provider's RESPONSE names (null when it names none); `reportedCost` = OpenRouter's own
- *    `usage.cost` (credits) from that response, when present. A router id (OpenRouter Auto) is sent as chosen and gets no estimate. */
+ *    `usage.cost` (credits) from that response, when present. A router id (OpenRouter Auto) is sent as chosen and gets no estimate.
+ * 6. v2.190 (phase 3): stream() — the same steps, streamed from the provider when the connector supports it, logged exactly once per
+ *    request id, cancellable by the member, never retried elsewhere. */
 "use strict";
 const SYS = "أنت مساعد ذكي داخل «مجتمع بلس»، شبكة اجتماعية عربية. أجب بلغة المستخدم، بوضوح واختصار واحترام. لا تدّعِ أنك إنسان، ولا تختلق حقائق؛ قل «لا أعرف» عند الشك.";
 const SYS_MINOR = " المستخدم قاصر: التزم بمحتوى آمن ومناسب للعمر تماماً، وارفض بلطف أي طلب غير مناسب.";
@@ -36,7 +38,8 @@ module.exports = function createRouter({ db, registry, connections, perms, usage
     const c = await pick(user, feature, null).catch(() => null);
     return c ? { connectionId: c.id, provider: c.provider_id, model: c.default_model || registry.def(c.provider_id)?.defaultModel || null, status: c.status } : null;
   }
-  async function complete(user, o = {}) {
+  /** everything before the provider is called (shared by complete and stream): permissions, connection, model, key, messages */
+  async function prepare(user, o = {}) {
     await perms.requireUse(user);
     const feature = typeof o.feature === "string" && /^[a-z_]{2,30}$/.test(o.feature) ? o.feature : "chat";
     const c = await pick(user, feature, o.connectionId || null);
@@ -61,9 +64,15 @@ module.exports = function createRouter({ db, registry, connections, perms, usage
     }
     const sys = { role: "system", content: (o.system || SYS) + ((await isMinor(user.id)) ? SYS_MINOR : "") };
     const msgs = [sys, ...(Array.isArray(o.messages) ? o.messages : [])];
+    const routed = !!(model && (registry.isRouter(c.provider_id, model) || known?.costVaries));
+    return { c, p, key, model, known, msgs, feature, routed, maxTokens: Math.min(4000, Math.max(16, Number(o.maxTokens) || 1200)), json: !!o.json };
+  }
+  const estimateOf = (pr, u) => (!pr.routed && pr.known?.estimate && u ? { amount: +(((u.in || 0) * pr.known.estimate.inPerM + (u.out || 0) * pr.known.estimate.outPerM) / 1e6).toFixed(6), currency: pr.known.estimate.currency, note: pr.known.estimate.note } : null);
+  async function complete(user, o = {}) {
+    const pr = await prepare(user, o), { c, key, model, msgs, feature } = pr;
     let out;
     try {
-      out = await registry.adapter(c.provider_id, key, { model, fetchImpl, referer }).chat(msgs, { maxTokens: Math.min(4000, Math.max(16, Number(o.maxTokens) || 1200)), json: !!o.json, model });
+      out = await registry.adapter(c.provider_id, key, { model, fetchImpl, referer }).chat(msgs, { maxTokens: pr.maxTokens, json: pr.json, model });
     } catch (e) {
       const code = e instanceof registry.ProviderError ? e.code : "provider_error";
       if (code === "bad_key") await connections.markBadCredential(user.id, c.id, c.method);
@@ -76,10 +85,47 @@ module.exports = function createRouter({ db, registry, connections, perms, usage
     await usage.record(user.id, { connectionId: c.id, providerId: c.provider_id, model: out.model || model, feature, inTok: out.usage?.in, outTok: out.usage?.out });
     if (!String(out.text || "").trim()) throw fail(502, "empty", "لم يرسل النموذج رداً. جرّب نموذجاً آخر.");
     // v2.189.2: OpenRouter Auto (a router) — never an estimate; the member gets what the RESPONSE reports (model, usage.cost) or nothing
-    const routed = !!(model && (registry.isRouter(c.provider_id, model) || known?.costVaries));
-    const est = !routed && known?.estimate && out.usage ? { amount: +(((out.usage.in || 0) * known.estimate.inPerM + (out.usage.out || 0) * known.estimate.outPerM) / 1e6).toFixed(6), currency: known.estimate.currency, note: known.estimate.note } : null;
+    const est = estimateOf(pr, out.usage);
     return { text: out.text, provider: c.provider_id, connectionId: c.id, model: out.model || model || null, requestedModel: model || null, usage: out.usage || null,
-      actualModel: out.served || null, routed, ...(out.reported ? { reportedCost: out.reported } : {}), ...(est ? { estimate: est } : {}) };
+      actualModel: out.served || null, routed: pr.routed, ...(out.reported ? { reportedCost: out.reported } : {}), ...(est ? { estimate: est } : {}) };
   }
-  return { complete, resolve, SYS };
+  /** v2.190 (phase 3) — one STREAMED request on the member's own connection. Same preparation as complete() (so the same connection, the
+   * same model, never a substitute). The connector streams when its adapter implements chatStream; otherwise it answers in one piece
+   * (`streamed: false`, the whole text as one delta) — the SAME provider and model, only the transport differs.
+   * Pre-flight refusals (Plus, connection, model) throw before any provider call and log nothing. Once the provider is called, this
+   * NEVER throws: it resolves { outcome: completed | cancelled | partial | failed | empty, text, error? } and logs the request EXACTLY
+   * ONCE (usage.recordOnce, keyed by requestId). A failure is never retried on another model, connection or provider.
+   *   hooks: onStart(meta) before the provider call · onDelta(text) · onPhase("thinking" | "alive") · signal (the member's stop) */
+  async function stream(user, o = {}, { requestId, signal, prepared = null, onStart = () => {}, onDelta = () => {}, onPhase = () => {} } = {}) {
+    if (typeof requestId !== "string" || !requestId) throw fail(400, "bad_request", "معرّف الطلب مفقود");
+    const pr = prepared || (await prepare(user, o)), { c, key, model, msgs, feature } = pr;
+    const ad = registry.adapter(c.provider_id, key, { model, fetchImpl, referer });
+    const streamed = typeof ad.chatStream === "function";
+    const meta = { provider: c.provider_id, connectionId: c.id, model: model || null, requestedModel: model || null, routed: pr.routed, streamed };
+    onStart(meta);
+    let text = "", out = null, err = null;
+    const push = (d) => { if (typeof d === "string" && d) { text += d; onDelta(d); } };
+    try {
+      if (signal?.aborted) throw new registry.ProviderError("cancelled");
+      if (streamed) out = await ad.chatStream(msgs, { maxTokens: pr.maxTokens, json: pr.json, model, signal, onDelta: push, onPhase });
+      else { out = await ad.chat(msgs, { maxTokens: pr.maxTokens, json: pr.json, model }); if (signal?.aborted) throw new registry.ProviderError("cancelled"); push(String(out?.text || "")); }
+    } catch (e) { err = e; }
+    const code = err ? (err instanceof registry.ProviderError ? err.code : "provider_error") : null;
+    const cancelled = code === "cancelled" || (!!err && !!signal?.aborted);
+    const outcome = cancelled ? "cancelled" : err ? (text ? "partial" : "failed") : String(text).trim() ? "completed" : "empty";
+    if (err && !cancelled) {
+      if (code === "bad_key") await connections.markBadCredential(user.id, c.id, c.method);
+      if (code === "quota") await connections.setStatus(user.id, c.id, "quota");
+      await connections.noteError(user.id, c.id, code);
+    } else if (!err) await connections.touch(user.id, c.id);
+    const u = out?.usage || null, served = out?.served || null, reported = out?.reported || null;
+    await usage.recordOnce(user.id, requestId, { connectionId: c.id, providerId: c.provider_id, model: model || null, actualModel: served, feature, inTok: u?.in || 0, outTok: u?.out || 0,
+      ok: !err || cancelled, code: cancelled ? "cancelled" : code || (outcome === "empty" ? "empty" : null), outcome, streamed, cost: reported }).catch(() => { });
+    const mapped = err && !cancelled ? (err instanceof registry.ProviderError ? connections.mapErr(err) : fail(502, "provider_error", connections.MSG.provider_error)) : null;
+    const est = outcome === "completed" ? estimateOf(pr, u) : null;
+    return { ...meta, outcome, text, model: served || model || null, actualModel: served, usage: u, ...(reported ? { reported } : {}), ...(est ? { estimate: est } : {}),
+      ...(mapped ? { error: { status: mapped.status, code: mapped.code || code, message: mapped.message, remedy: mapped.details?.remedy || null } } : {}),
+      ...(outcome === "empty" ? { error: { status: 502, code: "empty", message: "لم يرسل النموذج رداً. جرّب نموذجاً آخر.", remedy: null } } : {}) };
+  }
+  return { complete, stream, prepare, resolve, SYS };
 };

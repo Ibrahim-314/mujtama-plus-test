@@ -19,7 +19,7 @@ const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&
 
 test("cost note: shown in Arabic and English for each of the 8 providers, with the provider's own text", () => {
   for (const [lang, i] of [["ar", 0], ["en", 1]]) {
-    const H = load(lang); assert.equal(H.version, "2.189.2");
+    const H = load(lang); assert.match(H.version, /^2\.(189\.2|19\d\.\d+)$/, "the chunk reports its release (2.189.2 or a later 2.19x)");
     for (const def of CATALOG.filter((p) => !p.unsupported)) {
       const html = H.notes.costNote({ id: def.id, costNote: COST_NOTE(def.maker) });
       assert.match(html, /role="note"/); assert.match(html, new RegExp(`data-cost-note="${def.id}"`));
