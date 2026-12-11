@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.192.0 — 2026-12-11 (AI chat on its own page)
+- «مركز الذكاء» chat moved out of the hub card into its own full-screen page `#/aihub/chat` (`/new`, `/<id>`): top bar (back · chat title + model · chats list · new chat), the conversation fills the screen, composer docked at the bottom above the keyboard (visualViewport height).
+- Writing: 16px text (no iOS zoom), composer grows up to 40% of the screen, draft kept in sessionStorage, «characters left» shown in the last 1000 of 8000; Enter sends on desktop only. Empty state with starter suggestions.
+- Hub keeps a launcher card (model, «new chat», 5 recent chats); hub nav gains «المركز» + «المحادثة». Same endpoints, streaming, stop, retry and attachments. Click listener on the chat box now wired once (no duplicate handlers after re-render).
 ## 2.191.1 — 2026-12-11 (OpenRouter one-tap link from Pi Browser)
 - Bug: in Pi Browser the app runs inside a frame and openrouter.ai refuses frames (`X-Frame-Options: SAMEORIGIN`, CSP `frame-ancestors 'self'`), so «اربط بضغطة واحدة» showed `net::ERR_BLOCKED_BY_RESPONSE`.
 - Fix (`aihub-ui.js`): in Pi Browser or any frame the consent page opens in the system browser (`Pi.openUrlInSystemBrowser`, fallback `window.open`); back in the app it refreshes on return and polls briefly until the new connection appears. Outside a frame the flow is unchanged.
