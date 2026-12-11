@@ -64,6 +64,12 @@
     chatHero: ["صفحة كاملة للكتابة: اكتب براحتك، أرفق ملفاتك، وتابع ردّ النموذج لحظة بلحظة.", "A full page for writing: type freely, attach files, and watch the reply arrive live."],
     emptyT: ["بمَ أساعدك اليوم؟", "How can I help today?"], emptyX: ["اكتب سؤالك أو فكرتك بالأسفل. Enter لسطر جديد على الجوال.", "Type your question or idea below. On phones, Enter adds a new line."],
     sugs: [["لخّص لي هذا النص", "اكتب لي منشوراً عن", "اشرح لي ببساطة", "صحّح لغة هذه الفقرة"], ["Summarize this text", "Write me a post about", "Explain simply", "Fix the grammar of this paragraph"]],
+    gm: ["صباح الخير", "Good morning"], ge: ["مساء الخير", "Good evening"], gq: ["وش ودّك نسوي اليوم؟", "What shall we make today?"],
+    cats: [[["pen", "اكتب", "اكتب لي منشوراً جذاباً عن "], ["cap", "تعلّم", "اشرح لي ببساطة كأني مبتدئ: "], ["bulb", "أفكار", "أعطني 5 أفكار مبتكرة لـ "], ["brief", "شغل", "صغ لي رسالة مهنية مختصرة إلى "]],
+      [["pen", "Write", "Write me a catchy post about "], ["cap", "Learn", "Explain simply, as if I'm a beginner: "], ["bulb", "Ideas", "Give me 5 creative ideas for "], ["brief", "Work", "Draft a short professional message to "]]],
+    follows: [["اختصره", "وضّح أكثر", "أعطني أمثلة", "حوّله لنقاط"], ["Shorten it", "Explain more", "Give examples", "Make it bullet points"]],
+    speak: ["اقرأه بصوت", "Read aloud"], speakStop: ["أوقف القراءة", "Stop reading"], toBottom: ["إلى آخر المحادثة", "Jump to latest"], readMin: (n) => [`قراءة ${n} د`, `${n} min read`],
+    mood: ["مزاج الخلفية", "Background mood"], moods: { glow: ["توهّج", "Glow"], stars: ["نجوم", "Stars"], dusk: ["شفق", "Dusk"], calm: ["هادئ", "Calm"] },
     charsLeft: (n) => [`بقي ${n} حرف`, `${n} characters left`], closeHist: ["إغلاق", "Close"],
     navHub: ["المحادثة", "Chat"], navProv: ["المزوّدون", "Providers"], navConn: ["اتصالاتي", "My connections"], navDef: ["الافتراضي", "Default"],
     connected: ["متصل", "Connected"], notConnected: ["غير متصل", "Not connected"], needsRelink: ["يحتاج إعادة ربط", "Needs re-link"], error: ["خطأ", "Error"],
@@ -257,7 +263,7 @@
     const fix = m.err && m.remedy ? `<small class="ah-remedy">${esc(m.remedy)}</small>` : "";
     const again = m.err && m.retry ? `<button class="btn ghost sm" type="button" data-retry="${i}">${ic(m.retry.same ? "refresh" : "refresh", "sm")} ${esc(m.retry.same ? t("reconnectBtn") : t("retryBtn"))}</button>` : "";
     if (mode === "chat" && m.role !== "user") // v2.193: ChatGPT-style reply — avatar, open text (no bubble), a copy button under it
-      return `<div class="ah-msg ${m.err ? "bad" : "ai"} ahc-ai"${m.err ? ' role="alert"' : ""}><span class="ahc-av" aria-hidden="true">${ic(m.err ? "alert" : "sparkle", "sm")}</span><div class="ahc-body">${bubble(m)}${stopped}${fix}${again}<div class="ahc-acts">${!m.err && m.content ? `<button class="ahc-act" type="button" data-copymsg="${i}" aria-label="${esc(t("copy"))}" title="${esc(t("copy"))}">${ic("copy", "sm")}</button>` : ""}${meta}</div></div></div>`;
+      return `<div class="ah-msg ${m.err ? "bad" : "ai"} ahc-ai"${m.err ? ' role="alert"' : ""}><span class="ahc-av" aria-hidden="true">${ic(m.err ? "alert" : "sparkle", "sm")}</span><div class="ahc-body">${bubble(m)}${stopped}${fix}${again}<div class="ahc-acts">${!m.err && m.content ? `<button class="ahc-act" type="button" data-copymsg="${i}" aria-label="${esc(t("copy"))}" title="${esc(t("copy"))}">${ic("copy", "sm")}</button>${"speechSynthesis" in window ? `<button class="ahc-act" type="button" data-speak="${i}" aria-pressed="${speaking === i}" aria-label="${esc(t(speaking === i ? "speakStop" : "speak"))}" title="${esc(t("speak"))}">${ic(speaking === i ? "volumeX" : "volume", "sm")}</button>` : ""}${readTime(m.content)}` : ""}${meta}</div></div></div>`;
     return `<div class="ah-msg ${m.role === "user" ? "me" : m.err ? "bad" : "ai"}"${m.err ? ' role="alert"' : ""}>${bubble(m)}${stopped}${fix}${again}${meta}</div>`;
   }
   function liveHTML() {
@@ -319,7 +325,9 @@
     const log = box.querySelector("#ah-log"); if (!log) return;
     const msgs = conv ? conv.messages : [];
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-    log.innerHTML = !msgs.length && !live && mode === "chat" ? emptyHTML() : msgs.map((m, i) => msgHTML(m, i, replyMeta(m))).join("") + liveHTML();
+    const last = msgs[msgs.length - 1], follow = mode === "chat" && !live && !busy && last && last.role === "assistant" && !last.err && last.content
+      ? `<div class="ahc-follow" aria-label="${en() ? "Follow-ups" : "متابعة"}">${T.follows[en() ? 1 : 0].map((x) => `<button class="ahc-chip" type="button" data-follow="${esc(x)}">${ic("sparkle", "sm")} ${esc(x)}</button>`).join("")}</div>` : "";
+    log.innerHTML = !msgs.length && !live && mode === "chat" ? emptyHTML() : msgs.map((m, i) => msgHTML(m, i, replyMeta(m))).join("") + liveHTML() + follow;
     if (atEnd || busy) log.scrollTop = log.scrollHeight;
     const sb = box.querySelector("#ah-send"), stp = box.querySelector("#ah-stop");
     if (sb) { sb.hidden = !!busy; sb.disabled = !!busy; } if (stp) { stp.hidden = !busy; stp.disabled = !live || !!live.stopping; }
@@ -521,10 +529,25 @@
       ${S.convs.length ? `<div class="ah-recent">${S.convs.slice(0, 5).map((c) => `<a class="ah-recent-i" href="#/aihub/chat/${esc(c.id)}">${ic("comment", "sm")}<span dir="auto">${esc(c.title)}</span></a>`).join("")}</div>` : ""}`}</section>`;
   }
   function emptyHTML() {
-    const sg = T.sugs[en() ? 1 : 0];
-    return `<div class="ahc-empty"><span class="ahc-empty-ic" aria-hidden="true">${ic("sparkle", "lg")}</span><h3>${esc(t("emptyT"))}</h3><p class="muted">${esc(t("emptyX"))}</p>
-      <div class="ahc-sugs">${sg.map((x) => `<button class="btn ghost sm" type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
+    const h = new Date().getHours(), u = (DB.users || []).find((x) => x.id === DB.me), first = u && u.name ? String(u.name).split(/\s+/)[0] : "";
+    const cats = T.cats[en() ? 1 : 0];
+    return `<div class="ahc-empty"><span class="ahc-empty-ic" aria-hidden="true">${ic("sparkle", "lg")}</span><h3 dir="auto">${esc(t(h >= 4 && h < 12 ? "gm" : "ge"))}${first ? (en() ? ", " : "، ") + esc(first) : ""}</h3><p class="muted">${esc(t("gq"))}</p>
+      <div class="ahc-cats">${cats.map(([icn, name, pr], k) => `<button class="ahc-cat" type="button" data-sug="${esc(pr.trim())}" data-k="${k}"><span class="ahc-cat-ic" aria-hidden="true">${ic(icn, "sm")}</span><b>${esc(name)}</b><small class="muted" dir="auto">${esc(pr.trim())}…</small></button>`).join("")}</div>
+      <p class="ahc-hint muted"><small>${esc(t("emptyX"))}</small></p></div>`;
   }
+  const readTime = (txt) => { const w = String(txt || "").split(/\s+/).length; return w > 160 ? `<small class="muted ahc-rt">${ic("clock", "sm")} ${esc(t("readMin", UI.num(Math.max(1, Math.round(w / 180)))))}</small>` : ""; };
+  let speaking = -1;
+  function speak(box, i) {
+    const ss = window.speechSynthesis; if (!ss) return;
+    ss.cancel(); if (speaking === i) { speaking = -1; paintLog(box); return; }
+    const m = conv && conv.messages[i]; if (!m) return;
+    const plain = String(m.content).replace(/```[\s\S]*?```/g, " ").replace(/[*#>`_[\]()-]/g, " ").replace(/https?:\S+/g, " ");
+    const u = new SpeechSynthesisUtterance(plain); u.lang = /[\u0600-\u06FF]/.test(plain) ? "ar-SA" : "en-US"; u.rate = 1;
+    u.onend = u.onerror = () => { if (speaking === i) { speaking = -1; if (box.isConnected) paintLog(box); } };
+    speaking = i; ss.speak(u); paintLog(box);
+  }
+  const MOODS = ["glow", "stars", "dusk", "calm"];
+  const moodNow = () => { try { const v = localStorage.getItem("mp.ahc.mood"); return MOODS.includes(v) ? v : "glow"; } catch { return "glow"; } };
   async function chatView(arg) {
     mode = "chat"; document.body.classList.add("ahc-on");
     view.innerHTML = `<div class="ahc" id="ahc" data-noi18n aria-busy="true"><header class="ahc-top"><a class="ahc-ib ahc-back" href="#/aihub" aria-label="${esc(t("back"))}">${ic("arrowUp")}</a><div class="ahc-ttl"><b>${esc(t("chatTitle"))}</b></div></header><div class="ahc-log"><div class="skel"></div><div class="skel"></div></div></div>`;
@@ -554,12 +577,15 @@
     box.innerHTML = `<header class="ahc-top"><a class="ahc-ib ahc-back" href="#/aihub" aria-label="${esc(t("back"))}">${ic("arrowUp")}</a>
       <div class="ahc-ttl"><b dir="auto">${esc(title)}</b><small class="muted" id="ah-model" data-model="${esc(cm.model || "")}">${ic("sparkle", "sm")} <span dir="ltr">${esc(cm.model || t("modelDefault"))}</span></small></div>
       <button class="ahc-ib" type="button" id="ahc-hist" aria-expanded="false" aria-controls="ahc-histp" aria-label="${esc(t("history"))}">${ic("list")}</button>
+      <button class="ahc-ib" type="button" id="ahc-mood" aria-expanded="false" aria-controls="ahc-moodp" aria-label="${esc(t("mood"))}" title="${esc(t("mood"))}">${ic("palette")}</button>
       <button class="ahc-ib" type="button" id="ah-new" aria-label="${esc(t("newChat"))}" title="${esc(t("newChat"))}">${ic("pen")}</button></header>
+      <div class="ahc-moodp" id="ahc-moodp" hidden role="group" aria-label="${esc(t("mood"))}">${MOODS.map((k) => `<button class="ahc-sw" type="button" data-mood="${k}" aria-pressed="${moodNow() === k}"><span class="ahc-sw-c" data-m="${k}" aria-hidden="true"></span>${esc(pick(T.moods[k]))}</button>`).join("")}</div>
       <div class="ahc-histp" id="ahc-histp" hidden><div class="ah-row"><b class="ah-grow">${esc(t("history"))}</b><button class="btn ghost sm" type="button" id="ahc-hclose">${esc(t("closeHist"))}</button></div>
         <div class="ahc-hlist" id="ah-convs">${convBtns()}</div>
         ${cm.c ? `<details class="ah-capbox" id="ah-caps" data-cid="${esc(cm.c.id)}" data-model="${esc(cm.model || "")}"><summary>${esc(t("capsTitle"))}</summary><div data-caps>${esc(t("capsLoad"))}</div></details>` : ""}
         ${conv ? `<button class="btn ghost sm ah-danger" type="button" id="ah-delc">${esc(t("delChat"))}</button>` : ""}</div>
       <div class="ahc-log ah-log" id="ah-log" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
+      <button class="ahc-down" type="button" id="ahc-down" hidden aria-label="${esc(t("toBottom"))}">${ic("arrowUp", "sm")}</button>
       <div class="ahc-dock"><div class="ah-trayw" id="ah-trayw"></div>
         <form class="ah-cf ahc-cf" id="ah-cf"><input type="file" id="ah-file" class="ah-sr" accept="${ACCEPT}" multiple tabindex="-1" aria-hidden="true"><button class="btn ghost ah-att-btn" id="ah-attach" type="button" aria-label="${esc(t("attach"))}" title="${esc(t("attach"))}">${ic("clip")}</button><label class="ah-sr" for="ah-in">${esc(t("ph"))}</label><textarea id="ah-in" rows="1" dir="auto" maxlength="8000" placeholder="${esc(t("ph"))}" enterkeyhint="enter" autocomplete="off">${esc(draft)}</textarea><button class="btn ah-send" id="ah-send" type="submit" aria-label="${esc(t("send"))}">${ic("arrowUp")}</button><button class="btn ah-stop" id="ah-stop" type="button" hidden>${esc(t("stop"))}</button></form>
         <p class="ahc-foot"><small class="muted">${esc(t("costByYou"))}</small><small class="ahc-cnt" id="ahc-cnt" aria-live="polite"></small></p></div>`;
@@ -571,6 +597,11 @@
         const hp = box.querySelector("#ahc-histp"), hb = box.querySelector("#ahc-hist");
         if (b.id === "ahc-hist" || b.id === "ahc-hclose") { const open = hp.hidden; hp.hidden = !open; hb.setAttribute("aria-expanded", String(open)); return; }
         if (b.dataset.copymsg !== undefined) { copyCode(b); return; }
+        if (b.dataset.speak !== undefined) { speak(box, Number(b.dataset.speak)); return; }
+        if (b.dataset.follow && !busy) { try { navigator.vibrate && navigator.vibrate(8); } catch { /* ok */ } send(box, b.dataset.follow); return; }
+        if (b.id === "ahc-mood") { const mp = box.querySelector("#ahc-moodp"), open = mp.hidden; mp.hidden = !open; b.setAttribute("aria-expanded", String(open)); return; }
+        if (b.dataset.mood) { box.dataset.mood = b.dataset.mood; try { localStorage.setItem("mp.ahc.mood", b.dataset.mood); } catch { /* ok */ } for (const x of box.querySelectorAll("[data-mood]")) x.setAttribute("aria-pressed", String(x === b)); return; }
+        if (b.id === "ahc-down") { const lg = box.querySelector("#ah-log"); lg.scrollTop = lg.scrollHeight; return; }
         if (b.dataset.sug) { const ta = box.querySelector("#ah-in"); ta.value = b.dataset.sug + " "; ta.dispatchEvent(new Event("input")); ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch { /* ok */ } }
       });
     }
@@ -579,6 +610,9 @@
     ta.addEventListener("input", grow); grow();
     box.querySelector("#ah-cf").addEventListener("submit", () => { try { sessionStorage.removeItem(DKEY); } catch { /* ok */ } setTimeout(() => { cnt.textContent = ""; }, 0); });
     const log = box.querySelector("#ah-log"); log.scrollTop = log.scrollHeight;
+    box.dataset.mood = moodNow();
+    const dn = box.querySelector("#ahc-down"); log.addEventListener("scroll", () => { dn.hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 320; }, { passive: true });
+    box.querySelector("#ah-cf").addEventListener("submit", () => { try { navigator.vibrate && navigator.vibrate(8); } catch { /* ok */ } });
     if (matchMedia("(pointer:fine)").matches) ta.focus();
   }
 
@@ -762,6 +796,6 @@
     next();
     if (!a && DB.isAdmin) queueMicrotask(() => { if (location.hash === "#/admin" && !document.getElementById("ah-adm-link")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-db u-ci card" id="ah-adm-link" href="#/admin/aihub">${esc(t("admin"))}</a>`); });
   });
-  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, md, errOf, version: "2.193.0" };
+  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, md, errOf, version: "2.194.0" };
   if (typeof DB !== "undefined" && DB.onboarded && /^#\/(aihub|admin\/aihub)(\/|$|\?)/.test(location.hash) && typeof route === "function") route();
 })();

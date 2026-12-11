@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.194.0 — 2026-12-11 (AI chat delight)
+- Empty chat: time-of-day greeting with the member's first name, 4 starter cards with icons (Write / Learn / Ideas / Work) that prefill the composer, floating icon.
+- Background moods (palette button in the top bar): glow (default), stars, dusk, calm — saved in localStorage `mp.ahc.mood`.
+- Under the latest reply: follow-up chips (shorten / explain more / examples / bullets) that send at once. Per reply: copy, read aloud (speechSynthesis, ar-SA/en-US by script), reading time for replies over ~160 words.
+- Jump-to-latest button when scrolled up; light haptic on send; pulsing status while the reply streams. All motion off with reduced motion.
 ## 2.193.0 — 2026-12-11 (AI chat look)
 - Chat page background: soft accent glows (color-mix) over `--bg`; top bar and composer dock are translucent with backdrop blur.
 - Replies (`.ahc-ai`): avatar + open text (no bubble), 16px / 1.9 line height, larger h4/h5, accent list markers, tinted blockquote, `---` renders as a rule (`md()`), roomier code blocks; a copy button under each reply (`data-copymsg`, reuses the copy fallback); blinking caret while streaming; messages fade in (off with reduced motion).
