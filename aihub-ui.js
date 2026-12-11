@@ -173,6 +173,7 @@
       for (const raw of lines) {
         const l = raw.replace(/\s+$/, ""), h = /^(#{1,6})\s+(.*)$/.exec(l), ul = /^\s*[-*•]\s+(.*)$/.exec(l), ol = /^\s*\d{1,3}[.)]\s+(.*)$/.exec(l), q = /^&gt;\s?(.*)$/.exec(l);
         if (!l.trim()) { flushP(); flushL(); continue; }
+        if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { flushP(); flushL(); out.push("<hr>"); continue; }
         if (h) { flushP(); flushL(); const n = Math.min(6, h[1].length + 3); out.push(`<h${n}>${inline(h[2])}</h${n}>`); continue; }
         if (ul || ol) { flushP(); const tg = ul ? "ul" : "ol"; if (!list || list.t !== tg) { flushL(); list = { t: tg, items: [] }; } list.items.push((ul || ol)[1]); continue; }
         if (q) { flushP(); flushL(); out.push(`<blockquote>${inline(q[1])}</blockquote>`); continue; }
@@ -255,12 +256,16 @@
     const stopped = m.status === "cancelled" ? `<small class="muted ah-flag">${esc(t("stopped"))}</small>` : m.status === "partial" ? `<small class="muted ah-flag">${esc(t("partial"))}</small>` : "";
     const fix = m.err && m.remedy ? `<small class="ah-remedy">${esc(m.remedy)}</small>` : "";
     const again = m.err && m.retry ? `<button class="btn ghost sm" type="button" data-retry="${i}">${ic(m.retry.same ? "refresh" : "refresh", "sm")} ${esc(m.retry.same ? t("reconnectBtn") : t("retryBtn"))}</button>` : "";
+    if (mode === "chat" && m.role !== "user") // v2.193: ChatGPT-style reply — avatar, open text (no bubble), a copy button under it
+      return `<div class="ah-msg ${m.err ? "bad" : "ai"} ahc-ai"${m.err ? ' role="alert"' : ""}><span class="ahc-av" aria-hidden="true">${ic(m.err ? "alert" : "sparkle", "sm")}</span><div class="ahc-body">${bubble(m)}${stopped}${fix}${again}<div class="ahc-acts">${!m.err && m.content ? `<button class="ahc-act" type="button" data-copymsg="${i}" aria-label="${esc(t("copy"))}" title="${esc(t("copy"))}">${ic("copy", "sm")}</button>` : ""}${meta}</div></div></div>`;
     return `<div class="ah-msg ${m.role === "user" ? "me" : m.err ? "bad" : "ai"}"${m.err ? ' role="alert"' : ""}>${bubble(m)}${stopped}${fix}${again}${meta}</div>`;
   }
   function liveHTML() {
     if (!live) return "";
     const ph = live.phase === "generating" && live.text ? "" : `<div class="ah-bub ah-typing" role="status"><span class="ah-sr">${esc(live.phase === "generating" ? t("stGen") : t("stThinking"))}</span><i></i><i></i><i></i></div>`;
-    return `<div class="ah-msg ai" id="ah-live" aria-busy="true">${live.text ? `<div class="ah-bub ah-md" dir="auto">${md(live.text)}</div>` : ""}${ph}<small class="muted ah-flag" id="ah-live-st">${esc(live.note || (live.phase === "generating" ? t("stGen") : t("stThinking")))}${live.meta && live.meta.model ? ` · <span dir="ltr">${esc(live.meta.model)}</span>` : ""}</small></div>`;
+    const inner = `${live.text ? `<div class="ah-bub ah-md" dir="auto">${md(live.text)}</div>` : ""}${ph}`;
+    if (mode === "chat") return `<div class="ah-msg ai ahc-ai ahc-live" id="ah-live" aria-busy="true"><span class="ahc-av" aria-hidden="true">${ic("sparkle", "sm")}</span><div class="ahc-body">${inner}<small class="muted ah-flag" id="ah-live-st">${esc(live.note || (live.phase === "generating" ? t("stGen") : t("stThinking")))}${live.meta && live.meta.model ? ` · <span dir="ltr">${esc(live.meta.model)}</span>` : ""}</small></div></div>`;
+    return `<div class="ah-msg ai" id="ah-live" aria-busy="true">${inner}<small class="muted ah-flag" id="ah-live-st">${esc(live.note || (live.phase === "generating" ? t("stGen") : t("stThinking")))}${live.meta && live.meta.model ? ` · <span dir="ltr">${esc(live.meta.model)}</span>` : ""}</small></div>`;
   }
   function trayHTML() {
     if (!tray.length) return "";
@@ -417,7 +422,7 @@
     setTimeout(() => { if (live === l) l.ac.abort(); }, 4000); // the server answers «cancelled» within a moment; if not, close our side
   }
   async function copyCode(btn) {
-    const code = btn.closest(".ah-code")?.querySelector("code")?.textContent || "";
+    const code = btn.dataset.copymsg !== undefined ? (conv && conv.messages[Number(btn.dataset.copymsg)] || {}).content || "" : btn.closest(".ah-code")?.querySelector("code")?.textContent || "";
     let ok = false;
     try { await navigator.clipboard.writeText(code); ok = true; } catch { /* Pi Browser / insecure frame: fall back */ }
     if (!ok) { const ta = document.createElement("textarea"); ta.value = code; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand("copy"); } catch { ok = false; } ta.remove(); }
@@ -565,6 +570,7 @@
         const b = e.target.closest("button"); if (!b) return;
         const hp = box.querySelector("#ahc-histp"), hb = box.querySelector("#ahc-hist");
         if (b.id === "ahc-hist" || b.id === "ahc-hclose") { const open = hp.hidden; hp.hidden = !open; hb.setAttribute("aria-expanded", String(open)); return; }
+        if (b.dataset.copymsg !== undefined) { copyCode(b); return; }
         if (b.dataset.sug) { const ta = box.querySelector("#ah-in"); ta.value = b.dataset.sug + " "; ta.dispatchEvent(new Event("input")); ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch { /* ok */ } }
       });
     }
@@ -756,6 +762,6 @@
     next();
     if (!a && DB.isAdmin) queueMicrotask(() => { if (location.hash === "#/admin" && !document.getElementById("ah-adm-link")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-db u-ci card" id="ah-adm-link" href="#/admin/aihub">${esc(t("admin"))}</a>`); });
   });
-  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, md, errOf, version: "2.192.0" };
+  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, md, errOf, version: "2.193.0" };
   if (typeof DB !== "undefined" && DB.onboarded && /^#\/(aihub|admin\/aihub)(\/|$|\?)/.test(location.hash) && typeof route === "function") route();
 })();

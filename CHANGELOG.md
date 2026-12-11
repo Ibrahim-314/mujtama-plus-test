@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.193.0 — 2026-12-11 (AI chat look)
+- Chat page background: soft accent glows (color-mix) over `--bg`; top bar and composer dock are translucent with backdrop blur.
+- Replies (`.ahc-ai`): avatar + open text (no bubble), 16px / 1.9 line height, larger h4/h5, accent list markers, tinted blockquote, `---` renders as a rule (`md()`), roomier code blocks; a copy button under each reply (`data-copymsg`, reuses the copy fallback); blinking caret while streaming; messages fade in (off with reduced motion).
+- Member messages: calm accent-tinted bubble. Composer: card surface, soft shadow, accent glow on focus. Empty state: larger icon and title.
 ## 2.192.0 — 2026-12-11 (AI chat on its own page)
 - «مركز الذكاء» chat moved out of the hub card into its own full-screen page `#/aihub/chat` (`/new`, `/<id>`): top bar (back · chat title + model · chats list · new chat), the conversation fills the screen, composer docked at the bottom above the keyboard (visualViewport height).
 - Writing: 16px text (no iOS zoom), composer grows up to 40% of the screen, draft kept in sessionStorage, «characters left» shown in the last 1000 of 8000; Enter sends on desktop only. Empty state with starter suggestions.
