@@ -8,6 +8,7 @@
  *   conversations.js Conversation Manager · usage.js Usage Tracker · audit.js Audit Logger · consumers.js world hooks
  *   streams.js       (v2.190) streamed chat turns: SSE, stop, reconnect without a second request, usage logged once per send id
  *   capabilities.js  (v2.190) connector capability (what Mujtama+ implements) ≠ model capability (what a model advertises)
+ *   files.js · attachments.js (v2.191) image / document input: real-type checks, limits, text extraction, per-connector wire format
  *   legacy-import.js re-encrypts the archived v2.77 links into the vault (idempotent)
  *   routes.js        /api/ai-core/* and /api/admin/ai-core
  * Every member uses their OWN provider account; the app pays nothing, buys no credits and keeps no app AI key. */
@@ -32,13 +33,15 @@ module.exports = function createAICore(ctx, opts = {}) {
   const connections = require("./connections")({ db, vault, registry, perms, audit, now, newId, fetchImpl, clock, publicOrigin });
   const usage = require("./usage")({ db, now, newId });
   const isMinor = async (uid) => { try { return !!(await ctx.services?.minors?.isMinorUser?.(uid)); } catch { return false; } };
-  const router = require("./router")({ db, registry, connections, perms, usage, isMinor, fetchImpl, referer: env.PUBLIC_ORIGIN, clock });
-  const conversations = require("./conversations")({ db, router, perms, now, newId, connections });
+  // v2.191 (phase 4): image / file input — stored in the app's existing storage, sent only with the member's own send
+  const attachments = require("./attachments")({ db, storage: ctx.storage, perms, now, newId, logger });
+  const router = require("./router")({ db, registry, connections, perms, usage, isMinor, fetchImpl, referer: env.PUBLIC_ORIGIN, clock, attachments });
+  const conversations = require("./conversations")({ db, router, perms, now, newId, connections, attachments });
   const consumers = require("./consumers")();
   // v2.190 (phase 3): streamed chat turns (one provider request per send id, cancellable, logged once) + the capability layer
-  const streams = require("./streams")({ db, router, perms, conversations, connections, now, newId, logger });
+  const streams = require("./streams")({ db, router, perms, conversations, connections, now, newId, logger, attachments });
   const capabilities = require("./capabilities")({ registry });
-  const core = { vault, registry, perms, connections, router, usage, conversations, audit, consumers, streams, capabilities, now };
+  const core = { vault, registry, perms, connections, router, usage, conversations, audit, consumers, streams, capabilities, attachments, now };
 
   /** member-facing state: what works right now for this member (no secrets) */
   core.state = async (user) => {
@@ -73,6 +76,7 @@ module.exports = function createAICore(ctx, opts = {}) {
     if (!e?.user) return;
     try { // the member's secrets go; conversations are the member's data and follow the app's anonymisation policy (removed with the account's private data)
       for (const t of ["ai_credentials", "ai_oauth_states"]) await db.run(`DELETE FROM ${t} WHERE user_id=$1`, [e.user]);
+      await attachments.removeUser(e.user); // v2.191: uploaded files and their extracted text go with the account's private data
       await db.run("UPDATE ai_provider_connections SET status='revoked', updated_at=$1 WHERE user_id=$2", [now(), e.user]);
       await audit.log("anonymised", { actor: null, subject: e.user, targetType: "user", targetId: e.user });
     } catch (err) { logger.warn?.("ai-core anonymise failed", { err: err.message }); }

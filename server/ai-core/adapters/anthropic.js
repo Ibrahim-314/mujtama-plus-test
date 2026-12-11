@@ -19,15 +19,24 @@ const STREAM_ERR = { overloaded_error: "outage", api_error: "outage", rate_limit
 const VERSION = "2026-10-21";
 const sup = (o) => !!(o && typeof o === "object" && o.supported === true);
 
+/* v2.191 (phase 4): a user turn with attachments (`parts`) becomes content blocks — {type:"image", source:{type:"base64", media_type,
+ * data}}, a PDF {type:"document", source:{type:"base64", media_type:"application/pdf", data}}, text {type:"text"} — in the member's
+ * order (attachments first). Plain turns stay strings, exactly as before. */
+const block = (x) => (x.type === "image" ? { type: "image", source: { type: "base64", media_type: x.mime, data: x.data } }
+  : x.type === "pdf" ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: x.data } } : { type: "text", text: String(x.text ?? "") });
+const asBlocks = (c) => (Array.isArray(c) ? c : [{ type: "text", text: c }]);
 function toAnthropic(messages) {
   const sys = [], out = [];
   for (const m of messages || []) {
+    const parts = Array.isArray(m?.parts) ? m.parts.filter((x) => x.type !== "text" || x.text) : null;
     const text = String(m?.content ?? "");
-    if (!text) continue;
+    if (!parts && !text) continue;
     if (m.role === "system") { sys.push(text); continue; }
     const role = m.role === "assistant" ? "assistant" : "user";
+    const content = parts ? parts.map(block) : text;
     const last = out[out.length - 1];
-    if (last && last.role === role) last.content += "\n\n" + text; else out.push({ role, content: text });
+    if (last && last.role === role) last.content = typeof last.content === "string" && typeof content === "string" ? last.content + "\n\n" + content : [...asBlocks(last.content), ...asBlocks(content)];
+    else out.push({ role, content });
   }
   while (out.length && out[0].role !== "user") out.shift(); // the Messages API starts with a user turn
   return { system: sys.join("\n\n") || undefined, messages: out };

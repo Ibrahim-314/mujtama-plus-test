@@ -113,6 +113,7 @@ const LIMITS = {
   ai_hub: [20, 60e3], // v2.77: «مركز الذكاء» chat requests per member per minute
   ai_hub_link: [10, 600e3], // v2.77: link attempts (key checks / one-tap starts) per member per 10 min
   ai_core_test: [20, 600e3], // v2.189: connection tests (free key/model checks; live tests also have their own cooldown + daily cap)
+  ai_upload: [30, 600e3], // v2.191: AI Center attachment uploads per member per 10 min
   ai_core_models: [30, 600e3], // v2.189: forced refreshes of a connection's model list (free provider list calls)
   clip_draft: [30, 60e3], // v2.80: Vidtik draft saves per member per minute
   game_mission: [30, 60e3], // Phase 2D-A: game mission completions per member per minute

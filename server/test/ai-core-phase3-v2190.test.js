@@ -350,17 +350,21 @@ test("9 · capability layer: connector status ≠ model claim; nothing shown as 
   for (const id of EIGHT) {
     const f = by[id].features;
     assert.equal(f.text_chat.status, "supported", id); assert.equal(f.streaming.status, "supported", id + " streams");
-    for (const k of ["tool_calling", "image_input", "file_input", "audio_input", "video_input", "image_generation", "audio_generation", "video_generation"]) assert.ok(["later", "unsupported"].includes(f[k].status), `${id}.${k} is not claimed (${f[k].status})`);
+    for (const k of ["tool_calling", "audio_input", "video_input", "image_generation", "audio_generation", "video_generation"]) assert.ok(["later", "unsupported"].includes(f[k].status), `${id}.${k} is not claimed (${f[k].status})`);
+    // v2.191 (phase 4) implemented image + file input: supported, or partial (extracted text only) — never claimed beyond that
+    assert.equal(f.image_input.status, "supported", id + " image input (phase 4)"); assert.ok(["supported", "partial"].includes(f.file_input.status), id + " file input (phase 4)");
     for (const k of Object.keys(f)) { assert.ok(["supported", "partial", "later", "unsupported"].includes(f[k].status)); assert.ok(Array.isArray(f[k].note) && f[k].note.length === 2, `${id}.${k} note ar+en`); }
     assert.equal(by[id].realTested, false, "honest: not tested with a real key");
   }
   assert.equal(by.anthropic.features.structured_json.status, "later", "the native Claude connector does not send JSON yet");
   assert.equal(by.anthropic.features.image_generation.status, "unsupported");
   assert.ok(Object.values(by.chatgpt.features).every((x) => x.status === "unsupported"), "a plan without API access supports nothing");
-  // per connection + model: a model advertising image input does NOT make image input work; a model without JSON lowers JSON
+  // per connection + model: (phase 3) a model advertising a feature does not make it work by itself; since phase 4 image input is
+  // implemented on the connector, so the model's own claim makes it effective; a model without JSON lowers JSON
   const cid = await orConn(m);
   const c = await m.req("GET", `/api/ai-core/connections/${cid}/capabilities?model=anthropic/claude-haiku-5.5`); assert.equal(c.status, 200, c.error);
-  assert.equal(c.features.image_input.model, true); assert.equal(c.features.image_input.connector, "later"); assert.equal(c.features.image_input.effective, "later");
+  assert.equal(c.features.image_input.model, true); assert.equal(c.features.image_input.connector, "supported"); assert.equal(c.features.image_input.effective, "supported");
+  assert.equal(c.features.file_input.model, false); assert.equal(c.features.file_input.effective, "partial", "no PDF claim → extracted text only");
   assert.equal(c.features.structured_json.model, false); assert.equal(c.features.structured_json.connector, "partial"); assert.equal(c.features.structured_json.effective, "unsupported");
   assert.equal(c.features.streaming.model, null, "model lists say nothing about streaming"); assert.equal(c.features.streaming.effective, "supported");
   assert.equal(c.modelCapsSource, "provider");

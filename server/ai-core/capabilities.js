@@ -22,22 +22,29 @@ const STATUS = {
   later: ["يحتاج عملاً لاحقاً", "Needs later work"], unsupported: ["غير مدعوم", "Not supported"]
 };
 const N = (ar, en) => [ar, en];
-const LATER = N("لم يُنفّذ في مجتمع بلس بعد — خارج نطاق المرحلة الثالثة.", "Not implemented in Mujtama+ yet — outside phase 3.");
+const LATER = N("لم يُنفّذ في مجتمع بلس بعد — مرحلة لاحقة.", "Not implemented in Mujtama+ yet — a later phase.");
 const LATER_UNVERIFIED = N("لم يُنفّذ بعد، ولم نتحقق بعد من إتاحته لدى المزوّد.", "Not implemented yet; availability at the provider not verified yet.");
 const TEXT_OUT_ONLY = N("المزوّد يخرج نصاً فقط حسب وثائقه الرسمية.", "The provider outputs text only per its official docs.");
 const JSON_MODE = N("وضع JSON (كائن JSON صالح) بلا مخطط، تستخدمه أدوات التطبيق على الخادم فقط — ليس في المحادثة.", "JSON mode (a valid JSON object), no schema; used by the app's server-side tools only — not in chat.");
 const STREAM_OK = N("الرد يُبث أثناء كتابته؛ الإيقاف يقطع الطلب لدى المزوّد.", "The reply streams as it is written; stop aborts the request at the provider.");
 
+/* v2.191 (phase 4) — image and file INPUT in AI Center chats. «supported» = implemented in the provider's documented wire format and
+ * mock-tested; the model must still state the input itself (effective status), so a text-only model never gets an image or a PDF. */
+const IMG = (fmt) => ["supported", N(`صور ${fmt} (حتى 4 في الرسالة، 5 ميغابايت لكل صورة) — فقط لنموذج يذكر أنه يقبل الصور.`, `${fmt} images (up to 4 per message, 5 MB each) — only to a model that states image input.`)];
+const IMG3 = ["supported", N("صور JPEG وPNG (حتى 3 في الرسالة، 5 ميغابايت لكل صورة) — فقط لنموذج يذكر أنه يقبل الصور.", "JPEG and PNG images (up to 3 per message, 5 MB each) — only to a model that states image input.")];
+const FILE_NATIVE = ["supported", N("PDF يُرسل ملفاً كما هو لنموذج يذكر أنه يقرأ PDF؛ وإلا نُرسل نصه المستخرج. DOCX وXLSX وTXT وMD وCSV وJSON والشيفرة: نصها المستخرج بالترتيب.", "PDF sent as a file to a model that states PDF input; otherwise its extracted text. DOCX, XLSX, TXT, MD, CSV, JSON and code: their extracted text, in order.")];
+const FILE_TEXT = ["partial", N("نص مستخرج فقط (PDF وDOCX وXLSX وTXT وMD وCSV وJSON والشيفرة) — هذا الموصل لا يقرأ PDF ملفاً في محادثة مجتمع بلس، فـPDF الممسوح ضوئياً (صور بلا نص) لا يُقرأ.", "Extracted text only (PDF, DOCX, XLSX, TXT, MD, CSV, JSON, code) — this connector does not read a PDF as a file in Mujtama+ chat, so a scanned (image-only) PDF cannot be read.")];
 /* per provider: features that differ from the default «later» (connector side). Streaming and text chat are filled from the adapter. */
 const MATRIX = {
-  openai: { structured_json: ["partial", JSON_MODE] },
-  deepseek: { structured_json: ["partial", JSON_MODE], image_generation: ["unsupported", TEXT_OUT_ONLY], audio_generation: ["unsupported", TEXT_OUT_ONLY], video_generation: ["unsupported", TEXT_OUT_ONLY], audio_input: ["later", LATER_UNVERIFIED], video_input: ["later", LATER_UNVERIFIED], file_input: ["later", LATER_UNVERIFIED] },
-  mistral: { structured_json: ["partial", JSON_MODE], video_generation: ["later", LATER_UNVERIFIED], image_generation: ["later", LATER_UNVERIFIED], audio_generation: ["later", LATER_UNVERIFIED] },
-  groq: { structured_json: ["partial", JSON_MODE], image_generation: ["later", LATER_UNVERIFIED], video_generation: ["later", LATER_UNVERIFIED] },
-  xai: { structured_json: ["partial", JSON_MODE], audio_input: ["later", LATER_UNVERIFIED], audio_generation: ["later", LATER_UNVERIFIED] },
-  openrouter: { structured_json: ["partial", N("وضع JSON بلا مخطط، يعتمد على النموذج الذي يوجّه إليه OpenRouter؛ لأدوات التطبيق فقط.", "JSON mode without schema, depends on the model OpenRouter routes to; app tools only.")] },
-  gemini: { structured_json: ["partial", N("responseMimeType=application/json بلا مخطط؛ لأدوات التطبيق فقط.", "responseMimeType=application/json without a schema; app tools only.")] },
-  anthropic: { structured_json: ["later", N("موصل Claude الأصلي لا يرسل طلب JSON بعد (يُتجاهل).", "The native Claude connector does not send a JSON request yet (ignored).")],
+  openai: { structured_json: ["partial", JSON_MODE], image_input: IMG("JPEG وPNG وWebP"), file_input: FILE_NATIVE },
+  deepseek: { structured_json: ["partial", JSON_MODE], image_generation: ["unsupported", TEXT_OUT_ONLY], audio_generation: ["unsupported", TEXT_OUT_ONLY], video_generation: ["unsupported", TEXT_OUT_ONLY], audio_input: ["later", LATER_UNVERIFIED], video_input: ["later", LATER_UNVERIFIED], image_input: IMG("JPEG وPNG وWebP"), file_input: FILE_TEXT },
+  mistral: { structured_json: ["partial", JSON_MODE], video_generation: ["later", LATER_UNVERIFIED], image_generation: ["later", LATER_UNVERIFIED], audio_generation: ["later", LATER_UNVERIFIED], image_input: ["supported", N("صور JPEG وPNG (حتى 4 في الرسالة) — فقط لنموذج يذكر أنه يقبل الصور. صيغ أخرى لم نتحقق منها في توثيقه.", "JPEG and PNG images (up to 4 per message) — only to a model that states image input. Other formats not verified in its docs.")], file_input: FILE_TEXT },
+  groq: { structured_json: ["partial", JSON_MODE], image_generation: ["later", LATER_UNVERIFIED], video_generation: ["later", LATER_UNVERIFIED], image_input: IMG3, file_input: FILE_TEXT },
+  xai: { structured_json: ["partial", JSON_MODE], audio_input: ["later", LATER_UNVERIFIED], audio_generation: ["later", LATER_UNVERIFIED], image_input: IMG("JPEG وPNG وWebP"), file_input: FILE_TEXT },
+  openrouter: { structured_json: ["partial", N("وضع JSON بلا مخطط، يعتمد على النموذج الذي يوجّه إليه OpenRouter؛ لأدوات التطبيق فقط.", "JSON mode without schema, depends on the model OpenRouter routes to; app tools only.")], image_input: IMG("JPEG وPNG وWebP"),
+    file_input: ["supported", N("PDF ملفاً (معالجة النموذج نفسه native، لا OCR المدفوع لدى OpenRouter) لنموذج يذكر أنه يقرأ الملفات؛ وإلا نصه المستخرج. بقية الأنواع نصها المستخرج.", "PDF as a file (the model's own native processing, never OpenRouter's paid OCR) to a model that states file input; otherwise its extracted text. Other types: their extracted text.")] },
+  gemini: { structured_json: ["partial", N("responseMimeType=application/json بلا مخطط؛ لأدوات التطبيق فقط.", "responseMimeType=application/json without a schema; app tools only.")], image_input: IMG("JPEG وPNG وWebP"), file_input: FILE_NATIVE },
+  anthropic: { image_input: IMG("JPEG وPNG وWebP"), file_input: FILE_NATIVE, structured_json: ["later", N("موصل Claude الأصلي لا يرسل طلب JSON بعد (يُتجاهل).", "The native Claude connector does not send a JSON request yet (ignored).")],
     image_generation: ["unsupported", TEXT_OUT_ONLY], audio_generation: ["unsupported", TEXT_OUT_ONLY], video_generation: ["unsupported", TEXT_OUT_ONLY],
     audio_input: ["unsupported", N("مدخلات Claude الحالية نص وصورة (وPDF) حسب وثائقه.", "Current Claude inputs are text and image (and PDF) per its docs.")], video_input: ["unsupported", N("مدخلات Claude الحالية نص وصورة (وPDF) حسب وثائقه.", "Current Claude inputs are text and image (and PDF) per its docs.")] }
 };
@@ -78,7 +85,11 @@ module.exports = function createCapabilities({ registry }) {
     const mc = fromModel(modelCaps), features = {};
     for (const f of FEATURES) {
       const cs = c.features[f].status, mv = mc[f];
-      const effective = cs === "supported" || cs === "partial" ? (mv === false ? "unsupported" : cs) : cs;
+      // file input: text documents work on any text model, so a model without PDF input lowers a full connector to «partial» (extracted
+      // text only), never to «unsupported»; image input needs the model's own claim (unknown → not sent → «later» for that model)
+      const effective = f === "file_input" ? (cs === "supported" ? (mv === true ? "supported" : "partial") : cs)
+        : f === "image_input" && cs === "supported" && mv !== true ? (mv === false ? "unsupported" : "later")
+          : cs === "supported" || cs === "partial" ? (mv === false ? "unsupported" : cs) : cs;
       features[f] = { connector: cs, model: mv, effective, note: c.features[f].note };
     }
     return { provider: c.provider, adapter: c.adapter, realTested: c.realTested, modelCapsSource: modelCaps ? capsSource || null : null, features };

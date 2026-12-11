@@ -93,8 +93,23 @@
 4. للتراجع: `restore --from=FILE --yes-restore-ai-vault` مع إعادة المفتاح القديم.
 5. حين يعرض `plan` صفر صفوف قديمة: احذف `AI_VAULT_KEY_PREVIOUS`. حالات PKCE (10 دقائق) لا تُدوّر.
 
-## 8. متغيرات البيئة
-لا متغيرات جديدة في هذه المرحلة. المطلوب كما هو: `AI_VAULT_KEY` (و`PUBLIC_ORIGIN` موصى به). أثناء التدوير فقط: `AI_VAULT_KEY_PREVIOUS` + `AI_VAULT_KEY_PREVIOUS_VERSION` + رفع `AI_VAULT_KEY_VERSION`.
+## 8. متغيرات البيئة + مدخلات الصور والملفات (v2.191)
+لا متغيرات جديدة في المرحلة الرابعة. **تفعيل Plus يحتاج `AI_VAULT_KEY`**: بدونه تبقى خطة «مجتمع بلس Plus» «قريباً» لأن مركز الذكاء (`ai_hub`) لا يعمل. يُولّد بـ `openssl rand -base64 32` ويُحفظ له نسخة احتياطية آمنة (فقدانه = فقدان كل المفاتيح المشفّرة).
+
+**مدخلات الصور والملفات (تحقق 2026-12-11 من التوثيق الرسمي، محاكاة فقط):**
+| الموصل | الصور | PDF |
+|---|---|---|
+| OpenAI | `image_url` data URL (JPEG/PNG/WebP) | ملف أصلي `{type:"file", file:{filename, file_data}}` لنموذج يذكر PDF؛ وإلا نص مستخرج |
+| OpenRouter | `image_url` data URL | ملف أصلي مع `plugins` file-parser `engine:"native"` (لا OCR مدفوع)؛ وإلا نص مستخرج |
+| Anthropic | `{type:"image", source:{type:"base64"}}` | `{type:"document", source base64}` |
+| Gemini | `parts[{inlineData}]` | `inlineData application/pdf` |
+| DeepSeek / xAI | `image_url` data URL | نص مستخرج فقط (`partial`) |
+| Mistral | `image_url` نصّ (JPEG/PNG) | نص مستخرج فقط |
+| Groq | `image_url` (JPEG/PNG، حتى 3 صور) | نص مستخرج فقط |
+
+DOCX وXLSX وTXT وMD وCSV وJSON والشيفرة: نصها المستخرج لكل الموصلات. الحدود: صور ≤ 5MB، PDF ≤ 10MB/100 صفحة، DOCX/XLSX ≤ 10MB، النصوص ≤ 2MB؛ الفحص بالبايتات (magic bytes). المرفق للمالك فقط، مخزّن تحت `aif/` ولا يُقدّم عبر `/media`، ويُحذف غير المرسل بعد 24 ساعة.
+
+المتغيرات المطلوبة كما هي: `AI_VAULT_KEY` (و`PUBLIC_ORIGIN` موصى به). أثناء التدوير فقط: `AI_VAULT_KEY_PREVIOUS` + `AI_VAULT_KEY_PREVIOUS_VERSION` + رفع `AI_VAULT_KEY_VERSION`.
 
 ## 9. المصادر الرسمية (تاريخ التحقق 2026-12-11)
 - OpenAI: https://developers.openai.com/api/reference/resources/models/methods/list · https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create · https://developers.openai.com/api/docs/guides/error-codes · https://developers.openai.com/api/docs/models
