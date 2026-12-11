@@ -60,6 +60,11 @@
     admin: ["إدارة مركز الذكاء", "AI Hub admin"], vault: ["خزنة التشفير", "Vault"], vOn: ["مضبوطة", "Configured"], vOffS: ["غير مضبوطة (AI_VAULT_KEY)", "Not set (AI_VAULT_KEY)"], ver: ["الإصدار", "version"],
     conns: ["اتصالات", "connections"], today: ["اليوم", "Today"],
     // v2.189 phase 2 pages
+    navHome: ["المركز", "Hub"], chatTitle: ["محادثة الذكاء", "AI chat"], openChat: ["افتح المحادثة", "Open chat"], back: ["رجوع", "Back"], history: ["محادثاتك", "Your chats"],
+    chatHero: ["صفحة كاملة للكتابة: اكتب براحتك، أرفق ملفاتك، وتابع ردّ النموذج لحظة بلحظة.", "A full page for writing: type freely, attach files, and watch the reply arrive live."],
+    emptyT: ["بمَ أساعدك اليوم؟", "How can I help today?"], emptyX: ["اكتب سؤالك أو فكرتك بالأسفل. Enter لسطر جديد على الجوال.", "Type your question or idea below. On phones, Enter adds a new line."],
+    sugs: [["لخّص لي هذا النص", "اكتب لي منشوراً عن", "اشرح لي ببساطة", "صحّح لغة هذه الفقرة"], ["Summarize this text", "Write me a post about", "Explain simply", "Fix the grammar of this paragraph"]],
+    charsLeft: (n) => [`بقي ${n} حرف`, `${n} characters left`], closeHist: ["إغلاق", "Close"],
     navHub: ["المحادثة", "Chat"], navProv: ["المزوّدون", "Providers"], navConn: ["اتصالاتي", "My connections"], navDef: ["الافتراضي", "Default"],
     connected: ["متصل", "Connected"], notConnected: ["غير متصل", "Not connected"], needsRelink: ["يحتاج إعادة ربط", "Needs re-link"], error: ["خطأ", "Error"],
     integ: ["حالة التكامل", "Integration"], mock: ["مُختبر بمحاكاة — لم يُجرَّب بمزوّد حقيقي بعد", "Mock-tested — not yet tried with a real provider"], unsupported: ["غير مدعوم", "Not supported"],
@@ -187,6 +192,7 @@
   const typeLbl = (name) => ((/\.([a-z0-9]{1,6})$/i.exec(name || "") || [])[1] || "").toUpperCase();
   const head = () => `<h2 class="u-mb8">${ic("sparkle", "hi")} ${esc(t("title"))}</h2><p class="muted">${esc(t("sub"))}</p>`;
   async function view0() {
+    mode = "hub"; chatOff();
     view.innerHTML = `<div class="wrap ah" data-noi18n>${head()}${nav("hub")}<div id="ah-box" aria-busy="true"><div class="skel"></div><div class="skel"></div></div></div>`;
     const box = view.querySelector("#ah-box");
     if (!on()) { box.removeAttribute("aria-busy"); box.innerHTML = UI.empty({ title: t("signIn"), text: "" }); return; }
@@ -203,12 +209,13 @@
     box.removeAttribute("aria-busy"); render(box);
   }
   function render(box) {
+    if (mode === "chat") return renderChat(box);
     const f = flash && flash.until > Date.now() ? flash : null, st = S.st;
     const gate = !st.vault.configured ? `<section class="card ah-banner bad" role="status">${ic("alert", "sm")}<span><b>${esc(t("vaultOff"))}</b><br><small>${esc(t("vaultOffX"))}</small></span></section>`
       : !st.plus.active ? `<section class="card ah-hero"><h3>${esc(t("plus"))}</h3><p class="muted">${esc(t("plusX"))}</p><a class="btn" href="#/membership">${esc(t("plusGo"))}</a></section>` : "";
     box.innerHTML = `${f && f.lerr ? `<div class="ah-banner bad" role="alert">${ic("alert", "sm")}<span>${esc(pick(T.linkErr[f.lerr] || T.linkErr.exchange))}</span></div>` : ""}
       ${f && f.linked ? `<div class="ah-banner good" role="status">${ic("check", "sm")}<span>${esc(t("linkedOk", (S.providers.find((p) => p.id === f.linked) || { name: f.linked }).name))}</span></div>` : ""}
-      ${gate}${chatCard()}<h3 class="ah-h">${esc(t("providers"))}</h3><div class="ah-list">${S.providers.map(card).join("")}</div>${usageCard()}
+      ${gate}${chatLauncher()}<h3 class="ah-h">${esc(t("providers"))}</h3><div class="ah-list">${S.providers.map(card).join("")}</div>${usageCard()}
       <section class="card ah-priv"><h3>${ic("lock", "sm")} ${esc(t("privacy"))}</h3><p>${esc(t("p1"))}</p><p>${esc(t("p2"))}</p><p>${esc(t("p3"))}</p><p>${esc(t("p4"))}</p></section>`;
     paint(box); wire(box);
   }
@@ -236,19 +243,6 @@
     const c = (conv && conv.connectionId && S.conns.find((x) => x.id === conv.connectionId)) || (!conv || !conv.connectionId ? cs.find((x) => x.isDefault) || (cs.length === 1 ? cs[0] : null) : null);
     const model = (conv && conv.model) || (c && c.defaultModel) || null, prov = c ? (S.providers.find((p) => p.id === c.provider) || { name: c.provider }).name : conv && conv.provider;
     return { c, model, prov };
-  }
-  function chatCard() {
-    if (!canUse()) return "";
-    const has = S.conns.some((c) => c.status === "active" && c.hasCredential), cm = chatModel();
-    return `<section class="card ah-chat"><div class="ah-row"><h3 class="ah-grow">${ic("comment", "sm")} ${esc(t("chats"))}</h3>${has ? `<button class="btn ghost sm" type="button" id="ah-new">${esc(t("newChat"))}</button>` : ""}</div>
-      ${!has ? `<p class="ah-fine">${esc(t("needConn"))}</p>` : `<div class="ah-acts" id="ah-convs">${S.convs.length ? S.convs.slice(0, 12).map((c) => `<button class="btn ghost sm" type="button" data-conv="${esc(c.id)}"${conv && conv.id === c.id ? ' aria-current="true"' : ""}>${esc(c.title)}</button>`).join("") : `<small class="muted">${esc(t("noChats"))}</small>`}</div>
-      <p class="ah-fine ah-chatmodel" id="ah-model" data-model="${esc(cm.model || "")}">${ic("sparkle", "sm")} <span>${esc(t("modelNow"))}: <b dir="ltr">${esc(cm.model || t("modelDefault"))}</b>${cm.prov ? ` · ${esc(t("viaConn"))} ${esc(cm.c && cm.c.label ? cm.c.label : cm.prov)}` : ""}</span></p>
-      <div class="ah-log" id="ah-log" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
-      <div class="ah-trayw" id="ah-trayw"></div>
-      <form class="ah-cf" id="ah-cf"><input type="file" id="ah-file" class="ah-sr" accept="${ACCEPT}" multiple tabindex="-1" aria-hidden="true"><button class="btn ghost ah-att-btn" id="ah-attach" type="button" aria-label="${esc(t("attach"))}" title="${esc(t("attach"))}">${ic("clip")}</button><label class="ah-sr" for="ah-in">${esc(t("ph"))}</label><textarea id="ah-in" rows="1" dir="auto" maxlength="8000" placeholder="${esc(t("ph"))}"></textarea><button class="btn ah-send" id="ah-send" type="submit" aria-label="${esc(t("send"))}">${ic("arrowUp")}</button><button class="btn ah-stop" id="ah-stop" type="button" hidden>${esc(t("stop"))}</button></form>
-      <p class="ah-fine muted ah-costline">${esc(t("costByYou"))}</p>
-      ${cm.c ? `<details class="ah-capbox" id="ah-caps" data-cid="${esc(cm.c.id)}" data-model="${esc(cm.model || "")}"><summary>${esc(t("capsTitle"))}</summary><div data-caps>${esc(t("capsLoad"))}</div></details>` : ""}
-      ${conv ? `<button class="btn ghost sm ah-danger" type="button" id="ah-delc">${esc(t("delChat"))}</button>` : ""}`}</section>`;
   }
   function usageCard() {
     const it = S.usage?.items || []; if (!it.length) return "";
@@ -320,7 +314,7 @@
     const log = box.querySelector("#ah-log"); if (!log) return;
     const msgs = conv ? conv.messages : [];
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-    log.innerHTML = msgs.map((m, i) => msgHTML(m, i, replyMeta(m))).join("") + liveHTML();
+    log.innerHTML = !msgs.length && !live && mode === "chat" ? emptyHTML() : msgs.map((m, i) => msgHTML(m, i, replyMeta(m))).join("") + liveHTML();
     if (atEnd || busy) log.scrollTop = log.scrollHeight;
     const sb = box.querySelector("#ah-send"), stp = box.querySelector("#ah-stop");
     if (sb) { sb.hidden = !!busy; sb.disabled = !!busy; } if (stp) { stp.hidden = !busy; stp.disabled = !live || !!live.stopping; }
@@ -337,7 +331,7 @@
       const stp = box.querySelector("#ah-stop"); if (stp) stp.disabled = !live || !!live.stopping;
     });
   }
-  async function openConv(box, id) { if (busy) return; clearTray(); try { conv = (await api("GET", "/api/ai-core/conversations/" + encodeURIComponent(id))).conversation; render(box); } catch (e) { toastT(errText(e)); } }
+  async function openConv(box, id) { if (busy) return; clearTray(); try { conv = (await api("GET", "/api/ai-core/conversations/" + encodeURIComponent(id))).conversation; setChatHash(); render(box); } catch (e) { toastT(errText(e)); } }
   const newRid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch { /* old browser */ } const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join(""); };
   /* v2.190 — one streamed turn: POST …/stream (text/event-stream). Read progressively where the browser exposes the body stream (Pi
    * Browser / Chromium do); otherwise read it whole when it ends. Returns the terminal event (done / error) or null when the connection
@@ -376,7 +370,7 @@
     const giveBack = () => { if (!retryOf && sent.length) { tray = [...sent, ...tray]; paintTray(box); } };
     live = { rid, text: "", phase: "thinking", meta: null, ac: new AbortController(), stopping: false };
     try {
-      if (!conv) { conv = (await api("POST", "/api/ai-core/conversations", {})).conversation; conv.messages = []; S.convs.unshift(conv); }
+      if (!conv) { conv = (await api("POST", "/api/ai-core/conversations", {})).conversation; conv.messages = []; S.convs.unshift(conv); setChatHash(); }
       if (!retryOf) conv.messages.push({ role: "user", content: text, ...(attView.length ? { attachments: attView } : {}) });
       else conv.messages = conv.messages.filter((m) => m !== retryOf.msg);
       paintLog(box);
@@ -439,7 +433,7 @@
     } catch (e) { det.dataset.loaded = ""; slot.textContent = errText(e); }
   }
   function wire(box) {
-    box.addEventListener("click", async (e) => {
+    if (!box._ahWired) { box._ahWired = 1; box.addEventListener("click", async (e) => {
       const b = e.target.closest("button"); if (!b || b.disabled) return;
       if (b.dataset.oauth) { b.disabled = true; b.textContent = t("opening"); try { const r = await api("POST", "/api/ai-core/oauth/" + b.dataset.oauth + "/start", { external: oauthExternal() }); if (!/^https:\/\/openrouter\.ai\//.test(r.url)) throw new Error(t("load")); await openOAuth(r.url, b); } catch (x) { toastT(errText(x)); b.disabled = false; b.textContent = t("oneTap"); } return; }
       if (b.dataset.del) { if (!confirm(t("delQ"))) return; b.disabled = true; try { await api("DELETE", "/api/ai-core/connections/" + encodeURIComponent(b.dataset.del)); toastT(t("removed")); view0(); } catch (x) { toastT(errText(x)); b.disabled = false; } return; }
@@ -460,10 +454,10 @@
       if (b.id === "ah-attach") { box.querySelector("#ah-file")?.click(); return; }
       if (b.dataset.rmatt) return removeAtt(box, Number(b.dataset.rmatt));
       if (b.dataset.retry !== undefined && conv && !busy) { const m = conv.messages[Number(b.dataset.retry)]; if (m && m.retry) send(box, m.retry.text, { ...m.retry, msg: m }); return; }
-      if (b.id === "ah-new") { if (busy) return; clearTray(); conv = null; render(box); box.querySelector("#ah-in")?.focus(); return; }
+      if (b.id === "ah-new") { if (busy) return; clearTray(); conv = null; setChatHash(); render(box); box.querySelector("#ah-in")?.focus(); return; }
       if (b.dataset.conv) return openConv(box, b.dataset.conv);
-      if (b.id === "ah-delc" && conv && !busy) { try { await api("DELETE", "/api/ai-core/conversations/" + encodeURIComponent(conv.id)); S.convs = S.convs.filter((c) => c.id !== conv.id); conv = null; toastT(t("removed")); render(box); } catch (x) { toastT(errText(x)); } }
-    });
+      if (b.id === "ah-delc" && conv && !busy) { try { await api("DELETE", "/api/ai-core/conversations/" + encodeURIComponent(conv.id)); S.convs = S.convs.filter((c) => c.id !== conv.id); conv = null; setChatHash(); toastT(t("removed")); render(box); } catch (x) { toastT(errText(x)); } }
+    }); }
     wireForms(box);
     const ta = box.querySelector("#ah-in");
     if (ta) {
@@ -503,10 +497,89 @@
     box.querySelectorAll("[data-en]").forEach((x) => x.addEventListener("change", async () => { x.disabled = true; try { await api("PUT", "/api/admin/ai-core/providers/" + encodeURIComponent(x.dataset.en), { enabled: x.checked }); toastT(t("saved")); } catch (e) { toastT(errText(e)); x.checked = !x.checked; } finally { x.disabled = false; } }));
   }
 
+  /* ---------- v2.192 — the AI chat as its own full-screen page (#/aihub/chat[/id|new]): a top bar (back · title + model · chats · new),
+   * the conversation filling the screen, and a docked composer made for writing (16px text, grows to 40% of the screen, draft kept,
+   * a character count near the limit). The hub keeps a launcher card. Same endpoints, same streaming, same attachments. ---------- */
+  let mode = "hub";
+  const chatOff = () => { document.body.classList.remove("ahc-on"); if (vvOff) { vvOff(); vvOff = null; } };
+  let vvOff = null;
+  addEventListener("hashchange", () => { if (!/^#\/aihub\/chat(\/|$|\?)/.test(location.hash)) { mode = "hub"; chatOff(); } });
+  const setChatHash = () => { if (mode !== "chat") return; try { history.replaceState(null, "", "#/aihub/chat" + (conv && conv.id ? "/" + encodeURIComponent(conv.id) : "")); } catch { /* ok */ } };
+  const DKEY = "mp.ahc.draft";
+  const convBtns = () => (S.convs.length ? S.convs.slice(0, 30).map((c) => `<button class="btn ghost sm" type="button" data-conv="${esc(c.id)}"${conv && conv.id === c.id ? ' aria-current="true"' : ""}>${esc(c.title)}</button>`).join("") : `<small class="muted">${esc(t("noChats"))}</small>`);
+  function chatLauncher() {
+    if (!canUse()) return "";
+    const has = S.conns.some((c) => c.status === "active" && c.hasCredential), cm = chatModel();
+    return `<section class="card ah-launch"><div class="ah-row"><span class="ah-launch-ic" aria-hidden="true">${ic("comment")}</span><div class="ah-grow"><h3>${esc(t("chatTitle"))}</h3><small class="muted">${esc(t("chatHero"))}</small></div></div>
+      ${!has ? `<p class="ah-fine">${esc(t("needConn"))}</p><a class="btn ghost sm" href="#/aihub/providers">${esc(t("navProv"))}</a>` : `<p class="ah-fine ah-chatmodel">${ic("sparkle", "sm")} <span>${esc(t("modelNow"))}: <b dir="ltr">${esc(cm.model || t("modelDefault"))}</b></span></p>
+      <div class="ah-acts"><a class="btn ah-cta" href="#/aihub/chat/new">${ic("pen", "sm")} ${esc(t("newChat"))}</a></div>
+      ${S.convs.length ? `<div class="ah-recent">${S.convs.slice(0, 5).map((c) => `<a class="ah-recent-i" href="#/aihub/chat/${esc(c.id)}">${ic("comment", "sm")}<span dir="auto">${esc(c.title)}</span></a>`).join("")}</div>` : ""}`}</section>`;
+  }
+  function emptyHTML() {
+    const sg = T.sugs[en() ? 1 : 0];
+    return `<div class="ahc-empty"><span class="ahc-empty-ic" aria-hidden="true">${ic("sparkle", "lg")}</span><h3>${esc(t("emptyT"))}</h3><p class="muted">${esc(t("emptyX"))}</p>
+      <div class="ahc-sugs">${sg.map((x) => `<button class="btn ghost sm" type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
+  }
+  async function chatView(arg) {
+    mode = "chat"; document.body.classList.add("ahc-on");
+    view.innerHTML = `<div class="ahc" id="ahc" data-noi18n aria-busy="true"><header class="ahc-top"><a class="ahc-ib ahc-back" href="#/aihub" aria-label="${esc(t("back"))}">${ic("arrowUp")}</a><div class="ahc-ttl"><b>${esc(t("chatTitle"))}</b></div></header><div class="ahc-log"><div class="skel"></div><div class="skel"></div></div></div>`;
+    const box = view.querySelector("#ahc"); fitVV(box);
+    const fail = (title, text, action) => { box.removeAttribute("aria-busy"); box.querySelector(".ahc-log").innerHTML = UI.empty({ title, text, action }); };
+    if (!on()) return fail(t("signIn"), "", "");
+    try {
+      const [st, pv, cs, cv, us] = await Promise.all([api("GET", "/api/ai-core/state"), api("GET", "/api/ai-core/providers"), api("GET", "/api/ai-core/connections"), api("GET", "/api/ai-core/conversations"), api("GET", "/api/ai-core/usage")]);
+      S = { st, providers: pv.providers, conns: cs.connections, convs: cv.conversations, usage: us };
+      if (arg === "new") { if (!busy) { clearTray(); conv = null; } }
+      else if (arg && (!conv || conv.id !== arg) && !busy) { try { conv = (await api("GET", "/api/ai-core/conversations/" + encodeURIComponent(arg))).conversation; } catch { conv = null; } }
+    } catch (e) { return fail(t("load"), errText(e), `<a class="btn" href="#/aihub">${esc(t("navHome"))}</a>`); }
+    if (mode !== "chat" || !box.isConnected) return;
+    box.removeAttribute("aria-busy");
+    if (!canUse() || !S.conns.some((c) => c.status === "active" && c.hasCredential)) return fail(!canUse() ? t("plus") : t("noConns"), !canUse() ? t("plusX") : t("needConn"), `<a class="btn" href="${!canUse() ? "#/membership" : "#/aihub/providers"}">${esc(!canUse() ? t("plusGo") : t("navProv"))}</a>`);
+    setChatHash(); renderChat(box);
+  }
+  /** keep the page exactly the visible height, so the on-screen keyboard never covers the composer */
+  function fitVV(box) {
+    const vv = window.visualViewport; if (!vv) return;
+    const f = () => { if (box.isConnected) box.style.height = vv.height + "px"; };
+    f(); vv.addEventListener("resize", f); vvOff = () => { vv.removeEventListener("resize", f); };
+  }
+  function renderChat(box) {
+    const cm = chatModel(), title = conv && conv.title && conv.title !== "محادثة جديدة" ? conv.title : t("chatTitle");
+    const draft = (() => { try { return sessionStorage.getItem(DKEY) || ""; } catch { return ""; } })();
+    box.innerHTML = `<header class="ahc-top"><a class="ahc-ib ahc-back" href="#/aihub" aria-label="${esc(t("back"))}">${ic("arrowUp")}</a>
+      <div class="ahc-ttl"><b dir="auto">${esc(title)}</b><small class="muted" id="ah-model" data-model="${esc(cm.model || "")}">${ic("sparkle", "sm")} <span dir="ltr">${esc(cm.model || t("modelDefault"))}</span></small></div>
+      <button class="ahc-ib" type="button" id="ahc-hist" aria-expanded="false" aria-controls="ahc-histp" aria-label="${esc(t("history"))}">${ic("list")}</button>
+      <button class="ahc-ib" type="button" id="ah-new" aria-label="${esc(t("newChat"))}" title="${esc(t("newChat"))}">${ic("pen")}</button></header>
+      <div class="ahc-histp" id="ahc-histp" hidden><div class="ah-row"><b class="ah-grow">${esc(t("history"))}</b><button class="btn ghost sm" type="button" id="ahc-hclose">${esc(t("closeHist"))}</button></div>
+        <div class="ahc-hlist" id="ah-convs">${convBtns()}</div>
+        ${cm.c ? `<details class="ah-capbox" id="ah-caps" data-cid="${esc(cm.c.id)}" data-model="${esc(cm.model || "")}"><summary>${esc(t("capsTitle"))}</summary><div data-caps>${esc(t("capsLoad"))}</div></details>` : ""}
+        ${conv ? `<button class="btn ghost sm ah-danger" type="button" id="ah-delc">${esc(t("delChat"))}</button>` : ""}</div>
+      <div class="ahc-log ah-log" id="ah-log" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
+      <div class="ahc-dock"><div class="ah-trayw" id="ah-trayw"></div>
+        <form class="ah-cf ahc-cf" id="ah-cf"><input type="file" id="ah-file" class="ah-sr" accept="${ACCEPT}" multiple tabindex="-1" aria-hidden="true"><button class="btn ghost ah-att-btn" id="ah-attach" type="button" aria-label="${esc(t("attach"))}" title="${esc(t("attach"))}">${ic("clip")}</button><label class="ah-sr" for="ah-in">${esc(t("ph"))}</label><textarea id="ah-in" rows="1" dir="auto" maxlength="8000" placeholder="${esc(t("ph"))}" enterkeyhint="enter" autocomplete="off">${esc(draft)}</textarea><button class="btn ah-send" id="ah-send" type="submit" aria-label="${esc(t("send"))}">${ic("arrowUp")}</button><button class="btn ah-stop" id="ah-stop" type="button" hidden>${esc(t("stop"))}</button></form>
+        <p class="ahc-foot"><small class="muted">${esc(t("costByYou"))}</small><small class="ahc-cnt" id="ahc-cnt" aria-live="polite"></small></p></div>`;
+    paint(box); wire(box);
+    if (!box._ahcWired) {
+      box._ahcWired = 1;
+      box.addEventListener("click", (e) => {
+        const b = e.target.closest("button"); if (!b) return;
+        const hp = box.querySelector("#ahc-histp"), hb = box.querySelector("#ahc-hist");
+        if (b.id === "ahc-hist" || b.id === "ahc-hclose") { const open = hp.hidden; hp.hidden = !open; hb.setAttribute("aria-expanded", String(open)); return; }
+        if (b.dataset.sug) { const ta = box.querySelector("#ah-in"); ta.value = b.dataset.sug + " "; ta.dispatchEvent(new Event("input")); ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch { /* ok */ } }
+      });
+    }
+    const ta = box.querySelector("#ah-in"), cnt = box.querySelector("#ahc-cnt");
+    const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(Math.round((box.clientHeight || innerHeight) * 0.4), ta.scrollHeight) + "px"; const left = 8000 - ta.value.length; cnt.textContent = left <= 1000 ? t("charsLeft", UI.num(left)) : ""; try { sessionStorage.setItem(DKEY, ta.value); } catch { /* private mode */ } };
+    ta.addEventListener("input", grow); grow();
+    box.querySelector("#ah-cf").addEventListener("submit", () => { try { sessionStorage.removeItem(DKEY); } catch { /* ok */ } setTimeout(() => { cnt.textContent = ""; }, 0); });
+    const log = box.querySelector("#ah-log"); log.scrollTop = log.scrollHeight;
+    if (matchMedia("(pointer:fine)").matches) ta.focus();
+  }
+
   /* ---------- v2.189 phase 2: the hub's own pages — providers, my connections, add, details (test / re-link / delete), available
    * models, default connection + model. Every button calls a real, tested endpoint (server/test/ai-core-phase2-v2189.test.js). ---------- */
   function nav(cur) {
-    const L = [["hub", "#/aihub", "navHub"], ["providers", "#/aihub/providers", "navProv"], ["connections", "#/aihub/connections", "navConn"], ["defaults", "#/aihub/defaults", "navDef"]];
+    const L = [["hub", "#/aihub", "navHome"], ["chat", "#/aihub/chat", "navHub"], ["providers", "#/aihub/providers", "navProv"], ["connections", "#/aihub/connections", "navConn"], ["defaults", "#/aihub/defaults", "navDef"]];
     return `<nav class="ah-nav" aria-label="${esc(t("title"))}">${L.map(([k, h, l]) => `<a class="btn ghost sm" href="${h}"${k === cur ? ' aria-current="page"' : ""}>${esc(t(l))}</a>`).join("")}</nav>`;
   }
   const stateOf = (c) => (!c ? "notConnected" : c.state === "needs_relink" ? "needsRelink" : c.state === "error" ? "error" : "connected");
@@ -514,6 +587,7 @@
   const pname = (id) => (P2.providers.find((p) => p.id === id) || { name: id }).name;
   const P2 = { providers: [], conns: [] };
   async function page(cur, title, fill) {
+    mode = "hub"; chatOff();
     view.innerHTML = `<div class="wrap ah" data-noi18n>${head()}${nav(cur)}<h3 class="ah-h">${esc(title)}</h3><div id="ah-box" aria-busy="true"><div class="skel"></div></div></div>`;
     const box = view.querySelector("#ah-box");
     if (!on()) { box.removeAttribute("aria-busy"); box.innerHTML = UI.empty({ title: t("signIn"), text: "" }); return; }
@@ -674,7 +748,7 @@
       f.addEventListener("submit", async (e) => { e.preventDefault(); const err = f.querySelector(".ah-err"); err.textContent = ""; try { await api("PUT", "/api/ai-core/defaults", { connectionId: f.elements.conn.value, ...(sel.value ? { model: sel.value } : {}) }); toastT(t("saved")); defaultsPage(); } catch (x) { err.textContent = errText(x); } });
     });
   }
-  const SUB = { providers: providersPage, connections: connectionsPage, add: addPage, connection: connectionPage, models: (b) => modelsPage(b), defaults: defaultsPage };
+  const SUB = { chat: (b) => chatView(b), providers: providersPage, connections: connectionsPage, add: addPage, connection: connectionPage, models: (b) => modelsPage(b), defaults: defaultsPage };
 
   MPRoutes.extend((a, b) => ({ aihub: () => (a && SUB[a] ? SUB[a](b) : view0()) }));
   MPRoutes.add("admin", (a, b, next) => {
@@ -682,6 +756,6 @@
     next();
     if (!a && DB.isAdmin) queueMicrotask(() => { if (location.hash === "#/admin" && !document.getElementById("ah-adm-link")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-db u-ci card" id="ah-adm-link" href="#/admin/aihub">${esc(t("admin"))}</a>`); });
   });
-  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, md, errOf, version: "2.191.0" };
+  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, md, errOf, version: "2.192.0" };
   if (typeof DB !== "undefined" && DB.onboarded && /^#\/(aihub|admin\/aihub)(\/|$|\?)/.test(location.hash) && typeof route === "function") route();
 })();
