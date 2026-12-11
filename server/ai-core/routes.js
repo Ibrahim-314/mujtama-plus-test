@@ -5,7 +5,7 @@ const { E } = require("../lib/core");
 const { SEC_HEADERS } = require("../lib/http");
 module.exports = function routes(ctx, core) {
   const R = ctx.router, A = ctx.requireUser, rl = ctx.rl;
-  const { connections: C, conversations: V, perms, registry, usage, vault, audit, streams: STR, capabilities: CAP } = core;
+  const { connections: C, conversations: V, perms, registry, usage, vault, audit, streams: STR, capabilities: CAP, attachments: ATT } = core;
   /* v2.190: an SSE writer over this response. Headers are written lazily on the first event, so a refusal thrown before it (401, 402,
    * 409…) still answers as plain JSON. Comments every 15 s keep proxies from closing an idle stream. No key ever goes through here. */
   function sseSink(req, res) {
@@ -66,6 +66,16 @@ module.exports = function routes(ctx, core) {
     sink.end(); return ctx.STREAM;
   }));
   R.post("/api/ai-core/streams/:rid/cancel", A(async (req) => STR.cancel(req.user, req.params.rid)));
+  // v2.191 (phase 4): attachments — upload (raw body, checked, stored; nothing is sent to any provider), remove before send, the owner's
+  // own image preview. The send that uses them is the stream / messages route above, with { attachments: [ids] }.
+  R.post("/api/ai-core/attachments", A(async (req) => {
+    hit("ai_upload", req.user.id);
+    const q = req.query || {};
+    return { attachment: await ATT.upload(req.user, req.rawBody, { name: typeof q.name === "string" ? q.name.slice(0, 200) : "file", conversationId: typeof q.conversationId === "string" && q.conversationId ? q.conversationId : null }) };
+  }), { raw: true, rawLimit: 10 * 1024 * 1024 + 1024 });
+  R.del("/api/ai-core/attachments/:id", A(async (req) => ATT.remove(req.user, req.params.id)));
+  R.get("/api/ai-core/attachments/:id/content", A(async (req, res) => { await ATT.serve(req.user, req.params.id, res); return ctx.STREAM; }));
+  R.get("/api/ai-core/attachments/limits", A(async () => ({ limits: ATT.LIMITS, images: ATT.IMG, pdfNative: [...ATT.PDF_NATIVE] })));
   // v2.190: capabilities — per connector (what Mujtama+ implements) and per connection + model (connector ≠ model claim)
   R.get("/api/ai-core/capabilities", A(async () => ({ features: CAP.FEATURES, labels: CAP.LABEL, statuses: CAP.STATUS, connectors: CAP.all() })));
   R.get("/api/ai-core/connections/:id/capabilities", A(async (req) => {

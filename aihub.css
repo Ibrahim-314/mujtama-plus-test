@@ -182,3 +182,23 @@ a.ah-linked { text-decoration: none; color: inherit; }
 .ah-capl li { display: flex; align-items: center; gap: var(--s2); }
 .ah-capl small { display: block; font-size: var(--fs-xs); }
 .ah-chip.part { background: var(--info-soft); color: var(--text); }
+
+/* v2.191 phase 4 — attachments (one attach button, a tray above the composer, chips in the history) */
+.ah-att-btn { flex: none; width: 44px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.ah-trayw:empty { display: none; }
+.ah-trayw { margin-top: var(--s3); }
+.ah-atts { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ah-msg.me .ah-atts { justify-content: flex-end; }
+.ah-att { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; flex: 0 1 260px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); color: var(--text); }
+.ah-att img { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: var(--r-xs); background: var(--bg-2); }
+.ah-att.sent img { width: 64px; height: 64px; }
+.ah-att-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--r-xs); background: var(--bg-2); }
+.ah-att-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ah-att-n { font-weight: 700; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ah-att-t small { font-size: var(--fs-xs); line-height: 1.4; overflow-wrap: anywhere; }
+.ah-att progress { width: 100%; height: 6px; }
+.ah-att-e { color: var(--danger-ink); } .ah-att-ok { color: var(--muted); } .ah-att-w { color: var(--text-2); }
+.ah-att[data-st="err"] { border-color: var(--danger-ink); }
+.ah-att-x { flex: none; width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.ah-attnote { margin: 4px 0 0; }
+@media (max-width: 400px) { .ah-att { flex-basis: 100%; } .ah-att-btn { width: 40px; } }

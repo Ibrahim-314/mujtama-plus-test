@@ -18,6 +18,23 @@ const { ProviderError, classify, request, sse, jsonOr } = require("./errors");
 const USAGE_OPT = new Set(["openai", "deepseek"]);
 const HIDE = /embed|whisper|tts|dall-e|moderation|transcri|realtime|guard|rerank/i; // list noise only — capabilities are never inferred from it
 const MOD = { file: "pdf" };
+/* v2.191 (phase 4): a user turn with attachments (`parts`, built by attachments.js) in the documented Chat Completions content-part
+ * shape: text → {type:"text"}; image → {type:"image_url", image_url:{url: data URL}} (Mistral documents image_url as the data-URL
+ * STRING); PDF → {type:"file", file:{filename, file_data}} (OpenAI and OpenRouter only — attachments.js sends a PDF natively nowhere
+ * else). Plain messages are sent exactly as before. */
+function toWire(pid, messages) {
+  return (messages || []).map((m) => {
+    if (!Array.isArray(m?.parts)) return m;
+    return { role: m.role, content: m.parts.map((x) => {
+      if (x.type === "image") { const url = `data:${x.mime};base64,${x.data}`; return { type: "image_url", image_url: pid === "mistral" ? url : { url } }; }
+      if (x.type === "pdf") return { type: "file", file: { filename: x.name, file_data: `data:application/pdf;base64,${x.data}` } };
+      return { type: "text", text: String(x.text ?? "") };
+    }) };
+  });
+}
+const hasPdf = (messages) => (messages || []).some((m) => Array.isArray(m?.parts) && m.parts.some((x) => x.type === "pdf"));
+/* OpenRouter: a PDF sent natively is processed by the model itself (engine "native", billed as input tokens) — never its paid OCR */
+const pdfPlugin = (pid, messages) => (pid === "openrouter" && hasPdf(messages) ? { plugins: [{ id: "file-parser", pdf: { engine: "native" } }] } : {});
 const normMods = (a) => (Array.isArray(a) ? [...new Set(a.map((x) => MOD[String(x).toLowerCase()] || String(x).toLowerCase()).filter((x) => /^(text|image|audio|video|pdf)$/.test(x)))] : null);
 
 function capsFromList(pid, m) {
@@ -82,7 +99,7 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000,
     },
     async chat(messages, { maxTokens = 800, json = false, temperature = 0.4, model: m } = {}) {
       const strictCompat = p.id === "anthropic", reasoning = p.id === "openai";
-      const j = await call("POST", "/chat/completions", { model: m || model || p.defaultModel, messages,
+      const j = await call("POST", "/chat/completions", { model: m || model || p.defaultModel, messages: toWire(p.id, messages), ...pdfPlugin(p.id, messages),
         ...(reasoning ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
         ...(strictCompat || reasoning ? {} : { temperature }), ...(json && !strictCompat ? { response_format: { type: "json_object" } } : {}) });
       const err = j?.error || j?.choices?.[0]?.error; // OpenRouter: an error after the 200 status arrives in the body
@@ -104,7 +121,7 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000,
      * (OpenRouter documents that this stops processing and billing for providers that support it). */
     async chatStream(messages, { maxTokens = 800, json = false, temperature = 0.4, model: m, signal, onDelta = () => {}, onPhase = () => {} } = {}) {
       const strictCompat = p.id === "anthropic", reasoning = p.id === "openai";
-      const body = { model: m || model || p.defaultModel, messages, stream: true,
+      const body = { model: m || model || p.defaultModel, messages: toWire(p.id, messages), ...pdfPlugin(p.id, messages), stream: true,
         ...(USAGE_OPT.has(p.id) ? { stream_options: { include_usage: true } } : {}),
         ...(reasoning ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
         ...(strictCompat || reasoning ? {} : { temperature }), ...(json && !strictCompat ? { response_format: { type: "json_object" } } : {}) };
@@ -135,4 +152,4 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000,
     }
   };
 }
-module.exports = { create, ProviderError, capsFromList, priceFromList };
+module.exports = { create, ProviderError, capsFromList, priceFromList, toWire };

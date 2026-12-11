@@ -38,6 +38,14 @@
     capConn: ["مجتمع بلس", "Mujtama+"], capModel: ["النموذج يعلن", "Model claims"], capYes: ["نعم", "yes"], capNo: ["لا", "no"], capUnk: ["غير معروف", "unknown"],
     capsX: ["«مدعوم» يعني أن مجتمع بلس نفّذه واختبره (بمحاكاة، لا بمفتاح حقيقي بعد). ما يعلنه النموذج وحده لا يجعله يعمل هنا.", "«Supported» means Mujtama+ implemented and tested it (mock-tested, not yet with a real key). What a model claims alone does not make it work here."],
     costByYou: ["تكلفة الـ API على حسابك لدى المزوّد؛ Plus Pro لا يغطيها.", "API cost is billed to your provider account; Plus Pro does not cover it."],
+    // v2.191 phase 4 — image and file input
+    attach: ["إرفاق صورة أو ملف", "Attach an image or file"], attRemove: ["إزالة المرفق", "Remove attachment"], attUp: ["جارٍ الرفع…", "Uploading…"], attOk: ["جاهز للإرسال", "Ready to send"],
+    attTray: ["المرفقات", "Attachments"], attWait: ["انتظر اكتمال رفع المرفقات", "Wait for the uploads to finish"], attFailed: ["تعذّر رفع الملف", "Upload failed"],
+    attNote: (p) => [`لا يُرسل شيء قبل أن تضغط «إرسال». عندها يذهب المرفق إلى ${p} (المزوّد الذي اخترته) مع هذه الرسالة وحدها. قد يحتسب المزوّد الصور والملفات رموزاً إضافية على حسابك لديه.`, `Nothing is sent before you tap «Send». Then the attachment goes to ${p} (the provider you chose) with this message only. The provider may bill images and files as extra tokens to your account there.`],
+    attTypes: ["صور JPEG وPNG وWebP حتى 5 ميغابايت · PDF وWord وExcel حتى 10 ميغابايت · TXT وMD وCSV وJSON والشيفرة حتى 2 ميغابايت", "JPEG, PNG, WebP images up to 5 MB · PDF, Word, Excel up to 10 MB · TXT, MD, CSV, JSON, code up to 2 MB"],
+    attCut: ["اقتُطع نص طويل: أُرسل جزؤه الأول فقط", "Long text was cut: only its first part was sent"], attNoText: ["لم نجد نصاً في هذا الـPDF — يُقرأ فقط لدى نموذج يقرأ PDF مباشرة", "No text found in this PDF — only a model that reads PDFs directly can read it"],
+    attMax: ["بلغت الحد الأقصى للمرفقات في رسالة واحدة", "You reached the attachment limit for one message"], attSentAs: { image: ["صورة", "image"], native: ["ملف PDF", "PDF file"], text: ["نص مستخرج", "extracted text"] },
+    kb: ["ك.ب", "KB"], mb: ["م.ب", "MB"],
     usage: ["استخدامك (30 يوماً)", "Your usage (30 days)"], req: ["طلب", "requests"], err: ["أخطاء", "errors"],
     privacy: ["الخصوصية", "Privacy"], p1: ["مفاتيحك مشفّرة على الخادم ولا تظهر لأحد بعد الحفظ — ولا للإدارة.", "Your keys are encrypted on the server and shown to no one after saving — not even admins."],
     p2: ["محادثاتك محفوظة لك وحدك، وتحذفها متى شئت.", "Your chats are stored for you only; delete them any time."], p3: ["كل طلب يذهب إلى حسابك لدى المزوّد ويُحتسب عليه؛ مجتمع بلس لا يدفع عنك ولا يبيع رصيداً.", "Every request goes to your provider account and is billed there; Mujtama Plus pays nothing and sells no credit."],
@@ -70,7 +78,7 @@
     inL: ["يقبل", "Input"], outL: ["يُخرج", "Output"], capsUnknown: ["القدرات غير معروفة (لم يعلنها المزوّد)", "Capabilities unknown (not stated by the provider)"], capsFrom: ["المصدر", "Source"],
     srcProv: ["قائمة المزوّد", "provider's list"], srcCur: ["صفحة النموذج الرسمية", "official model page"], avail: ["متاح", "Available"],
     why: { not_in_account: ["غير متاح في حسابك أو يحتاج صلاحية إضافية", "Not on your account or needs extra permission"], not_chat: ["ليس نموذج محادثة", "Not a chat model"], deprecated: ["قديم سيتوقف", "Deprecated"], retired: ["أوقفه المزوّد أو يحوّله لنموذج آخر", "Retired or rerouted by the provider"] },
-    unverif: ["قدراته غير موثّقة", "Capabilities unverified"], appNow: ["مجتمع بلس يرسل حالياً رسائل نصية ويستقبل رداً نصياً فقط، مهما كانت قدرات النموذج.", "Mujtama+ currently sends text and receives a text reply only, whatever the model can do."],
+    unverif: ["قدراته غير موثّقة", "Capabilities unverified"], appNow: ["مجتمع بلس يرسل حالياً نصاً، وصوراً وملفات لنموذج يذكر أنه يقبلها، ويستقبل رداً نصياً فقط.", "Mujtama+ currently sends text, plus images and files to a model that states it takes them, and receives a text reply only."],
     useModel: ["اجعله نموذج هذا الاتصال", "Use for this connection"], current: ["الحالي", "Current"], perM: ["لكل مليون رمز", "per 1M tokens"],
     defTitle: ["الاتصال والنموذج الافتراضيان", "Default connection and model"], defX: ["يُستخدم عندما لا تختار اتصالاً أو نموذجاً لمحادثة. لا ننقل طلبك لمزوّد آخر أبداً دون اختيارك.", "Used when you don't pick one for a chat. We never move your request to another provider without your choice."],
     pickConn: ["الاتصال", "Connection"], pickModel: ["النموذج", "Model"], saveDef: ["احفظ الافتراضي", "Save default"], notFound: ["غير موجود", "Not found"],
@@ -90,7 +98,22 @@
     busy: ["يُكتب رد في هذه المحادثة الآن. انتظره أو أوقفه.", "A reply is being written in this chat. Wait for it or stop it."], needs_relink: ["أعد ربط حسابك لدى هذا المزوّد.", "Re-link your account with this provider."],
     no_connection: ["اربط حساب مزوّد ذكاء أولاً.", "Link an AI provider account first."], plus_required: ["مركز الذكاء لأعضاء Plus النشطين.", "The AI Hub is for active Plus members."],
     connection_gone: ["الاتصال الذي كانت تعمل عليه هذه المحادثة حُذف. اختر اتصالاً.", "This chat's connection was deleted. Pick a connection."], choose_default: ["اختر اتصالك الافتراضي أولاً.", "Choose your default connection first."],
-    offline: ["لا يوجد اتصال بالإنترنت.", "No internet connection."], rate_limited: ["طلبات كثيرة. انتظر قليلاً.", "Too many requests. Wait a moment."]
+    offline: ["لا يوجد اتصال بالإنترنت.", "No internet connection."], rate_limited: ["طلبات كثيرة. انتظر قليلاً.", "Too many requests. Wait a moment."],
+    // v2.191 — attachments (the server sends the Arabic text; English reads here)
+    file_empty: ["الملف فارغ.", "The file is empty."], file_blocked: ["هذا النوع من الملفات ممنوع لأسباب أمنية.", "This kind of file is blocked for security reasons."],
+    file_unsupported: ["نوع الملف غير مدعوم بعد.", "This file type isn't supported yet."], file_mismatch: ["امتداد الملف لا يطابق محتواه الحقيقي.", "The file's extension doesn't match its real content."],
+    file_too_large: ["الملف أكبر من الحد المسموح.", "The file is larger than allowed."], image_too_big_px: ["أبعاد الصورة أكبر من 8000 بكسل.", "The image is larger than 8000 px."],
+    file_corrupt: ["تعذّرت قراءة الملف — يبدو تالفاً.", "Couldn't read the file — it looks damaged."], file_encrypted: ["الملف محمي بكلمة مرور.", "The file is password-protected."],
+    file_too_complex: ["الملف معقّد أكثر من المسموح.", "The file is too complex."], file_no_text: ["لم نجد في الملف نصاً.", "No text found in the file."], file_binary: ["الملف ليس نصاً عادياً.", "The file isn't plain text."],
+    file_encoding: ["الملف النصي ليس بترميز UTF-8.", "The text file isn't UTF-8."], pdf_too_many_pages: ["ملف PDF أطول من 100 صفحة.", "The PDF has more than 100 pages."],
+    too_many_pending: ["مرفقات كثيرة لم تُرسل بعد.", "Too many unsent attachments."], attachment_not_found: ["المرفق غير موجود.", "Attachment not found."], attachment_used: ["أُرسل هذا المرفق من قبل. أرفقه من جديد.", "This attachment was already sent. Attach it again."],
+    too_many_images: ["عدد الصور أكبر من المسموح لهذا الاتصال.", "Too many images for this connection."], too_many_files: ["3 ملفات على الأكثر في الرسالة.", "At most 3 files per message."],
+    attachments_too_large: ["حجم المرفقات معاً أكبر من 14 ميغابايت.", "Attachments together exceed 14 MB."], too_much_text: ["نص الملفات أطول من المسموح لرسالة واحدة.", "The files' text is too long for one message."],
+    image_unsupported_connector: ["هذا الاتصال لا يدعم الصور بعد.", "This connection doesn't take images yet."],
+    image_unsupported_model: ["النموذج المختار لا يقبل الصور. اختر بنفسك نموذجاً يقبلها — لن ننقل رسالتك إلى نموذج آخر.", "The chosen model doesn't take images. Pick one that does — we never move your message to another model."],
+    image_model_unknown: ["لا يذكر المزوّد أن هذا النموذج يقبل الصور، فلم نرسلها.", "The provider doesn't state image input for this model, so nothing was sent."],
+    image_format_unsupported: ["صيغة الصورة غير مدعومة لدى هذا المزوّد. جرّب JPEG أو PNG.", "This image format isn't supported by this provider. Try JPEG or PNG."],
+    pdf_needs_native: ["لا نص في هذا الـPDF، والنموذج المختار لا يقرأ PDF مباشرة.", "This PDF has no text, and the chosen model can't read PDFs directly."]
   };
   const REM = { bad_key: "Replace the key or re-link.", quota: "Top up or raise your spend limit at the provider, then retry.", permission: "Check the key's permissions, region and workspace at the provider.",
     rate: "Wait a minute and retry.", model_not_found: "Pick another model.", model_unavailable: "Pick another model.", outage: "Retry later; check the provider's status page.", timeout: "Retry in a moment.",
@@ -155,6 +178,13 @@
     return out.join("");
   }
   let S = null, conv = null, busy = false, flash = null, live = null; // live: the turn being streamed { rid, text, phase, meta, ac }
+  /* v2.191 — the composer's attachments: uploaded at once to the member's own private storage (NOT to any provider), sent with the next
+   * «Send» only. { lid, file, name, size, kind, url (local preview), status: up | ok | err, pct, id, err, att } */
+  let tray = [], lidN = 0;
+  const ACCEPT = "image/jpeg,image/png,image/webp,.pdf,.docx,.xlsx,.txt,.md,.csv,.json,.js,.ts,.py,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sql,.html,.css,.xml,.yaml,.yml,.kt,.swift";
+  const sizeTxt = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} ${t("mb")}` : `${Math.max(1, Math.round(b / 1024))} ${t("kb")}`);
+  const kindOf = (f) => (/^image\/(jpeg|png|webp)$/.test(f.type || "") ? "image" : "document");
+  const typeLbl = (name) => ((/\.([a-z0-9]{1,6})$/i.exec(name || "") || [])[1] || "").toUpperCase();
   const head = () => `<h2 class="u-mb8">${ic("sparkle", "hi")} ${esc(t("title"))}</h2><p class="muted">${esc(t("sub"))}</p>`;
   async function view0() {
     view.innerHTML = `<div class="wrap ah" data-noi18n>${head()}${nav("hub")}<div id="ah-box" aria-busy="true"><div class="skel"></div><div class="skel"></div></div></div>`;
@@ -214,7 +244,8 @@
       ${!has ? `<p class="ah-fine">${esc(t("needConn"))}</p>` : `<div class="ah-acts" id="ah-convs">${S.convs.length ? S.convs.slice(0, 12).map((c) => `<button class="btn ghost sm" type="button" data-conv="${esc(c.id)}"${conv && conv.id === c.id ? ' aria-current="true"' : ""}>${esc(c.title)}</button>`).join("") : `<small class="muted">${esc(t("noChats"))}</small>`}</div>
       <p class="ah-fine ah-chatmodel" id="ah-model" data-model="${esc(cm.model || "")}">${ic("sparkle", "sm")} <span>${esc(t("modelNow"))}: <b dir="ltr">${esc(cm.model || t("modelDefault"))}</b>${cm.prov ? ` · ${esc(t("viaConn"))} ${esc(cm.c && cm.c.label ? cm.c.label : cm.prov)}` : ""}</span></p>
       <div class="ah-log" id="ah-log" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
-      <form class="ah-cf" id="ah-cf"><label class="ah-sr" for="ah-in">${esc(t("ph"))}</label><textarea id="ah-in" rows="1" dir="auto" maxlength="8000" placeholder="${esc(t("ph"))}"></textarea><button class="btn ah-send" id="ah-send" type="submit" aria-label="${esc(t("send"))}">${ic("arrowUp")}</button><button class="btn ah-stop" id="ah-stop" type="button" hidden>${esc(t("stop"))}</button></form>
+      <div class="ah-trayw" id="ah-trayw"></div>
+      <form class="ah-cf" id="ah-cf"><input type="file" id="ah-file" class="ah-sr" accept="${ACCEPT}" multiple tabindex="-1" aria-hidden="true"><button class="btn ghost ah-att-btn" id="ah-attach" type="button" aria-label="${esc(t("attach"))}" title="${esc(t("attach"))}">${ic("clip")}</button><label class="ah-sr" for="ah-in">${esc(t("ph"))}</label><textarea id="ah-in" rows="1" dir="auto" maxlength="8000" placeholder="${esc(t("ph"))}"></textarea><button class="btn ah-send" id="ah-send" type="submit" aria-label="${esc(t("send"))}">${ic("arrowUp")}</button><button class="btn ah-stop" id="ah-stop" type="button" hidden>${esc(t("stop"))}</button></form>
       <p class="ah-fine muted ah-costline">${esc(t("costByYou"))}</p>
       ${cm.c ? `<details class="ah-capbox" id="ah-caps" data-cid="${esc(cm.c.id)}" data-model="${esc(cm.model || "")}"><summary>${esc(t("capsTitle"))}</summary><div data-caps>${esc(t("capsLoad"))}</div></details>` : ""}
       ${conv ? `<button class="btn ghost sm ah-danger" type="button" id="ah-delc">${esc(t("delChat"))}</button>` : ""}`}</section>`;
@@ -223,7 +254,9 @@
     const it = S.usage?.items || []; if (!it.length) return "";
     return `<section class="card"><h3>${esc(t("usage"))}</h3>${it.map((x) => `<p class="ah-row"><span class="ah-grow" dir="ltr">${esc(x.provider)} · ${esc(x.feature)}</span><b>${UI.num(x.requests)}</b>&nbsp;${esc(t("req"))}${x.errors ? ` · ${UI.num(x.errors)} ${esc(t("err"))}` : ""}</p>`).join("")}<p class="ah-fine muted">${esc(S.usage.note || "")}</p></section>`;
   }
-  const bubble = (m) => (m.role === "user" ? `<div class="ah-bub" dir="auto">${esc(m.content)}</div>` : `<div class="ah-bub ah-md" dir="auto">${m.err ? esc(m.content) : md(m.content)}</div>`);
+  /** the attachments a user message went with (history): images as the owner-only preview, documents as a chip — name, type, size */
+  const attsHTML = (list) => (list && list.length ? `<ul class="ah-atts" aria-label="${esc(t("attTray"))}">${list.map((a) => `<li class="ah-att sent" data-kind="${esc(a.kind)}">${a.kind === "image" && (a.url || a.preview) ? `<img src="${esc(a.url || a.preview)}" alt="${esc(a.name)}" loading="lazy" decoding="async">` : `<span class="ah-att-ic" aria-hidden="true">${ic("doc", "sm")}</span>`}<span class="ah-att-t"><span class="ah-att-n" dir="auto">${esc(a.name)}</span><small class="muted">${esc(a.label || typeLbl(a.name))} · ${esc(sizeTxt(a.size || 0))}${a.pages ? ` · ${UI.num(a.pages)} ${en() ? "p." : "ص"}` : ""}${a.sent && T.attSentAs[a.sent] ? ` · ${esc(pick(T.attSentAs[a.sent]))}` : ""}</small>${a.truncated ? `<small class="ah-att-w">${esc(t("attCut"))}</small>` : ""}</span></li>`).join("")}</ul>` : "");
+  const bubble = (m) => (m.role === "user" ? `${attsHTML(m.attachments)}${m.content ? `<div class="ah-bub" dir="auto">${esc(m.content)}</div>` : ""}` : `<div class="ah-bub ah-md" dir="auto">${m.err ? esc(m.content) : md(m.content)}</div>`);
   function msgHTML(m, i, meta) {
     const stopped = m.status === "cancelled" ? `<small class="muted ah-flag">${esc(t("stopped"))}</small>` : m.status === "partial" ? `<small class="muted ah-flag">${esc(t("partial"))}</small>` : "";
     const fix = m.err && m.remedy ? `<small class="ah-remedy">${esc(m.remedy)}</small>` : "";
@@ -235,6 +268,54 @@
     const ph = live.phase === "generating" && live.text ? "" : `<div class="ah-bub ah-typing" role="status"><span class="ah-sr">${esc(live.phase === "generating" ? t("stGen") : t("stThinking"))}</span><i></i><i></i><i></i></div>`;
     return `<div class="ah-msg ai" id="ah-live" aria-busy="true">${live.text ? `<div class="ah-bub ah-md" dir="auto">${md(live.text)}</div>` : ""}${ph}<small class="muted ah-flag" id="ah-live-st">${esc(live.note || (live.phase === "generating" ? t("stGen") : t("stThinking")))}${live.meta && live.meta.model ? ` · <span dir="ltr">${esc(live.meta.model)}</span>` : ""}</small></div>`;
   }
+  function trayHTML() {
+    if (!tray.length) return "";
+    const cm = chatModel();
+    return `<ul class="ah-atts ah-tray" id="ah-tray" aria-label="${esc(t("attTray"))}" aria-live="polite">${tray.map((a) => `<li class="ah-att" data-st="${a.status}" data-lid="${a.lid}">${a.kind === "image" && a.url ? `<img src="${esc(a.url)}" alt="">` : `<span class="ah-att-ic" aria-hidden="true">${ic("doc", "sm")}</span>`}
+      <span class="ah-att-t"><span class="ah-att-n" dir="auto">${esc(a.name)}</span><small class="muted">${esc((a.att && a.att.label) || typeLbl(a.name))} · ${esc(sizeTxt(a.size))}${a.att && a.att.pages ? ` · ${UI.num(a.att.pages)} ${en() ? "p." : "ص"}` : ""}</small>
+      ${a.status === "up" ? `<progress max="100" value="${Math.round(a.pct || 0)}" aria-label="${esc(t("attUp"))}"></progress>` : a.status === "err" ? `<small class="ah-att-e" role="alert">${esc(a.err)}</small>` : `<small class="ah-att-ok">${ic("check", "sm")} ${esc(t("attOk"))}</small>`}
+      ${a.att && a.att.truncated ? `<small class="ah-att-w">${esc(t("attCut"))}</small>` : ""}${a.att && a.att.text === "empty" ? `<small class="ah-att-w">${esc(t("attNoText"))}</small>` : ""}</span>
+      <button class="btn ghost sm ah-att-x" type="button" data-rmatt="${a.lid}" aria-label="${esc(t("attRemove"))}: ${esc(a.name)}">${ic("x", "sm")}</button></li>`).join("")}</ul>
+      <p class="ah-fine muted ah-attnote" role="note">${ic("lock", "sm")} ${esc(t("attNote", cm.prov || t("modelDefault")))}</p>`;
+  }
+  function paintTray(box) {
+    const w = box.querySelector("#ah-trayw"); if (!w) return;
+    w.innerHTML = trayHTML();
+    const sb = box.querySelector("#ah-send"); if (sb && !busy) sb.disabled = tray.some((a) => a.status === "up");
+  }
+  /** upload one picked file to the member's private storage (progress shown); nothing goes to any provider here */
+  function uploadOne(box, a) {
+    const x = new XMLHttpRequest();
+    x.open("POST", `/api/ai-core/attachments?name=${encodeURIComponent(a.name)}${conv && conv.id ? "&conversationId=" + encodeURIComponent(conv.id) : ""}`);
+    x.withCredentials = true; x.setRequestHeader("X-Requested-With", "mujtama"); x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.upload.onprogress = (e) => { if (e.lengthComputable) { a.pct = (e.loaded / e.total) * 100; const pr = box.querySelector(`[data-lid="${a.lid}"] progress`); if (pr) pr.value = Math.round(a.pct); } };
+    x.onload = () => {
+      let j = {}; try { j = JSON.parse(x.responseText || "{}"); } catch { /* not JSON */ }
+      if (x.status === 200 && j.attachment) { a.status = "ok"; a.id = j.attachment.id; a.att = j.attachment; }
+      else { a.status = "err"; a.err = errOf({ code: j.code, message: j.error }).text || t("attFailed"); }
+      paintTray(box);
+    };
+    x.onerror = () => { a.status = "err"; a.err = t("attFailed"); paintTray(box); };
+    a.xhr = x; x.send(a.file);
+  }
+  function addFiles(box, files) {
+    for (const f of files) {
+      if (tray.length >= 7) { toastT(t("attMax")); break; }
+      const a = { lid: ++lidN, file: f, name: f.name || "file", size: f.size || 0, kind: kindOf(f), status: "up", pct: 0 };
+      if (a.kind === "image") { try { a.url = URL.createObjectURL(f); } catch { /* no preview */ } }
+      tray.push(a); uploadOne(box, a);
+    }
+    paintTray(box);
+  }
+  async function removeAtt(box, lid) {
+    const a = tray.find((x) => x.lid === lid); if (!a) return;
+    tray = tray.filter((x) => x !== a); paintTray(box);
+    if (a.status === "up" && a.xhr) { try { a.xhr.abort(); } catch { /* done */ } }
+    if (a.id) { try { await api("DELETE", "/api/ai-core/attachments/" + encodeURIComponent(a.id)); } catch { /* swept after 24 h anyway */ } }
+    if (a.url) { try { URL.revokeObjectURL(a.url); } catch { /* ok */ } }
+  }
+  /** switching chats drops the composer's unsent attachments (an upload is tied to the chat it was made in) */
+  function clearTray() { const old = tray; tray = []; for (const a of old) { if (a.xhr && a.status === "up") { try { a.xhr.abort(); } catch { /* done */ } } if (a.id) api("DELETE", "/api/ai-core/attachments/" + encodeURIComponent(a.id)).catch(() => { }); if (a.url) { try { URL.revokeObjectURL(a.url); } catch { /* ok */ } } } }
   function paintLog(box) {
     const log = box.querySelector("#ah-log"); if (!log) return;
     const msgs = conv ? conv.messages : [];
@@ -256,7 +337,7 @@
       const stp = box.querySelector("#ah-stop"); if (stp) stp.disabled = !live || !!live.stopping;
     });
   }
-  async function openConv(box, id) { if (busy) return; try { conv = (await api("GET", "/api/ai-core/conversations/" + encodeURIComponent(id))).conversation; render(box); } catch (e) { toastT(errText(e)); } }
+  async function openConv(box, id) { if (busy) return; clearTray(); try { conv = (await api("GET", "/api/ai-core/conversations/" + encodeURIComponent(id))).conversation; render(box); } catch (e) { toastT(errText(e)); } }
   const newRid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch { /* old browser */ } const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join(""); };
   /* v2.190 — one streamed turn: POST …/stream (text/event-stream). Read progressively where the browser exposes the body stream (Pi
    * Browser / Chromium do); otherwise read it whole when it ends. Returns the terminal event (done / error) or null when the connection
@@ -284,12 +365,19 @@
     return end;
   }
   async function send(box, text, retryOf = null) {
-    if (busy) return; busy = true; // synchronous: a second tap while this one runs does nothing
+    if (busy) return;
+    if (!retryOf && tray.some((a) => a.status === "up")) { toastT(t("attWait")); return; }
+    busy = true; // synchronous: a second tap while this one runs does nothing
     const rid = retryOf && retryOf.same ? retryOf.rid : newRid();
+    // v2.191: the ready attachments go with THIS send (and only now); a refusal before the provider gives them back to the composer
+    const sent = retryOf ? retryOf.atts || [] : tray.filter((a) => a.status === "ok");
+    const attIds = sent.map((a) => a.id), attView = sent.map((a) => ({ ...(a.att || {}), name: a.name, size: a.size, kind: a.kind, url: a.url, label: a.att && a.att.label }));
+    if (!retryOf) { tray = tray.filter((a) => a.status !== "ok"); paintTray(box); }
+    const giveBack = () => { if (!retryOf && sent.length) { tray = [...sent, ...tray]; paintTray(box); } };
     live = { rid, text: "", phase: "thinking", meta: null, ac: new AbortController(), stopping: false };
     try {
       if (!conv) { conv = (await api("POST", "/api/ai-core/conversations", {})).conversation; conv.messages = []; S.convs.unshift(conv); }
-      if (!retryOf) conv.messages.push({ role: "user", content: text });
+      if (!retryOf) conv.messages.push({ role: "user", content: text, ...(attView.length ? { attachments: attView } : {}) });
       else conv.messages = conv.messages.filter((m) => m !== retryOf.msg);
       paintLog(box);
       const onEv = (ev, d) => {
@@ -301,7 +389,7 @@
       let end = null;
       for (let attempt = 0; attempt < 3 && !end; attempt++) { // the first try + at most 2 reconnects with the SAME id
         if (attempt) { live.note = t("reconnect"); paintLive(box); await new Promise((r) => setTimeout(r, attempt * 900)); }
-        end = await streamOnce(conv.id, { content: text, requestId: rid }, onEv, live.ac.signal);
+        end = await streamOnce(conv.id, { content: text, requestId: rid, ...(attIds.length ? { attachments: attIds } : {}) }, onEv, live.ac.signal);
         if (end && end.ev === "aborted") end = null;
         if (live.stopping && !end) break;
       }
@@ -311,10 +399,18 @@
       else if (end && end.ev === "error") {
         const d = end.data, e = errOf(d);
         if (d.reply && d.reply.content) conv.messages.push({ role: "assistant", content: d.reply.content, model: d.reply.model || m0.model, status: "partial" });
-        conv.messages.push({ role: "assistant", content: e.text, remedy: e.remedy, err: true, retry: d.code === "interrupted" || d.code === "busy" || d.partial ? null : { text, rid, same: false } });
-      } else conv.messages.push({ role: "assistant", content: t("lost"), err: true, retry: { text, rid, same: true } });
-    } catch (e) { conv && conv.messages.push({ role: "assistant", content: errOf({ code: e.code, message: e.message, remedy: e.remedy }).text, remedy: errOf({ code: e.code, remedy: e.remedy }).remedy, err: true }); }
+        conv.messages.push({ role: "assistant", content: e.text, remedy: e.remedy, err: true, retry: d.code === "interrupted" || d.code === "busy" || d.code === "attachment_used" || d.partial ? null : { text, rid, same: false, atts: sent } });
+      } else conv.messages.push({ role: "assistant", content: t("lost"), err: true, retry: { text, rid, same: true, atts: sent } });
+    } catch (e) {
+      if (conv && e && e.status && e.status < 500 && sent.length) { // refused before any provider call: the files were not sent → back to the composer
+        const um = conv.messages[conv.messages.length - 1]; if (um && um.role === "user" && !retryOf) conv.messages.pop();
+        giveBack(); const ta0 = box.querySelector("#ah-in"); if (ta0 && !ta0.value) ta0.value = text;
+      }
+      conv && conv.messages.push({ role: "assistant", content: errOf({ code: e.code, message: e.message, remedy: e.remedy }).text, remedy: errOf({ code: e.code, remedy: e.remedy }).remedy, err: true });
+    }
     live = null; busy = false; paintLog(box);
+    // v2.191: after a send with attachments, read back how the server actually sent each one (image / PDF file / extracted text)
+    if (sent.length && conv && conv.id) { try { const fresh = (await api("GET", "/api/ai-core/conversations/" + encodeURIComponent(conv.id))).conversation; if (fresh && !busy) { const keep = conv.messages.filter((m) => m.err); conv = { ...fresh, messages: [...fresh.messages, ...keep.filter((m) => !fresh.messages.some((f) => f.content === m.content && f.role === m.role))] }; paintLog(box); } } catch { /* keep the local view */ } }
     const bar = box.querySelector("#ah-convs"); // the new chat appears in the list (title = its first message, as the server stores it)
     if (bar && conv && !bar.querySelector(`[data-conv="${CSS.escape(conv.id)}"]`)) { if (!conv.title || conv.title === "محادثة جديدة") conv.title = text.slice(0, 60); bar.innerHTML = S.convs.slice(0, 12).map((c) => `<button class="btn ghost sm" type="button" data-conv="${esc(c.id)}"${c.id === conv.id ? ' aria-current="true"' : ""}>${esc(c.title)}</button>`).join(""); }
     const ta = box.querySelector("#ah-in"); if (ta && matchMedia("(pointer:fine)").matches) ta.focus();
@@ -361,8 +457,10 @@
       }
       if (b.hasAttribute("data-copy")) return copyCode(b);
       if (b.id === "ah-stop") return stopLive(box);
+      if (b.id === "ah-attach") { box.querySelector("#ah-file")?.click(); return; }
+      if (b.dataset.rmatt) return removeAtt(box, Number(b.dataset.rmatt));
       if (b.dataset.retry !== undefined && conv && !busy) { const m = conv.messages[Number(b.dataset.retry)]; if (m && m.retry) send(box, m.retry.text, { ...m.retry, msg: m }); return; }
-      if (b.id === "ah-new") { if (busy) return; conv = null; render(box); box.querySelector("#ah-in")?.focus(); return; }
+      if (b.id === "ah-new") { if (busy) return; clearTray(); conv = null; render(box); box.querySelector("#ah-in")?.focus(); return; }
       if (b.dataset.conv) return openConv(box, b.dataset.conv);
       if (b.id === "ah-delc" && conv && !busy) { try { await api("DELETE", "/api/ai-core/conversations/" + encodeURIComponent(conv.id)); S.convs = S.convs.filter((c) => c.id !== conv.id); conv = null; toastT(t("removed")); render(box); } catch (x) { toastT(errText(x)); } }
     });
@@ -370,7 +468,9 @@
     const ta = box.querySelector("#ah-in");
     if (ta) {
       ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); box.querySelector("#ah-cf").requestSubmit(); } });
-      box.querySelector("#ah-cf").addEventListener("submit", (e) => { e.preventDefault(); const v = ta.value.trim(); if (!v || busy) return; ta.value = ""; ta.style.height = ""; send(box, v); });
+      box.querySelector("#ah-cf").addEventListener("submit", (e) => { e.preventDefault(); const v = ta.value.trim(); if ((!v && !tray.some((a) => a.status === "ok")) || busy) return; if (tray.some((a) => a.status === "up")) { toastT(t("attWait")); return; } ta.value = ""; ta.style.height = ""; send(box, v); });
+      const fi = box.querySelector("#ah-file"); if (fi) fi.addEventListener("change", () => { const fl = [...(fi.files || [])]; fi.value = ""; if (fl.length) addFiles(box, fl); });
+      paintTray(box);
       ta.addEventListener("input", () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; });
       const det = box.querySelector("#ah-caps"); if (det) det.addEventListener("toggle", () => { if (det.open) loadCaps(det); });
       paintLog(box);
@@ -544,6 +644,6 @@
     next();
     if (!a && DB.isAdmin) queueMicrotask(() => { if (location.hash === "#/admin" && !document.getElementById("ah-adm-link")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-db u-ci card" id="ah-adm-link" href="#/admin/aihub">${esc(t("admin"))}</a>`); });
   });
-  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, md, errOf, version: "2.190.0" };
+  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, md, errOf, version: "2.191.0" };
   if (typeof DB !== "undefined" && DB.onboarded && /^#\/(aihub|admin\/aihub)(\/|$|\?)/.test(location.hash) && typeof route === "function") route();
 })();

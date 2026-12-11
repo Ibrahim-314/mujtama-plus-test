@@ -115,10 +115,12 @@ test("provider error: reason + remedy in Arabic; the capability list is honest; 
   assert.match(bad, /رصيدك لدى المزوّد غير كافٍ/); assert.match(bad, /اشحن رصيدك/); assert.doesNotMatch(bad, /exceeded your current quota/);
   assert.ok(await p.isVisible(".ah-msg.bad [data-retry]"), "a retry button");
   assert.equal(chats.length, 1, "no fallback to the other connection"); assert.ok(chats[0].key.includes("POOR"));
-  // capabilities: streaming supported, image input «needs later work», nothing claimed
+  // capabilities: streaming supported; since v2.191 (phase 4) image input is implemented (GPT-6 Luna states image input) and file input
+  // is «partial» for it (no PDF claim → extracted text only); generation stays «needs later work»
   await p.click("#ah-caps summary"); await p.waitForSelector('#ah-caps [data-feature="streaming"]', { timeout: 5000 });
   assert.equal(await p.getAttribute('#ah-caps [data-feature="streaming"] [data-cap]', "data-cap"), "supported");
-  assert.equal(await p.getAttribute('#ah-caps [data-feature="image_input"] [data-cap]', "data-cap"), "later");
+  assert.equal(await p.getAttribute('#ah-caps [data-feature="image_input"] [data-cap]', "data-cap"), "supported");
+  assert.equal(await p.getAttribute('#ah-caps [data-feature="file_input"] [data-cap]', "data-cap"), "partial");
   assert.equal(await p.getAttribute('#ah-caps [data-feature="image_generation"] [data-cap]', "data-cap"), "later");
   await noOverflow(p, "390 error + caps");
   await shot(p, "390-ar-error-caps");

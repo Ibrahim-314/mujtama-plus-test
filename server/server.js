@@ -219,6 +219,7 @@ async function createApp(overrides = {}) {
     try {
       if (!Scale.allowsHttp(scale.role, url.pathname)) return send(404, { error: "غير موجود", code: "worker_role" });
       if (url.pathname.startsWith("/media/")) {
+        if (/^\/?aif(\/|%2f)/i.test(url.pathname.slice(7))) return send(404, { error: "غير موجود" }); // v2.191: AI Center attachments are owner-only (never public media)
         const name = url.pathname.slice(7), gate = ctx.services.paid ? await ctx.services.paid.mediaGate(req, name) : "public"; // phase 38: paid media needs an entitled viewer
         if (gate === "deny") return send(403, { error: "هذا المحتوى مدفوع", code: "paid_locked" });
         const cgate = await ctx.services.media.communityGate(req, name); // v2.60 M5: private-community media → members only, 404 otherwise

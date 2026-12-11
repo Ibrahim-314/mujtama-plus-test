@@ -120,3 +120,11 @@ Note: `verify-migrations --static` only captures statements issued before the mi
 **الضمانات:** طلب مزوّد واحد لكل نقرة (`requestId`) حتى مع النقر المزدوج أو إعادة الوصل؛ انقطاع الاتصال لا يوقف الرد (يُحفظ ويُستلم عند العودة)؛ الإيقاف الصريح فقط يقطع الطلب لدى المزوّد ويحفظ ما كُتب «موقوفاً»؛ لا تبديل نموذج أو مزوّد أو اتصال؛ المفتاح لا يغادر الخادم. التشغيل داخل عملية الخادم الواحدة (Render نسخة واحدة)؛ مع عدة نسخ يلزم توجيه ثابت أو مخزن مشترك — انظر المخاطر في تقرير المرحلة.
 
 Migration `102_ai_core_phase3` (إضافية وقابلة للعكس): أعمدة `request_id`/`status`/`error_code` في `ai_messages`، و`request_id`/`outcome`/`streamed`/`actual_model`/`reported_cost`/`cost_unit` في `ai_usage_records`، وفهرسان فريدان.
+
+## v2.191.0 — المرحلة الرابعة: مدخلات الصور والملفات + تفعيل Plus
+
+- `files.js`: فحص النوع بالبايتات، الحدود (صور JPEG/PNG/WebP ≤ 5MB، PDF ≤ 10MB/100 صفحة، DOCX/XLSX ≤ 10MB، TXT/MD/CSV/JSON/شيفرة ≤ 2MB)، استخراج النص؛ يرفض البرامج والسكربتات والأرشيفات.
+- `attachments.js`: رفع ← تخزين (لا إرسال) ← الإرسال مع الرسالة فقط لاتصال المحادثة ونموذجها إن كان يقبل المدخل؛ بناء الأجزاء بصيغة كل موصل (`AI-PROVIDERS.md` §8). مالك فقط، بادئة التخزين `aif/` مرفوضة في `/media`، حذف غير المرسل بعد 24 ساعة.
+- المسارات: `POST /api/ai-core/attachments`، `DELETE /api/ai-core/attachments/:id`، `GET /api/ai-core/attachments/:id/content`، `GET /api/ai-core/attachments/limits`؛ الإرسال عبر `…/stream` أو `…/messages` مع `{attachments:[ids]}`.
+- Migration `103_ai_core_phase4` (إضافية وقابلة للعكس): جدول `ai_attachments`.
+- تفعيل Plus: الخطة تبقى «قريباً» ما لم يُضبط `AI_VAULT_KEY` على الخادم (Render)، لأنها تتضمن مركز الذكاء. لا تغيير في مدفوعات Pi أو السعر.

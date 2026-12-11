@@ -13,7 +13,7 @@ const RID_RE = /^[A-Za-z0-9_-]{8,80}$/;
 /* v2.190: only finished turns go back to the model as context — a message still pending, failed or interrupted (no answer) is not
  * sent again behind the member's back; a stopped (cancelled) or cut-off (partial) answer is kept as what the member saw. */
 const IN_CONTEXT = "(status IS NULL OR status='complete' OR (role='assistant' AND status IN ('partial','cancelled')))";
-module.exports = function createConversations({ db, router, perms, now, newId, connections }) {
+module.exports = function createConversations({ db, router, perms, now, newId, connections, attachments = null }) {
   const { fail } = perms;
   const view = (c) => ({ id: c.id, title: c.title || "محادثة جديدة", connectionId: c.connection_id || null, provider: c.provider_id || null, model: c.model_key || null, feature: c.feature, status: c.status, createdAt: c.created_at, updatedAt: c.updated_at });
   const msgView = (m) => ({ id: m.id, role: m.role, content: m.content, model: m.model_key || null, createdAt: m.created_at,
@@ -56,24 +56,37 @@ module.exports = function createConversations({ db, router, perms, now, newId, c
   async function get(uid, id) {
     const c = await perms.ownConversation(uid, id);
     const msgs = await db.all("SELECT * FROM ai_messages WHERE conversation_id=$1 AND user_id=$2 ORDER BY created_at, id LIMIT 500", [c.id, uid]);
-    return { ...view(c), messages: msgs.map(msgView) };
+    // v2.191: each user message shows the attachments it was sent with (name, type, size; images as an owner-only preview)
+    const att = attachments ? await attachments.forMessages(uid, msgs.filter((m) => m.role === "user").map((m) => m.id)) : new Map();
+    return { ...view(c), messages: msgs.map((m) => ({ ...msgView(m), ...(att.has(m.id) ? { attachments: att.get(m.id) } : {}) })) };
   }
   async function remove(user, id) {
     const c = await perms.ownConversation(user.id, id);
-    await db.tx(async (t) => { await t.run("DELETE FROM ai_messages WHERE conversation_id=$1 AND user_id=$2", [c.id, user.id]); await t.run("DELETE FROM ai_conversations WHERE id=$1 AND user_id=$2", [c.id, user.id]); });
+    let gone = [];
+    await db.tx(async (t) => {
+      if (attachments) gone = await attachments.removeConversation(user.id, c.id, t);
+      await t.run("DELETE FROM ai_messages WHERE conversation_id=$1 AND user_id=$2", [c.id, user.id]); await t.run("DELETE FROM ai_conversations WHERE id=$1 AND user_id=$2", [c.id, user.id]);
+    });
+    if (gone.length) await attachments.purge(gone); // the bytes go with the conversation
     return { ok: true };
   }
   /** what a send needs before the provider is called (shared with streaming): content, connection, model, the context history */
   async function prepareSend(user, c, b = {}) {
     const content = clean(b.content);
-    if (!content) throw fail(400, "bad_request", "اكتب رسالتك أولاً");
+    // v2.191: the attachments this send names (the member's own, unsent) — checked against the connection + model in the router
+    const files = attachments ? await attachments.resolve(user.id, b.attachments, c.id) : [];
+    if (!content && !files.length) throw fail(400, "bad_request", "اكتب رسالتك أولاً");
     if (content.length > MAX_LEN) throw fail(413, "too_long", "الرسالة طويلة جداً");
     // pinned to a provider whose connection is gone → the member chooses again (never a silent move to another provider)
     if (!c.connection_id && c.provider_id && !b.connectionId) throw fail(409, "connection_gone", "الاتصال الذي كانت تعمل عليه هذه المحادثة حُذف. اختر اتصالاً لمتابعتها.", { href: "#/aihub" });
     const connectionId = c.connection_id || b.connectionId || null;
     const model = b.model !== undefined ? cleanModel(b.model) : c.model_key || null;
-    const hist = (await db.all(`SELECT role, content FROM ai_messages WHERE conversation_id=$1 AND user_id=$2 AND ${IN_CONTEXT} ORDER BY created_at DESC, id DESC LIMIT $3`, [c.id, user.id, HISTORY])).reverse();
-    return { content, connectionId, model, messages: [...hist.map((m) => ({ role: m.role, content: m.content })), { role: "user", content }] };
+    const hist = (await db.all(`SELECT id, role, content FROM ai_messages WHERE conversation_id=$1 AND user_id=$2 AND ${IN_CONTEXT} ORDER BY created_at DESC, id DESC LIMIT $3`, [c.id, user.id, HISTORY])).reverse();
+    // an earlier turn's attachments are NOT sent again (each goes once, with its own message, so no hidden repeat cost); the model is
+    // told their names so the conversation still makes sense
+    const past = attachments ? await attachments.forMessages(user.id, hist.filter((m) => m.role === "user").map((m) => m.id)) : new Map();
+    const note = (m) => (past.has(m.id) ? `${m.content}${m.content ? "\n\n" : ""}[أرفق العضو مع هذه الرسالة سابقاً: ${past.get(m.id).map((a) => a.name).join("، ")} — لا يُعاد إرسال محتواها]` : m.content);
+    return { content, connectionId, model, files, messages: [...hist.map((m) => ({ role: m.role, content: note(m) })), { role: "user", content }] };
   }
   async function send(user, id, b = {}) {
     const c = await perms.ownConversation(user.id, id);
@@ -84,9 +97,14 @@ module.exports = function createConversations({ db, router, perms, now, newId, c
       if (await db.get("SELECT 1 AS x FROM ai_messages WHERE user_id=$1 AND request_id=$2", [user.id, rid])) throw fail(409, "duplicate_request", "أُرسلت هذه الرسالة من قبل.");
     }
     const prep = await prepareSend(user, c, b);
-    const out = await router.complete(user, { feature: "chat", connectionId: prep.connectionId, model: prep.model || undefined, messages: prep.messages });
-    const t1 = now(), t2 = new Date(Date.parse(t1) + 1).toISOString();
+    const o = { feature: "chat", connectionId: prep.connectionId, model: prep.model || undefined, messages: prep.messages, attachments: prep.files };
+    const prepared = await router.prepare(user, o);
     const um = newId("aimsg"), am = newId("aimsg");
+    if (prepared.planned.length && !(await attachments.claim(user.id, prepared.planned, um, c.id))) { await attachments.release(user.id, um); throw fail(409, "attachment_used", attachments.MSG.attachment_used); }
+    let out;
+    try { out = await router.complete(user, o, { prepared }); }
+    catch (e) { if (prepared.planned.length) await attachments.release(user.id, um).catch(() => { }); throw e; } // a failed plain send stores no message (as before): the files go back to the member for a retry
+    const t1 = now(), t2 = new Date(Date.parse(t1) + 1).toISOString();
     await db.tx(async (t) => {
       await t.run("INSERT INTO ai_messages(id,conversation_id,user_id,role,content,model_key,input_tokens,output_tokens,created_at,request_id) VALUES($1,$2,$3,'user',$4,NULL,$5,0,$6,$7)", [um, c.id, user.id, prep.content, out.usage?.in || 0, t1, rid]);
       await t.run("INSERT INTO ai_messages(id,conversation_id,user_id,role,content,model_key,input_tokens,output_tokens,created_at,request_id) VALUES($1,$2,$3,'assistant',$4,$5,0,$6,$7,$8)", [am, c.id, user.id, String(out.text).slice(0, 20000), out.model, out.usage?.out || 0, t2, rid]);

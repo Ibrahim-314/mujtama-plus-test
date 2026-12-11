@@ -20,11 +20,13 @@ function toGemini(messages) {
   const sys = [], contents = [];
   for (const m of messages || []) {
     const text = String(m?.content ?? "");
-    if (!text) continue;
+    // v2.191 (phase 4): attachments → parts [{ inlineData: { mimeType, data } }] (images and PDFs), text parts in the member's order
+    const parts = Array.isArray(m?.parts) ? m.parts.filter((x) => x.type !== "text" || x.text).map((x) => (x.type === "image" || x.type === "pdf" ? { inlineData: { mimeType: x.mime, data: x.data } } : { text: String(x.text) })) : null;
+    if (!parts && !text) continue;
     if (m.role === "system") { sys.push(text); continue; }
     const role = m.role === "assistant" ? "model" : "user";
     const last = contents[contents.length - 1];
-    if (last && last.role === role) last.parts.push({ text }); else contents.push({ role, parts: [{ text }] });
+    if (last && last.role === role) last.parts.push(...(parts || [{ text }])); else contents.push({ role, parts: parts || [{ text }] });
   }
   return { ...(sys.length ? { systemInstruction: { parts: [{ text: sys.join("\n\n") }] } } : {}), contents };
 }

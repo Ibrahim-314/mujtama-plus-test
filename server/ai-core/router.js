@@ -19,7 +19,7 @@
 const SYS = "أنت مساعد ذكي داخل «مجتمع بلس»، شبكة اجتماعية عربية. أجب بلغة المستخدم، بوضوح واختصار واحترام. لا تدّعِ أنك إنسان، ولا تختلق حقائق؛ قل «لا أعرف» عند الشك.";
 const SYS_MINOR = " المستخدم قاصر: التزم بمحتوى آمن ومناسب للعمر تماماً، وارفض بلطف أي طلب غير مناسب.";
 const MODEL_RE = /^[\w./:@+-]{1,200}$/;
-module.exports = function createRouter({ db, registry, connections, perms, usage, isMinor, fetchImpl, referer, clock = () => Date.now() }) {
+module.exports = function createRouter({ db, registry, connections, perms, usage, isMinor, fetchImpl, referer, clock = () => Date.now(), attachments = null }) {
   const { fail } = perms;
   const parse = (v, d) => { if (v && typeof v === "object") return v; try { return JSON.parse(v) ?? d; } catch { return d; } };
   async function pick(user, feature, connectionId) {
@@ -62,14 +62,24 @@ module.exports = function createRouter({ db, registry, connections, perms, usage
       // explicit: must be listed and available; a default (connection / provider) the list marks unavailable is refused too (v2.189.1)
       if ((explicit && (!known || !known.available)) || (known && !known.available)) throw fail(409, "model_unavailable", connections.MSG.model_not_found, { remedy: connections.REMEDY.model_not_found, reason: known?.reason || "not_listed" });
     }
+    // v2.191 (phase 4): attachments go ONLY to this connection + model, and only when both take them (the connector implements it and the
+    // model itself states it) — otherwise the send is refused here, before any provider call. Never another model or provider.
+    let planned = [];
+    if (Array.isArray(o.attachments) && o.attachments.length) {
+      if (!attachments) throw fail(409, "image_unsupported_connector", "المرفقات غير متاحة هنا");
+      const cur = model ? registry.modelInfo(c.provider_id, model) : null;
+      const caps = known?.capabilities || (cur ? { in: cur.in, out: cur.out, features: cur.features } : null);
+      planned = attachments.plan(o.attachments, { provider: c.provider_id, caps });
+    }
     const sys = { role: "system", content: (o.system || SYS) + ((await isMinor(user.id)) ? SYS_MINOR : "") };
     const msgs = [sys, ...(Array.isArray(o.messages) ? o.messages : [])];
+    if (planned.length) { const last = msgs[msgs.length - 1]; msgs[msgs.length - 1] = { role: "user", content: String(last?.content ?? ""), parts: await attachments.parts(planned, String(last?.content ?? "")) }; }
     const routed = !!(model && (registry.isRouter(c.provider_id, model) || known?.costVaries));
-    return { c, p, key, model, known, msgs, feature, routed, maxTokens: Math.min(4000, Math.max(16, Number(o.maxTokens) || 1200)), json: !!o.json };
+    return { c, p, key, model, known, msgs, feature, routed, planned, maxTokens: Math.min(4000, Math.max(16, Number(o.maxTokens) || 1200)), json: !!o.json };
   }
   const estimateOf = (pr, u) => (!pr.routed && pr.known?.estimate && u ? { amount: +(((u.in || 0) * pr.known.estimate.inPerM + (u.out || 0) * pr.known.estimate.outPerM) / 1e6).toFixed(6), currency: pr.known.estimate.currency, note: pr.known.estimate.note } : null);
-  async function complete(user, o = {}) {
-    const pr = await prepare(user, o), { c, key, model, msgs, feature } = pr;
+  async function complete(user, o = {}, { prepared = null } = {}) {
+    const pr = prepared || (await prepare(user, o)), { c, key, model, msgs, feature } = pr;
     let out;
     try {
       out = await registry.adapter(c.provider_id, key, { model, fetchImpl, referer }).chat(msgs, { maxTokens: pr.maxTokens, json: pr.json, model });

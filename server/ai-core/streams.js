@@ -16,7 +16,7 @@
  */
 "use strict";
 const MAX_REPLY = 20000;
-module.exports = function createStreams({ db, router, perms, conversations, connections, now, newId, logger = console }) {
+module.exports = function createStreams({ db, router, perms, conversations, connections, now, newId, logger = console, attachments = null }) {
   const { fail } = perms;
   const runs = new Map(), busy = new Map(); // `${uid}:${rid}` → run · conversation id → run key
   const keyOf = (uid, rid) => uid + ":" + rid;
@@ -68,7 +68,7 @@ module.exports = function createStreams({ db, router, perms, conversations, conn
     const prep = await conversations.prepareSend(user, c, b);
     // every refusal that needs no provider call (Plus, vault, connection, relink, retired / unavailable model) answers here as JSON,
     // before the stream opens and before anything is stored — exactly like the plain route
-    const prepared = await router.prepare(user, { feature: "chat", connectionId: prep.connectionId, model: prep.model || undefined, messages: prep.messages });
+    const prepared = await router.prepare(user, { feature: "chat", connectionId: prep.connectionId, model: prep.model || undefined, messages: prep.messages, attachments: prep.files });
     onNew(); // rate limit: only a NEW request counts (a reconnect never does)
     const again = runs.get(key); if (again) return attach(again, sink); // a parallel POST with the same id got here first
     if (busy.has(c.id)) throw fail(409, "busy", "يُكتب رد في هذه المحادثة الآن. انتظره أو أوقفه أولاً.");
@@ -85,6 +85,13 @@ module.exports = function createStreams({ db, router, perms, conversations, conn
   async function execute(user, c, run, prep, prepared) {
     const t1 = now(), um = newId("aimsg");
     await db.run("INSERT INTO ai_messages(id,conversation_id,user_id,role,content,model_key,input_tokens,output_tokens,created_at,request_id,status) VALUES($1,$2,$3,'user',$4,NULL,0,0,$5,$6,'pending')", [um, c.id, user.id, prep.content, t1, run.rid]);
+    // v2.191: the attachments are tied to this user message before the provider is called; one already taken by another send → stop here
+    if (prepared.planned?.length && !(await attachments.claim(user.id, prepared.planned, um, c.id))) {
+      await attachments.release(user.id, um);
+      await db.run("UPDATE ai_messages SET status='failed', error_code='attachment_used' WHERE id=$1 AND user_id=$2", [um, user.id]);
+      emit(run, "error", { code: "attachment_used", message: attachments.MSG.attachment_used, remedy: null, partial: false });
+      return;
+    }
     let out;
     try {
       out = await router.stream(user, { feature: "chat", connectionId: prep.connectionId, model: prep.model || undefined, messages: prep.messages }, {
@@ -99,6 +106,7 @@ module.exports = function createStreams({ db, router, perms, conversations, conn
         }
       });
     } catch (e) { // refused before the provider was called (Plus, connection, model…): nothing was sent, nothing is logged
+      if (prepared.planned?.length) await attachments.release(user.id, um).catch(() => { });
       await db.run("UPDATE ai_messages SET status='failed', error_code=$1 WHERE id=$2 AND user_id=$3", [String(e?.code || "server_error").slice(0, 40), um, user.id]);
       emit(run, "error", { code: e?.code || "server_error", message: e?.status && e.status < 500 ? e.message : null, remedy: e?.details?.remedy || null, partial: false, ...(e?.details?.href ? { href: e.details.href } : {}) });
       return;
