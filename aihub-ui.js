@@ -20,7 +20,7 @@
     providers: ["المزوّدون", "Providers"], add: ["إضافة اتصال", "Add a connection"], oneTap: ["اربط بضغطة واحدة", "Link in one tap"], opening: ["جارٍ الفتح…", "Opening…"],
     keyLbl: (n) => [`مفتاح ${n}`, `${n} key`], label: ["اسم للاتصال (اختياري)", "Connection name (optional)"], save: ["تحقق واحفظ", "Check & save"], checking: ["جارٍ التحقق…", "Checking…"],
     getKey: ["احصل على مفتاح", "Get a key"], keyNote: ["يُتحقق من المفتاح مع المزوّد ثم يُشفَّر على الخادم ولا يظهر بعد الحفظ.", "The key is checked with the provider, then encrypted on the server and never shown again."],
-    freeTier: ["لدى المزوّد طبقة مجانية بحدود", "The provider has a limited free tier"], billing: ["على حسابك لدى المزوّد", "Billed to your provider account"],
+    freeTier: ["لدى المزوّد طبقة مجانية محدودة لبعض الحسابات بشروطه", "The provider has a limited free tier for some accounts, on its terms"], billing: ["على حسابك لدى المزوّد", "Billed to your provider account"],
     pending: ["بانتظار موافقة المزوّد", "Waiting for provider approval"], ok: ["يعمل", "Working"], invalid: ["المفتاح لم يعد صالحاً", "Key no longer valid"], quota: ["انتهى الرصيد لدى المزوّد", "Out of provider credit"],
     relink: ["أعد الربط", "Re-link needed"], revoked: ["موقوف", "Revoked"], def: ["الافتراضي", "Default"], makeDef: ["اجعله الافتراضي", "Make default"], model: ["النموذج", "Model"],
     loadModels: ["اختر نموذجاً", "Choose a model"], replace: ["استبدل المفتاح", "Replace key"], del: ["حذف", "Delete"], delQ: ["حذف هذا الاتصال ومفتاحه نهائياً؟", "Delete this connection and its key for good?"],
@@ -31,8 +31,40 @@
     usage: ["استخدامك (30 يوماً)", "Your usage (30 days)"], req: ["طلب", "requests"], err: ["أخطاء", "errors"],
     privacy: ["الخصوصية", "Privacy"], p1: ["مفاتيحك مشفّرة على الخادم ولا تظهر لأحد بعد الحفظ — ولا للإدارة.", "Your keys are encrypted on the server and shown to no one after saving — not even admins."],
     p2: ["محادثاتك محفوظة لك وحدك، وتحذفها متى شئت.", "Your chats are stored for you only; delete them any time."], p3: ["كل طلب يذهب إلى حسابك لدى المزوّد ويُحتسب عليه؛ مجتمع بلس لا يدفع عنك ولا يبيع رصيداً.", "Every request goes to your provider account and is billed there; Mujtama Plus pays nothing and sells no credit."],
+    // v2.189.2 cost clarity (BYOK) + OpenRouter Auto: the note text itself comes from the server (catalog.js COST_NOTE, models-curated.js ROUTER_NOTE)
+    costTitle: ["من يدفع تكلفة الاستخدام؟", "Who pays for usage?"], varCost: ["التكلفة متغيرة", "Variable cost"],
+    p4: ["اشتراك Plus Pro لا يشمل رصيد API ولا يدفع تكلفة النماذج، ولا نضمن أن أي نموذج أو خطة مجانية. راجع أسعار المزوّد وحدوده قبل الإرسال.", "Plus Pro does not include API credit or pay for model usage, and we don't guarantee any model or plan is free. Check the provider's pricing and limits before sending."],
+    actual: ["النموذج الفعلي", "Actual model"], chosen: ["اخترت", "You chose"], notRep: ["لم يذكر المزوّد في رده النموذج الفعلي", "The provider's reply did not name the actual model"],
+    costRep: ["التكلفة كما ذكرها OpenRouter في الرد", "Cost as stated by OpenRouter in the reply"], credits: ["رصيد OpenRouter (credits)", "OpenRouter credits"],
+    noCost: ["لم يذكر المزوّد التكلفة في رده؛ تجدها في حسابك لديه", "The reply did not state a cost; see it in your provider account"],
+    byok: ["مع مفاتيحك الخاصة داخل OpenRouter (BYOK) قد يحاسبك المزوّد الأصلي أيضاً على حسابك لديه", "With your own keys inside OpenRouter (BYOK), the upstream provider may also bill your account there"],
+    zero: ["0$ حسب قائمة المزوّد", "$0 per provider list"],
     admin: ["إدارة مركز الذكاء", "AI Hub admin"], vault: ["خزنة التشفير", "Vault"], vOn: ["مضبوطة", "Configured"], vOffS: ["غير مضبوطة (AI_VAULT_KEY)", "Not set (AI_VAULT_KEY)"], ver: ["الإصدار", "version"],
-    conns: ["اتصالات", "connections"], today: ["اليوم", "Today"], hooks: ["واجهات العوالم (المرحلة الثانية)", "World hooks (phase 2)"], planned: ["مخطط", "planned"], noKeys: ["لا تظهر مفاتيح الأعضاء ولا محادثاتهم هنا أبداً.", "Members' keys and chats never appear here."]
+    conns: ["اتصالات", "connections"], today: ["اليوم", "Today"],
+    // v2.189 phase 2 pages
+    navHub: ["المحادثة", "Chat"], navProv: ["المزوّدون", "Providers"], navConn: ["اتصالاتي", "My connections"], navDef: ["الافتراضي", "Default"],
+    connected: ["متصل", "Connected"], notConnected: ["غير متصل", "Not connected"], needsRelink: ["يحتاج إعادة ربط", "Needs re-link"], error: ["خطأ", "Error"],
+    integ: ["حالة التكامل", "Integration"], mock: ["مُختبر بمحاكاة — لم يُجرَّب بمزوّد حقيقي بعد", "Mock-tested — not yet tried with a real provider"], unsupported: ["غير مدعوم", "Not supported"],
+    howTo: ["طريقة الربط", "How to link"], docs: ["توثيق المزوّد", "Provider docs"], adapterL: ["الواجهة", "API"], native: ["أصلية", "native"], compat: ["متوافقة مع OpenAI حسب توثيق المزوّد", "OpenAI-style, per the provider's docs"],
+    noChat: ["لا تُرسل مفتاحك في المحادثة أو للدعم أبداً. ألصقه هنا فقط.", "Never send your key in a chat or to support. Paste it here only."],
+    consumer: ["الاشتراك ليس مفتاح API", "A subscription is not an API key"], noConns: ["لا اتصالات بعد", "No connections yet"], addFor: (n) => [`إضافة اتصال ${n}`, `Add a ${n} connection`],
+    details: ["تفاصيل الاتصال", "Connection details"], masked: ["المفتاح", "Key"], method: ["الطريقة", "Method"], mKey: ["مفتاح API", "API key"], mOauth: ["ربط OAuth", "OAuth link"],
+    created: ["أُضيف", "Added"], keyUpd: ["آخر تحديث للمفتاح", "Key updated"], lastUsed: ["آخر استخدام", "Last used"], expires: ["ينتهي", "Expires"], never: ["—", "—"],
+    test: ["اختبر الاتصال (مجاني)", "Test connection (free)"], testing: ["جارٍ الاختبار…", "Testing…"], liveTest: ["اختبار حي", "Live test"],
+    consent: ["أوافق على إرسال طلب صغير جداً قد يُحتسب على حسابي لدى المزوّد", "I agree to send one tiny request that may be billed to my provider account"],
+    runLive: ["شغّل الاختبار الحي", "Run live test"], okRes: ["يعمل ✓", "Working ✓"], failRes: ["فشل", "Failed"], ms: ["مللي ثانية", "ms"], remedyL: ["الحل", "Fix"],
+    st: { format: ["شكل المفتاح", "Key format"], key: ["صلاحية المفتاح", "Key validity"], expiry: ["الصلاحية الزمنية", "Expiry"], balance: ["الرصيد", "Balance"], model: ["الوصول للنموذج", "Model access"], live: ["طلب حي", "Live request"] },
+    skipped: ["لم يُشغَّل (يحتاج موافقتك)", "Not run (needs your consent)"], lastCheck: ["آخر اختبار", "Last test"], lastErr: ["آخر خطأ", "Last error"],
+    rename: ["إعادة تسمية", "Rename"], relinkBtn: ["أعد الربط", "Re-link"], models: ["النماذج المتاحة", "Available models"], refresh: ["حدّث القائمة", "Refresh list"],
+    caps: { text: ["نص", "text"], image: ["صور", "images"], audio: ["صوت", "audio"], video: ["فيديو", "video"], pdf: ["PDF", "PDF"], json: ["JSON", "JSON"], tools: ["أدوات", "tools"], reasoning: ["تفكير", "reasoning"] },
+    inL: ["يقبل", "Input"], outL: ["يُخرج", "Output"], capsUnknown: ["القدرات غير معروفة (لم يعلنها المزوّد)", "Capabilities unknown (not stated by the provider)"], capsFrom: ["المصدر", "Source"],
+    srcProv: ["قائمة المزوّد", "provider's list"], srcCur: ["صفحة النموذج الرسمية", "official model page"], avail: ["متاح", "Available"],
+    why: { not_in_account: ["غير متاح في حسابك أو يحتاج صلاحية إضافية", "Not on your account or needs extra permission"], not_chat: ["ليس نموذج محادثة", "Not a chat model"], deprecated: ["قديم سيتوقف", "Deprecated"], retired: ["أوقفه المزوّد أو يحوّله لنموذج آخر", "Retired or rerouted by the provider"] },
+    unverif: ["قدراته غير موثّقة", "Capabilities unverified"], appNow: ["مجتمع بلس يرسل حالياً رسائل نصية ويستقبل رداً نصياً فقط، مهما كانت قدرات النموذج.", "Mujtama+ currently sends text and receives a text reply only, whatever the model can do."],
+    useModel: ["اجعله نموذج هذا الاتصال", "Use for this connection"], current: ["الحالي", "Current"], perM: ["لكل مليون رمز", "per 1M tokens"],
+    defTitle: ["الاتصال والنموذج الافتراضيان", "Default connection and model"], defX: ["يُستخدم عندما لا تختار اتصالاً أو نموذجاً لمحادثة. لا ننقل طلبك لمزوّد آخر أبداً دون اختيارك.", "Used when you don't pick one for a chat. We never move your request to another provider without your choice."],
+    pickConn: ["الاتصال", "Connection"], pickModel: ["النموذج", "Model"], saveDef: ["احفظ الافتراضي", "Save default"], notFound: ["غير موجود", "Not found"],
+ hooks: ["واجهات العوالم (مخطط لها)", "World hooks (planned)"], planned: ["مخطط", "planned"], noKeys: ["لا تظهر مفاتيح الأعضاء ولا محادثاتهم هنا أبداً.", "Members' keys and chats never appear here."]
   };
   const t = (k, ...a) => { const v = typeof T[k] === "function" ? T[k](...a) : T[k]; return Array.isArray(v) ? v[en() ? 1 : 0] : k; };
   const pick = (v) => (Array.isArray(v) ? v[en() ? 1 : 0] : "");
@@ -41,12 +73,29 @@
   const dfmt = (iso) => { try { return new Date(iso).toLocaleDateString(en() ? "en-GB" : "ar-SA-u-ca-gregory", { year: "numeric", month: "short", day: "numeric" }); } catch { return ""; } };
   const mono = (p) => `<span class="ah-mono" aria-hidden="true" data-c="${/^#[0-9a-f]{6}$/i.test(p.color || "") ? p.color : ""}">${esc(p.mono || p.name.slice(0, 2))}</span>`;
   const paint = (root) => { for (const el of root.querySelectorAll("[data-c]")) if (el.dataset.c) el.style.setProperty("--ah-c", el.dataset.c); };
-  const chip = (c) => { const k = c.status === "active" ? "ok" : c.status === "needs_relink" ? "relink" : c.status; const cls = c.status === "active" ? "ok" : "warn"; return `<span class="ah-chip ${cls}">${ic(cls === "ok" ? "check" : "alert", "sm")} ${esc(t(k))}</span>`; };
+  const chip = (c) => { const k = c.status === "active" ? (c.state === "error" ? "error" : "ok") : c.status === "needs_relink" || c.state === "needs_relink" ? "relink" : c.status; const cls = k === "ok" ? "ok" : "warn"; return `<span class="ah-chip ${cls}" data-state="${esc(c.state || "")}">${ic(cls === "ok" ? "check" : "alert", "sm")} ${esc(t(k))}</span>`; };
+
+  /* v2.189.2 — cost clarity. costNote: once on «add a connection» and on the model pickers (models page, default page), per provider.
+   * routeNote: next to OpenRouter Auto wherever it can be picked. replyMeta: after a reply, ONLY what the provider's response said
+   * (actual model, OpenRouter's reported cost in credits) — no estimate, no guess. */
+  const costNote = (p) => (p && p.costNote ? `<section class="card ah-note" role="note" data-cost-note="${esc(p.id)}">${ic("info", "sm")}<span><b>${esc(t("costTitle"))}</b><br><small>${esc(pick(p.costNote))}</small></span></section>` : "");
+  const routeNote = (m) => (m && m.costVaries && m.costNote ? `<p class="ah-fine ah-route" role="note" data-route-note="${esc(m.id)}">${ic("info", "sm")} <span>${esc(pick(m.costNote))}</span></p>` : "");
+  const amount = (n) => { const v = Number(n); return Number.isFinite(v) ? (v === 0 ? "0" : v < 0.0001 ? v.toExponential(2) : String(+v.toFixed(6))) : ""; };
+  function replyMeta(m) {
+    if (m.role === "user" || m.err) return "";
+    const live = m.routed || m.actualModel || m.cost, bits = [];
+    if (!live) return m.model ? `<div class="ah-meta"><small class="muted" dir="ltr">${esc(m.model)}</small></div>` : "";
+    bits.push(m.actualModel ? `${esc(t("actual"))}: <span dir="ltr">${esc(m.actualModel)}</span>` : esc(t("notRep")));
+    if (m.routed && m.requestedModel) bits.push(`${esc(t("chosen"))}: <span dir="ltr">${esc(m.requestedModel)}</span>`);
+    if (m.cost) bits.push(`${esc(t("costRep"))}: <span dir="ltr">${esc(amount(m.cost.amount))}</span> ${esc(t("credits"))}${m.cost.byok ? ` · ${esc(t("byok"))}` : ""}`);
+    else if (m.routed) bits.push(esc(t("noCost")));
+    return `<div class="ah-meta ah-usage" data-usage><small class="muted">${bits.join(" · ")}</small></div>`;
+  }
 
   let S = null, conv = null, busy = false, flash = null;
   const head = () => `<h2 class="u-mb8">${ic("sparkle", "hi")} ${esc(t("title"))}</h2><p class="muted">${esc(t("sub"))}</p>`;
   async function view0() {
-    view.innerHTML = `<div class="wrap ah" data-noi18n>${head()}<div id="ah-box" aria-busy="true"><div class="skel"></div><div class="skel"></div></div></div>`;
+    view.innerHTML = `<div class="wrap ah" data-noi18n>${head()}${nav("hub")}<div id="ah-box" aria-busy="true"><div class="skel"></div><div class="skel"></div></div></div>`;
     const box = view.querySelector("#ah-box");
     if (!on()) { box.removeAttribute("aria-busy"); box.innerHTML = UI.empty({ title: t("signIn"), text: "" }); return; }
     const q = new URLSearchParams(location.hash.split("?")[1] || "");
@@ -68,7 +117,7 @@
     box.innerHTML = `${f && f.lerr ? `<div class="ah-banner bad" role="alert">${ic("alert", "sm")}<span>${esc(pick(T.linkErr[f.lerr] || T.linkErr.exchange))}</span></div>` : ""}
       ${f && f.linked ? `<div class="ah-banner good" role="status">${ic("check", "sm")}<span>${esc(t("linkedOk", (S.providers.find((p) => p.id === f.linked) || { name: f.linked }).name))}</span></div>` : ""}
       ${gate}${chatCard()}<h3 class="ah-h">${esc(t("providers"))}</h3><div class="ah-list">${S.providers.map(card).join("")}</div>${usageCard()}
-      <section class="card ah-priv"><h3>${ic("lock", "sm")} ${esc(t("privacy"))}</h3><p>${esc(t("p1"))}</p><p>${esc(t("p2"))}</p><p>${esc(t("p3"))}</p></section>`;
+      <section class="card ah-priv"><h3>${ic("lock", "sm")} ${esc(t("privacy"))}</h3><p>${esc(t("p1"))}</p><p>${esc(t("p2"))}</p><p>${esc(t("p3"))}</p><p>${esc(t("p4"))}</p></section>`;
     paint(box); wire(box);
   }
   const canUse = () => S.st.vault.configured && S.st.plus.active;
@@ -77,7 +126,7 @@
     const conns = mine.map((c) => `<div class="ah-linked" data-conn="${esc(c.id)}"><div class="ah-row"><b class="ah-grow">${esc(c.label || p.name)}${c.isDefault ? ` <span class="ah-tag">${esc(t("def"))}</span>` : ""}</b>${chip(c)}</div>
         <p class="ah-fine muted"><span dir="ltr">${esc(c.masked || "—")}</span> · ${esc(t("since"))} ${esc(dfmt(c.createdAt))}${c.defaultModel ? ` · <span dir="ltr">${esc(c.defaultModel)}</span>` : ""}</p>
         <div class="ah-acts">${canUse() ? `<button class="btn ghost sm" type="button" data-models="${esc(c.id)}">${esc(t("loadModels"))}</button>${c.isDefault ? "" : `<button class="btn ghost sm" type="button" data-def="${esc(c.id)}">${esc(t("makeDef"))}</button>`}${c.method === "api_key" ? `<button class="btn ghost sm" type="button" data-rep="${esc(c.id)}">${esc(t("replace"))}</button>` : ""}` : ""}<button class="btn ghost sm ah-danger" type="button" data-del="${esc(c.id)}">${esc(t("del"))}</button></div><div data-slot></div></div>`).join("");
-    const add = !p.available ? `<p class="ah-fine">${ic("clock", "sm")} ${esc(t("pending"))}</p>` : !canUse() ? "" : p.auth === "oauth_pkce" ? `<button class="btn ah-cta" type="button" data-oauth="${esc(p.id)}">${ic("sparkle", "sm")} ${esc(t("oneTap"))}</button>` : keyForm(p);
+    const add = p.unsupported ? `<p class="ah-fine">${ic("alert", "sm")} ${esc(t("unsupported"))}</p>` : !p.available ? `<p class="ah-fine">${ic("clock", "sm")} ${esc(t("pending"))}</p>` : !canUse() ? "" : p.auth === "oauth_pkce" ? `<button class="btn ah-cta" type="button" data-oauth="${esc(p.id)}">${ic("sparkle", "sm")} ${esc(t("oneTap"))}</button>` : keyForm(p);
     return `<article class="card ah-p" aria-labelledby="ah-p-${esc(p.id)}"><div class="ah-row">${mono(p)}<div class="ah-grow"><h4 id="ah-p-${esc(p.id)}">${esc(p.name)} <small class="muted">${esc(p.maker)}</small></h4>
       <small class="muted">${esc(t("billing"))}${p.freeTier ? " · " + esc(t("freeTier")) : ""}</small></div></div>${mine.length ? "" : `<p class="ah-blurb muted">${esc(blurb)}</p>`}${conns}${add}</article>`;
   }
@@ -105,7 +154,7 @@
   function paintLog(box) {
     const log = box.querySelector("#ah-log"); if (!log) return;
     const msgs = conv ? conv.messages : [];
-    log.innerHTML = msgs.map((m) => `<div class="ah-msg ${m.role === "user" ? "me" : m.err ? "bad" : "ai"}"><div class="ah-bub" dir="auto">${esc(m.content)}</div>${m.model ? `<div class="ah-meta"><small class="muted" dir="ltr">${esc(m.model)}</small></div>` : ""}</div>`).join("")
+    log.innerHTML = msgs.map((m) => `<div class="ah-msg ${m.role === "user" ? "me" : m.err ? "bad" : "ai"}"><div class="ah-bub" dir="auto">${esc(m.content)}</div>${replyMeta(m)}</div>`).join("")
       + (busy ? `<div class="ah-msg ai"><div class="ah-bub ah-typing" role="status"><span class="ah-sr">${esc(t("thinking"))}</span><i></i><i></i><i></i></div></div>` : "");
     log.scrollTop = log.scrollHeight;
   }
@@ -116,7 +165,7 @@
       if (!conv) { conv = (await api("POST", "/api/ai-core/conversations", {})).conversation; conv.messages = []; S.convs.unshift(conv); }
       conv.messages.push({ role: "user", content: text }); paintLog(box);
       const r = await api("POST", `/api/ai-core/conversations/${encodeURIComponent(conv.id)}/messages`, { content: text });
-      conv.messages.push({ role: "assistant", content: r.reply.content, model: r.reply.model });
+      conv.messages.push({ role: "assistant", content: r.reply.content, model: r.reply.model, requestedModel: r.reply.requestedModel, actualModel: r.reply.actualModel, routed: r.reply.routed, cost: r.reply.cost });
     } catch (e) { conv && conv.messages.push({ role: "assistant", content: errText(e), err: true }); }
     busy = false; paintLog(box);
   }
@@ -131,8 +180,10 @@
         const slot = b.closest("[data-conn]").querySelector("[data-slot]"); b.disabled = true;
         try {
           const r = await api("GET", "/api/ai-core/connections/" + encodeURIComponent(b.dataset.models) + "/models");
-          slot.innerHTML = `<label class="ah-lbl">${esc(t("model"))}<select dir="ltr">${r.models.map((m) => `<option value="${esc(m.id)}"${m.id === r.current ? " selected" : ""}>${esc(m.name || m.id)}${m.free ? " · free" : ""}</option>`).join("")}</select></label>`;
-          slot.querySelector("select").addEventListener("change", async (ev) => { try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(r.connection), { defaultModel: ev.target.value }); toastT(t("saved")); } catch (x) { toastT(errText(x)); } });
+          slot.innerHTML = `<label class="ah-lbl">${esc(t("model"))}<select dir="ltr">${r.models.filter((m) => m.selectable || m.id === r.current).map((m) => `<option value="${esc(m.id)}"${m.id === r.current ? " selected" : ""}>${esc(m.name || m.id)}${m.free ? " · " + esc(t("zero")) : ""}</option>`).join("")}</select></label><div data-route></div>`;
+          const showRoute = (id) => { slot.querySelector("[data-route]").innerHTML = routeNote(r.models.find((m) => m.id === id)); };
+          showRoute(r.current);
+          slot.querySelector("select").addEventListener("change", async (ev) => { showRoute(ev.target.value); try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(r.connection), { defaultModel: ev.target.value }); toastT(t("saved")); } catch (x) { toastT(errText(x)); } });
         } catch (x) { toastT(errText(x)); } finally { b.disabled = false; } return;
       }
       if (b.id === "ah-new") { conv = null; render(box); box.querySelector("#ah-in")?.focus(); return; }
@@ -147,14 +198,14 @@
       paintLog(box);
     }
   }
-  function wireForms(root) {
+  function wireForms(root, onDone) {
     root.querySelectorAll("form.ah-kf").forEach((f) => f.addEventListener("submit", async (e) => {
       e.preventDefault(); const btn = f.querySelector("[type=submit]"), err = f.querySelector(".ah-err"), key = f.elements.key.value.trim(); if (!key) return;
       btn.disabled = true; btn.textContent = t("checking"); err.textContent = "";
       try {
-        if (f.dataset.cid) await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(f.dataset.cid) + "/key", { key });
-        else await api("POST", "/api/ai-core/connections", { provider: f.dataset.key, key, label: f.elements.label?.value || undefined });
-        f.reset(); toastT(t("saved")); view0();
+        const r = f.dataset.cid ? await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(f.dataset.cid) + "/key", { key })
+          : await api("POST", "/api/ai-core/connections", { provider: f.dataset.key, key, label: f.elements.label?.value || undefined });
+        f.reset(); toastT(t("saved")); if (onDone) onDone(r); else view0();
       } catch (x) { err.textContent = errText(x); btn.disabled = false; btn.textContent = t("save"); }
     }));
   }
@@ -165,18 +216,156 @@
     let a; try { a = await api("GET", "/api/admin/ai-core"); } catch (e) { box.removeAttribute("aria-busy"); box.innerHTML = `<p class="muted">${esc(errText(e))}</p>`; return; }
     box.removeAttribute("aria-busy");
     box.innerHTML = `<section class="card"><p>${esc(t("vault"))}: <b>${esc(a.vault.configured ? t("vOn") : t("vOffS"))}</b>${a.vault.configured ? ` · ${esc(t("ver"))} ${UI.num(a.vault.keyVersion)}` : ""}</p><p class="ah-fine muted">${esc(t("noKeys"))}</p></section>
-      <section class="card"><h3>${esc(t("providers"))}</h3><div class="list flat">${a.providers.map((p) => `<label class="ah-row ah-adm-p"><span class="ah-grow"><b>${esc(p.name)}</b><small class="muted"> · ${UI.num(p.connections)} ${esc(t("conns"))}</small></span><input type="checkbox" data-en="${esc(p.id)}"${p.enabled ? " checked" : ""}></label>`).join("")}</div></section>
+      <section class="card"><h3>${esc(t("providers"))}</h3><div class="list flat">${a.providers.map((p) => `<div class="ah-adm-p" data-adm="${esc(p.id)}"><label class="ah-row"><span class="ah-grow"><b>${esc(p.name)}</b><small class="muted"> · ${UI.num(p.connections)} ${esc(t("conns"))} · ${esc(p.adapter === "openai_compatible" ? t("compat") : t("native"))}</small></span><input type="checkbox" data-en="${esc(p.id)}"${p.enabled ? " checked" : ""}></label>
+        <small class="muted">${esc(t("integ"))}: ${esc(p.integration && p.integration.status === "unsupported" ? t("unsupported") : p.integration && p.integration.realTested ? t("ok") : t("mock"))}${p.byStatus ? " · " + Object.entries(p.byStatus).map(([k, v]) => `${esc(k)} ${UI.num(v)}`).join(" · ") : ""}</small>
+        ${p.checks7d && (p.checks7d.ok || p.checks7d.fail) ? `<small class="muted" dir="auto">7d: ${UI.num(p.checks7d.ok)} ✓ · ${UI.num(p.checks7d.fail)} ✗${p.checks7d.avgMs != null ? ` · ${UI.num(p.checks7d.avgMs)} ${esc(t("ms"))}` : ""}${Object.keys(p.checks7d.codes || {}).length ? " · " + Object.entries(p.checks7d.codes).map(([k, v]) => `${esc(k)} ${UI.num(v)}`).join(", ") : ""}</small>` : ""}
+        ${p.errors7d && Object.keys(p.errors7d).length ? `<small class="muted">${esc(t("err"))}: ${Object.entries(p.errors7d).map(([k, v]) => `${esc(k)} ${UI.num(v)}`).join(", ")} · ${UI.num(p.requests7d || 0)} ${esc(t("req"))}</small>` : ""}</div>`).join("")}</div>${a.note ? `<p class="ah-fine muted">${esc(a.note)}</p>` : ""}</section>
       <section class="card"><h3>${esc(t("today"))}</h3>${a.today.length ? a.today.map((x) => `<p class="ah-row"><span class="ah-grow" dir="ltr">${esc(x.provider)}</span>${UI.num(x.requests)} · ${UI.num(x.members)}</p>`).join("") : "<p class='muted'>—</p>"}</section>
       <section class="card"><h3>${esc(t("hooks"))}</h3>${a.consumers.map((c) => `<p class="ah-row"><span class="ah-grow">${esc(c.world || c.title)}</span><small class="muted">${esc(c.status === "planned" ? t("planned") : c.status)}</small></p>`).join("")}</section>`;
     box.querySelectorAll("[data-en]").forEach((x) => x.addEventListener("change", async () => { x.disabled = true; try { await api("PUT", "/api/admin/ai-core/providers/" + encodeURIComponent(x.dataset.en), { enabled: x.checked }); toastT(t("saved")); } catch (e) { toastT(errText(e)); x.checked = !x.checked; } finally { x.disabled = false; } }));
   }
 
-  MPRoutes.extend(() => ({ aihub: () => view0() }));
+  /* ---------- v2.189 phase 2: the hub's own pages — providers, my connections, add, details (test / re-link / delete), available
+   * models, default connection + model. Every button calls a real, tested endpoint (server/test/ai-core-phase2-v2189.test.js). ---------- */
+  function nav(cur) {
+    const L = [["hub", "#/aihub", "navHub"], ["providers", "#/aihub/providers", "navProv"], ["connections", "#/aihub/connections", "navConn"], ["defaults", "#/aihub/defaults", "navDef"]];
+    return `<nav class="ah-nav" aria-label="${esc(t("title"))}">${L.map(([k, h, l]) => `<a class="btn ghost sm" href="${h}"${k === cur ? ' aria-current="page"' : ""}>${esc(t(l))}</a>`).join("")}</nav>`;
+  }
+  const stateOf = (c) => (!c ? "notConnected" : c.state === "needs_relink" ? "needsRelink" : c.state === "error" ? "error" : "connected");
+  const stateChip = (c) => { const k = stateOf(c); return `<span class="ah-chip ${k === "connected" ? "ok" : "warn"}" data-state="${k}">${ic(k === "connected" ? "check" : "alert", "sm")} ${esc(t(k))}</span>`; };
+  const pname = (id) => (P2.providers.find((p) => p.id === id) || { name: id }).name;
+  const P2 = { providers: [], conns: [] };
+  async function page(cur, title, fill) {
+    view.innerHTML = `<div class="wrap ah" data-noi18n>${head()}${nav(cur)}<h3 class="ah-h">${esc(title)}</h3><div id="ah-box" aria-busy="true"><div class="skel"></div></div></div>`;
+    const box = view.querySelector("#ah-box");
+    if (!on()) { box.removeAttribute("aria-busy"); box.innerHTML = UI.empty({ title: t("signIn"), text: "" }); return; }
+    try {
+      const [pv, cs] = await Promise.all([api("GET", "/api/ai-core/providers"), api("GET", "/api/ai-core/connections")]);
+      P2.providers = pv.providers; P2.conns = cs.connections;
+      box.removeAttribute("aria-busy"); await fill(box); paint(box);
+    } catch (e) { box.removeAttribute("aria-busy"); box.innerHTML = UI.empty({ title: t("load"), text: errText(e), action: `<a class="btn" href="${esc(location.hash)}">${esc(t("retry"))}</a>` }); }
+  }
+  const consumerCard = () => { const n = (P2.providers[0] || {}).consumerNote; return n ? `<section class="card ah-note" role="note">${ic("info", "sm")}<span><b>${esc(t("consumer"))}</b><br><small>${esc(pick(n))}</small></span></section>` : ""; };
+  function providersPage() {
+    return page("providers", t("navProv"), (box) => {
+      box.innerHTML = consumerCard() + P2.providers.map((p) => {
+        const mine = P2.conns.filter((c) => c.provider === p.id), best = mine.find((c) => c.state === "connected") || mine[0] || null;
+        const steps = (en() && p.en && p.en.steps) || p.steps || [], blurb = (en() && p.en && p.en.blurb) || p.blurb;
+        const integ = p.integration || {};
+        return `<article class="card ah-p" data-prov="${esc(p.id)}"><div class="ah-row">${mono(p)}<div class="ah-grow"><h4>${esc(p.name)} <small class="muted">${esc(p.maker)}</small></h4>
+          <small class="muted">${esc(t("adapterL"))}: ${esc(p.adapter === "openai_compatible" ? t("compat") : t("native"))}</small></div>${p.unsupported ? `<span class="ah-chip warn">${esc(t("unsupported"))}</span>` : stateChip(best)}</div>
+          <p class="ah-blurb muted">${esc(blurb)}</p>
+          ${p.unsupported ? "" : `<p class="ah-fine">${ic("info", "sm")} <span>${esc(t("integ"))}: ${esc(integ.realTested ? t("ok") : t("mock"))}</span></p>`}
+          ${steps.length ? `<details class="ah-key"><summary>${esc(t("howTo"))}</summary><ol class="ah-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></details>` : ""}
+          <div class="ah-acts">${p.available ? `<a class="btn sm" href="#/aihub/add/${esc(p.id)}">${esc(t("addFor", p.name))}</a>` : ""}${(integ.docs || []).slice(0, 1).map((u) => `<a class="btn ghost sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t("docs"))}</a>`).join("")}${mine.length ? `<a class="btn ghost sm" href="#/aihub/connections">${esc(t("navConn"))} (${UI.num(mine.length)})</a>` : ""}</div></article>`;
+      }).join("");
+    });
+  }
+  function connRow(c) {
+    return `<a class="card ah-linked ah-row" href="#/aihub/connection/${esc(c.id)}" data-conn-row="${esc(c.id)}">${mono(P2.providers.find((p) => p.id === c.provider) || { name: c.provider })}<span class="ah-grow"><b>${esc(c.label || pname(c.provider))}${c.isDefault ? ` <span class="ah-tag">${esc(t("def"))}</span>` : ""}</b>
+      <small class="muted"><span dir="ltr">${esc(c.masked || "—")}</span>${c.defaultModel ? ` · <span dir="ltr">${esc(c.defaultModel)}</span>` : ""}</small></span>${stateChip(c)}</a>`;
+  }
+  function connectionsPage() {
+    return page("connections", t("navConn"), (box) => {
+      box.innerHTML = P2.conns.length ? P2.conns.map(connRow).join("") : UI.empty({ title: t("noConns"), text: t("needConn"), action: `<a class="btn" href="#/aihub/providers">${esc(t("navProv"))}</a>` });
+    });
+  }
+  function addPage(pid) {
+    return page("providers", t("add"), (box) => {
+      const p = P2.providers.find((x) => x.id === pid);
+      if (!p || !p.available) { box.innerHTML = UI.empty({ title: t("notFound"), text: p ? (p.note || p.blurb) : "", action: `<a class="btn" href="#/aihub/providers">${esc(t("navProv"))}</a>` }); return; }
+      box.innerHTML = `<article class="card ah-p" data-add="${esc(p.id)}"><div class="ah-row">${mono(p)}<div class="ah-grow"><h4>${esc(t("addFor", p.name))}</h4><small class="muted">${esc(t("billing"))}</small></div></div>
+        <p class="ah-fine">${ic("lock", "sm")} <span>${esc(t("noChat"))}</span></p>${costNote(p)}
+        ${p.auth === "oauth_pkce" ? `<button class="btn ah-cta" type="button" data-oauth="${esc(p.id)}">${ic("sparkle", "sm")} ${esc(t("oneTap"))}</button>` : keyForm(p).replace("<details class=\"ah-key\">", "<details class=\"ah-key\" open>")}</article>${consumerCard()}`;
+      wireForms(box, (r) => { location.hash = r && r.connection ? "#/aihub/connection/" + r.connection.id : "#/aihub/connections"; });
+      box.querySelector("[data-oauth]")?.addEventListener("click", (e) => oauthGo(e.currentTarget));
+    });
+  }
+  async function oauthGo(b, connectionId) {
+    b.disabled = true; const label = b.textContent; b.textContent = t("opening");
+    try { const r = await api("POST", "/api/ai-core/oauth/" + encodeURIComponent(b.dataset.oauth || "openrouter") + "/start", connectionId ? { connectionId } : {}); if (!/^https:\/\/openrouter\.ai\//.test(r.url)) throw new Error(t("load")); location.assign(r.url); }
+    catch (x) { toastT(errText(x)); b.disabled = false; b.textContent = label; }
+  }
+  const resultHtml = (r) => `<div class="ah-result ${r.ok ? "good" : "bad"}" role="status"><p class="ah-row"><b class="ah-grow">${esc(r.ok ? t("okRes") : t("failRes"))}</b><small class="muted" dir="ltr">${UI.num(r.latencyMs)} ${esc(t("ms"))}</small></p>
+    ${r.ok ? "" : `<p>${esc(r.message || "")}</p>${r.remedy ? `<p class="ah-fine"><b>${esc(t("remedyL"))}:</b> ${esc(r.remedy)}</p>` : ""}`}
+    <ol class="ah-stages">${(r.stages || []).map((s) => `<li data-ok="${s.skipped ? "skip" : s.ok ? "1" : "0"}">${esc(pick(T.st[s.stage]) || s.stage)} — ${esc(s.skipped ? t("skipped") : s.ok ? t("ok") : s.message || s.code)}${s.latencyMs != null && !s.skipped ? ` <small class="muted" dir="ltr">${UI.num(s.latencyMs)} ${esc(t("ms"))}</small>` : ""}</li>`).join("")}</ol>
+    ${r.liveNote ? `<p class="ah-fine muted">${esc(r.liveNote)}</p>` : ""}</div>`;
+  function connectionPage(id) {
+    return page("connections", t("details"), async (box) => {
+      let c; try { c = (await api("GET", "/api/ai-core/connections/" + encodeURIComponent(id))).connection; } catch (e) { box.innerHTML = UI.empty({ title: t("notFound"), text: errText(e), action: `<a class="btn" href="#/aihub/connections">${esc(t("navConn"))}</a>` }); return; }
+      const p = P2.providers.find((x) => x.id === c.provider) || { name: c.provider, id: c.provider };
+      const lc = c.lastCheck, le = c.lastError;
+      box.innerHTML = `<article class="card ah-p" data-detail="${esc(c.id)}"><div class="ah-row">${mono(p)}<div class="ah-grow"><h4>${esc(c.label || p.name)}${c.isDefault ? ` <span class="ah-tag">${esc(t("def"))}</span>` : ""}</h4><small class="muted">${esc(p.name)}</small></div>${stateChip(c)}</div>
+        <dl class="ah-dl"><dt>${esc(t("masked"))}</dt><dd dir="ltr">${esc(c.masked || "—")}</dd><dt>${esc(t("method"))}</dt><dd>${esc(c.method === "oauth" ? t("mOauth") : t("mKey"))}</dd>
+        <dt>${esc(t("model"))}</dt><dd dir="ltr">${esc(c.defaultModel || "—")}</dd><dt>${esc(t("created"))}</dt><dd>${esc(dfmt(c.createdAt))}</dd><dt>${esc(t("keyUpd"))}</dt><dd>${esc(c.keyUpdatedAt ? dfmt(c.keyUpdatedAt) : "—")}</dd>
+        <dt>${esc(t("lastUsed"))}</dt><dd>${esc(c.lastUsedAt ? dfmt(c.lastUsedAt) : "—")}</dd><dt>${esc(t("expires"))}</dt><dd>${esc(c.expiresAt ? dfmt(c.expiresAt) : "—")}</dd>
+        ${lc ? `<dt>${esc(t("lastCheck"))}</dt><dd>${esc(lc.ok ? t("ok") : lc.message || lc.code)} · <span dir="ltr">${UI.num(lc.latencyMs || 0)} ${esc(t("ms"))}</span></dd>` : ""}
+        ${le ? `<dt>${esc(t("lastErr"))}</dt><dd>${esc(le.message || le.code)}${le.remedy ? ` — ${esc(le.remedy)}` : ""}</dd>` : ""}</dl>
+        <div class="ah-acts"><button class="btn sm" type="button" data-test="${esc(c.id)}">${esc(t("test"))}</button><a class="btn ghost sm" href="#/aihub/models/${esc(c.id)}">${esc(t("models"))}</a>
+        ${c.isDefault ? "" : `<button class="btn ghost sm" type="button" data-def="${esc(c.id)}">${esc(t("makeDef"))}</button>`}<button class="btn ghost sm" type="button" data-ren="${esc(c.id)}">${esc(t("rename"))}</button>
+        ${c.method === "api_key" ? `<button class="btn ghost sm" type="button" data-rep="${esc(c.id)}">${esc(t("replace"))}</button>` : `<button class="btn ghost sm" type="button" data-relink="${esc(c.id)}" data-oauth="${esc(c.provider)}">${esc(t("relinkBtn"))}</button>`}
+        <button class="btn ghost sm ah-danger" type="button" data-del="${esc(c.id)}">${esc(t("del"))}</button></div><div data-slot></div>
+        <details class="ah-key"><summary>${esc(t("liveTest"))}</summary><label class="ah-lbl ah-row"><input type="checkbox" id="ah-consent"> <span class="ah-grow">${esc(t("consent"))}</span></label><button class="btn ghost sm" type="button" data-live="${esc(c.id)}" disabled>${esc(t("runLive"))}</button></details>
+        <div id="ah-res" aria-live="polite"></div></article>`;
+      const res = box.querySelector("#ah-res"), cons = box.querySelector("#ah-consent"), live = box.querySelector("[data-live]");
+      cons.addEventListener("change", () => { live.disabled = !cons.checked; });
+      const run = async (btn, body) => { btn.disabled = true; const l = btn.textContent; btn.textContent = t("testing"); try { const r = await api("POST", `/api/ai-core/connections/${encodeURIComponent(c.id)}/test`, body); res.innerHTML = resultHtml(r.result); const fresh = (await api("GET", "/api/ai-core/connections/" + encodeURIComponent(c.id))).connection, chipEl = box.querySelector("[data-detail] > .ah-row [data-state]"); if (chipEl) chipEl.outerHTML = stateChip(fresh); } catch (x) { res.innerHTML = `<p class="ah-err" role="alert">${esc(errText(x))}</p>`; } btn.textContent = l; btn.disabled = btn === live ? !cons.checked : false; };
+      box.addEventListener("click", async (e) => {
+        const b = e.target.closest("button"); if (!b || b.disabled) return;
+        if (b.dataset.test) return run(b, {});
+        if (b.dataset.live) return cons.checked ? run(b, { live: true, consent: true }) : 0;
+        if (b.dataset.relink) return oauthGo(b, c.id);
+        if (b.dataset.def) { try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(c.id), { isDefault: true }); toastT(t("saved")); connectionPage(c.id); } catch (x) { toastT(errText(x)); } return; }
+        if (b.dataset.ren) { const v = prompt(t("label"), c.label || ""); if (v === null) return; try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(c.id), { label: v }); toastT(t("saved")); connectionPage(c.id); } catch (x) { toastT(errText(x)); } return; }
+        if (b.dataset.rep) { const slot = box.querySelector("[data-slot]"); slot.innerHTML = keyForm(p, c.id); wireForms(slot, () => connectionPage(c.id)); return; }
+        if (b.dataset.del) { if (!confirm(t("delQ"))) return; b.disabled = true; try { await api("DELETE", "/api/ai-core/connections/" + encodeURIComponent(c.id)); toastT(t("removed")); location.hash = "#/aihub/connections"; } catch (x) { toastT(errText(x)); b.disabled = false; } }
+      });
+    });
+  }
+  const capsHtml = (m) => !m.capabilities ? `<small class="muted">${esc(t("capsUnknown"))}</small>` : `<small class="ah-caps"><span>${esc(t("inL"))}:</span> ${m.capabilities.in.map((x) => `<i class="ah-cap">${esc(pick(T.caps[x]) || x)}</i>`).join("")} <span>${esc(t("outL"))}:</span> ${m.capabilities.out.map((x) => `<i class="ah-cap">${esc(pick(T.caps[x]) || x)}</i>`).join("")}${m.capabilities.features.map((x) => `<i class="ah-cap soft">${esc(pick(T.caps[x]) || x)}</i>`).join("")}</small>
+    <small class="muted">${esc(t("capsFrom"))}: ${m.capsUrl ? `<a href="${esc(m.capsUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("srcCur"))}</a>` : esc(t("srcProv"))}</small>`;
+  function modelsPage(id, refresh) {
+    return page("connections", t("models"), async (box) => {
+      let r; try { r = await api("GET", "/api/ai-core/connections/" + encodeURIComponent(id) + "/models" + (refresh ? "?refresh=1" : "")); } catch (e) { box.innerHTML = UI.empty({ title: t("load"), text: errText(e), action: `<a class="btn" href="#/aihub/connection/${esc(id)}">${esc(t("details"))}</a>` }); return; }
+      const ms = r.models || [];
+      box.innerHTML = `<p class="ah-row"><a class="btn ghost sm" href="#/aihub/connection/${esc(id)}">${esc(t("details"))}</a><span class="ah-grow"></span><button class="btn ghost sm" type="button" id="ah-mref">${esc(t("refresh"))}</button></p>
+        ${costNote(P2.providers.find((p) => p.id === r.provider))}<p class="ah-fine muted">${esc(r.estimateNote || "")}</p><p class="ah-fine muted">${esc(t("appNow"))}</p>
+        <div class="ah-models">${ms.map((m) => `<div class="card ah-model${m.available ? "" : " off"}" data-model="${esc(m.id)}"><p class="ah-row"><b class="ah-grow" dir="ltr">${esc(m.name || m.id)}</b>${m.id === r.current ? `<span class="ah-tag">${esc(t("current"))}</span>` : ""}<span class="ah-chip ${m.selectable ? "ok" : "warn"}">${esc(m.selectable ? t("avail") : m.available ? t("unverif") : pick(T.why[m.reason]) || m.reason)}</span>${m.costVaries ? `<span class="ah-chip pend" data-var-cost>${esc(t("varCost"))}</span>` : ""}</p>
+          ${capsHtml(m)}${routeNote(m)}${m.estimate && !m.costVaries ? `<small class="muted" dir="auto">$${esc(m.estimate.inPerM)} / $${esc(m.estimate.outPerM)} ${esc(t("perM"))} · ${esc(m.estimate.note)}</small>` : ""}
+          ${m.selectable && m.id !== r.current ? `<button class="btn ghost sm" type="button" data-use="${esc(m.id)}">${esc(t("useModel"))}</button>` : ""}</div>`).join("")}</div>`;
+      box.querySelector("#ah-mref").addEventListener("click", () => modelsPage(id, true));
+      box.addEventListener("click", async (e) => { const b = e.target.closest("[data-use]"); if (!b) return; b.disabled = true; try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(id), { defaultModel: b.dataset.use }); toastT(t("saved")); modelsPage(id); } catch (x) { toastT(errText(x)); b.disabled = false; } });
+    });
+  }
+  function defaultsPage() {
+    return page("defaults", t("defTitle"), async (box) => {
+      const d = (await api("GET", "/api/ai-core/defaults")).defaults, usable = P2.conns.filter((c) => c.hasCredential);
+      if (!usable.length) { box.innerHTML = UI.empty({ title: t("noConns"), text: t("needConn"), action: `<a class="btn" href="#/aihub/providers">${esc(t("navProv"))}</a>` }); return; }
+      box.innerHTML = `<section class="card"><p class="muted">${esc(t("defX"))}</p><form id="ah-def" novalidate><label class="ah-lbl">${esc(t("pickConn"))}<select name="conn">${usable.map((c) => `<option value="${esc(c.id)}"${c.id === d.connectionId ? " selected" : ""}>${esc((c.label || pname(c.provider)) + " · " + pname(c.provider))}</option>`).join("")}</select></label>
+        <label class="ah-lbl">${esc(t("pickModel"))}<select name="model" dir="ltr"></select></label><div data-route></div><div data-cost></div><button class="btn" type="submit">${esc(t("saveDef"))}</button><p class="ah-err" role="alert"></p></form></section>`;
+      const f = box.querySelector("#ah-def"), sel = f.elements.model; let ms = [];
+      const showRoute = () => { box.querySelector("[data-route]").innerHTML = routeNote(ms.find((m) => m.id === sel.value)); };
+      sel.addEventListener("change", showRoute);
+      const fillModels = async () => {
+        sel.innerHTML = `<option value="">…</option>`; sel.disabled = true;
+        try { const r = await api("GET", "/api/ai-core/connections/" + encodeURIComponent(f.elements.conn.value) + "/models"); const cur = f.elements.conn.value === d.connectionId ? d.model : r.current; ms = r.models;
+          sel.innerHTML = r.models.filter((m) => m.selectable || m.id === cur).map((m) => `<option value="${esc(m.id)}"${m.id === cur ? " selected" : ""}>${esc(m.name || m.id)}</option>`).join("");
+          box.querySelector("[data-cost]").innerHTML = costNote(P2.providers.find((p) => p.id === r.provider)); showRoute(); }
+        catch (x) { sel.innerHTML = ""; f.querySelector(".ah-err").textContent = errText(x); }
+        sel.disabled = false;
+      };
+      f.elements.conn.addEventListener("change", fillModels); await fillModels();
+      f.addEventListener("submit", async (e) => { e.preventDefault(); const err = f.querySelector(".ah-err"); err.textContent = ""; try { await api("PUT", "/api/ai-core/defaults", { connectionId: f.elements.conn.value, ...(sel.value ? { model: sel.value } : {}) }); toastT(t("saved")); defaultsPage(); } catch (x) { err.textContent = errText(x); } });
+    });
+  }
+  const SUB = { providers: providersPage, connections: connectionsPage, add: addPage, connection: connectionPage, models: (b) => modelsPage(b), defaults: defaultsPage };
+
+  MPRoutes.extend((a, b) => ({ aihub: () => (a && SUB[a] ? SUB[a](b) : view0()) }));
   MPRoutes.add("admin", (a, b, next) => {
     if (a === "aihub") return adminView();
     next();
     if (!a && DB.isAdmin) queueMicrotask(() => { if (location.hash === "#/admin" && !document.getElementById("ah-adm-link")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-db u-ci card" id="ah-adm-link" href="#/admin/aihub">${esc(t("admin"))}</a>`); });
   });
-  window.MPAIHub = { view: view0, adminView, version: "2.188.0" };
+  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, version: "2.189.2" };
   if (typeof DB !== "undefined" && DB.onboarded && /^#\/(aihub|admin\/aihub)(\/|$|\?)/.test(location.hash) && typeof route === "function") route();
 })();

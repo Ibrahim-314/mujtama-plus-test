@@ -128,3 +128,27 @@
 .ah-p > .ah-row:first-child > .ah-chip { margin-inline-start: auto; }
 /* v2.186 admin «اختبر الآن» rows wrap on narrow screens */
 #ah-svc .ah-row { flex-wrap: wrap; }
+
+/* v2.189 phase 2 pages: hub nav, connection details, test result, model capabilities — tokens only */
+.ah-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--s3) 0; }
+.ah-nav [aria-current=page] { background: var(--accent-soft); color: var(--accent-ink); }
+.ah-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px var(--s3); margin: var(--s3) 0; font-size: var(--fs-sm); }
+.ah-dl dt { color: var(--text-2); }
+.ah-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ah-result { margin-top: var(--s3); padding: var(--s3); border-radius: var(--r); font-size: var(--fs-sm); }
+.ah-result.good { background: var(--ok-soft); color: var(--ok-ink); }
+.ah-result.bad { background: var(--danger-soft); color: var(--danger-ink); }
+.ah-result p { margin: 0 0 6px; }
+.ah-stages { margin: 6px 0 0; padding-inline-start: 1.2em; line-height: 1.7; }
+.ah-stages [data-ok="0"] { font-weight: 700; }
+.ah-stages [data-ok=skip] { opacity: .7; }
+.ah-models { display: grid; gap: var(--s2); }
+.ah-model { display: grid; gap: 4px; }
+.ah-model p { margin: 0; }
+.ah-model.off { opacity: .72; }
+.ah-caps { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.ah-cap { font-style: normal; padding: 1px 8px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-ink); font-size: var(--fs-xs); }
+.ah-cap.soft { background: var(--bg-2); color: var(--text-2); }
+a.ah-linked { text-decoration: none; color: inherit; }
+/* v2.189.2 — what the provider's reply said (actual model / reported cost): wraps, never truncated */
+.ah-meta.ah-usage small { max-width: none; white-space: normal; line-height: 1.5; }

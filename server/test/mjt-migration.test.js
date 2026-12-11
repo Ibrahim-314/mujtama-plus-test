@@ -119,6 +119,9 @@ test("migration 061 down → everything else identical → up → same conversio
     const logs = []; const r = await require("../scripts/verify-migrations").applyCheck(db(), (m) => logs.push(m));
     assert.equal(r.ok, true, (r.problems || []).join("\n")); assert.ok(r.ran.includes("061_mjt"));
   } else assert.deepEqual(await mig.up(db()), ["061_mjt", ...later]);
+  // v2.189: 100 re-seeds only each provider's default model; the verified (curated) model rows are upserted by the AI Core
+  // registry at boot, as on any real restart after migrations — re-run that boot step so the catalogue matches the start
+  await H.app.ctx.aiCore?.registry?.resync?.();
   await M().ledger.ensureSystem();
   await db().run("INSERT INTO mjt_settings(key,value,updated_by,updated_at) VALUES('launch',$1,'system',$2)", [await M().launchAt(), new Date().toISOString()]);
   const re = await M().convert("system"); assert.equal(re.applied, true);

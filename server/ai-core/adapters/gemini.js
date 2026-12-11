@@ -1,0 +1,70 @@
+/* AI Core — native Google Gemini API adapter (v2.189). Not the OpenAI-compatibility layer: Google's own REST API, as documented at
+ * https://aistudio.google.com/api-reference (verified 2026-12-11, details in docs/AI-PROVIDERS.md):
+ *   base     https://generativelanguage.googleapis.com/v1beta
+ *   auth     header `x-goog-api-key: <key>` (never the ?key= query string, so the key stays out of URLs and any proxy log)
+ *   models   GET /models?pageSize=1000[&pageToken=…] → { models: [{ name: "models/<id>", baseModelId, displayName, inputTokenLimit,
+ *            outputTokenLimit, supportedGenerationMethods, thinking }], nextPageToken } — only models whose methods include
+ *            generateContent can chat. The list reports no modalities; those come from models-curated.js (official model pages).
+ *   chat     POST /models/{model}:generateContent { systemInstruction, contents: [{ role: "user"|"model", parts: [{ text }] }],
+ *            generationConfig: { maxOutputTokens, responseMimeType } } → candidates[0].content.parts[].text, usageMetadata
+ *            (promptTokenCount, candidatesTokenCount). No temperature: Gemini 3.6+ / 4 ignore it and will reject it (troubleshooting).
+ *   errors   400 INVALID_ARGUMENT (API_KEY_INVALID → bad_key), 401, 402 Prepay depleted, 403 PERMISSION_DENIED (billing / verification /
+ *            leaked key), 404, 429 RESOURCE_EXHAUSTED, 500, 503, 504 → adapters/errors.js. A prompt blocked for safety → `blocked`.
+ * Note (Google): models.list only proves the key exists; it does not prove the project may run inference — the member-consented
+ * live test in the connection check is the only proof. */
+"use strict";
+const { ProviderError, request } = require("./errors");
+
+/** OpenAI-style messages → Gemini systemInstruction + contents (roles user/model, consecutive same roles merged) */
+function toGemini(messages) {
+  const sys = [], contents = [];
+  for (const m of messages || []) {
+    const text = String(m?.content ?? "");
+    if (!text) continue;
+    if (m.role === "system") { sys.push(text); continue; }
+    const role = m.role === "assistant" ? "model" : "user";
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) last.parts.push({ text }); else contents.push({ role, parts: [{ text }] });
+  }
+  return { ...(sys.length ? { systemInstruction: { parts: [{ text: sys.join("\n\n") }] } } : {}), contents };
+}
+
+/** @param {{ provider: any, key: string, model?: string, fetchImpl?: typeof fetch, timeoutMs?: number }} o */
+function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000 }) {
+  const base = String(p.base || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
+  const headers = { "Content-Type": "application/json", "x-goog-api-key": key };
+  const get = (path) => request(fetchImpl, base + path, { method: "GET", headers }, timeoutMs);
+  async function models() {
+    const out = []; let token = "";
+    for (let page = 0; page < 3; page++) { // 3 × 1000 is far above Google's catalogue; bounded so a bad token never loops
+      const j = await get("/models?pageSize=1000" + (token ? "&pageToken=" + encodeURIComponent(token) : ""));
+      for (const m of Array.isArray(j?.models) ? j.models : []) {
+        const id = String(m.baseModelId || m.name || "").replace(/^models\//, "");
+        if (!id) continue;
+        const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+        out.push({ id: String(m.name || id).replace(/^models\//, ""), name: String(m.displayName || id), ctx: Number(m.inputTokenLimit) || undefined,
+          chat: methods.includes("generateContent"), caps: null, capsSource: null, pricing: null });
+      }
+      token = typeof j?.nextPageToken === "string" ? j.nextPageToken : "";
+      if (!token) break;
+    }
+    return out.filter((m) => m.chat).slice(0, 400);
+  }
+  return {
+    name: p.id, model: model || p.defaultModel, models,
+    async verify() { await get("/models?pageSize=1"); return {}; },
+    async chat(messages, { maxTokens = 800, json = false, model: m } = {}) {
+      const id = String(m || model || p.defaultModel || "").replace(/^models\//, "");
+      if (!/^[\w.:@+-]{1,200}$/.test(id)) throw new ProviderError("model_not_found", 404);
+      const j = await request(fetchImpl, `${base}/models/${encodeURIComponent(id)}:generateContent`, { method: "POST", headers,
+        body: JSON.stringify({ ...toGemini(messages), generationConfig: { maxOutputTokens: maxTokens, ...(json ? { responseMimeType: "application/json" } : {}) } }) }, timeoutMs);
+      if (j?.promptFeedback?.blockReason) throw new ProviderError("blocked", 200);
+      const c = j?.candidates?.[0];
+      if (!c && j?.promptFeedback) throw new ProviderError("blocked", 200);
+      const text = (c?.content?.parts || []).map((x) => (typeof x?.text === "string" && !x.thought ? x.text : "")).join("");
+      if (!text && /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/.test(String(c?.finishReason || ""))) throw new ProviderError("blocked", 200);
+      return { text, model: j?.modelVersion || id, usage: { in: Number(j?.usageMetadata?.promptTokenCount) || 0, out: Number(j?.usageMetadata?.candidatesTokenCount) || 0 } };
+    }
+  };
+}
+module.exports = { create, toGemini };
