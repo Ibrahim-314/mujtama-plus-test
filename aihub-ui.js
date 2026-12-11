@@ -17,7 +17,7 @@
     signIn: ["سجّل دخولك لتستخدم مركز الذكاء", "Sign in to use the AI Hub"], load: ["تعذر تحميل مركز الذكاء", "Couldn't load the AI Hub"], retry: ["إعادة المحاولة", "Try again"],
     vaultOff: ["مركز الذكاء غير مفعّل بعد على الخادم", "The AI Hub isn't switched on on the server yet"], vaultOffX: ["لا يمكن حفظ المفاتيح قبل ضبط مفتاح التشفير على الخادم.", "Keys can't be stored until the server's encryption key is set."],
     plus: ["مركز الذكاء لأعضاء Plus", "The AI Hub is for Plus members"], plusX: ["فعّل Plus لتربط حسابك وتستخدمه. يمكنك دائماً حذف مفاتيحك ومحادثاتك.", "Activate Plus to link and use your account. You can always delete your keys and chats."], plusGo: ["العضوية", "Membership"],
-    providers: ["المزوّدون", "Providers"], add: ["إضافة اتصال", "Add a connection"], oneTap: ["اربط بضغطة واحدة", "Link in one tap"], opening: ["جارٍ الفتح…", "Opening…"],
+    providers: ["المزوّدون", "Providers"], add: ["إضافة اتصال", "Add a connection"], oneTap: ["اربط بضغطة واحدة", "Link in one tap"], opening: ["جارٍ الفتح…", "Opening…"], extOpen: ["أكمل الربط في المتصفح الذي انفتح، ثم ارجع هنا", "Finish linking in the browser that opened, then come back here"],
     keyLbl: (n) => [`مفتاح ${n}`, `${n} key`], label: ["اسم للاتصال (اختياري)", "Connection name (optional)"], save: ["تحقق واحفظ", "Check & save"], checking: ["جارٍ التحقق…", "Checking…"],
     getKey: ["احصل على مفتاح", "Get a key"], keyNote: ["يُتحقق من المفتاح مع المزوّد ثم يُشفَّر على الخادم ولا يظهر بعد الحفظ.", "The key is checked with the provider, then encrypted on the server and never shown again."],
     freeTier: ["لدى المزوّد طبقة مجانية محدودة لبعض الحسابات بشروطه", "The provider has a limited free tier for some accounts, on its terms"], billing: ["على حسابك لدى المزوّد", "Billed to your provider account"],
@@ -441,7 +441,7 @@
   function wire(box) {
     box.addEventListener("click", async (e) => {
       const b = e.target.closest("button"); if (!b || b.disabled) return;
-      if (b.dataset.oauth) { b.disabled = true; b.textContent = t("opening"); try { const r = await api("POST", "/api/ai-core/oauth/" + b.dataset.oauth + "/start", {}); if (!/^https:\/\/openrouter\.ai\//.test(r.url)) throw new Error(t("load")); location.assign(r.url); } catch (x) { toastT(errText(x)); b.disabled = false; b.textContent = t("oneTap"); } return; }
+      if (b.dataset.oauth) { b.disabled = true; b.textContent = t("opening"); try { const r = await api("POST", "/api/ai-core/oauth/" + b.dataset.oauth + "/start", { external: oauthExternal() }); if (!/^https:\/\/openrouter\.ai\//.test(r.url)) throw new Error(t("load")); await openOAuth(r.url, b); } catch (x) { toastT(errText(x)); b.disabled = false; b.textContent = t("oneTap"); } return; }
       if (b.dataset.del) { if (!confirm(t("delQ"))) return; b.disabled = true; try { await api("DELETE", "/api/ai-core/connections/" + encodeURIComponent(b.dataset.del)); toastT(t("removed")); view0(); } catch (x) { toastT(errText(x)); b.disabled = false; } return; }
       if (b.dataset.def) { try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(b.dataset.def), { isDefault: true }); toastT(t("saved")); view0(); } catch (x) { toastT(errText(x)); } return; }
       if (b.dataset.rep) { const c = S.conns.find((x) => x.id === b.dataset.rep), p = S.providers.find((x) => x.id === c.provider); const slot = b.closest("[data-conn]").querySelector("[data-slot]"); slot.innerHTML = keyForm(p, c.id); wireForms(slot); return; }
@@ -561,8 +561,46 @@
   }
   async function oauthGo(b, connectionId) {
     b.disabled = true; const label = b.textContent; b.textContent = t("opening");
-    try { const r = await api("POST", "/api/ai-core/oauth/" + encodeURIComponent(b.dataset.oauth || "openrouter") + "/start", connectionId ? { connectionId } : {}); if (!/^https:\/\/openrouter\.ai\//.test(r.url)) throw new Error(t("load")); location.assign(r.url); }
+    try { const r = await api("POST", "/api/ai-core/oauth/" + encodeURIComponent(b.dataset.oauth || "openrouter") + "/start", { ...(connectionId ? { connectionId } : {}), external: oauthExternal() }); if (!/^https:\/\/openrouter\.ai\//.test(r.url)) throw new Error(t("load")); await openOAuth(r.url, b, label); }
     catch (x) { toastT(errText(x)); b.disabled = false; b.textContent = label; }
+  }
+  /* v2.191.1: Pi Browser runs the app inside a frame and openrouter.ai refuses to load in one (X-Frame-Options SAMEORIGIN,
+   * net::ERR_BLOCKED_BY_RESPONSE). In Pi Browser or any frame the consent page opens in the system browser; the server binds the
+   * link to the member through the single-use state, so it lands even though that browser isn't signed in. Back here we refresh
+   * when the member returns (visibility) and poll briefly until the new connection shows up. */
+  function oauthExternal() {
+    const PA = typeof PiAdapter !== "undefined" ? PiAdapter : null;
+    let framed = false; try { framed = window.self !== window.top; } catch { framed = true; }
+    return framed || !!(PA && PA.inPiBrowser());
+  }
+  async function openOAuth(url, b, label) {
+    if (!oauthExternal()) { location.assign(url); return; }
+    let opened = false;
+    const PA = typeof PiAdapter !== "undefined" ? PiAdapter : null;
+    try { if (PA) await PA.init(); if (window.Pi && typeof window.Pi.openUrlInSystemBrowser === "function") { await window.Pi.openUrlInSystemBrowser(url); opened = true; } } catch { opened = false; }
+    if (!opened) { try { opened = !!window.open(url, "_blank", "noopener"); } catch { opened = false; } }
+    if (!opened) { location.assign(url); return; }
+    if (b) { b.disabled = false; b.textContent = label || t("oneTap"); }
+    toastT(t("extOpen"));
+    watchLink();
+  }
+  let linkWatch = null;
+  function watchLink() {
+    if (linkWatch) linkWatch.stop();
+    const before = new Set(((P2 && P2.conns) || (S && S.conns) || []).map((c) => c.id + "|" + (c.updatedAt || "")));
+    const until = Date.now() + 10 * 60e3; let tm = 0, done = false;
+    const check = async () => {
+      if (done) return;
+      try {
+        const cs = await api("GET", "/api/ai-core/connections"), fresh = (cs.connections || []).find((c) => c.method === "oauth" && !before.has(c.id + "|" + (c.updatedAt || "")));
+        if (fresh) { stop(); toastT(t("linkedOk", pname(fresh.provider))); if (/^#\/aihub/.test(location.hash)) { location.hash = "#/aihub/connection/" + fresh.id; } return; }
+      } catch { /* keep waiting */ }
+      if (Date.now() < until) tm = setTimeout(check, 4000); else stop();
+    };
+    const vis = () => { if (document.visibilityState === "visible") { clearTimeout(tm); check(); } };
+    function stop() { done = true; clearTimeout(tm); document.removeEventListener("visibilitychange", vis); linkWatch = null; }
+    document.addEventListener("visibilitychange", vis);
+    tm = setTimeout(check, 4000); linkWatch = { stop };
   }
   const resultHtml = (r) => `<div class="ah-result ${r.ok ? "good" : "bad"}" role="status"><p class="ah-row"><b class="ah-grow">${esc(r.ok ? t("okRes") : t("failRes"))}</b><small class="muted" dir="ltr">${UI.num(r.latencyMs)} ${esc(t("ms"))}</small></p>
     ${r.ok ? "" : `<p>${esc(r.message || "")}</p>${r.remedy ? `<p class="ah-fine"><b>${esc(t("remedyL"))}:</b> ${esc(r.remedy)}</p>` : ""}`}

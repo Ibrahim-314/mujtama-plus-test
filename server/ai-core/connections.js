@@ -328,13 +328,15 @@ module.exports = function createConnections({ db, vault, registry, perms, audit,
 
   /* ---------- OAuth PKCE (OpenRouter) ---------- */
   const TTL = 10 * 60e3;
-  async function oauthStart(user, pid, req, { connectionId = null } = {}) {
+  async function oauthStart(user, pid, req, { connectionId = null, external = false } = {}) {
     perms.requireVault(); await perms.requirePlus(user);
     const p = await providerOr404(pid);
     if (p.row.auth_type !== "oauth_pkce") throw fail(409, "use_key", "هذا المزوّد يُربط بمفتاح");
     let relink = null;
     if (connectionId) { relink = await perms.ownConnection(user.id, connectionId); if (relink.provider_id !== p.def.id || relink.method !== "oauth") throw fail(409, "bad_relink", "هذا الاتصال لا يُعاد ربطه بهذه الطريقة"); }
-    const state = b64u(crypto.randomBytes(24)), verifier = b64u(crypto.randomBytes(48)), t = clock();
+    // v2.191.1: "ext." marks a flow opened in the system browser (Pi Browser frames the app and openrouter.ai refuses frames),
+    // so the callback answers with a small "linked, go back" page instead of redirecting into a signed-out app.
+    const state = (external ? "ext." : "") + b64u(crypto.randomBytes(24)), verifier = b64u(crypto.randomBytes(48)), t = clock();
     await db.run("DELETE FROM ai_oauth_states WHERE expires_at < $1 OR user_id=$2", [new Date(t).toISOString(), user.id]);
     await db.run("INSERT INTO ai_oauth_states(state,user_id,provider_id,verifier_enc,expires_at,created_at,connection_id) VALUES($1,$2,$3,$4,$5,$6,$7)",
       [state, user.id, p.def.id, vault.seal(verifier, `oauth|${user.id}|${state}`), new Date(t + TTL).toISOString(), new Date(t).toISOString(), relink?.id || null]);

@@ -321,3 +321,19 @@ test("app AI tools run on AI Core: assistant write on the member's own connectio
   const cfg = await a.req("GET", "/api/ai/config");
   assert.equal(cfg.features.ai_hub.available, true); assert.equal(cfg.features.translate, undefined);
 });
+
+test("v2.191.1 OAuth from Pi Browser: external start marks the state, the callback shows a page instead of redirecting", async () => {
+  const s = await b.req("POST", "/api/ai-core/oauth/openrouter/start", { external: true });
+  assert.equal(s.status, 200, s.error);
+  const state = new URL(s.url).searchParams.get("state");
+  assert.ok(state.startsWith("ext."), "external flow marked");
+  const go = (q) => fetch(H.base + "/api/ai-core/oauth/openrouter/callback?" + q, { redirect: "manual" });
+  const r1 = await go(`code=good-code&state=${encodeURIComponent(state)}`);
+  assert.equal(r1.status, 200); assert.match(r1.headers.get("content-type"), /text\/html/);
+  const html = await r1.text(); assert.match(html, /تم الربط/); assert.ok(!html.includes("sk-or-v1-"), "no key in the page");
+  const r2 = await go(`code=good-code&state=${encodeURIComponent(state)}`);
+  assert.equal(r2.status, 400, "single use, still a page"); assert.match(await r2.text(), /تعذّر إكمال الربط/);
+  assert.ok((await b.req("GET", "/api/ai-core/connections")).connections.some((c) => c.provider === "openrouter" && c.method === "oauth"));
+  const plain = await b.req("POST", "/api/ai-core/oauth/openrouter/start", {});
+  assert.ok(!new URL(plain.url).searchParams.get("state").startsWith("ext."), "in-app flow unchanged");
+});

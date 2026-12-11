@@ -45,10 +45,17 @@ module.exports = function routes(ctx, core) {
   }));
   R.get("/api/ai-core/defaults", A(async (req) => ({ defaults: await core.defaults(req.user) })));
   R.put("/api/ai-core/defaults", A(async (req) => ({ defaults: await core.setDefaults(req.user, body(req)) })));
-  R.post("/api/ai-core/oauth/:provider/start", A(async (req) => { hit("ai_hub_link", req.user.id); const b = body(req); return C.oauthStart(req.user, req.params.provider, req, { connectionId: typeof b.connectionId === "string" ? b.connectionId : null }); }));
+  R.post("/api/ai-core/oauth/:provider/start", A(async (req) => { hit("ai_hub_link", req.user.id); const b = body(req); return C.oauthStart(req.user, req.params.provider, req, { connectionId: typeof b.connectionId === "string" ? b.connectionId : null, external: b.external === true }); }));
   R.get("/api/ai-core/oauth/:provider/callback", async (req, res) => {
     const pid = registry.def(req.params.provider)?.auth === "oauth_pkce" ? req.params.provider : "openrouter";
     const r = await C.oauthFinish(pid, req.query || {}).catch(() => ({ ok: false, code: "exchange" }));
+    if (String((req.query || {}).state || "").startsWith("ext.")) { // opened in the system browser: show the outcome there, the member returns to Pi Browser
+      const ok = r.ok, h = ok ? ["تم الربط ✓", "Linked ✓"] : ["تعذّر إكمال الربط", "Couldn't finish linking"],
+        m = ok ? ["ارجع الآن إلى مجتمع بلس في متصفح Pi، وستجد الاتصال جاهزاً.", "Go back to Mujtama Plus in Pi Browser; the connection is ready."] : ["ارجع إلى مجتمع بلس في متصفح Pi وحاول مرة أخرى.", "Go back to Mujtama Plus in Pi Browser and try again."];
+      const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${h[0]}</title></head><body style="font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1.25rem;text-align:center;line-height:1.7;color:#1a1530;background:#fff"><h1 style="font-size:1.5rem">${h[0]}</h1><p>${m[0]}</p><p dir="ltr" lang="en" style="color:#555">${h[1]} — ${m[1]}</p></body></html>`;
+      res.writeHead(ok ? 200 : 400, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+      res.end(html); return ctx.STREAM;
+    }
     res.writeHead(302, { Location: "/#/aihub?" + (r.ok ? "linked=" + pid : "link_error=" + r.code), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
     res.end(); return ctx.STREAM;
   });

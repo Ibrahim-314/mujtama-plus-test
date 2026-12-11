@@ -4305,5 +4305,6 @@
 "الاتصال الذي كانت تعمل عليه هذه المحادثة حُذف. اختر اتصالاً.": "This chat's connection was deleted. Pick a connection.",
 "اختر اتصالك الافتراضي أولاً.": "Choose your default connection first.",
 "لا يوجد اتصال بالإنترنت.": "No internet connection.",
-"طلبات كثيرة. انتظر قليلاً.": "Too many requests. Wait a moment."
+"طلبات كثيرة. انتظر قليلاً.": "Too many requests. Wait a moment.",
+"أكمل الربط في المتصفح الذي انفتح، ثم ارجع هنا": "Finish linking in the browser that opened, then come back here"
 });
