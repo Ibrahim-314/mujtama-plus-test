@@ -13,7 +13,9 @@
  *     only when the response carries them — see docs/AI-PROVIDERS.md «OpenRouter Auto».
  *   • errors → the stable codes of adapters/errors.js. The key travels only in request headers; inputs/outputs are never logged. */
 "use strict";
-const { ProviderError, classify, request } = require("./errors");
+const { ProviderError, classify, request, sse, jsonOr } = require("./errors");
+/** providers whose own API reference documents `stream_options: { include_usage }` on chat completions (v2.190) */
+const USAGE_OPT = new Set(["openai", "deepseek"]);
 const HIDE = /embed|whisper|tts|dall-e|moderation|transcri|realtime|guard|rerank/i; // list noise only — capabilities are never inferred from it
 const MOD = { file: "pdf" };
 const normMods = (a) => (Array.isArray(a) ? [...new Set(a.map((x) => MOD[String(x).toLowerCase()] || String(x).toLowerCase()).filter((x) => /^(text|image|audio|video|pdf)$/.test(x)))] : null);
@@ -92,6 +94,44 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000,
       const u = j?.usage || {}, cost = typeof u.cost === "number" && Number.isFinite(u.cost) && u.cost >= 0 ? u.cost : null;
       const reported = p.id === "openrouter" && cost != null ? { amount: cost, unit: "credits", byok: u.is_byok === true, source: "provider_response" } : null;
       return { text: String(j?.choices?.[0]?.message?.content ?? ""), model: served || m || model, served, usage: { in: Number(u.prompt_tokens) || 0, out: Number(u.completion_tokens) || 0 }, ...(reported ? { reported } : {}) };
+    },
+    /* v2.190 (phase 3) — streamed chat: the same request with `stream: true` (all six document data-only SSE ending with
+     * `data: [DONE]`). `stream_options.include_usage` only where the provider documents it (OpenAI, DeepSeek); the others report
+     * usage on their last chunk by themselves (OpenRouter's final usage chunk, Mistral) or in `x_groq.usage` (Groq), or not at all
+     * → usage stays null (never guessed). A reasoning delta (`reasoning_content` xAI/DeepSeek, `reasoning` OpenRouter) only switches
+     * the member's view to «thinking»; its text is not shown or stored. A mid-stream error (OpenRouter: a chunk with a top-level
+     * `error` and finish_reason "error") → ProviderError with the stable code. Stop = the caller's signal aborts the connection
+     * (OpenRouter documents that this stops processing and billing for providers that support it). */
+    async chatStream(messages, { maxTokens = 800, json = false, temperature = 0.4, model: m, signal, onDelta = () => {}, onPhase = () => {} } = {}) {
+      const strictCompat = p.id === "anthropic", reasoning = p.id === "openai";
+      const body = { model: m || model || p.defaultModel, messages, stream: true,
+        ...(USAGE_OPT.has(p.id) ? { stream_options: { include_usage: true } } : {}),
+        ...(reasoning ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
+        ...(strictCompat || reasoning ? {} : { temperature }), ...(json && !strictCompat ? { response_format: { type: "json_object" } } : {}) };
+      let text = "", served = null, usage = null, reported = null, finish = null;
+      const take = (j) => {
+        const err = j?.error || j?.choices?.[0]?.error;
+        if (err) throw new ProviderError(classify(Number(err.code) || 502, String(err.message || "") + " " + String(err?.metadata?.error_type || "")), Number(err.code) || 502);
+        if (!served && typeof j?.model === "string" && j.model.trim()) served = j.model.trim().slice(0, 200);
+        const c = j?.choices?.[0], d = c?.delta || c?.message || {};
+        if (typeof d.content === "string" && d.content) { text += d.content; onDelta(d.content); }
+        else if ((typeof d.reasoning_content === "string" && d.reasoning_content) || (typeof d.reasoning === "string" && d.reasoning)) onPhase("thinking");
+        if (c?.finish_reason) finish = String(c.finish_reason);
+        const u = j?.usage || j?.x_groq?.usage;
+        if (u && typeof u === "object") {
+          usage = { in: Number(u.prompt_tokens) || 0, out: Number(u.completion_tokens) || 0 };
+          if (p.id === "openrouter" && typeof u.cost === "number" && Number.isFinite(u.cost) && u.cost >= 0) reported = { amount: u.cost, unit: "credits", byok: u.is_byok === true, source: "provider_response" };
+        }
+      };
+      for await (const e of sse(fetchImpl, url("/chat/completions"), { method: "POST", headers: headers(), body: JSON.stringify(body) }, { signal, firstByteMs: timeoutMs })) {
+        if (e.event === "comment") { onPhase("alive"); continue; }
+        if (e.data === "[DONE]") break;
+        const j = jsonOr(e.data); if (!j) continue;
+        take(j);
+      }
+      if (finish === "error" && !text) throw new ProviderError("provider_error", 502);
+      if (!text && finish === "content_filter") throw new ProviderError("blocked", 200);
+      return { text, model: served || m || model, served, usage, finish, ...(reported ? { reported } : {}) };
     }
   };
 }

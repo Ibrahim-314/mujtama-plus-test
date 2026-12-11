@@ -101,3 +101,22 @@ Note: `verify-migrations --static` only captures statements issued before the mi
 
 ## v2.189.2 — وضوح التكلفة وOpenRouter Auto
 الموجّه يعيد `actualModel` (من حقل `model` في رد المزوّد، أو `null`) و`routed` و`reportedCost` (OpenRouter `usage.cost` بوحدة credits فقط إن وُجد). لا تقدير لموجّه OpenRouter Auto. التفاصيل والمصادر في `docs/AI-PROVIDERS.md` §4ب.
+
+## v2.190.0 — المرحلة الثالثة: محرك المحادثة بالبث وطبقة القدرات
+
+**البث (Streaming).** `POST /api/ai-core/conversations/:id/stream {content, requestId}` يرد بـ `text/event-stream`:
+`start` (المزوّد، الاتصال، النموذج، routed، streamed) · `state` (`thinking` ثم `generating`) · `delta {t, replace?}` · `done {reply}` · `error {code, message, remedy, partial}`.
+`POST /api/ai-core/streams/:requestId/cancel` هو زر «إيقاف». الرفض الذي لا يحتاج مزوّداً (Plus، الخزنة، الاتصال، النموذج) يُرد JSON قبل فتح البث.
+
+| الملف | الدور |
+|---|---|
+| `adapters/errors.js` `sse()` | قارئ SSE واحد لكل المزوّدين (تعليقات `:`، أحداث متعددة الأسطر، مهلة أول بايت/سكون/5 دقائق، إيقاف، إغلاق الاتصال دائماً). |
+| `adapters/*.js` `chatStream()` | البث بصيغة كل مزوّد الموثّقة (انظر `AI-PROVIDERS.md` §7). |
+| `router.js` `prepare()` / `stream()` | نفس تحضير `complete()` (نفس الاتصال والنموذج، لا بديل)؛ لا يرمي بعد استدعاء المزوّد: يعيد `outcome` ويسجّل الاستخدام مرة واحدة. |
+| `streams.js` | تشغيل الدور: طلب واحد لكل `requestId`، إعادة الوصل (attach / replay)، دور واحد لكل محادثة، الإيقاف، `interrupted` بعد إعادة تشغيل الخادم. |
+| `capabilities.js` | قدرة الموصل (ما نفّذه مجتمع بلس) ≠ ما يعلنه النموذج؛ الحالات `supported` / `partial` / `later` / `unsupported`. |
+| `usage.js` `recordOnce()` | صف استخدام واحد لكل `requestId` (فهرس فريد)، مع النتيجة والنموذج الفعلي والتكلفة فقط إن ذكرها رد المزوّد. |
+
+**الضمانات:** طلب مزوّد واحد لكل نقرة (`requestId`) حتى مع النقر المزدوج أو إعادة الوصل؛ انقطاع الاتصال لا يوقف الرد (يُحفظ ويُستلم عند العودة)؛ الإيقاف الصريح فقط يقطع الطلب لدى المزوّد ويحفظ ما كُتب «موقوفاً»؛ لا تبديل نموذج أو مزوّد أو اتصال؛ المفتاح لا يغادر الخادم. التشغيل داخل عملية الخادم الواحدة (Render نسخة واحدة)؛ مع عدة نسخ يلزم توجيه ثابت أو مخزن مشترك — انظر المخاطر في تقرير المرحلة.
+
+Migration `102_ai_core_phase3` (إضافية وقابلة للعكس): أعمدة `request_id`/`status`/`error_code` في `ai_messages`، و`request_id`/`outcome`/`streamed`/`actual_model`/`reported_cost`/`cost_unit` في `ai_usage_records`، وفهرسان فريدان.

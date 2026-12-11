@@ -6,6 +6,8 @@
  *   router.js        Model Router (feature → connection → model → adapter; usage; status)
  *   permissions.js   auth, active Plus via the current membership, ownership, vault state
  *   conversations.js Conversation Manager · usage.js Usage Tracker · audit.js Audit Logger · consumers.js world hooks
+ *   streams.js       (v2.190) streamed chat turns: SSE, stop, reconnect without a second request, usage logged once per send id
+ *   capabilities.js  (v2.190) connector capability (what Mujtama+ implements) ≠ model capability (what a model advertises)
  *   legacy-import.js re-encrypts the archived v2.77 links into the vault (idempotent)
  *   routes.js        /api/ai-core/* and /api/admin/ai-core
  * Every member uses their OWN provider account; the app pays nothing, buys no credits and keeps no app AI key. */
@@ -33,7 +35,10 @@ module.exports = function createAICore(ctx, opts = {}) {
   const router = require("./router")({ db, registry, connections, perms, usage, isMinor, fetchImpl, referer: env.PUBLIC_ORIGIN, clock });
   const conversations = require("./conversations")({ db, router, perms, now, newId, connections });
   const consumers = require("./consumers")();
-  const core = { vault, registry, perms, connections, router, usage, conversations, audit, consumers, now };
+  // v2.190 (phase 3): streamed chat turns (one provider request per send id, cancellable, logged once) + the capability layer
+  const streams = require("./streams")({ db, router, perms, conversations, connections, now, newId, logger });
+  const capabilities = require("./capabilities")({ registry });
+  const core = { vault, registry, perms, connections, router, usage, conversations, audit, consumers, streams, capabilities, now };
 
   /** member-facing state: what works right now for this member (no secrets) */
   core.state = async (user) => {

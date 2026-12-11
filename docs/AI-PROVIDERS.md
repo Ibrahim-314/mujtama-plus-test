@@ -105,3 +105,23 @@
 - Groq: https://console.groq.com/docs/api-reference · https://console.groq.com/docs/errors · https://console.groq.com/docs/models
 - xAI: https://docs.grok.com/developers/rest-api-reference/inference/models · https://docs.grok.com/developers/debugging · https://docs.grok.com/developers/models
 - OpenRouter: https://openrouter.ai/docs/guides/overview/auth/oauth · https://openrouter.ai/docs/api-reference/errors · https://openrouter.ai/docs/api/api-reference/models/get-models · https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key
+
+## 7. البث لكل مزوّد (v2.190، تحقق 2026-12-11 من التوثيق الرسمي — محاكاة فقط، لا مفتاح حقيقي)
+
+| الموصل | الطلب | ما يُقرأ | الاستخدام/التكلفة | الإيقاف |
+|---|---|---|---|---|
+| OpenAI | `POST /v1/chat/completions` `stream:true` + `stream_options.include_usage` (موثّق في مرجع Chat Completions) | `choices[0].delta.content` حتى `data: [DONE]` | آخر chunk `usage` | قطع الاتصال |
+| DeepSeek | نفسه + `stream_options.include_usage` (موثّق) | كذلك؛ تعليقات keep-alive تُتجاهل؛ `reasoning_content` = «يفكّر» فقط | `usage` في آخر chunk | قطع الاتصال |
+| Mistral | `stream:true` (لا `stream_options`) | `delta.content` حتى `[DONE]` | `usage` إن وُجد في آخر chunk | قطع الاتصال |
+| Groq | `stream:true` (خصائص `stream_options` غير مفصّلة في المرجع، فلا تُرسل) | `delta.content` حتى `[DONE]` | `x_groq.usage` أو `usage` إن وُجد | قطع الاتصال |
+| xAI | `stream:true` على Chat Completions | `delta.content`؛ `reasoning_content` = «يفكّر» فقط؛ ينتهي بـ `[DONE]` | `usage` إن وُجد | قطع الاتصال |
+| OpenRouter | `stream:true` | `delta.content`؛ تعليق `: OPENROUTER PROCESSING` يُتجاهل؛ chunk فيه `error` + `finish_reason:"error"` = خطأ أثناء البث | chunk الاستخدام الأخير، و`usage.cost` (credits) فقط إن ذُكر | قطع الاتصال (OpenRouter: يوقف المعالجة والفوترة لدى المزوّدين الداعمين) |
+| Claude (Anthropic) | `POST /v1/messages` `stream:true` | `content_block_delta` → `text_delta`؛ `thinking_delta` = «يفكّر»؛ `ping` يُتجاهل؛ حدث `error` (مثل `overloaded_error`) → رمز ثابت | `message_start.usage.input_tokens` و`message_delta.usage.output_tokens` (تراكمي) | قطع الاتصال |
+| Gemini | `POST /v1beta/models/{m}:streamGenerateContent?alt=sse` (المفتاح في `x-goog-api-key` لا في الرابط) | `candidates[0].content.parts[].text`؛ أجزاء `thought` = «يفكّر»؛ `promptFeedback.blockReason` = محجوب | آخر `usageMetadata` | قطع الاتصال |
+
+المصادر: https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create ·
+https://api-docs.deepseek.com/api/create-chat-completion · https://docs.mistral.ai/api/endpoint/chat · https://console.groq.com/docs/api-reference ·
+https://docs.x.ai/docs/guides/streaming-response · https://openrouter.ai/docs/api/reference/streaming ·
+https://docs.claude.com/en/docs/build-with-claude/streaming · https://aistudio.google.com/api-reference/generate-content/stream-generate-content
+
+ملاحظة: الإيقاف يقطع الاتصال فوراً، لكن بعض المزوّدين قد يحتسبون ما وُلِّد قبل القطع؛ لا نعد بأن الإيقاف يلغي التكلفة. لم يُختبر أي مزوّد بمفتاح حقيقي بعد (`realTested: false`).

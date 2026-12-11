@@ -28,6 +28,16 @@
     linkErr: { denied: ["ألغيت الربط", "You cancelled"], expired: ["انتهت مهلة الربط، حاول مجدداً", "Link expired, try again"], exchange: ["تعذّر إكمال الربط", "Couldn't finish linking"], plus: ["الربط لأعضاء Plus", "Linking is for Plus members"], vault: ["مركز الذكاء غير مفعّل بعد", "AI Hub isn't on yet"], missing: ["تعذّر إكمال الربط", "Couldn't finish linking"], user: ["تعذّر إكمال الربط", "Couldn't finish linking"] },
     chats: ["محادثاتك", "Your chats"], newChat: ["محادثة جديدة", "New chat"], noChats: ["لا محادثات بعد", "No chats yet"], ph: ["اكتب رسالتك…", "Type a message…"], send: ["إرسال", "Send"],
     needConn: ["أضف اتصالاً بمزوّد أولاً", "Add a provider connection first"], delChat: ["حذف المحادثة", "Delete chat"], thinking: ["يكتب…", "Thinking…"],
+    // v2.190 phase 3 — streaming chat
+    stThinking: ["يفكّر…", "Thinking…"], stGen: ["يكتب الرد…", "Writing…"], stop: ["إيقاف", "Stop"], stopped: ["أوقفتَ الرد هنا", "You stopped the reply here"],
+    retryBtn: ["أعد المحاولة", "Try again"], reconnect: ["انقطع الاتصال — نعيد الوصل بالرد نفسه (بلا طلب جديد)…", "Connection lost — reconnecting to the same reply (no new request)…"],
+    lost: ["انقطع الاتصال قبل اكتمال الرد. الرد يُكتب ويُحفظ على الخادم؛ أعد الوصل لاستلامه دون طلب جديد.", "The connection dropped before the reply finished. It is still being written and saved; reconnect to get it without a new request."],
+    reconnectBtn: ["أعد الوصل", "Reconnect"], partial: ["توقّف المزوّد قبل اكتمال الرد", "The provider stopped before the reply was complete"],
+    copy: ["نسخ", "Copy"], copied: ["نُسخ", "Copied"], code: ["شيفرة", "code"], modelNow: ["النموذج", "Model"], viaConn: ["عبر", "via"], modelDefault: ["افتراضي الاتصال", "connection default"],
+    capsTitle: ["ما يدعمه هذا الاتصال الآن", "What this connection supports now"], capsLoad: ["جارٍ التحميل…", "Loading…"],
+    capConn: ["مجتمع بلس", "Mujtama+"], capModel: ["النموذج يعلن", "Model claims"], capYes: ["نعم", "yes"], capNo: ["لا", "no"], capUnk: ["غير معروف", "unknown"],
+    capsX: ["«مدعوم» يعني أن مجتمع بلس نفّذه واختبره (بمحاكاة، لا بمفتاح حقيقي بعد). ما يعلنه النموذج وحده لا يجعله يعمل هنا.", "«Supported» means Mujtama+ implemented and tested it (mock-tested, not yet with a real key). What a model claims alone does not make it work here."],
+    costByYou: ["تكلفة الـ API على حسابك لدى المزوّد؛ Plus Pro لا يغطيها.", "API cost is billed to your provider account; Plus Pro does not cover it."],
     usage: ["استخدامك (30 يوماً)", "Your usage (30 days)"], req: ["طلب", "requests"], err: ["أخطاء", "errors"],
     privacy: ["الخصوصية", "Privacy"], p1: ["مفاتيحك مشفّرة على الخادم ولا تظهر لأحد بعد الحفظ — ولا للإدارة.", "Your keys are encrypted on the server and shown to no one after saving — not even admins."],
     p2: ["محادثاتك محفوظة لك وحدك، وتحذفها متى شئت.", "Your chats are stored for you only; delete them any time."], p3: ["كل طلب يذهب إلى حسابك لدى المزوّد ويُحتسب عليه؛ مجتمع بلس لا يدفع عنك ولا يبيع رصيداً.", "Every request goes to your provider account and is billed there; Mujtama Plus pays nothing and sells no credit."],
@@ -68,6 +78,25 @@
   };
   const t = (k, ...a) => { const v = typeof T[k] === "function" ? T[k](...a) : T[k]; return Array.isArray(v) ? v[en() ? 1 : 0] : k; };
   const pick = (v) => (Array.isArray(v) ? v[en() ? 1 : 0] : "");
+  /* v2.190: provider / engine errors in Arabic AND English by stable code (the server sends Arabic text + remedy; English reads here) */
+  const ERR = {
+    bad_key: ["المفتاح غير صحيح أو أُلغي أو انتهت صلاحيته.", "The key is wrong, revoked or expired."], quota: ["رصيدك لدى المزوّد غير كافٍ أو بلغت حدّ الإنفاق.", "Your provider balance is too low or you hit your spend limit."],
+    permission: ["المفتاح لا يملك صلاحية لهذا الطلب لدى المزوّد.", "The key lacks permission for this request at the provider."], rate: ["طلبات كثيرة على حسابك لدى المزوّد الآن. انتظر قليلاً.", "Too many requests on your provider account right now. Wait a moment."],
+    model_not_found: ["هذا النموذج غير متاح في حسابك.", "This model isn't available on your account."], model_unavailable: ["هذا النموذج غير متاح في حسابك.", "This model isn't available on your account."],
+    outage: ["خدمة المزوّد متعطلة أو مزدحمة الآن.", "The provider is down or overloaded right now."], timeout: ["تأخّر رد المزوّد.", "The provider took too long to answer."],
+    bad_request: ["رفض المزوّد الطلب.", "The provider rejected the request."], blocked: ["حجب المزوّد هذا الطلب حسب سياسة المحتوى لديه.", "The provider blocked this request under its content policy."],
+    provider_error: ["تعذّر الوصول إلى المزوّد الآن.", "Couldn't reach the provider right now."], empty: ["لم يرسل النموذج رداً.", "The model sent no reply."],
+    interrupted: ["انقطع إنشاء هذا الرد على الخادم قبل اكتماله. لم نُعد إرساله تلقائياً.", "This reply was interrupted on the server. It was not re-sent automatically."],
+    busy: ["يُكتب رد في هذه المحادثة الآن. انتظره أو أوقفه.", "A reply is being written in this chat. Wait for it or stop it."], needs_relink: ["أعد ربط حسابك لدى هذا المزوّد.", "Re-link your account with this provider."],
+    no_connection: ["اربط حساب مزوّد ذكاء أولاً.", "Link an AI provider account first."], plus_required: ["مركز الذكاء لأعضاء Plus النشطين.", "The AI Hub is for active Plus members."],
+    connection_gone: ["الاتصال الذي كانت تعمل عليه هذه المحادثة حُذف. اختر اتصالاً.", "This chat's connection was deleted. Pick a connection."], choose_default: ["اختر اتصالك الافتراضي أولاً.", "Choose your default connection first."],
+    offline: ["لا يوجد اتصال بالإنترنت.", "No internet connection."], rate_limited: ["طلبات كثيرة. انتظر قليلاً.", "Too many requests. Wait a moment."]
+  };
+  const REM = { bad_key: "Replace the key or re-link.", quota: "Top up or raise your spend limit at the provider, then retry.", permission: "Check the key's permissions, region and workspace at the provider.",
+    rate: "Wait a minute and retry.", model_not_found: "Pick another model.", model_unavailable: "Pick another model.", outage: "Retry later; check the provider's status page.", timeout: "Retry in a moment.",
+    bad_request: "Try another model or a shorter message.", blocked: "Rephrase the request.", provider_error: "Retry later.", needs_relink: "Tap «Re-link» for this connection." };
+  /** the text shown for an error event / HttpError: English from the table; Arabic prefers the server's own (more specific) message */
+  const errOf = (d) => { const c = d && d.code; const m = en() ? (ERR[c] ? ERR[c][1] : null) : (d && d.message) || (ERR[c] ? ERR[c][0] : null); return { text: m || (d && d.message) || t("load"), remedy: en() ? REM[c] || null : (d && d.remedy) || null }; };
   const toastT = (m) => (typeof toast === "function" ? toast(m) : 0);
   const errText = (e) => (e && e.message) || t("load");
   const dfmt = (iso) => { try { return new Date(iso).toLocaleDateString(en() ? "en-GB" : "ar-SA-u-ca-gregory", { year: "numeric", month: "short", day: "numeric" }); } catch { return ""; } };
@@ -92,7 +121,40 @@
     return `<div class="ah-meta ah-usage" data-usage><small class="muted">${bits.join(" · ")}</small></div>`;
   }
 
-  let S = null, conv = null, busy = false, flash = null;
+  /* v2.190 — a small, SAFE Markdown renderer for replies: everything is HTML-escaped FIRST, then only these are recognised:
+   * ``` fenced code ``` (with a copy button), `inline code`, **bold**, *italic*, # headings (h4–h6 inside the bubble), - / 1. lists,
+   * > quotes, and [text](https://…) links (http/https only, rel=noopener noreferrer nofollow, new tab). No raw HTML, no images, no
+   * other URL schemes. An unfinished fence while streaming renders as code so far. */
+  function inline(x) {
+    return x.replace(/`([^`\n]+)`/g, (m, c) => `<code dir="ltr">${c}</code>`)
+      .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*\w])\*([^*\n]+)\*(?![*\w])/g, "$1<i>$2</i>")
+      .replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)<>"']{1,500})\)/g, (m, txt, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer nofollow">${txt}</a>`);
+  }
+  function md(src) {
+    const out = [], parts = String(src || "").split(/^```/m);
+    parts.forEach((part, i) => {
+      if (i % 2 === 1) { // code (the first line is the language tag)
+        const nl = part.indexOf("\n"), lang = (nl < 0 ? part : part.slice(0, nl)).trim().slice(0, 20), code = nl < 0 ? "" : part.slice(nl + 1).replace(/\n$/, "");
+        out.push(`<div class="ah-code"><div class="ah-code-h"><small dir="ltr">${esc(lang || t("code"))}</small><button class="btn ghost sm" type="button" data-copy aria-label="${esc(t("copy"))}">${ic("copy", "sm")} ${esc(t("copy"))}</button></div><pre dir="ltr" tabindex="0"><code>${esc(code)}</code></pre></div>`);
+        return;
+      }
+      const lines = esc(part.replace(/^[^\n]*\n?/, i ? "" : "$&")).split("\n");
+      let list = null, para = [];
+      const flushP = () => { if (para.length) { out.push(`<p>${inline(para.join("<br>"))}</p>`); para = []; } };
+      const flushL = () => { if (list) { out.push(`<${list.t}>${list.items.map((x) => `<li>${inline(x)}</li>`).join("")}</${list.t}>`); list = null; } };
+      for (const raw of lines) {
+        const l = raw.replace(/\s+$/, ""), h = /^(#{1,6})\s+(.*)$/.exec(l), ul = /^\s*[-*•]\s+(.*)$/.exec(l), ol = /^\s*\d{1,3}[.)]\s+(.*)$/.exec(l), q = /^&gt;\s?(.*)$/.exec(l);
+        if (!l.trim()) { flushP(); flushL(); continue; }
+        if (h) { flushP(); flushL(); const n = Math.min(6, h[1].length + 3); out.push(`<h${n}>${inline(h[2])}</h${n}>`); continue; }
+        if (ul || ol) { flushP(); const tg = ul ? "ul" : "ol"; if (!list || list.t !== tg) { flushL(); list = { t: tg, items: [] }; } list.items.push((ul || ol)[1]); continue; }
+        if (q) { flushP(); flushL(); out.push(`<blockquote>${inline(q[1])}</blockquote>`); continue; }
+        flushL(); para.push(l);
+      }
+      flushP(); flushL();
+    });
+    return out.join("");
+  }
+  let S = null, conv = null, busy = false, flash = null, live = null; // live: the turn being streamed { rid, text, phase, meta, ac }
   const head = () => `<h2 class="u-mb8">${ic("sparkle", "hi")} ${esc(t("title"))}</h2><p class="muted">${esc(t("sub"))}</p>`;
   async function view0() {
     view.innerHTML = `<div class="wrap ah" data-noi18n>${head()}${nav("hub")}<div id="ah-box" aria-busy="true"><div class="skel"></div><div class="skel"></div></div></div>`;
@@ -138,36 +200,147 @@
       ${cid ? "" : `<label class="ah-lbl">${esc(t("label"))}<input name="label" maxlength="60" dir="auto"></label>`}<button class="btn" type="submit">${esc(t("save"))}</button>
       <p class="ah-err" role="alert"></p><p class="ah-fine muted">${esc(t("keyNote"))}</p></form></details>`;
   }
+  /** the connection + model this chat runs on (the conversation's own pin, else the member's default) — shown, never guessed */
+  function chatModel() {
+    const cs = S.conns.filter((c) => c.status === "active" && c.hasCredential);
+    const c = (conv && conv.connectionId && S.conns.find((x) => x.id === conv.connectionId)) || (!conv || !conv.connectionId ? cs.find((x) => x.isDefault) || (cs.length === 1 ? cs[0] : null) : null);
+    const model = (conv && conv.model) || (c && c.defaultModel) || null, prov = c ? (S.providers.find((p) => p.id === c.provider) || { name: c.provider }).name : conv && conv.provider;
+    return { c, model, prov };
+  }
   function chatCard() {
     if (!canUse()) return "";
-    const has = S.conns.some((c) => c.status === "active" && c.hasCredential);
+    const has = S.conns.some((c) => c.status === "active" && c.hasCredential), cm = chatModel();
     return `<section class="card ah-chat"><div class="ah-row"><h3 class="ah-grow">${ic("comment", "sm")} ${esc(t("chats"))}</h3>${has ? `<button class="btn ghost sm" type="button" id="ah-new">${esc(t("newChat"))}</button>` : ""}</div>
       ${!has ? `<p class="ah-fine">${esc(t("needConn"))}</p>` : `<div class="ah-acts" id="ah-convs">${S.convs.length ? S.convs.slice(0, 12).map((c) => `<button class="btn ghost sm" type="button" data-conv="${esc(c.id)}"${conv && conv.id === c.id ? ' aria-current="true"' : ""}>${esc(c.title)}</button>`).join("") : `<small class="muted">${esc(t("noChats"))}</small>`}</div>
-      <div class="ah-log" id="ah-log" role="log" aria-live="polite" tabindex="0"></div>
-      <form class="ah-cf" id="ah-cf"><label class="ah-sr" for="ah-in">${esc(t("ph"))}</label><textarea id="ah-in" rows="1" dir="auto" maxlength="8000" placeholder="${esc(t("ph"))}"></textarea><button class="btn ah-send" type="submit" aria-label="${esc(t("send"))}">${ic("arrowUp")}</button></form>
+      <p class="ah-fine ah-chatmodel" id="ah-model" data-model="${esc(cm.model || "")}">${ic("sparkle", "sm")} <span>${esc(t("modelNow"))}: <b dir="ltr">${esc(cm.model || t("modelDefault"))}</b>${cm.prov ? ` · ${esc(t("viaConn"))} ${esc(cm.c && cm.c.label ? cm.c.label : cm.prov)}` : ""}</span></p>
+      <div class="ah-log" id="ah-log" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
+      <form class="ah-cf" id="ah-cf"><label class="ah-sr" for="ah-in">${esc(t("ph"))}</label><textarea id="ah-in" rows="1" dir="auto" maxlength="8000" placeholder="${esc(t("ph"))}"></textarea><button class="btn ah-send" id="ah-send" type="submit" aria-label="${esc(t("send"))}">${ic("arrowUp")}</button><button class="btn ah-stop" id="ah-stop" type="button" hidden>${esc(t("stop"))}</button></form>
+      <p class="ah-fine muted ah-costline">${esc(t("costByYou"))}</p>
+      ${cm.c ? `<details class="ah-capbox" id="ah-caps" data-cid="${esc(cm.c.id)}" data-model="${esc(cm.model || "")}"><summary>${esc(t("capsTitle"))}</summary><div data-caps>${esc(t("capsLoad"))}</div></details>` : ""}
       ${conv ? `<button class="btn ghost sm ah-danger" type="button" id="ah-delc">${esc(t("delChat"))}</button>` : ""}`}</section>`;
   }
   function usageCard() {
     const it = S.usage?.items || []; if (!it.length) return "";
     return `<section class="card"><h3>${esc(t("usage"))}</h3>${it.map((x) => `<p class="ah-row"><span class="ah-grow" dir="ltr">${esc(x.provider)} · ${esc(x.feature)}</span><b>${UI.num(x.requests)}</b>&nbsp;${esc(t("req"))}${x.errors ? ` · ${UI.num(x.errors)} ${esc(t("err"))}` : ""}</p>`).join("")}<p class="ah-fine muted">${esc(S.usage.note || "")}</p></section>`;
   }
+  const bubble = (m) => (m.role === "user" ? `<div class="ah-bub" dir="auto">${esc(m.content)}</div>` : `<div class="ah-bub ah-md" dir="auto">${m.err ? esc(m.content) : md(m.content)}</div>`);
+  function msgHTML(m, i, meta) {
+    const stopped = m.status === "cancelled" ? `<small class="muted ah-flag">${esc(t("stopped"))}</small>` : m.status === "partial" ? `<small class="muted ah-flag">${esc(t("partial"))}</small>` : "";
+    const fix = m.err && m.remedy ? `<small class="ah-remedy">${esc(m.remedy)}</small>` : "";
+    const again = m.err && m.retry ? `<button class="btn ghost sm" type="button" data-retry="${i}">${ic(m.retry.same ? "refresh" : "refresh", "sm")} ${esc(m.retry.same ? t("reconnectBtn") : t("retryBtn"))}</button>` : "";
+    return `<div class="ah-msg ${m.role === "user" ? "me" : m.err ? "bad" : "ai"}"${m.err ? ' role="alert"' : ""}>${bubble(m)}${stopped}${fix}${again}${meta}</div>`;
+  }
+  function liveHTML() {
+    if (!live) return "";
+    const ph = live.phase === "generating" && live.text ? "" : `<div class="ah-bub ah-typing" role="status"><span class="ah-sr">${esc(live.phase === "generating" ? t("stGen") : t("stThinking"))}</span><i></i><i></i><i></i></div>`;
+    return `<div class="ah-msg ai" id="ah-live" aria-busy="true">${live.text ? `<div class="ah-bub ah-md" dir="auto">${md(live.text)}</div>` : ""}${ph}<small class="muted ah-flag" id="ah-live-st">${esc(live.note || (live.phase === "generating" ? t("stGen") : t("stThinking")))}${live.meta && live.meta.model ? ` · <span dir="ltr">${esc(live.meta.model)}</span>` : ""}</small></div>`;
+  }
   function paintLog(box) {
     const log = box.querySelector("#ah-log"); if (!log) return;
     const msgs = conv ? conv.messages : [];
-    log.innerHTML = msgs.map((m) => `<div class="ah-msg ${m.role === "user" ? "me" : m.err ? "bad" : "ai"}"><div class="ah-bub" dir="auto">${esc(m.content)}</div>${replyMeta(m)}</div>`).join("")
-      + (busy ? `<div class="ah-msg ai"><div class="ah-bub ah-typing" role="status"><span class="ah-sr">${esc(t("thinking"))}</span><i></i><i></i><i></i></div></div>` : "");
-    log.scrollTop = log.scrollHeight;
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    log.innerHTML = msgs.map((m, i) => msgHTML(m, i, replyMeta(m))).join("") + liveHTML();
+    if (atEnd || busy) log.scrollTop = log.scrollHeight;
+    const sb = box.querySelector("#ah-send"), stp = box.querySelector("#ah-stop");
+    if (sb) { sb.hidden = !!busy; sb.disabled = !!busy; } if (stp) { stp.hidden = !busy; stp.disabled = !live || !!live.stopping; }
   }
-  async function openConv(box, id) { try { conv = (await api("GET", "/api/ai-core/conversations/" + encodeURIComponent(id))).conversation; render(box); } catch (e) { toastT(errText(e)); } }
-  async function send(box, text) {
-    busy = true;
+  /** only the streaming bubble is redrawn (once per frame), so a long reply never re-renders the whole chat on each piece */
+  let raf = 0;
+  function paintLive(box) {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0; const log = box.querySelector("#ah-log"), el = box.querySelector("#ah-live"); if (!log) return;
+      const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      if (el) el.outerHTML = liveHTML(); else log.insertAdjacentHTML("beforeend", liveHTML());
+      if (atEnd) log.scrollTop = log.scrollHeight;
+      const stp = box.querySelector("#ah-stop"); if (stp) stp.disabled = !live || !!live.stopping;
+    });
+  }
+  async function openConv(box, id) { if (busy) return; try { conv = (await api("GET", "/api/ai-core/conversations/" + encodeURIComponent(id))).conversation; render(box); } catch (e) { toastT(errText(e)); } }
+  const newRid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch { /* old browser */ } const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join(""); };
+  /* v2.190 — one streamed turn: POST …/stream (text/event-stream). Read progressively where the browser exposes the body stream (Pi
+   * Browser / Chromium do); otherwise read it whole when it ends. Returns the terminal event (done / error) or null when the connection
+   * dropped before one arrived. The SAME requestId is used for every reconnect, so the server attaches to (or replays) the same
+   * answer — never a second provider request. */
+  async function streamOnce(cid, body, onEv, signal) {
+    let r;
+    try { r = await fetch(`/api/ai-core/conversations/${encodeURIComponent(cid)}/stream`, { method: "POST", credentials: "same-origin", signal, headers: { "X-Requested-With": "mujtama", "Content-Type": "application/json", Accept: "text/event-stream" }, body: JSON.stringify(body) }); }
+    catch (e) { if (e && e.name === "AbortError") return { ev: "aborted" }; return null; }
+    if (!/event-stream/.test(r.headers.get("content-type") || "")) { const j = await r.json().catch(() => ({})); const e = new Error(j.error || t("load")); e.code = j.code || (r.status === 429 ? "rate_limited" : ""); e.status = r.status; e.remedy = j.remedy || null; throw e; }
+    let buf = "", end = null;
+    const feed = (txt) => {
+      buf += txt.replace(/\r\n?/g, "\n"); let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const f = buf.slice(0, i); buf = buf.slice(i + 2);
+        const ev = /^event: ?(.*)$/m.exec(f), da = /^data: ?(.*)$/m.exec(f); if (!ev || !da) continue;
+        let d; try { d = JSON.parse(da[1]); } catch { continue; }
+        onEv(ev[1], d); if (ev[1] === "done" || ev[1] === "error") end = { ev: ev[1], data: d };
+      }
+    };
+    try {
+      if (r.body && r.body.getReader && typeof TextDecoder === "function") { const rd = r.body.getReader(), dec = new TextDecoder(); for (;;) { const x = await rd.read(); if (x.done) break; feed(dec.decode(x.value, { stream: true })); } }
+      else feed(await r.text());
+    } catch (e) { if (e && e.name === "AbortError") return end || { ev: "aborted" }; }
+    return end;
+  }
+  async function send(box, text, retryOf = null) {
+    if (busy) return; busy = true; // synchronous: a second tap while this one runs does nothing
+    const rid = retryOf && retryOf.same ? retryOf.rid : newRid();
+    live = { rid, text: "", phase: "thinking", meta: null, ac: new AbortController(), stopping: false };
     try {
       if (!conv) { conv = (await api("POST", "/api/ai-core/conversations", {})).conversation; conv.messages = []; S.convs.unshift(conv); }
-      conv.messages.push({ role: "user", content: text }); paintLog(box);
-      const r = await api("POST", `/api/ai-core/conversations/${encodeURIComponent(conv.id)}/messages`, { content: text });
-      conv.messages.push({ role: "assistant", content: r.reply.content, model: r.reply.model, requestedModel: r.reply.requestedModel, actualModel: r.reply.actualModel, routed: r.reply.routed, cost: r.reply.cost });
-    } catch (e) { conv && conv.messages.push({ role: "assistant", content: errText(e), err: true }); }
-    busy = false; paintLog(box);
+      if (!retryOf) conv.messages.push({ role: "user", content: text });
+      else conv.messages = conv.messages.filter((m) => m !== retryOf.msg);
+      paintLog(box);
+      const onEv = (ev, d) => {
+        if (ev === "start") { if (d.provider) live.meta = d; }
+        else if (ev === "state") live.phase = d.phase === "generating" ? "generating" : live.text ? "generating" : "thinking";
+        else if (ev === "delta") { live.text = d.replace ? d.t : live.text + d.t; live.phase = "generating"; live.note = null; }
+        paintLive(box);
+      };
+      let end = null;
+      for (let attempt = 0; attempt < 3 && !end; attempt++) { // the first try + at most 2 reconnects with the SAME id
+        if (attempt) { live.note = t("reconnect"); paintLive(box); await new Promise((r) => setTimeout(r, attempt * 900)); }
+        end = await streamOnce(conv.id, { content: text, requestId: rid }, onEv, live.ac.signal);
+        if (end && end.ev === "aborted") end = null;
+        if (live.stopping && !end) break;
+      }
+      const m0 = live.meta || {};
+      if (end && end.ev === "done" && end.data.reply) { const r = end.data.reply; conv.messages.push({ role: "assistant", content: r.content, model: r.model, status: r.status, requestedModel: r.requestedModel, actualModel: r.actualModel, routed: r.routed, cost: r.cost }); }
+      else if (end && end.ev === "done") { /* stopped before any text: nothing to keep */ }
+      else if (end && end.ev === "error") {
+        const d = end.data, e = errOf(d);
+        if (d.reply && d.reply.content) conv.messages.push({ role: "assistant", content: d.reply.content, model: d.reply.model || m0.model, status: "partial" });
+        conv.messages.push({ role: "assistant", content: e.text, remedy: e.remedy, err: true, retry: d.code === "interrupted" || d.code === "busy" || d.partial ? null : { text, rid, same: false } });
+      } else conv.messages.push({ role: "assistant", content: t("lost"), err: true, retry: { text, rid, same: true } });
+    } catch (e) { conv && conv.messages.push({ role: "assistant", content: errOf({ code: e.code, message: e.message, remedy: e.remedy }).text, remedy: errOf({ code: e.code, remedy: e.remedy }).remedy, err: true }); }
+    live = null; busy = false; paintLog(box);
+    const bar = box.querySelector("#ah-convs"); // the new chat appears in the list (title = its first message, as the server stores it)
+    if (bar && conv && !bar.querySelector(`[data-conv="${CSS.escape(conv.id)}"]`)) { if (!conv.title || conv.title === "محادثة جديدة") conv.title = text.slice(0, 60); bar.innerHTML = S.convs.slice(0, 12).map((c) => `<button class="btn ghost sm" type="button" data-conv="${esc(c.id)}"${c.id === conv.id ? ' aria-current="true"' : ""}>${esc(c.title)}</button>`).join(""); }
+    const ta = box.querySelector("#ah-in"); if (ta && matchMedia("(pointer:fine)").matches) ta.focus();
+  }
+  /** «stop»: ask the server to abort the provider request (the reply so far is kept); the stream then ends with «done · cancelled» */
+  async function stopLive(box) {
+    if (!live || live.stopping) return; live.stopping = true; paintLive(box);
+    const l = live;
+    try { await fetch(`/api/ai-core/streams/${encodeURIComponent(l.rid)}/cancel`, { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mujtama", "Content-Type": "application/json" }, body: "{}" }); } catch { /* offline: close our side below */ }
+    setTimeout(() => { if (live === l) l.ac.abort(); }, 4000); // the server answers «cancelled» within a moment; if not, close our side
+  }
+  async function copyCode(btn) {
+    const code = btn.closest(".ah-code")?.querySelector("code")?.textContent || "";
+    let ok = false;
+    try { await navigator.clipboard.writeText(code); ok = true; } catch { /* Pi Browser / insecure frame: fall back */ }
+    if (!ok) { const ta = document.createElement("textarea"); ta.value = code; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand("copy"); } catch { ok = false; } ta.remove(); }
+    const old = btn.innerHTML; btn.textContent = ok ? t("copied") : t("copy"); btn.dataset.done = ok ? "1" : ""; setTimeout(() => { btn.innerHTML = old; delete btn.dataset.done; }, 1500);
+  }
+  async function loadCaps(det) {
+    const slot = det.querySelector("[data-caps]"); if (det.dataset.loaded) return; det.dataset.loaded = "1";
+    try {
+      const r = await api("GET", `/api/ai-core/connections/${encodeURIComponent(det.dataset.cid)}/capabilities${det.dataset.model ? "?model=" + encodeURIComponent(det.dataset.model) : ""}`);
+      const chipOf = (st) => `<span class="ah-chip ${st === "supported" ? "ok" : st === "partial" ? "part" : "warn"}" data-cap="${esc(st)}">${esc(pick(r.statuses[st]))}</span>`;
+      const yn = (v) => (v === true ? t("capYes") : v === false ? t("capNo") : t("capUnk"));
+      slot.innerHTML = `<ul class="ah-capl">${Object.keys(r.features).map((k) => { const f = r.features[k]; return `<li data-feature="${esc(k)}"><span class="ah-grow">${esc(pick(r.labels[k]))}<small class="muted">${esc(t("capModel"))}: ${esc(yn(f.model))}</small></span>${chipOf(f.effective)}</li>`; }).join("")}</ul><p class="ah-fine muted">${esc(t("capsX"))}</p>`;
+    } catch (e) { det.dataset.loaded = ""; slot.textContent = errText(e); }
   }
   function wire(box) {
     box.addEventListener("click", async (e) => {
@@ -186,15 +359,20 @@
           slot.querySelector("select").addEventListener("change", async (ev) => { showRoute(ev.target.value); try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(r.connection), { defaultModel: ev.target.value }); toastT(t("saved")); } catch (x) { toastT(errText(x)); } });
         } catch (x) { toastT(errText(x)); } finally { b.disabled = false; } return;
       }
-      if (b.id === "ah-new") { conv = null; render(box); box.querySelector("#ah-in")?.focus(); return; }
+      if (b.hasAttribute("data-copy")) return copyCode(b);
+      if (b.id === "ah-stop") return stopLive(box);
+      if (b.dataset.retry !== undefined && conv && !busy) { const m = conv.messages[Number(b.dataset.retry)]; if (m && m.retry) send(box, m.retry.text, { ...m.retry, msg: m }); return; }
+      if (b.id === "ah-new") { if (busy) return; conv = null; render(box); box.querySelector("#ah-in")?.focus(); return; }
       if (b.dataset.conv) return openConv(box, b.dataset.conv);
-      if (b.id === "ah-delc" && conv) { try { await api("DELETE", "/api/ai-core/conversations/" + encodeURIComponent(conv.id)); S.convs = S.convs.filter((c) => c.id !== conv.id); conv = null; toastT(t("removed")); render(box); } catch (x) { toastT(errText(x)); } }
+      if (b.id === "ah-delc" && conv && !busy) { try { await api("DELETE", "/api/ai-core/conversations/" + encodeURIComponent(conv.id)); S.convs = S.convs.filter((c) => c.id !== conv.id); conv = null; toastT(t("removed")); render(box); } catch (x) { toastT(errText(x)); } }
     });
     wireForms(box);
     const ta = box.querySelector("#ah-in");
     if (ta) {
       ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); box.querySelector("#ah-cf").requestSubmit(); } });
-      box.querySelector("#ah-cf").addEventListener("submit", (e) => { e.preventDefault(); const v = ta.value.trim(); if (!v || busy) return; ta.value = ""; send(box, v); });
+      box.querySelector("#ah-cf").addEventListener("submit", (e) => { e.preventDefault(); const v = ta.value.trim(); if (!v || busy) return; ta.value = ""; ta.style.height = ""; send(box, v); });
+      ta.addEventListener("input", () => { ta.style.height = "auto"; ta.style.height = Math.min(180, ta.scrollHeight) + "px"; });
+      const det = box.querySelector("#ah-caps"); if (det) det.addEventListener("toggle", () => { if (det.open) loadCaps(det); });
       paintLog(box);
     }
   }
@@ -366,6 +544,6 @@
     next();
     if (!a && DB.isAdmin) queueMicrotask(() => { if (location.hash === "#/admin" && !document.getElementById("ah-adm-link")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-db u-ci card" id="ah-adm-link" href="#/admin/aihub">${esc(t("admin"))}</a>`); });
   });
-  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, version: "2.189.2" };
+  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, md, errOf, version: "2.190.0" };
   if (typeof DB !== "undefined" && DB.onboarded && /^#\/(aihub|admin\/aihub)(\/|$|\?)/.test(location.hash) && typeof route === "function") route();
 })();

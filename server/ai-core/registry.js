@@ -84,7 +84,7 @@ module.exports = function createRegistry({ db, now, audit }) {
       blurb: p.blurb, steps: p.steps || null, privacy: p.privacy, color: p.color, mono: p.mono, defaultModel: p.defaultModel || null, en: p.en || null };
   }
   return {
-    ensure, resync: () => { ready = null; return ensure(); }, def, provider, providers, models, adapter, setEnabled, publicView,
+    ensure, resync: () => { ready = null; return ensure(); }, def, ids: () => [...defs.keys()], provider, providers, models, adapter, setEnabled, publicView,
     /** shape check before any network call: printable ASCII, 16–400 chars; the prefix only where the provider documents one */
     keyLooksValid(providerId, key) { const p = def(providerId); if (!p || !key || key.length < 16 || key.length > 400 || /[^\x21-\x7E]/.test(key)) return false; return p.keyPrefix ? p.keyPrefix.test(key) : true; },
     /** verified facts of a model (models-curated.js) or null — never guessed from the name */

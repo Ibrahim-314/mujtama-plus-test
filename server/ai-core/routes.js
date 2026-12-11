@@ -2,9 +2,21 @@
  * No route ever returns a key, a ciphertext or a verifier — only the masked tail. Inputs are validated; errors are generic. */
 "use strict";
 const { E } = require("../lib/core");
+const { SEC_HEADERS } = require("../lib/http");
 module.exports = function routes(ctx, core) {
   const R = ctx.router, A = ctx.requireUser, rl = ctx.rl;
-  const { connections: C, conversations: V, perms, registry, usage, vault, audit } = core;
+  const { connections: C, conversations: V, perms, registry, usage, vault, audit, streams: STR, capabilities: CAP } = core;
+  /* v2.190: an SSE writer over this response. Headers are written lazily on the first event, so a refusal thrown before it (401, 402,
+   * 409…) still answers as plain JSON. Comments every 15 s keep proxies from closing an idle stream. No key ever goes through here. */
+  function sseSink(req, res) {
+    let started = false, closed = false; const closers = [];
+    const head = () => { if (started) return; started = true; res.writeHead(200, { ...SEC_HEADERS, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", Connection: "keep-alive" }); res.write(": ok\n\n"); };
+    const ping = setInterval(() => { if (started && !closed) res.write(": ping\n\n"); }, 15e3);
+    const shut = () => { if (closed) return; closed = true; clearInterval(ping); for (const f of closers.splice(0)) { try { f(); } catch { /* ok */ } } };
+    res.on("close", shut);
+    return { write(ev, data) { if (closed) return; head(); res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`); }, end() { if (closed) return; head(); clearInterval(ping); res.end(); shut(); },
+      onClose(fn) { if (closed) fn(); else closers.push(fn); }, get started() { return started; } };
+  }
   const hit = (k, uid) => { if (rl && !rl.hit(k, uid)) throw E.rate(); };
   const admin = (fn) => A(async (req, res) => { if (!perms.isAdmin(req.user)) throw E.forbid("للإدارة فقط"); return fn(req, res); });
   const body = (req) => (req.body && typeof req.body === "object" ? req.body : {});
@@ -46,6 +58,23 @@ module.exports = function routes(ctx, core) {
   R.put("/api/ai-core/conversations/:id", A(async (req) => ({ conversation: await V.update(req.user, req.params.id, body(req)) })));
   R.del("/api/ai-core/conversations/:id", A(async (req) => V.remove(req.user, req.params.id)));
   R.post("/api/ai-core/conversations/:id/messages", A(async (req) => { hit("ai_hub", req.user.id); return V.send(req.user, req.params.id, body(req)); }));
+  // v2.190 (phase 3): streamed turn (text/event-stream) + stop. A reconnect with the same requestId attaches / replays (no 2nd request).
+  R.post("/api/ai-core/conversations/:id/stream", A(async (req, res) => {
+    const sink = sseSink(req, res);
+    try { await STR.open(req.user, req.params.id, body(req), sink, { onNew: () => hit("ai_hub", req.user.id) }); }
+    catch (e) { if (!sink.started) { sink.onClose(() => { }); throw e; } sink.write("error", { code: e?.code || "server_error", message: e?.status && e.status < 500 ? e.message : null }); }
+    sink.end(); return ctx.STREAM;
+  }));
+  R.post("/api/ai-core/streams/:rid/cancel", A(async (req) => STR.cancel(req.user, req.params.rid)));
+  // v2.190: capabilities — per connector (what Mujtama+ implements) and per connection + model (connector ≠ model claim)
+  R.get("/api/ai-core/capabilities", A(async () => ({ features: CAP.FEATURES, labels: CAP.LABEL, statuses: CAP.STATUS, connectors: CAP.all() })));
+  R.get("/api/ai-core/connections/:id/capabilities", A(async (req) => {
+    const c = await perms.ownConnection(req.user.id, req.params.id);
+    const model = typeof req.query?.model === "string" && /^[\w./:@+-]{1,200}$/.test(req.query.model) ? req.query.model : c.default_model || registry.def(c.provider_id)?.defaultModel || null;
+    const row = model ? await C.modelRow(req.user.id, c.id, model) : null, cur = !row && model ? registry.modelInfo(c.provider_id, model) : null;
+    const caps = row?.capabilities || (cur ? { in: cur.in, out: cur.out, features: cur.features } : null);
+    return { connection: c.id, provider: c.provider_id, model, labels: CAP.LABEL, statuses: CAP.STATUS, ...CAP.combine(c.provider_id, caps, row?.capsSource || (cur ? "curated" : null)) };
+  }));
   R.get("/api/ai-core/usage", A(async (req) => usage.summary(req.user.id, 30)));
   R.get("/api/ai-core/audit", A(async (req) => ({ items: await audit.forUser(req.user.id, 50) })));
   R.get("/api/ai-core/consumers", A(async () => ({ consumers: core.consumers.list() })));
