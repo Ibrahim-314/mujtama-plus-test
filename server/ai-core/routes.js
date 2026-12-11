@@ -12,7 +12,7 @@ module.exports = function routes(ctx, core) {
   R.get("/api/ai-core/state", A(async (req) => core.state(req.user)));
   R.get("/api/ai-core/providers", A(async () => {
     const list = await registry.providers();
-    const out = []; for (const p of list) out.push({ ...registry.publicView(p), models: await registry.models(p.row.id) });
+    const out = []; for (const p of list) out.push({ ...registry.publicView(p), models: (await registry.models(p.row.id)).filter((m) => m.status === "verified") }); // v2.189.1: unverified / retired seeds stay in the DB, not in the list
     return { providers: out };
   }));
   R.get("/api/ai-core/connections", A(async (req) => ({ connections: await C.list(req.user.id) })));

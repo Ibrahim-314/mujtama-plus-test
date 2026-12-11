@@ -1,4 +1,4 @@
-# Mujtama+ AI Core — المزوّدون والاتصالات (المرحلة الثانية، v2.189.0)
+# Mujtama+ AI Core — المزوّدون والاتصالات (المرحلة الثانية، v2.189.0 · تدقيق الإغلاق v2.189.1)
 
 > **الخلاصة:** كل مزوّد مربوط بواجهته البرمجية الحقيقية كما يوثّقها هو (لا افتراض توافق مع OpenAI). كل ما هنا **مختبر بمحاكاة HTTP فقط** (`server/test/ai-core-phase2-v2189.test.js`)؛ **لم يُختبر أي مزوّد بمفتاح حقيقي** بعد. خطوات الاختبار الحقيقي اليدوي للمالك في القسم 6. تم التحقق من الحقائق أدناه من الصفحات الرسمية بتاريخ **2026-12-11**.
 
@@ -52,13 +52,16 @@
 
 | النموذج المنسّق | يقبل | يُخرج | المصدر |
 |---|---|---|---|
-| `gpt-6-luna`، `gpt-6.2-sol`، `gpt-6.2-astra`، `gpt-6.1-terra` | نص، صور | نص | https://developers.openai.com/api/docs/models |
-| `gemini-4-hydrogen`، `gemini-4-neon`، `gemini-4-carbon` | نص، صور، صوت، فيديو، PDF | نص | https://aistudio.google.com/docs/models |
+| `gpt-6-luna`، `gpt-6.2-sol`، `gpt-6.2-astra`، `gpt-6.1-terra` | نص، صور | نص | https://developers.openai.com/api/docs/models/&lt;id&gt; (Terra: استدعاء الأدوات عبر Responses API فقط → لا «أدوات» عندنا) |
+| `gemini-4-hydrogen`، `gemini-4-neon`، `gemini-4-carbon` | نص، صور، صوت، فيديو، PDF | نص | https://aistudio.google.com/docs/models/&lt;id&gt; |
 | `claude-haiku-5-5`، `claude-sonnet-5-5`، `claude-opus-5-5` | نص، صور | نص | https://platform.claude.com/docs/en/about-claude/models/overview |
 | `deepseek-flash` / `deepseek-v4-pro` | نص، صور / نص | نص | https://api-docs.deepseek.com/quick_start/pricing |
 | `mistral-small-latest` (Small 4) | نص، صور | نص | https://docs.mistral.ai/llms/models/mistral-small-4-0-26-03/llms.txt |
 | `openai/gpt-oss-120b`، `openai/gpt-oss-20b` (Groq) | نص | نص | https://console.groq.com/docs/model/openai/gpt-oss-120b |
 | `grok-4.3`، `grok-4.7` | نص، صور | نص | https://docs.grok.com/developers/models |
+| `openrouter/auto` | نص، صور، صوت، PDF، فيديو | نص، صور | https://openrouter.ai/api/v1/models (القائمة العامة؛ يعتمد على النموذج الذي يوجّه إليه) |
+
+**تدقيق الإغلاق (v2.189.1، 2026-12-11):** حالة كل نموذج في قائمة الاتصال: `available` (قدرات مثبتة من قائمة المزوّد أو صفحة رسمية) · `unverified` (يدرجه المفتاح لكن قدراته غير معروفة → لا يُعرض للاختيار الجديد، والمحادثة القديمة أو الافتراضي الحالي عليه يستمر) · `not_in_account` · `not_chat` · `retired` (أوقفه المزوّد أو يحوّله لنموذج آخر — قائمة `RETIRED` في `models-curated.js` بمصادرها؛ الموجّه لا يرسله أبداً) · `deprecated`. ما يرسله التطبيق نفسه اليوم: نص ← نص (+ وضع JSON) — `appSupports`.
 
 ## 5. اختبار الاتصال (`POST /api/ai-core/connections/:id/test`)
 1. الشكل (بلا شبكة) 2. صلاحية المفتاح (فحص مجاني) 3. الانتهاء والرصيد إن أعلنهما المزوّد (OpenRouter) 4. الوصول للنموذج (القائمة المجانية) 5. **طلب حي صغير اختياري** (`{live:true, consent:true}` فقط؛ تهدئة 60 ثانية لكل اتصال، 10 يومياً لكل عضو). النتيجة: نجاح/فشل، المرحلة، الرمز، الرسالة، الحل، الزمن. السجل `ai_connection_checks` بلا مفتاح ولا محتوى. لا اختبار مدفوع تلقائي أبداً.

@@ -49,10 +49,13 @@ module.exports = function createRouter({ db, registry, connections, perms, usage
     if (!key) { await connections.setStatus(user.id, c.id, "needs_relink"); throw fail(409, "needs_relink", "أعد ربط حسابك لدى هذا المزوّد من مركز الذكاء", { href: "#/aihub/connection/" + c.id }); }
     const explicit = typeof o.model === "string" && MODEL_RE.test(o.model) ? o.model : null;
     const model = explicit || c.default_model || p.def.defaultModel || undefined;
+    // v2.189.1: a model the provider retired or reroutes to another model is never sent (no silent substitute), whatever chose it
+    if (model && registry.retired(c.provider_id, model)) throw fail(409, "model_unavailable", connections.MSG.model_retired, { remedy: connections.REMEDY.model_not_found, reason: "retired" });
     let known = null;
     if (model && (await connections.hasCache(user.id, c.id))) {
       known = await connections.modelRow(user.id, c.id, model);
-      if (explicit && (!known || !known.available)) throw fail(409, "model_unavailable", connections.MSG.model_not_found, { remedy: connections.REMEDY.model_not_found, reason: known?.reason || "not_listed" });
+      // explicit: must be listed and available; a default (connection / provider) the list marks unavailable is refused too (v2.189.1)
+      if ((explicit && (!known || !known.available)) || (known && !known.available)) throw fail(409, "model_unavailable", connections.MSG.model_not_found, { remedy: connections.REMEDY.model_not_found, reason: known?.reason || "not_listed" });
     }
     const sys = { role: "system", content: (o.system || SYS) + ((await isMinor(user.id)) ? SYS_MINOR : "") };
     const msgs = [sys, ...(Array.isArray(o.messages) ? o.messages : [])];

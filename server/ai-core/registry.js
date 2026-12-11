@@ -7,7 +7,7 @@
 "use strict";
 const { CATALOG, CAPS, CONSUMER_NOTE } = require("./catalog");
 const OAI = require("./adapters/openai-compatible");
-const { CURATED, curated, flat } = require("./models-curated");
+const { CURATED, curated, flat, retired, APP_SUPPORTS } = require("./models-curated");
 
 /** @param {{ db: any, now: () => string, audit: any }} d */
 module.exports = function createRegistry({ db, now, audit }) {
@@ -51,7 +51,10 @@ module.exports = function createRegistry({ db, now, audit }) {
     const out = [];
     for (const m of rows) {
       const meta = (() => { try { return typeof m.meta === "string" ? JSON.parse(m.meta) : m.meta || {}; } catch { return {}; } })();
-      out.push({ id: m.id, key: m.model_key, name: m.display_name || m.model_key, isDefault: !!Number(m.is_default), source: m.source, ctx: m.context_window || null,
+      // v2.189.1: explicit status — verified (official page, models-curated.js) / unverified (a phase-1 seed nobody re-checked) /
+      // retired (the provider shut it down or reroutes it). Rows are never deleted (old conversations keep their model key).
+      const status = retired(providerId, m.model_key) ? "retired" : m.source === "curated" && curated(providerId, m.model_key) ? "verified" : "unverified";
+      out.push({ id: m.id, key: m.model_key, name: m.display_name || m.model_key, isDefault: !!Number(m.is_default), source: m.source, status, ctx: m.context_window || null,
         verified: m.source === "curated" ? { source: meta.source || null, at: meta.verifiedAt || null } : null,
         capabilities: (await db.all("SELECT capability FROM ai_model_capabilities WHERE model_id=$1 ORDER BY capability", [m.id])).map((x) => x.capability) });
     }
@@ -86,6 +89,10 @@ module.exports = function createRegistry({ db, now, audit }) {
     keyLooksValid(providerId, key) { const p = def(providerId); if (!p || !key || key.length < 16 || key.length > 400 || /[^\x21-\x7E]/.test(key)) return false; return p.keyPrefix ? p.keyPrefix.test(key) : true; },
     /** verified facts of a model (models-curated.js) or null — never guessed from the name */
     modelInfo: (providerId, modelKey) => curated(providerId, modelKey),
+    /** the provider retired this model or reroutes it to another one (official page) → never sent; null otherwise */
+    retired: (providerId, modelKey) => retired(providerId, modelKey),
+    /** what the app itself sends/reads today, whatever the model can do */
+    appSupports: APP_SUPPORTS,
     /** pluggable: a new adapter (e.g. a non-OpenAI wire format) */
     registerAdapter(name, factory) { if (!/^[a-z0-9_]{2,40}$/.test(name) || typeof factory !== "function") throw new Error("bad_adapter"); adapters.set(name, factory); },
     /** pluggable: a new provider definition; persisted on the next ensure() */

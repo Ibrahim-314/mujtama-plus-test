@@ -4186,5 +4186,8 @@
 "إضافة اتصال {n}": "Add a {n} connection",
 "الاتصال": "Connection",
 "احفظ الافتراضي": "Save default",
-"واجهات العوالم (مخطط لها)": "World hooks (planned)"
+"واجهات العوالم (مخطط لها)": "World hooks (planned)",
+"أوقفه المزوّد أو يحوّله لنموذج آخر": "Retired or rerouted by the provider",
+"قدراته غير موثّقة": "Capabilities unverified",
+"مجتمع بلس يرسل حالياً رسائل نصية ويستقبل رداً نصياً فقط، مهما كانت قدرات النموذج.": "Mujtama+ currently sends text and receives a text reply only, whatever the model can do."
 });

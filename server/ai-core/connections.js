@@ -31,6 +31,7 @@ module.exports = function createConnections({ db, vault, registry, perms, audit,
     bad_request: "رفض المزوّد الطلب.", blocked: "حجب المزوّد هذا الطلب حسب سياسة المحتوى لديه.", provider_error: "تعذّر الوصول إلى المزوّد الآن.",
     expired: "انتهت صلاحية هذا المفتاح لدى المزوّد.", internal_error: "خطأ داخلي في مجتمع بلس — ليس من حسابك لدى المزوّد.",
     consent_required: "الاختبار الحي يرسل طلباً صغيراً قد يُحتسب على حسابك؛ يلزم موافقتك.", cooldown: "انتظر دقيقة قبل اختبار حي آخر لهذا الاتصال.",
+    model_unverified: "لم نتحقق بعد من قدرات هذا النموذج من صفحة المزوّد الرسمية، لذلك لا يُعرض للاختيار.", model_retired: "أوقف المزوّد هذا النموذج أو صار يحوّله إلى نموذج آخر؛ لا نرسله بدلاً عنك.",
     daily_cap: "بلغت الحد اليومي للاختبارات الحية.", needs_relink: "أعد ربط هذا الاتصال.", key_format: "هذا لا يبدو مفتاحاً صالحاً لهذا المزوّد."
   };
   const REMEDY = {
@@ -98,8 +99,9 @@ module.exports = function createConnections({ db, vault, registry, perms, audit,
     const caps = m.caps || (cur ? { in: cur.in, out: cur.out, features: cur.features } : null);
     const src = m.caps ? "provider" : cur ? "curated" : null;
     const chat = caps ? caps.out.includes("text") : m.chat !== false;
+    const gone = registry.retired(pid, m.id); // v2.189.1: retired / rerouted by the provider → never offered, never sent
     return { id: m.id, name: m.name || cur?.name || m.id, capabilities: caps, capsSource: src, capsUrl: src === "curated" ? cur.source : null, ctx: m.ctx || cur?.ctx || null,
-      available: chat && !m.deprecated, reason: !chat ? "not_chat" : m.deprecated ? "deprecated" : null, free: m.free, pricing: m.pricing || null };
+      available: chat && !m.deprecated && !gone, reason: !chat ? "not_chat" : gone ? "retired" : m.deprecated ? "deprecated" : null, free: m.free, pricing: m.pricing || null };
   }
   async function storeModels(uid, cid, pid, listed) {
     const at = now(), rows = listed.map((m) => shape(pid, m));
@@ -119,7 +121,10 @@ module.exports = function createConnections({ db, vault, registry, perms, audit,
   const ESTIMATE_NOTE = "تقدير من أسعار المزوّد المعلنة، وليس فاتورة المزوّد";
   const rowView = (r) => {
     const caps = parse(r.capabilities, null), pricing = parse(r.pricing, null);
-    return { id: r.model_key, name: r.display_name || r.model_key, available: !!Number(r.available), reason: r.reason || null,
+    // v2.189.1 status: available (capabilities proven by the provider's list or an official page) / unverified (listed by the provider,
+    // capabilities unknown → hidden from the picker, still answers an OLD conversation or default that already names it) / the reason
+    const available = !!Number(r.available), status = !available ? r.reason || "unavailable" : r.caps_source ? "available" : "unverified";
+    return { id: r.model_key, name: r.display_name || r.model_key, available, reason: r.reason || null, status, selectable: status === "available",
       capabilities: caps ? { in: caps.in || [], out: caps.out || [], features: caps.features || [] } : null, capsSource: r.caps_source || null, capsUrl: caps?.url || null,
       ctx: r.context_window == null ? null : Number(r.context_window),
       estimate: pricing ? { inPerM: pricing.inPerM, outPerM: pricing.outPerM, currency: pricing.currency || "USD", note: ESTIMATE_NOTE } : null };
@@ -195,6 +200,8 @@ module.exports = function createConnections({ db, vault, registry, perms, audit,
       if (set.default_model && (await hasCache(user.id, cid))) { // only a model this connection can actually use
         const m = await modelRow(user.id, cid, set.default_model);
         if (!m || !m.available) throw fail(409, "model_unavailable", MSG.model_not_found, { remedy: REMEDY.model_not_found, reason: m?.reason || "not_listed" });
+        // v2.189.1: a NEW choice must be a model whose capabilities are proven; keeping the current one is always allowed
+        if (!m.selectable && set.default_model !== r.default_model) throw fail(409, "model_unverified", MSG.model_unverified, { reason: "unverified" });
       }
     }
     if (b.features !== undefined) { if (!Array.isArray(b.features) || b.features.length > 20 || !b.features.every((f) => typeof f === "string" && FEATURE_RE.test(f))) throw fail(400, "bad_request", "قائمة الميزات غير صالحة"); set.features = JSON.stringify([...new Set(b.features)]); }
@@ -235,7 +242,7 @@ module.exports = function createConnections({ db, vault, registry, perms, audit,
       await storeModels(user.id, cid, r.provider_id, listed);
     }
     const list = await cachedModels(user.id, cid);
-    return { connection: cid, provider: r.provider_id, current: r.default_model || null, checkedAt: (await perms.ownConnection(user.id, cid)).models_checked_at || null, models: list,
+    return { connection: cid, provider: r.provider_id, current: r.default_model || null, appSupports: registry.appSupports, checkedAt: (await perms.ownConnection(user.id, cid)).models_checked_at || null, models: list,
       estimateNote: list.some((m) => m.estimate) ? ESTIMATE_NOTE : "لا يعلن هذا المزوّد أسعاره في قائمة النماذج؛ لا نعرض تقديراً للتكلفة" };
   }
   async function setStatus(uid, cid, status) { await db.run("UPDATE ai_provider_connections SET status=$1, updated_at=$2 WHERE id=$3 AND user_id=$4", [status, now(), cid, uid]); }

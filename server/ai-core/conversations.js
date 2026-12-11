@@ -14,9 +14,13 @@ module.exports = function createConversations({ db, router, perms, now, newId, c
   const msgView = (m) => ({ id: m.id, role: m.role, content: m.content, model: m.model_key || null, createdAt: m.created_at });
   const clean = (v) => (typeof v === "string" ? v.split(String.fromCharCode(0)).join("").trim() : "");
   const cleanModel = (v) => { if (v === undefined || v === null || v === "") return null; if (typeof v !== "string" || !MODEL_RE.test(v.trim())) throw fail(400, "bad_model", "اسم النموذج غير صالح"); return v.trim(); };
-  async function checkModel(uid, conn, model) {
+  async function checkModel(uid, conn, model, keep = null) {
     if (!model || !conn || !connections) return;
-    if (await connections.hasCache(uid, conn.id)) { const m = await connections.modelRow(uid, conn.id, model); if (!m || !m.available) throw fail(409, "model_unavailable", connections.MSG.model_not_found, { reason: m?.reason || "not_listed" }); }
+    if (await connections.hasCache(uid, conn.id)) {
+      const m = await connections.modelRow(uid, conn.id, model);
+      if (!m || !m.available) throw fail(409, "model_unavailable", connections.MSG.model_not_found, { reason: m?.reason || "not_listed" });
+      if (!m.selectable && model !== keep) throw fail(409, "model_unverified", connections.MSG.model_unverified, { reason: "unverified" }); // v2.189.1: a new choice only
+    }
   }
   async function list(uid, { limit = 50 } = {}) {
     return (await db.all("SELECT * FROM ai_conversations WHERE user_id=$1 AND status='active' ORDER BY updated_at DESC LIMIT $2", [uid, Math.min(100, Math.max(1, limit | 0))])).map(view);
@@ -36,7 +40,7 @@ module.exports = function createConversations({ db, router, perms, now, newId, c
     const c = await perms.ownConversation(user.id, id), set = {};
     let conn = c.connection_id ? await db.get("SELECT * FROM ai_provider_connections WHERE id=$1 AND user_id=$2", [c.connection_id, user.id]) : null;
     if (b.connectionId !== undefined) { conn = b.connectionId ? await perms.ownConnection(user.id, b.connectionId) : null; set.connection_id = conn?.id || null; set.provider_id = conn?.provider_id || null; if (!b.model) set.model_key = null; }
-    if (b.model !== undefined) { const m = cleanModel(b.model); if (m && !conn) throw fail(400, "bad_request", "اختر الاتصال مع النموذج"); await checkModel(user.id, conn, m); set.model_key = m; }
+    if (b.model !== undefined) { const m = cleanModel(b.model); if (m && !conn) throw fail(400, "bad_request", "اختر الاتصال مع النموذج"); await checkModel(user.id, conn, m, conn && conn.id === c.connection_id ? c.model_key : null); set.model_key = m; }
     if (b.title !== undefined) set.title = clean(b.title).slice(0, 120) || null;
     const keys = Object.keys(set); if (!keys.length) throw fail(400, "bad_request", "لا تغييرات");
     await db.run(`UPDATE ai_conversations SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(", ")}, updated_at=$${keys.length + 1} WHERE id=$${keys.length + 2} AND user_id=$${keys.length + 3}`, [...keys.map((k) => set[k]), now(), c.id, user.id]);

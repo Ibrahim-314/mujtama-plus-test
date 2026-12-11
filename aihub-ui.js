@@ -51,7 +51,8 @@
     caps: { text: ["نص", "text"], image: ["صور", "images"], audio: ["صوت", "audio"], video: ["فيديو", "video"], pdf: ["PDF", "PDF"], json: ["JSON", "JSON"], tools: ["أدوات", "tools"], reasoning: ["تفكير", "reasoning"] },
     inL: ["يقبل", "Input"], outL: ["يُخرج", "Output"], capsUnknown: ["القدرات غير معروفة (لم يعلنها المزوّد)", "Capabilities unknown (not stated by the provider)"], capsFrom: ["المصدر", "Source"],
     srcProv: ["قائمة المزوّد", "provider's list"], srcCur: ["صفحة النموذج الرسمية", "official model page"], avail: ["متاح", "Available"],
-    why: { not_in_account: ["غير متاح في حسابك أو يحتاج صلاحية إضافية", "Not on your account or needs extra permission"], not_chat: ["ليس نموذج محادثة", "Not a chat model"], deprecated: ["قديم سيتوقف", "Deprecated"] },
+    why: { not_in_account: ["غير متاح في حسابك أو يحتاج صلاحية إضافية", "Not on your account or needs extra permission"], not_chat: ["ليس نموذج محادثة", "Not a chat model"], deprecated: ["قديم سيتوقف", "Deprecated"], retired: ["أوقفه المزوّد أو يحوّله لنموذج آخر", "Retired or rerouted by the provider"] },
+    unverif: ["قدراته غير موثّقة", "Capabilities unverified"], appNow: ["مجتمع بلس يرسل حالياً رسائل نصية ويستقبل رداً نصياً فقط، مهما كانت قدرات النموذج.", "Mujtama+ currently sends text and receives a text reply only, whatever the model can do."],
     useModel: ["اجعله نموذج هذا الاتصال", "Use for this connection"], current: ["الحالي", "Current"], perM: ["لكل مليون رمز", "per 1M tokens"],
     defTitle: ["الاتصال والنموذج الافتراضيان", "Default connection and model"], defX: ["يُستخدم عندما لا تختار اتصالاً أو نموذجاً لمحادثة. لا ننقل طلبك لمزوّد آخر أبداً دون اختيارك.", "Used when you don't pick one for a chat. We never move your request to another provider without your choice."],
     pickConn: ["الاتصال", "Connection"], pickModel: ["النموذج", "Model"], saveDef: ["احفظ الافتراضي", "Save default"], notFound: ["غير موجود", "Not found"],
@@ -154,7 +155,7 @@
         const slot = b.closest("[data-conn]").querySelector("[data-slot]"); b.disabled = true;
         try {
           const r = await api("GET", "/api/ai-core/connections/" + encodeURIComponent(b.dataset.models) + "/models");
-          slot.innerHTML = `<label class="ah-lbl">${esc(t("model"))}<select dir="ltr">${r.models.map((m) => `<option value="${esc(m.id)}"${m.id === r.current ? " selected" : ""}>${esc(m.name || m.id)}${m.free ? " · free" : ""}</option>`).join("")}</select></label>`;
+          slot.innerHTML = `<label class="ah-lbl">${esc(t("model"))}<select dir="ltr">${r.models.filter((m) => m.selectable || m.id === r.current).map((m) => `<option value="${esc(m.id)}"${m.id === r.current ? " selected" : ""}>${esc(m.name || m.id)}${m.free ? " · free" : ""}</option>`).join("")}</select></label>`;
           slot.querySelector("select").addEventListener("change", async (ev) => { try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(r.connection), { defaultModel: ev.target.value }); toastT(t("saved")); } catch (x) { toastT(errText(x)); } });
         } catch (x) { toastT(errText(x)); } finally { b.disabled = false; } return;
       }
@@ -301,10 +302,10 @@
       let r; try { r = await api("GET", "/api/ai-core/connections/" + encodeURIComponent(id) + "/models" + (refresh ? "?refresh=1" : "")); } catch (e) { box.innerHTML = UI.empty({ title: t("load"), text: errText(e), action: `<a class="btn" href="#/aihub/connection/${esc(id)}">${esc(t("details"))}</a>` }); return; }
       const ms = r.models || [];
       box.innerHTML = `<p class="ah-row"><a class="btn ghost sm" href="#/aihub/connection/${esc(id)}">${esc(t("details"))}</a><span class="ah-grow"></span><button class="btn ghost sm" type="button" id="ah-mref">${esc(t("refresh"))}</button></p>
-        <p class="ah-fine muted">${esc(r.estimateNote || "")}</p>
-        <div class="ah-models">${ms.map((m) => `<div class="card ah-model${m.available ? "" : " off"}" data-model="${esc(m.id)}"><p class="ah-row"><b class="ah-grow" dir="ltr">${esc(m.name || m.id)}</b>${m.id === r.current ? `<span class="ah-tag">${esc(t("current"))}</span>` : ""}<span class="ah-chip ${m.available ? "ok" : "warn"}">${esc(m.available ? t("avail") : pick(T.why[m.reason]) || m.reason)}</span></p>
+        <p class="ah-fine muted">${esc(r.estimateNote || "")}</p><p class="ah-fine muted">${esc(t("appNow"))}</p>
+        <div class="ah-models">${ms.map((m) => `<div class="card ah-model${m.available ? "" : " off"}" data-model="${esc(m.id)}"><p class="ah-row"><b class="ah-grow" dir="ltr">${esc(m.name || m.id)}</b>${m.id === r.current ? `<span class="ah-tag">${esc(t("current"))}</span>` : ""}<span class="ah-chip ${m.selectable ? "ok" : "warn"}">${esc(m.selectable ? t("avail") : m.available ? t("unverif") : pick(T.why[m.reason]) || m.reason)}</span></p>
           ${capsHtml(m)}${m.estimate ? `<small class="muted" dir="auto">$${esc(m.estimate.inPerM)} / $${esc(m.estimate.outPerM)} ${esc(t("perM"))} · ${esc(m.estimate.note)}</small>` : ""}
-          ${m.available && m.id !== r.current ? `<button class="btn ghost sm" type="button" data-use="${esc(m.id)}">${esc(t("useModel"))}</button>` : ""}</div>`).join("")}</div>`;
+          ${m.selectable && m.id !== r.current ? `<button class="btn ghost sm" type="button" data-use="${esc(m.id)}">${esc(t("useModel"))}</button>` : ""}</div>`).join("")}</div>`;
       box.querySelector("#ah-mref").addEventListener("click", () => modelsPage(id, true));
       box.addEventListener("click", async (e) => { const b = e.target.closest("[data-use]"); if (!b) return; b.disabled = true; try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(id), { defaultModel: b.dataset.use }); toastT(t("saved")); modelsPage(id); } catch (x) { toastT(errText(x)); b.disabled = false; } });
     });
@@ -319,7 +320,7 @@
       const fillModels = async () => {
         sel.innerHTML = `<option value="">…</option>`; sel.disabled = true;
         try { const r = await api("GET", "/api/ai-core/connections/" + encodeURIComponent(f.elements.conn.value) + "/models"); const cur = f.elements.conn.value === d.connectionId ? d.model : r.current;
-          sel.innerHTML = r.models.filter((m) => m.available).map((m) => `<option value="${esc(m.id)}"${m.id === cur ? " selected" : ""}>${esc(m.name || m.id)}</option>`).join(""); }
+          sel.innerHTML = r.models.filter((m) => m.selectable || m.id === cur).map((m) => `<option value="${esc(m.id)}"${m.id === cur ? " selected" : ""}>${esc(m.name || m.id)}</option>`).join(""); }
         catch (x) { sel.innerHTML = ""; f.querySelector(".ah-err").textContent = errText(x); }
         sel.disabled = false;
       };
@@ -335,6 +336,6 @@
     next();
     if (!a && DB.isAdmin) queueMicrotask(() => { if (location.hash === "#/admin" && !document.getElementById("ah-adm-link")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-db u-ci card" id="ah-adm-link" href="#/admin/aihub">${esc(t("admin"))}</a>`); });
   });
-  window.MPAIHub = { view: view0, adminView, pages: SUB, version: "2.189.0" };
+  window.MPAIHub = { view: view0, adminView, pages: SUB, version: "2.189.1" };
   if (typeof DB !== "undefined" && DB.onboarded && /^#\/(aihub|admin\/aihub)(\/|$|\?)/.test(location.hash) && typeof route === "function") route();
 })();
