@@ -1,11 +1,14 @@
-/* global MPAIHub, Remote, DB */
-/* v2.77 «مركز الذكاء» e2e against the real server (production build). Provider HTTP is stubbed server-side through
- * createApp({ aihubOpts: { fetch, freeProvider } }) — no real AI provider is contacted. Covers: guest 401, the hub screen,
- * ChatGPT shown as «بانتظار موافقة OpenAI» with no button, free daily chat (count goes down), key linking (bad format → clear
- * error, good key → linked + model list, key never echoed), OpenRouter one tap (start → openrouter.ai URL with S256 → callback →
- * linked banner), unlink, EN/LTR + dark at 1440, no page errors, no inline handlers. Screenshots go to $AH_SHOTS when set. */
+/* global Remote, DB, MPAIHub */
+/* v2.188 «مركز الذكاء» on the «Mujtama+ AI Core» (BYOK) — e2e against the real server (production build). Provider HTTP is
+ * stubbed server-side through createApp({ aiCoreOpts: { env: { AI_VAULT_KEY }, fetch } }) — no real AI provider is contacted.
+ * (Rewritten from the v2.77 hub suite: the app's free daily chat, the v2.77 links API and the prefs select no longer exist.)
+ * Covers: guest 401, old v2.77 API → 410, a member without Plus sees the Plus gate and no key form, ChatGPT «بانتظار موافقة
+ * المزوّد» with no button; with Plus: key linking (bad format → clear error, good key → connection with masked tail, key never
+ * echoed), chat on the member's own key (stored for the member), OpenRouter one tap (S256 → callback → linked banner; replayed
+ * state refused), delete removes the credential, EN/LTR + dark at 1440, no page errors, no inline handlers.
+ * Screenshots go to $AH_SHOTS when set. */
 const test = require("node:test"), assert = require("node:assert");
-const fs = require("node:fs"), path = require("node:path");
+const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
 const { startStack, onboard, MOBILE, ROOT } = require("./harness");
 
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
@@ -17,15 +20,16 @@ async function stubFetch(url, init = {}) {
   if (u.endsWith("/chat/completions")) return J({ model: "gemini-2.5-flash", choices: [{ message: { role: "assistant", content: "أهلاً! هذا رد من حسابك المرتبط." } }] });
   return J({ error: "nope" }, 404);
 }
-const freeProvider = { label: "مجتمع بلس", async chat() { return { text: "رد مجاني تجريبي من التطبيق.", model: "free-model" }; } };
 
 let S, ctx, p; const errors = [];
 const SHOTS = process.env.AH_SHOTS; if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const shot = async (page, n) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, n + ".png"), fullPage: true }); };
 const GEM = "AIza" + "B".repeat(35);
+const ready = (page) => page.waitForSelector("#ah-box:not([aria-busy])", { timeout: 15000 });
+const plus = async (handle) => { const u = await S.app.ctx.db.get("SELECT id FROM users WHERE handle=$1", [handle]); await S.app.ctx.services.ai.grant({ id: u.id }, { user: u.id, days: 30 }); return u.id; };
 
 test.before(async () => {
-  S = await startStack({ aihubOpts: { fetch: stubFetch, freeProvider } });
+  S = await startStack({ aiCoreOpts: { env: { AI_VAULT_KEY: crypto.randomBytes(32).toString("base64") }, fetch: stubFetch, legacyImport: false } });
   ctx = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" });
   await ctx.route("https://openrouter.ai/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<title>OpenRouter</title><h1>OpenRouter (stub)</h1>" }));
   p = await ctx.newPage(); p.on("pageerror", (e) => errors.push(e.message));
@@ -33,112 +37,99 @@ test.before(async () => {
 });
 test.after(async () => { await ctx?.close(); await S?.close(); });
 
-test("guest gets 401 from the hub API", async () => {
-  const r = await fetch(S.base + "/api/aihub", { headers: { "X-Requested-With": "mujtama" } });
-  assert.equal(r.status, 401);
+test("guest gets 401 from the AI Core API; the old v2.77 hub API answers 410", async () => {
+  assert.equal((await fetch(S.base + "/api/ai-core/state", { headers: { "X-Requested-With": "mujtama" } })).status, 401);
+  const st = await p.evaluate(async () => (await fetch("/api/aihub", { credentials: "same-origin", headers: { "X-Requested-With": "mujtama" } })).status);
+  assert.equal(st, 410);
 });
 
-test("hub screen: free card, one-tap hero, ChatGPT pending with no button, privacy, help", async () => {
-  await p.goto(S.base + "/#/aihub"); await p.waitForSelector("#ah-box:not([aria-busy])", { timeout: 15000 });
-  assert.match(await p.textContent(".page-head h2"), /مركز الذكاء/);
-  assert.match(await p.textContent(".ah-free"), /باقي 5 من 5/);
-  assert.ok(await p.isVisible('.ah-hero [data-oauth="openrouter"]'));
-  const gpt = p.locator('[data-p="chatgpt"]');
-  assert.match(await gpt.textContent(), /بانتظار موافقة OpenAI/);
-  assert.equal(await gpt.locator(".ah-blurb").count(), 1, "the ChatGPT blurb shows once");
+test("without Plus: the Plus gate, no key form, ChatGPT pending with no button, privacy", async () => {
+  await p.goto(S.base + "/#/aihub"); await ready(p);
+  assert.match(await p.textContent(".ah h2"), /مركز الذكاء/);
+  assert.match(await p.textContent(".ah-hero"), /مركز الذكاء لأعضاء Plus/);
+  assert.equal(await p.locator("form.ah-kf, [data-oauth]").count(), 0, "no linking without Plus");
+  const gpt = p.locator('[data-p="chatgpt"], .ah-p:has(#ah-p-chatgpt)');
+  assert.match(await gpt.textContent(), /بانتظار موافقة المزوّد/);
   assert.equal(await gpt.locator("button, input, form").count(), 0, "no fake ChatGPT button");
-  assert.match(await p.textContent(".ah-priv"), /لا نخزّن رسائلك/);
-  const small = await p.$$eval(".ah button:not([hidden]), .ah summary, .ah select", (els) => els.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).map((e) => e.outerHTML.slice(0, 80)));
-  assert.deepEqual(small, [], "touch targets ≥ 40px");
-  await shot(p, "390-light-ar-top");
+  assert.match(await p.textContent(".ah-priv"), /مشفّرة على الخادم/);
+  const r = await p.evaluate(async () => (await fetch("/api/ai-core/connections", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mujtama", "content-type": "application/json" }, body: JSON.stringify({ provider: "gemini", key: "AIza" + "B".repeat(35) }) })).status);
+  assert.equal(r, 402, "the server refuses linking without Plus");
+  await shot(p, "390-light-ar-noplus");
 });
 
-test("free chat answers and the daily count goes down; nothing is stored", async () => {
-  await p.fill("#ah-in", "مرحبا"); await p.click(".ah-send");
-  await p.waitForSelector(".ah-msg.ai .ah-bub", { timeout: 10000 });
-  assert.match(await p.textContent(".ah-log"), /رد مجاني تجريبي/);
-  assert.match(await p.textContent(".ah-free"), /باقي 4 من 5/);
-  const tables = await S.app.ctx.db.all("SELECT * FROM ai_link_usage");
-  assert.ok(tables.every((r) => !JSON.stringify(r).includes("مرحبا")), "chat text never stored");
-});
-
-test("key linking: bad format → clear error; good key → linked with models; key never echoed", async () => {
-  const card = p.locator('[data-p="gemini"]');
-  await card.locator("summary").click();
-  await card.locator("input").fill("not-a-key-123456789"); await card.locator("[type=submit]").click();
-  await p.waitForFunction(() => document.querySelector('[data-p="gemini"] .ah-err')?.textContent.trim().length > 0);
-  assert.equal(await card.locator("input").getAttribute("aria-invalid"), "true");
-  await card.locator("input").fill(GEM); await card.locator("[type=submit]").click();
-  await p.waitForSelector('[data-p="gemini"].is-linked select[data-model] option[value="gemini-2.5-pro"]', { state: "attached", timeout: 10000 });
+test("key linking with Plus: bad format → clear error; good key → masked connection; key never echoed", async () => {
+  await plus("ah_e2e");
+  await p.goto(S.base + "/#/aihub"); await p.reload(); await ready(p);
+  const card = p.locator(".ah-p:has(#ah-p-gemini)");
+  await card.locator("details.ah-key summary").click();
+  await card.locator("input[name=key]").fill("not-a-key-123456789"); await card.locator("[type=submit]").click();
+  await p.waitForFunction(() => document.querySelector(".ah-p:has(#ah-p-gemini) .ah-err")?.textContent.trim().length > 0);
+  await card.locator("input[name=key]").fill(GEM); await card.locator("[type=submit]").click();
+  await p.waitForSelector(".ah-p:has(#ah-p-gemini) .ah-linked", { timeout: 15000 });
+  assert.match(await p.textContent(".ah-p:has(#ah-p-gemini) .ah-linked"), /••••BBBB/);
   const html = await p.content(); assert.ok(!html.includes(GEM), "the key is never sent back to the page");
-  const ov = await p.evaluate(() => Remote.api("GET", "/api/aihub"));
-  assert.ok(!JSON.stringify(ov).includes(GEM));
-  assert.equal(ov.providers.find((x) => x.id === "gemini").linked.hint, "••••BBBB");
+  const list = await p.evaluate(() => Remote.api("GET", "/api/ai-core/connections"));
+  assert.ok(!JSON.stringify(list).includes(GEM));
+  assert.equal(list.connections.find((x) => x.provider === "gemini").masked, "••••BBBB");
+  const row = await S.app.ctx.db.get("SELECT ciphertext FROM ai_credentials LIMIT 1");
+  assert.ok(row && !row.ciphertext.includes(GEM), "encrypted at rest");
   await shot(p, "390-light-ar-linked");
 });
 
-test("chat on the linked account", async () => {
-  await p.selectOption("#ah-cp", "gemini");
+test("chat on the member's own key; the conversation is kept for the member", async () => {
+  await p.waitForSelector("#ah-in", { timeout: 10000 });
   await p.fill("#ah-in", "اختبار"); await p.click(".ah-send");
-  await p.waitForFunction(() => /من حسابك المرتبط/.test(document.querySelector(".ah-log")?.textContent || ""), null, { timeout: 10000 });
+  await p.waitForFunction(() => /من حسابك المرتبط/.test(document.querySelector("#ah-log")?.textContent || ""), null, { timeout: 15000 });
   assert.ok(calls.some((c) => c.u.endsWith("/chat/completions") && c.auth.includes(GEM)));
+  const convs = await p.evaluate(() => Remote.api("GET", "/api/ai-core/conversations"));
+  assert.equal(convs.conversations.length, 1);
 });
 
 test("OpenRouter one tap: S256 authorize URL → callback → linked banner; a replayed state is refused", async () => {
-  await p.click('.ah-hero [data-oauth="openrouter"]');
+  await p.goto(S.base + "/#/aihub"); await ready(p);
+  await p.click('[data-oauth="openrouter"]');
   await p.waitForURL(/openrouter\.ai\/auth/, { timeout: 10000 });
   const u = new URL(p.url());
   assert.equal(u.searchParams.get("code_challenge_method"), "S256");
-  assert.match(u.searchParams.get("callback_url"), /\/api\/aihub\/oauth\/openrouter\/callback$/);
+  assert.match(u.searchParams.get("callback_url"), /\/api\/ai-core\/oauth\/openrouter\/callback$/);
   const state = u.searchParams.get("state"); assert.ok(state && state.length >= 20);
-  await p.goto(S.base + "/api/aihub/oauth/openrouter/callback?code=good-code&state=" + encodeURIComponent(state));
+  await p.goto(S.base + "/api/ai-core/oauth/openrouter/callback?code=good-code&state=" + encodeURIComponent(state));
   await p.waitForSelector(".ah-banner.good", { timeout: 15000 });
   assert.match(await p.textContent(".ah-banner.good"), /تم ربط OpenRouter/);
-  assert.ok(!(await p.isVisible(".ah-hero")), "hero hides once linked");
-  await p.goto(S.base + "/api/aihub/oauth/openrouter/callback?code=good-code&state=" + encodeURIComponent(state));
+  await p.goto(S.base + "/api/ai-core/oauth/openrouter/callback?code=good-code&state=" + encodeURIComponent(state));
   await p.waitForSelector(".ah-banner.bad", { timeout: 15000 });
   assert.match(await p.textContent(".ah-banner.bad"), /انتهت مهلة الربط/);
 });
 
-test("preferences: assistant can use the member's own account", async () => {
-  await p.goto(S.base + "/#/aihub"); await p.waitForSelector("#ah-asst");
-  await p.selectOption("#ah-asst", "gemini");
-  await p.waitForFunction(async () => ((await Remote.api("GET", "/api/aihub")).prefs.features || {}).assistant === "gemini");
-});
-
-test("unlink removes the key", async () => {
+test("delete removes the connection and its encrypted key", async () => {
+  await p.goto(S.base + "/#/aihub"); await ready(p);
+  const id = await p.getAttribute(".ah-p:has(#ah-p-gemini) .ah-linked", "data-conn");
   p.once("dialog", (d) => d.accept());
-  await p.click('[data-unlink="gemini"]');
-  await p.waitForSelector('[data-p="gemini"]:not(.is-linked)', { timeout: 10000 });
-  const row = await S.app.ctx.db.get("SELECT * FROM ai_links WHERE provider='gemini'");
-  assert.equal(row, undefined);
+  await p.click(`.ah-p:has(#ah-p-gemini) [data-del="${id}"]`);
+  await p.waitForFunction(() => !document.querySelector(".ah-p:has(#ah-p-gemini) .ah-linked"), null, { timeout: 15000 });
+  assert.equal(await S.app.ctx.db.get("SELECT 1 AS x FROM ai_credentials WHERE connection_id=$1", [id]), undefined);
 });
 
 test("EN / LTR, dark, desktop 1440 render cleanly", async () => {
   const c2 = await S.browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", reducedMotion: "reduce", locale: "en-US" });
   const q = await c2.newPage(); q.on("pageerror", (e) => errors.push(e.message));
   await onboard(q, S.base, "ah_e2e_en", "AI Tester");
+  await plus("ah_e2e_en");
   await q.evaluate(() => Remote.api("PUT", "/api/me/lang", { lang: "en" }).catch(() => { }));
-  await q.goto(S.base + "/#/aihub"); await q.reload(); await q.waitForSelector("#ah-box:not([aria-busy])", { timeout: 15000 });
-  if (!(await q.evaluate(() => DB.settings && DB.settings.lang === "en"))) { await q.evaluate(() => { DB.settings.lang = "en"; document.documentElement.dir = "ltr"; document.documentElement.lang = "en"; MPAIHub.view(); }); await q.waitForSelector("#ah-box:not([aria-busy])"); }
+  await q.goto(S.base + "/#/aihub"); await q.reload(); await ready(q);
+  if (!(await q.evaluate(() => DB.settings && DB.settings.lang === "en"))) { await q.evaluate(() => { DB.settings.lang = "en"; document.documentElement.dir = "ltr"; document.documentElement.lang = "en"; MPAIHub.view(); }); await ready(q); }
   await q.waitForSelector("#ah-box .ah-p", { timeout: 15000 }); await q.waitForTimeout(400);
-  assert.match(await q.textContent(".page-head h2"), /AI Hub/);
-  assert.match(await q.textContent('[data-p="chatgpt"]'), /Awaiting OpenAI approval/);
-  assert.match(await q.textContent('[data-p="chatgpt"]'), /Sign in with your ChatGPT account/);
-  assert.match(await q.textContent(".ah-hero"), /including free models/);
-  const overlap = await q.$$eval(".ah-p > .ah-row:first-child", (rows) => rows.filter((r) => { const c = r.querySelector(".ah-chip"), h = r.querySelector("h4"); if (!c || !h) return false; const a = c.getBoundingClientRect(), b = h.getBoundingClientRect(); return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom); }).length);
-  assert.equal(overlap, 0, "status chips never overlap the provider name");
+  assert.match(await q.textContent(".ah h2"), /AI Hub/);
+  assert.match(await q.textContent(".ah-p:has(#ah-p-chatgpt)"), /Waiting for provider approval/);
+  assert.match(await q.textContent(".ah-p:has(#ah-p-openrouter)"), /including free models/);
   const over = await q.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(over <= 1, "no horizontal overflow");
   await shot(q, "1440-dark-en");
-  await q.evaluate(() => { document.documentElement.dataset.theme = "light"; });
-  await shot(q, "1440-light-en");
   await c2.close();
 });
 
 test("dark mobile Arabic, no page errors, no inline handlers in the chunk", async () => {
-  await p.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
-  await p.goto(S.base + "/#/aihub"); await p.waitForSelector("#ah-box:not([aria-busy])");
+  await p.goto(S.base + "/#/aihub"); await ready(p);
   await p.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
   await shot(p, "390-dark-ar");
   const src = fs.readFileSync(path.join(ROOT, "aihub-ui.js"), "utf8");

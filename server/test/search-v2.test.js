@@ -5,6 +5,7 @@
 process.env.SMTP_URL = "memory:";
 const test = require("node:test"), assert = require("node:assert");
 const { boot } = require("./helpers");
+const { coreOpts, linkStub } = require("./ai-core-stub"); // v2.188: AI Core (BYOK) with a stub provider
 const { id } = require("../lib/core");
 let H, db, A, B, calls = [];
 const free = { label: "مجتمع بلس", async chat(msgs) {
@@ -25,8 +26,9 @@ async function seed(author, text, o = {}) {
 const ids = (r) => (r.groups.posts?.items || []).map((p) => p.id);
 let p1, _p2, p3, pPriv;
 test.before(async () => {
-  H = await boot({ aiOpts: { jobs: false }, assistantOpts: { jobs: false, env: {} }, aihubOpts: { env: { AIHUB_SEAL_KEY: "t" }, freeProvider: free } });
+  H = await boot({ aiOpts: { jobs: false }, ...coreOpts() });
   db = H.app.ctx.db; A = await mk("sv2_a"); B = await mk("sv2_b");
+  await linkStub(H, A, free);
   p1 = await seed(B.id, "مين يعرف محمصة زينة في جدة؟", { comments: ["جربوا محمصة النخبة في حي الروضة قهوتهم ممتازة"] });
   _p2 = await seed(B.id, "أفضل محامص جدة برأيي: الحمراء والشاطئ", { ageMin: 60 });
   p3 = await seed(B.id, "رحلة قصيرة إلى أبها والجو رائع");

@@ -100,6 +100,9 @@ test.before(async () => {
   }
   const me = await P.evaluate(async () => (await (await fetch("/api/posts", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ text: "منشوري الأول هنا", topic: "pi" }) })).json()).post);
   POSTS.mine = me.id;
+  // v2.155: home shows the newest posts of others in «يستحق اهتمامك» and drops them from the feed (no post twice) — this viewer hides
+  // that section so the «إكرامية» buttons are checked on the feed cards
+  await P.evaluate(async () => { await fetch("/api/prefs", { method: "PUT", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ ns: "home", values: { layout: { order: ["quick", "attention", "communities", "opps", "studio", "learn", "ai"], hidden: ["attention", "studio", "learn", "ai"] } } }) }); localStorage.removeItem("mp_home_layout"); });
   await P.reload(); await P.waitForSelector(".bottomnav a[data-r=home]");
   await until(() => !!window.MPTips && !!window.MPPi);
 });
@@ -110,7 +113,8 @@ test("lazy chunk: tips-ui is its own chunk (not in the core bundle) and loads af
   assert.match(r.tips, /^\/assets\/chunk-tips-.+\.js$/);
   assert.ok(r.loaded.pi && r.loaded.tips);
   const core = require("node:fs").readFileSync(path.join(ROOT, "dist", JSON.parse(require("node:fs").readFileSync(path.join(ROOT, "dist", "build.json"), "utf8")).files.find(f => /^assets\/app-.*\.js$/.test(f.file)).file), "utf8");
-  assert.ok(!/MPTips/.test(core), "tips code is not in the core bundle");
+  // v2.153: the core Pi adapter may name window.MPTips to load the chunk on demand; the tips UI itself (its module object, sheet) stays out
+  assert.ok(!/MPTips\s*=\s*\{/.test(core) && !core.includes("tp-custom"), "tips code is not in the core bundle");
 });
 
 test("Pi off: no tip buttons, support / earnings / admin hidden; #/creator still works with a note", async () => {

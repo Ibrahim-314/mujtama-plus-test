@@ -1,15 +1,17 @@
 /* Full accessibility (phase 43) — FREE for everyone.
  * • Display settings: a fixed whitelist of `a11y.*` keys stored per user in a11y_prefs (not a generic prefs system;
  *   phase 44 owns themes/density). The client also keeps a local copy so signed-out users get the same settings.
- * • Image alt text: user-provided first; otherwise an automatic description from an OpenAI-compatible vision model
- *   ONLY when A11Y_VISION_KEY (or OPENAI_API_KEY) is set AND the image is public (published public post, not paid);
- *   otherwise a heuristic built from the post text (computed on read, never stored, never sent anywhere).
+ * • Image alt text: user-provided first; otherwise a heuristic built from the post text (computed on read, never stored, never sent
+ *   anywhere). v2.188.1 «AI Core» close-out: the app-key vision model (A11Y_VISION_KEY / OPENAI_API_KEY) is OFF — the app pays no AI
+ *   provider. Automatic descriptions return later as an AI Core tool on the member's OWN connection; until then a vision provider is
+ *   only used when injected explicitly (opts.vision, tests). Public-images-only rule unchanged.
  * • Video captions: WebVTT upload/edit per language (stored in video_captions, mirrored into the media variants the
- *   player already reads); automatic captions only when a speech-to-text endpoint is configured — else manual only.
+ *   player already reads); automatic captions only with a self-hosted, keyless speech-to-text server (WHISPER_URL, operator
+ *   infrastructure — no third-party AI account) — else manual only. v2.188.1: the app-key path (A11Y_ASR_KEY / OPENAI_API_KEY /
+ *   WHISPER_API_KEY → api.openai.com) is OFF; member-paid transcription comes later as an AI Core tool.
  * • Periodic audit: a cheap leased job (counts only, no content) recorded in a11y_audits, plus staff-posted CI axe
  *   reports (tools/a11y-audit.mjs). */
 const { E, HttpError, id } = require("../lib/core");
-const { secret } = require("../lib/secrets");
 
 /** the display settings whitelist: key → validator/normaliser (returns undefined when invalid) */
 const oneOf = (...xs) => (v) => (xs.includes(v) ? v : undefined);
@@ -44,9 +46,9 @@ function heuristicAlt(text, handle) {
 const ts = (s) => { const ms = Math.max(0, Math.round(s * 1000)); const h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`; };
 const segmentsToVtt = (segs) => "WEBVTT\n\n" + segs.filter((s) => s && String(s.text || "").trim()).map((s, i) => `${i + 1}\n${ts(+s.start || 0)} --> ${ts(Math.max(+s.end || 0, (+s.start || 0) + 0.5))}\n${String(s.text).replace(/-->/g, "→").replace(/[<>]/g, "").trim()}`).join("\n\n") + "\n";
 
-/** OpenAI-compatible vision provider (chat/completions with an image part). Only built when a key is configured. */
-function createVision(env = process.env) {
-  const key = secret("A11Y_VISION_KEY") || secret("OPENAI_API_KEY");
+/** OpenAI-compatible vision provider (chat/completions with an image part). v2.188.1: never built from an app key — only with a key
+ * handed in explicitly (a future AI Core tool passes the MEMBER's own connection key); the module default is no vision. */
+function createVision(env = process.env, key = null) {
   if (!key) return null;
   const base = (env.A11Y_VISION_URL || env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   const model = env.A11Y_VISION_MODEL || "gpt-4o-mini";
@@ -64,8 +66,8 @@ function createVision(env = process.env) {
   };
 }
 /** speech-to-text for captions: any OpenAI-compatible /audio/transcriptions endpoint (Whisper accepts mp4/webm). */
-function createCaptioner(env = process.env) {
-  const key = secret("A11Y_ASR_KEY") || secret("OPENAI_API_KEY") || secret("WHISPER_API_KEY");
+function createCaptioner(env = process.env, key = null) {
+  // v2.188.1: no app key — a self-hosted keyless WHISPER_URL, or a key handed in explicitly (future AI Core tool, member's own key)
   const url = env.WHISPER_URL || (key ? "https://api.openai.com/v1/audio/transcriptions" : null);
   if (!url) return null;
   return {

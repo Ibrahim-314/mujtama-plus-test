@@ -65,7 +65,7 @@ test("carousel: three slides, dots and arrow keys follow RTL (Arabic) and LTR (E
     await p.click("[data-gt-dot='2']"); await p.waitForFunction(() => document.querySelector("[data-gt-dot='2']").getAttribute("aria-current") === "true", null, { timeout: 5000 });
     await p.keyboard.press("Home"); // focus moved to the dot; Home on the track
     await p.focus("#gt-track"); await p.keyboard.press("Home"); await p.waitForFunction(() => document.querySelector("[data-gt-dot='0']").getAttribute("aria-current") === "true", null, { timeout: 5000 });
-    if (lang === "en") assert.match(await p.textContent(".gt-slide:nth-child(3) h2"), /Your activity has value/);
+    if (lang === "en") assert.match(await p.textContent(".gt-slide:nth-child(3) h2"), /Contribute and earn rewards/); // v2.164: «ساهم واكسب مكافآت» (no «له قيمة» wording)
     await ctx.close();
   }
 });

@@ -13,7 +13,7 @@
   const SEND = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const BACK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const NAME = "مساعد بلس", OFF = "مساعد بلس غير مفعّل بعد";
-  const ERR = { not_configured: OFF, subscription_required: "مساعد بلس متاح لمشتركي Plus", usage_limit: "بلغت حدّ المساعد الشهري", budget_exhausted: "توقف المساعد مؤقتاً لبلوغ ميزانيته الشهرية", private_content: "لا يُرسل المساعد المحتوى غير العام", rate_limited: "تمهّل قليلاً ثم أعد المحاولة", free_limit: "انتهت محاولاتك المجانية اليوم — عُد غداً أو اربط حسابك في مركز الذكاء", provider_error: "تعذّر الوصول إلى المساعد الآن، حاول لاحقاً" };
+  const ERR = { not_configured: OFF, vault_not_configured: OFF, plus_required: "مساعد بلس لأعضاء Plus — يعمل بحسابك الخاص لدى مزوّد الذكاء", subscription_required: "مساعد بلس لأعضاء Plus — يعمل بحسابك الخاص لدى مزوّد الذكاء", no_connection: "اربط حسابك لدى مزوّد ذكاء من مركز الذكاء لتبدأ", needs_relink: "أعد ربط حسابك في مركز الذكاء", private_content: "لا يُرسل المساعد المحتوى غير العام", rate_limited: "تمهّل قليلاً ثم أعد المحاولة", quota: "انتهى رصيدك لدى المزوّد", bad_key: "مفتاحك لدى المزوّد لم يعد صالحاً — حدّثه في مركز الذكاء", provider_error: "تعذّر الوصول إلى المساعد الآن، حاول لاحقاً" }; // v2.188: BYOK (AI Core) — no app allowance, no app caps
   const errMsg = (e) => T(ERR[e?.code] || e?.message || ERR.provider_error);
   const TOOLS = {
     summarize: { i: "doc", t: "لخّص", d: "أهم النقاط في ثوانٍ" },
@@ -51,14 +51,14 @@
   /* ---------- status line ---------- */
   function chip() {
     if (!state) return `<span class="sbadge warn" data-pa-st="err">${esc(T("تعذّر التحقق"))}</span>`;
-    if (!state.available) return `<span class="sbadge warn" data-pa-st="off">${esc(T(state.sellable ? "لمشتركي Plus" : "غير مفعّل بعد"))}</span>`;
-    if (state.via === "free" && state.free) return `<span class="sbadge ok" data-pa-st="free">${esc(T("مجاني اليوم"))} · <b class="pa-num">${esc(String(state.free.left))}</b></span>`;
-    return `<span class="sbadge ok" data-pa-st="on">${esc(T("شغّال"))}</span>`;
+    if (!state.available) return `<span class="sbadge warn" data-pa-st="off">${esc(T(state.reason === "plus_required" ? "لأعضاء Plus" : state.reason === "no_connection" ? "اربط حسابك" : "غير مفعّل بعد"))}</span>`;
+    return `<span class="sbadge ok" data-pa-st="on">${esc(T("شغّال بحسابك"))}</span>`;
   }
   function offNote() {
     if (!state) return `<div class="pa-note" role="status">${ic("alert")}<p>${esc(T(ERR.provider_error))}</p></div>`;
     if (state.available) return "";
-    if (state.sellable) return `<div class="pa-note" role="status">${ic("lock")}<div><p><b>${esc(T("مساعد بلس متاح لمشتركي Plus"))}</b></p><p>${esc(T("أو استخدم الحصة المجانية اليومية من مركز الذكاء حين تتوفر."))}</p><a class="btn secondary pa-btn" href="#/membership">${esc(T("اعرف عن Plus"))}</a></div></div>`;
+    if (state.reason === "plus_required") return `<div class="pa-note" role="status">${ic("lock")}<div><p><b>${esc(T(ERR.plus_required))}</b></p><p>${esc(T("الاستخدام يُحتسب على حسابك لدى المزوّد؛ مجتمع بلس لا يبيع رصيد ذكاء."))}</p><a class="btn secondary pa-btn" href="#/membership">${esc(T("اعرف عن Plus"))}</a></div></div>`;
+    if (state.reason === "no_connection") return `<div class="pa-note" role="status">${ic("sparkle")}<div><p><b>${esc(T(ERR.no_connection))}</b></p><a class="btn secondary pa-btn" href="#/aihub">${esc(T("مركز الذكاء"))}</a></div></div>`;
     return `<div class="pa-note" role="status" id="pa-off">${ic("clock")}<div><p><b>${esc(T(OFF))}</b></p><p>${esc(T("نفعّله قريباً. لن يُطلب منك دفع أي شيء مقابل خدمة لا تعمل."))}</p></div></div>`;
   }
   const head = (back) => `<header class="pa-top">${back ? `<button type="button" class="pa-ib pa-back" data-pa-back aria-label="${esc(T("رجوع"))}">${BACK}</button>` : ""}<span class="pa-logo" aria-hidden="true">${ic("sparkle")}</span>
@@ -106,7 +106,7 @@
   }
   async function runTool(b, ctx) {
     const out = document.getElementById("pa-out"); if (!out || busy) return;
-    if (b.getAttribute("aria-disabled") === "true") { out.innerHTML = `<p class="pa-msg">${esc(T(state?.sellable ? ERR.subscription_required : OFF))}</p>`; return; }
+    if (b.getAttribute("aria-disabled") === "true") { out.innerHTML = `<p class="pa-msg">${esc(T(ERR[state?.reason] || OFF))}</p>`; return; }
     const tool = b.dataset.tool, write = ["rephrase", "improve", "shorter", "polite"].includes(tool), f = writeField();
     if (write && !f?.value.trim()) { out.innerHTML = `<p class="pa-msg">${esc(T("اكتب نصاً أولاً"))}</p>`; return; }
     busy = true; b.setAttribute("aria-busy", "true");
@@ -131,7 +131,7 @@
       window.MPI18n?.apply?.(out);
       out.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     } catch (e) {
-      out.innerHTML = `<div class="pa-card pa-err" role="alert"><p></p>${e?.code === "subscription_required" ? `<a class="btn secondary pa-btn" href="#/membership">${esc(T("اعرف عن Plus"))}</a>` : ""}</div>`;
+      out.innerHTML = `<div class="pa-card pa-err" role="alert"><p></p>${e?.code === "plus_required" || e?.code === "subscription_required" ? `<a class="btn secondary pa-btn" href="#/membership">${esc(T("اعرف عن Plus"))}</a>` : e?.code === "no_connection" || e?.code === "needs_relink" ? `<a class="btn secondary pa-btn" href="#/aihub">${esc(T("مركز الذكاء"))}</a>` : ""}</div>`;
       out.querySelector("p").textContent = errMsg(e); out.querySelector("a")?.addEventListener("click", () => closeSheet()); out.scrollIntoView({ block: "nearest" });
     } finally { busy = false; b.removeAttribute("aria-busy"); }
   }
@@ -198,7 +198,7 @@
   }
   function bubble(m) {
     if (m.role === "user") return `<div class="pa-row pa-me"><div class="pa-bub" dir="auto">${esc(m.content)}</div></div>`;
-    if (m.err) return `<div class="pa-row pa-bot"><div class="pa-bub pa-err" role="alert"><p>${esc(m.content)}</p>${m.err === "subscription_required" ? `<a class="btn secondary pa-btn" href="#/membership">${esc(T("اعرف عن Plus"))}</a>` : m.err === "not_configured" || m.err === "free_limit" ? "" : `<button type="button" class="btn ghost pa-btn" data-pa-retry>${esc(T("أعد المحاولة"))}</button>`}</div></div>`;
+    if (m.err) return `<div class="pa-row pa-bot"><div class="pa-bub pa-err" role="alert"><p>${esc(m.content)}</p>${m.err === "plus_required" || m.err === "subscription_required" ? `<a class="btn secondary pa-btn" href="#/membership">${esc(T("اعرف عن Plus"))}</a>` : m.err === "no_connection" || m.err === "needs_relink" ? `<a class="btn secondary pa-btn" href="#/aihub">${esc(T("مركز الذكاء"))}</a>` : m.err === "not_configured" || m.err === "vault_not_configured" ? "" : `<button type="button" class="btn ghost pa-btn" data-pa-retry>${esc(T("أعد المحاولة"))}</button>`}</div></div>`;
     const src = m.sources || [], byId = new Map(src.map((s) => [s.id, s]));
     const text = esc(m.content).replace(/\[(s\d{1,2})\]/g, (x, id) => { const s = byId.get(id); return s ? `<a class="pa-cite" href="${esc(s.href)}" aria-label="${esc(T("المصدر") + " " + id.slice(1))}">${esc(id.slice(1))}</a>` : ""; });
     const cited = src.filter((s) => s.cited), rest = src.filter((s) => !s.cited);

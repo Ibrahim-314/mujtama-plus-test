@@ -49,6 +49,11 @@ const sum = (m) => [...m.values()].reduce((s, x) => s + x, 0);
 
 test.before(async () => {
   H = await boot({ seedDemo: true, mjtOpts: { autoConvert: false, jobs: false }, pointsOpts: { jobs: false } });
+  /* v2.188.1: the snapshots compare the row count of EVERY table, and the app's background scheduler writes its lease rows into
+   * job_leases on wall-clock timers (callSweep every 5 s, then the webhook and chat jobs). Whether a lease row already existed when
+   * a snapshot was taken depended on how long the boot and the earlier test took — on PostgreSQL job_leases went 0 → 1 inside the
+   * down/up test. Migrations are under test here, not jobs: stop the timers right after boot (scheduler.runOnce still works). */
+  H.app.ctx.scheduler.stop();
   await M().ready;
   H.app.ctx.rl.w.clear();
   const c = new H.Client(); const r = await c.req("POST", "/api/auth/register", { name: "الإدارة", handle: "mg_staff", password: "secret123" }); staff = c; staff.id = r.user.id;

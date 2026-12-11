@@ -42,7 +42,9 @@ test("tap like on mobile: same feed container + card nodes, no entrance replay, 
   await p.goto(S.base + "/?nosw#/home");
   await p.waitForFunction(() => document.querySelectorAll("#view .post-card [data-react]").length >= 6, null, { timeout: 20000 });
   await p.waitForTimeout(1200); // let first-paint enhancers (stories, digest, chunks) settle
-  await p.evaluate(() => scrollTo(0, 500)); await p.waitForTimeout(300);
+  // v2.155: the home hub (welcome, quick links, «يستحق اهتمامك», …) sits above the feed, so a fixed 500 px no longer reaches a post;
+  // scroll the second feed card into the middle of the screen instead (the tap must not need to scroll)
+  await p.evaluate(() => { const c = document.querySelectorAll("#view .post-card")[1]; scrollTo(0, Math.round(scrollY + c.getBoundingClientRect().top - 200)); }); await p.waitForTimeout(300);
   const before = await probe();
   assert.ok(before.id, "a post card is on screen");
   await p.tap(`#view [data-probe="1"] [data-react]`);

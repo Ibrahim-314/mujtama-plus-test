@@ -255,10 +255,15 @@
   const BANDS = { adult: ["بالغ (١٨+)", "ok"], teen: ["دون ١٨ — حساب محمي", "warn"], unknown: ["لم يُحدَّد العمر", ""], child: ["دون السن المسموح", "crit"] };
   /* v2.67 i18n: strings built into native dialogs / messages go through MPI18n.t; dynamic parts sit in their own spans so the DOM translator matches whole UI strings */
   const tr = (s) => (window.MPI18n?.t ? window.MPI18n.t(s) : s);
+  /* v2.188.1: these screens draw after a server round trip; if the member has navigated away meanwhile (e.g. saved the birth date on
+   * #/age, then opened a post before the age reload answered), the late answer must not paint over the screen now on show — it put
+   * the #/age page back over #/post/<id> while the route stayed on the post (minors.e2e test 3, intermittent) */
+  const movedOn = (at) => location.hash !== at;
   async function ageView() {
+    const at = location.hash;
     view.innerHTML = `<div class="wrap mn-page"><div class="skel"></div></div>`;
     if (!online()) { view.innerHTML = `<div class="wrap mn-page"><h2 tabindex="-1">العمر والمحتوى الحساس</h2><div class="card muted">يتطلب هذا القسم اتصالاً بالخادم.</div></div>`; return; }
-    const a = await loadAge(true); if (!a) return;
+    const a = await loadAge(true); if (!a || movedOn(at)) return;
     const [bname, btone] = BANDS[a.band] || BANDS.unknown;
     const prot = a.protections ? `<div class="card"><b>${ic("shield", "sm")} حمايات حسابك</b><ul class="mn-list">
         <li>${ic("lock", "sm")}<div class="mn-grow">حسابك خاص: يوافق على متابعيك بنفسك</div></li>
@@ -315,9 +320,11 @@
     return `<ul class="mn-list"><li>${ic("lock", "sm")}<div>${v.privacy.private ? "الحساب خاص" : "الحساب عام"}</div></li><li>${ic("mail", "sm")}<div><span>الرسائل:</span> <span>${h(CTRL_VAL[v.privacy.dm] || v.privacy.dm)}</span></div></li><li>${ic("comment", "sm")}<div><span>التعليقات:</span> <span>${h(CTRL_VAL[v.privacy.comments] || v.privacy.comments)}</span></div></li><li>${ic("users", "sm")}<div><span>${h(v.followers)} متابِع</span> · <span>يتابع ${h(v.following)}</span> · <span>طلبات معلّقة ${h(v.pendingFollowRequests)}</span></div></li></ul><p class="muted">${h(v.note)}</p>`;
   }
   async function familyView() {
+    const at = location.hash;
     if (!online()) { view.innerHTML = `<div class="wrap mn-page"><h2 tabindex="-1">الإعدادات العائلية</h2><div class="card muted">يتطلب هذا القسم اتصالاً بالخادم.</div></div>`; return; }
     view.innerHTML = `<div class="wrap mn-page"><div class="skel"></div></div>`;
-    let f; try { f = await api("GET", "/api/family"); } catch (e) { view.innerHTML = `<div class="wrap mn-page"><div class="card">${h(e.message)}</div></div>`; return; }
+    let f; try { f = await api("GET", "/api/family"); } catch (e) { if (movedOn(at)) return; view.innerHTML = `<div class="wrap mn-page"><div class="card">${h(e.message)}</div></div>`; return; }
+    if (movedOn(at)) return;
     const pendingIn = f.links.filter(l => l.status === "pending" && !l.initiatedByMe), pendingOut = f.links.filter(l => l.status === "pending" && l.initiatedByMe), active = f.links.filter(l => l.status === "active");
     view.innerHTML = `<div class="wrap mn-page">${UI.pageHead({ back: ["#/settings", "الإعدادات"], title: "الإعدادات العائلية", icon: "users", id: "mn-h" })}
       <div class="mn-banner">${ic("family")}<div>ربط بسيط وشفاف بين وليّ أمر بالغ وحساب دون ١٨ سنة. يتطلب موافقة الطرفين ومتابعة متبادلة، ويرى صاحب الحساب كل ما يراه وليّ أمره.</div></div>
@@ -357,9 +364,11 @@
   async function casesView(caseId) {
     if (!online()) { view.innerHTML = `<div class="wrap mn-page"><div class="card muted">يتطلب اتصالاً بالخادم.</div></div>`; return; }
     if (caseId) return caseView(caseId);
+    const at = location.hash;
     view.innerHTML = `<div class="wrap mn-page"><div class="skel"></div></div>`;
     const tab = (location.hash.split("?")[1] || "").match(/s=(\w+)/)?.[1] || "active";
-    let r; try { r = await api("GET", "/api/safety/cases?status=" + tab); } catch (e) { view.innerHTML = `<div class="wrap mn-page"><h2 tabindex="-1">طابور السلامة</h2><div class="card">${h(e.status === 404 ? "غير متاح" : e.message)}</div></div>`; return; }
+    let r; try { r = await api("GET", "/api/safety/cases?status=" + tab); } catch (e) { if (movedOn(at)) return; view.innerHTML = `<div class="wrap mn-page"><h2 tabindex="-1">طابور السلامة</h2><div class="card">${h(e.status === 404 ? "غير متاح" : e.message)}</div></div>`; return; }
+    if (movedOn(at)) return;
     view.innerHTML = `<div class="wrap mn-page"><h2 tabindex="-1" id="mn-h">${ic("queue", "sm")} طابور السلامة</h2>
       <div class="u-fww u-g6 u-mb10 mn-row">${Object.entries(SEVN).map(([k, [n, t]]) => `<span class="mn-pill ${t}">${n}: ${h(r.counts[k] || 0)}</span>`).join("")}</div>
       <div class="u-g6 u-mb10 row" role="tablist" aria-label="الحالات">${[["active", "النشطة"], ["closed", "المغلقة"], ["all", "الكل"]].map(([k, n]) => `<a role="tab" class="tab" aria-selected="${tab === k}" href="#/safety-cases?s=${k}" ${tab === k ? 'style="color:var(--accent);border-color:var(--accent)"' : ""}>${n}</a>`).join("")}</div>
@@ -369,7 +378,9 @@
     document.getElementById("mn-h").focus();
   }
   async function reviewsView() {
-    let r; try { r = await api("GET", "/api/safety/age-reviews"); } catch (e) { view.innerHTML = `<div class="wrap mn-page"><div class="card">${h(e.message)}</div></div>`; return; }
+    const at = location.hash;
+    let r; try { r = await api("GET", "/api/safety/age-reviews"); } catch (e) { if (movedOn(at)) return; view.innerHTML = `<div class="wrap mn-page"><div class="card">${h(e.message)}</div></div>`; return; }
+    if (movedOn(at)) return;
     view.innerHTML = `<div class="wrap mn-page"><h2 tabindex="-1" id="mn-h">مراجعات العمر</h2>${r.reviews.length ? r.reviews.map(x => `<div class="card"><b>${h(x.name)}</b> <span class="muted" dir="ltr">@${h(x.handle)}</span><div class="muted">الحالي ${h(x.current)} ← المطلوب ${h(x.requested)} · Pi KYC: ${h(x.kyc || "—")}</div><div class="u-mt8 mn-row"><button type="button" class="btn" data-mn-rv="${h(x.user)}" data-a="approve">قبول</button><button type="button" class="btn ghost" data-mn-rv="${h(x.user)}" data-a="reject">رفض</button></div></div>`).join("") : `<div class="card muted">لا توجد طلبات.</div>`}</div>`;
     document.getElementById("mn-h").focus();
     view.querySelectorAll("[data-mn-rv]").forEach(b => b.onclick = async () => { try { await api("POST", "/api/safety/age-reviews/" + b.dataset.mnRv, { action: b.dataset.a }); toast("تم"); reviewsView(); } catch (e) { toast(e.message); } });
@@ -377,8 +388,10 @@
   function download(name, obj) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
   async function caseView(cid) {
     if (cid === "age-reviews") return reviewsView();
+    const at = location.hash;
     view.innerHTML = `<div class="wrap mn-page"><div class="skel"></div></div>`;
-    let d; try { d = await api("GET", "/api/safety/cases/" + encodeURIComponent(cid)); } catch (e) { view.innerHTML = `<div class="wrap mn-page"><div class="card">${h(e.message)}</div></div>`; return; }
+    let d; try { d = await api("GET", "/api/safety/cases/" + encodeURIComponent(cid)); } catch (e) { if (movedOn(at)) return; view.innerHTML = `<div class="wrap mn-page"><div class="card">${h(e.message)}</div></div>`; return; }
+    if (movedOn(at)) return;
     const c = d.case, lead = !!d.access;
     view.innerHTML = `<div class="wrap mn-page"><a href="#/safety-cases" class="muted">‹ الطابور</a><h2 tabindex="-1" id="mn-h">${h(c.categoryName)} <span class="mn-pill ${SEVN[c.severity][1]}">${SEVN[c.severity][0]}</span></h2>
       <div class="card"><div class="muted">${h(STATN[c.status] || c.status)}${c.outcome ? " · " + h(OUTN[c.outcome] || c.outcome) : ""} · فُتحت ${h(fmt(c.createdAt))} · المهلة ${h(fmt(c.slaDueAt))}</div><p>${h(c.summary || "")}</p>

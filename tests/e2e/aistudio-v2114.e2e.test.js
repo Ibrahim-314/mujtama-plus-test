@@ -1,8 +1,10 @@
-/* v2.114 «✨ مساعد الذكاء» in the creator studio — AI comes from «مركز الذكاء» (free allowance stub here, no real provider).
- * Covers: meta (titles/description/hashtags + publish into the composer), pre-publish check (score, issues, unsafe warning,
- * use improved text), translation, short-text guard, free count shown, broken model output → clear error, no page errors. */
+/* v2.114 «✨ مساعد الذكاء» in the creator studio — v2.188: AI runs on the AI Core with the member's own connection (a stub
+ * provider here, no real provider). Covers: meta (titles/description/hashtags + publish into the composer), pre-publish check
+ * (score, issues, unsafe warning, use improved text), translation removed (410), short-text guard, broken model output → clear
+ * error, no page errors. */
 const test = require("node:test"), assert = require("node:assert");
 const { startStack, onboard, MOBILE } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 
 let mode = "ok";
 const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
@@ -15,10 +17,11 @@ const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
 } };
 let S, ctx, p; const errors = [];
 test.before(async () => {
-  S = await startStack({ aihubOpts: { freeProvider } });
+  S = await startStack({ ...coreOpts() });
   ctx = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" });
   p = await ctx.newPage(); p.on("pageerror", (e) => errors.push(e.message));
   await onboard(p, S.base, "sai_e2e", "منشئ تجريبي");
+  await linkStub(S, "sai_e2e", freeProvider);
 });
 test.after(async () => { await ctx?.close(); await S?.close(); });
 
@@ -32,14 +35,14 @@ test("guest gets 401 from the studio AI API", async () => {
   assert.equal(r.status, 401);
 });
 
-test("meta: titles, description, cleaned hashtags, free count, publish opens the composer", async () => {
+test("meta: titles, description, cleaned hashtags, publish opens the composer", async () => {
   await openTab();
   await p.fill("#sai-in", "جربت اليوم مطعم جديد في جدة والأكل كان رائع");
   await p.click('[data-sai="meta"]'); await p.waitForSelector(".sai-res", { timeout: 10000 });
   const t = await p.textContent("#sai-out");
   assert.match(t, /تجربتي في مطعم جديد بجدة/); assert.match(t, /جولة سريعة/);
   assert.match(t, /#مطاعم/); assert.match(t, /#أكل_جدة/);
-  assert.match(t, /باقي \d+ من \d+ مجاناً اليوم/);
+  assert.doesNotMatch(t, /مجاناً اليوم/); // v2.188: no app-paid free allowance
   await p.click("[data-compose]");
   const has = await p.waitForFunction(() => [...document.querySelectorAll("textarea, [contenteditable=true]")].some((e) => (e.value || e.textContent || "").includes("تجربتي في مطعم جديد بجدة")), null, { timeout: 10000 }).then(() => true, () => false);
   assert.ok(has, "composer opened with the suggestions");
@@ -57,9 +60,10 @@ test("check: score, unsafe warning, unknown kind tolerated, use improved text", 
   assert.equal(await p.inputValue("#sai-in"), "جربت اليوم مطعماً جديداً في جدة.");
 });
 
-test("translate to English", async () => {
-  await p.click('[data-sai="translate"][data-lang="en"]'); await p.waitForSelector(".sai-res", { timeout: 10000 });
-  assert.match(await p.textContent("#sai-out"), /new restaurant in Jeddah/);
+test("translate was removed (v2.188): no button, the API answers 410", async () => {
+  assert.equal(await p.locator('[data-sai="translate"]').count(), 0);
+  const st = await p.evaluate(async () => (await fetch("/api/aihub/studio", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mujtama", "content-type": "application/json" }, body: JSON.stringify({ tool: "translate", text: "جربت اليوم مطعم جديد في جدة", lang: "en" }) })).status);
+  assert.equal(st, 410);
 });
 
 test("guards: short text and broken model output give clear messages", async () => {

@@ -1,8 +1,9 @@
-/* v2.120 community dashboard AI (#/cadmin, free allowance stub): health → weekly report (made on request, cited posts, cached);
+/* v2.120 community dashboard AI (#/cadmin, v2.188: AI Core stub provider): health → weekly report (made on request, cited posts, cached);
  * moderation queue → «رأي الذكاء» on a report (verdict, rule only if it really exists, suggestion, copyable note — nothing applied);
  * rules → AI rules + welcome drafts fill the form unsaved (save bar), saved only on «حفظ». Plain members are refused (403). */
 const test = require("node:test"), assert = require("node:assert");
 const { startStack, onboard, MOBILE } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 
 let calls = 0, last = "";
 const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
@@ -19,8 +20,9 @@ const go = async (p, h) => { await p.evaluate((h) => { location.hash = h; }, h);
 const mk = async (who) => { const c = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" }); await c.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {}); const p = await c.newPage(); p.on("pageerror", (e) => errors.push(who + ": " + e.message)); p.on("dialog", (d) => d.dismiss().catch(() => {})); return p; };
 
 test.before(async () => {
-  S = await startStack({ aihubOpts: { freeProvider } });
+  S = await startStack({ ...coreOpts() });
   own = await mk("owner"); await onboard(own, S.base, "cai_owner", "مالك القهوة");
+  await linkStub(S, "cai_owner", freeProvider);
   cid = (await call(own, "POST", "/api/communities", { name: "مجتمع القهوة المختصة", desc: "كل شي عن القهوة", rules: ["الاحترام"] })).community.id;
   mem = await mk("member"); await onboard(mem, S.base, "cai_mem", "عضو القهوة"); await call(mem, "PUT", `/api/communities/${cid}/membership`);
   for (const t of ["أفضل محمصة في جدة؟ شاركونا تجاربكم", "اشتروا من متجري خصم كبير على القهوة كلموني خاص"]) await call(mem, "POST", "/api/posts", { text: t, community: cid });

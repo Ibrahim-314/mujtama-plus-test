@@ -134,10 +134,10 @@ async function createApp(overrides = {}) {
   ctx.services.ads = require("./services/ads")(ctx, config.adsOpts);         // Phase 40: ethical ads (promoted posts, privacy-safe targeting, review, CPM budget)
   ctx.services.ai = require("./services/ai")(ctx, config.aiOpts);             // Phase 41: AI plans + monthly Pi subscriptions + entitlements + metering
   ctx.services.membership = require("./services/membership")(ctx, config.membershipOpts); // v2.156: Free / Plus membership (Plus = the ai_plus plan) + one server-side entitlement check
-  ctx.services.translate = require("./services/translate")(ctx, config.translateOpts); // Phase 41: real machine translation (subscribers), shared cache
+  ctx.aiCore = require("./ai-core")(ctx, config.aiCoreOpts);                // v2.188 «Mujtama+ AI Core»: BYOK — the member's own provider account, encrypted vault, model router (replaces translate / app-key assistant / AI Hub v2.77 linking)
   ctx.services.i18n = require("./services/i18n")(ctx, config.i18nOpts);       // Phase 41: interface languages ar/en + UI string management (free)
-  ctx.services.aihub = require("./services/aihub")(ctx, config.aihubOpts);       // v2.77: «مركز الذكاء» — members link their own AI accounts (OpenRouter one tap, Gemini/Groq/… keys)
-  ctx.services.assistant = require("./services/assistant")(ctx, config.assistantOpts); // Phase 42: AI assistant (writing, replies, cited Q&A, semantic search)
+  ctx.services.aihub = require("./services/aihub")(ctx, config.aihubOpts);       // v2.188: the app's AI tools (studio, digest, smart search, messages, community) — run on AI Core with the member's own connection
+  ctx.services.assistant = require("./services/assistant")(ctx, config.assistantOpts); // v2.188: «مساعد بلس» + writing tools on AI Core (member's own connection; no app key)
   ctx.services.a11y = require("./services/a11y")(ctx, config.a11yOpts);       // Phase 43: display settings (a11y.*), alt text, WebVTT captions, periodic audit (free)
   ctx.services.prefs = require("./services/prefs")(ctx, config.prefsOpts);    // Phase 44: server-stored preferences (themes, density, nav, icons) + cross-device sync (free)
   ctx.services.wellbeing = require("./services/wellbeing")(ctx, config.wellbeingOpts); // Phase 45: digital wellbeing (free; usage measured on device, opt-in weekly totals)

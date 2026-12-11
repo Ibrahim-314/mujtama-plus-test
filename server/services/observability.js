@@ -19,7 +19,7 @@ const { createTracer } = require("../lib/otel");
 const COMPONENTS = [
   ["api", "الموقع والتطبيق"], ["database", "قاعدة البيانات"], ["realtime", "الرسائل والإشعارات الفورية"],
   ["media", "رفع ومعالجة الوسائط"], ["email", "البريد الإلكتروني"], ["pi", "مدفوعات Pi"],
-  ["push", "إشعارات الجهاز (Push)"], ["translate", "الترجمة الآلية"] // phase 52
+  ["push", "إشعارات الجهاز (Push)"] // phase 52 (v2.188.1: the "translate" component is gone with machine translation)
 ];
 const COMPONENT_IDS = new Set(COMPONENTS.map(c => c[0]));
 const METRICS = { error_rate: "نسبة الأخطاء ٪", latency_p95: "زمن الاستجابة p95 (مللي ثانية)", queue_backlog: "طابور المهام المتأخرة", jobs_failed: "مهام فاشلة", client_errors: "أخطاء الواجهة" };
@@ -127,7 +127,7 @@ module.exports = (ctx, opts = {}) => {
 
   /* ---------------- component checks + uptime ---------------- */
   const lastCheck = Object.fromEntries(COMPONENTS.map(c => [c[0], null]));
-  const pushOn = () => !!ctx.services.activation?.state?.().push.on, translateOn = () => !!ctx.services.translate?.status?.().available; // phase 52
+  const pushOn = () => !!ctx.services.activation?.state?.().push.on; // phase 52
   async function checkComponents() {
     const res = {};
     const timed = async (fn, ms = 3000) => { try { return !!(await Promise.race([fn(), new Promise((_, rj) => setTimeout(() => rj(new Error("timeout")), ms).unref?.())])); } catch { return false; } };
@@ -138,7 +138,6 @@ module.exports = (ctx, opts = {}) => {
     res.email = ctx.mailer?.enabled ? true : null;
     res.pi = config.piEnabled ? true : null;
     res.push = pushOn() ? true : null; // phase 52
-    res.translate = translateOn() ? true : null;
     const h = hourKey(Date.now());
     for (const [c, ok] of Object.entries(res)) {
       lastCheck[c] = ok;
@@ -309,7 +308,7 @@ module.exports = (ctx, opts = {}) => {
         for (const r of mine) { const d = r.bucket.slice(0, 10); (perDay[d] ||= { ok: 0, total: 0 }); perDay[d].ok += Number(r.ok); perDay[d].total += Number(r.total); }
         const ok = mine.reduce((a, r) => a + Number(r.ok), 0), total = mine.reduce((a, r) => a + Number(r.total), 0);
         const hit = open.filter(i => String(i.components).split(",").includes(cid));
-        const configured = cid === "email" ? !!ctx.mailer?.enabled : cid === "pi" ? !!config.piEnabled : cid === "push" ? pushOn() : cid === "translate" ? translateOn() : true;
+        const configured = cid === "email" ? !!ctx.mailer?.enabled : cid === "pi" ? !!config.piEnabled : cid === "push" ? pushOn() : true;
         let state = !configured ? "not_configured" : lastCheck[cid] === false ? "outage" : "operational";
         if (configured && hit.length) state = hit.some(i => i.impact === "critical") ? "outage" : "degraded";
         return { id: cid, name, state, label: STATE_AR[state], uptimePct: total ? Math.round((ok / total) * 100000) / 1000 : null,

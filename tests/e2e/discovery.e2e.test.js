@@ -104,7 +104,9 @@ test("search: Arabic normalisation, typeahead listbox, grouped results, type and
 test("explore: album cover and topic rings; trends by place on the search page; hashtag page follow; topic page follow", async () => {
   // v2.171 «ألبوم مشرق»: the cover replaces the magazine hero; topics are «حلقات المواضيع» (one tap to the topic page, where you follow);
   // trends by place (the old location button) live on the search landing's region chips; all topics to follow: #/interests
-  await go("#/explore", ".xb #xb-q"); await P.waitForSelector(".xb-rings a.ring");
+  await go("#/explore", ".xb #xb-q");
+  // v2.183: the ring list is a lazy section that fills as it nears the screen — bring it into view first
+  await P.evaluate(() => document.querySelector("#xb-rings").scrollIntoView({ block: "center" })); await P.waitForSelector(".xb-rings a.ring");
   assert.ok((await P.$$('.xb-rings a.ring[href^="#/topic/"]')).length >= 4, "topic rings");
   assert.equal(await P.$eval(".xb-rings", (e) => e.previousElementSibling.querySelector("a").getAttribute("href")), "#/explore/galaxy", "«مجرّة المواضيع» → galaxy (v2.172; trends stay in «المزيد»)");
   await go("#/search", "#sq2");

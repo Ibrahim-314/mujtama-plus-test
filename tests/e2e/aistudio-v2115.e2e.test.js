@@ -1,9 +1,10 @@
 /* v2.115 studio AI Stage 2 «بعد النشر» — explain my numbers, summarise a post's comments, suggested replies the creator
- * edits and sends himself. The server gathers the creator's own stats/comments; the model (free allowance stub) only explains.
+ * edits and sends himself. The server gathers the creator's own stats/comments; the model (v2.188: AI Core, the member's own connection — stub provider) only explains.
  * Covers: empty state (no posts) without spending the allowance, insights, comment summary + replies with unknown ids dropped,
  * edit + send a reply as a threaded comment, skip, someone else's post refused, junk output → clear error, no page errors. */
 const test = require("node:test"), assert = require("node:assert");
 const { startStack, onboard, MOBILE } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 
 let mode = "ok", calls = 0, lastAsk = "";
 const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
@@ -23,10 +24,11 @@ const openTab = async () => {
   await p.click('[data-stab="ai"]'); await p.waitForSelector("#sai2-posts:not(:has(.skel))", { timeout: 10000 });
 };
 test.before(async () => {
-  S = await startStack({ aihubOpts: { freeProvider } });
+  S = await startStack({ ...coreOpts() });
   ctx = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" }); ctx2 = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" });
   p = await ctx.newPage(); p.on("pageerror", (e) => errors.push(e.message)); q = await ctx2.newPage();
   await onboard(p, S.base, "sai2_owner", "منشئ المرحلة الثانية"); await onboard(q, S.base, "sai2_fan", "متابع");
+  await linkStub(S, "sai2_owner", freeProvider);
 });
 test.after(async () => { await ctx?.close(); await ctx2?.close(); await S?.close(); });
 

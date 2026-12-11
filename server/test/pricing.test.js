@@ -105,3 +105,14 @@ test("transfer fee goes to the platform; revenue dashboard, costs, margin, break
   assert.ok(text.startsWith("\ufeff")); assert.match(text, /stream,ai,/); assert.match(text, /cost,.*hosting,Railway,5/);
   assert.equal((await admin.req("DELETE", "/api/admin/costs/" + c.cost.id)).status, 200);
 });
+
+/* v2.188.1: migration 100 renamed ai_period_stats → ai_period_stats_legacy; the cost dashboard read the old name and silently lost
+ * the app-paid AI provider cost of those months. A month with no manual entry for that provider counts the archived meter. */
+test("costs: the archived AI meter (ai_period_stats_legacy) still counts as provider usage", async () => {
+  assert.ok(await db().get("SELECT 1 FROM ai_period_stats_legacy LIMIT 1").then(() => true, () => false), "archive table exists after migration 100");
+  await db().run("INSERT INTO ai_period_stats_legacy(period,feature,provider,requests,chars,cache_hits,cost_micros) VALUES('2025-03','assistant','openrouter',4,100,0,1500000)");
+  const r = await admin.req("GET", "/api/admin/revenue?from=2025-03-01&to=2025-03-31&group=month"); assert.equal(r.status, 200, r.error);
+  assert.deepEqual(r.costs.usage["2025-03"], [{ provider: "openrouter", kind: "ai:assistant", usd: 1.5, units: 4 }]);
+  assert.equal(r.costs.months.find((m) => m.month === "2025-03").usageUsd, 1.5);
+  assert.equal(r.costs.totalUsd, 1.5);
+});

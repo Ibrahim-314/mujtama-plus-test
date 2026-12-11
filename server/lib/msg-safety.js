@@ -2,6 +2,7 @@
  * Returns reason codes; a score of 3+ (one strong signal, or two weaker ones) = risky. Arabic (incl. dialect) + English.
  * Only messages from OTHER people are checked, and never encrypted ones (the server cannot read them). */
 const AR = require("./arabic");
+/** @type {Array<[string, number, RegExp]>} */
 const RULES = [
   ["otp", 3, /(رمز|كود|كوود|code|otp|pin)\s*(ال)?(تحقق|التفعيل|التأكيد|السري|verification|security)?.{0,40}(ارسل|أرسل|ارسله|أرسله|عطني|اعطني|ابعث|send|share|give)|(ارسل|أرسل|ابعث|عطني|اعطني|send|share).{0,40}(رمز|كود|otp|pin|verification code)/i],
   ["card", 3, /(رقم|بيانات|معلومات)\s*(ال)?(بطاق|كرت|الفيزا|الحساب البنكي|الآيبان|الايبان)|(card number|cvv|cvc|expiry date|bank details|iban)/i],

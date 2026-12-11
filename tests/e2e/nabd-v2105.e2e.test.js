@@ -6,9 +6,21 @@
 const test = require("node:test"), assert = require("node:assert");
 const { startStack, onboard, MOBILE } = require("./harness");
 let S, ctx, p; const errors = [];
+// with the real CSP enforced, page.waitForFunction cannot run (Playwright evaluates its predicate with eval, refused by script-src
+// without 'unsafe-eval'); p.evaluate goes through the DevTools protocol and is not subject to the page CSP, so poll with it instead
+async function until(fn, arg, timeout) {
+  const end = Date.now() + timeout; let last;
+  for (;;) {
+    try { if ((last = await p.evaluate(fn, arg))) return last; } catch (e) { if (!/Execution context was destroyed|navigation/i.test(e.message)) throw e; }
+    if (Date.now() > end) throw new Error(`until: timed out after ${timeout}ms: ${fn}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
 test.before(async () => {
   S = await startStack();
-  ctx = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" });
+  // the real CSP is part of what this suite checks (wasm only on the game page, refused on the app shell): the harness bypasses CSP
+  // by default (for axe's addScriptTag), so this context asks for the policy to be enforced
+  ctx = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce", bypassCSP: false });
   p = await ctx.newPage(); p.on("pageerror", (e) => errors.push(e.message));
   await onboard(p, S.base, "nabd_e2e", "لاعب النواة");
 });
@@ -39,17 +51,17 @@ test("#/city mounts the game full screen, bars hidden, exit returns, #/city/<nam
   assert.ok(await p.evaluate(() => [...document.querySelectorAll(".bottomnav, .topbar")].every((e) => getComputedStyle(e).visibility === "hidden")));
   const box = await p.$eval("#nb-root", (e) => { const r = e.getBoundingClientRect(); return [r.width, r.height, innerWidth, innerHeight]; });
   assert.equal(box[0], box[2]); assert.equal(box[1], box[3]);
-  await p.waitForFunction(() => { const f = document.querySelector("#nb-root iframe"); try { return f.contentWindow.document.readyState === "complete" && typeof f.contentWindow.Engine === "function"; } catch { return false; } }, null, { timeout: 30000 });
+  await until(() => { const f = document.querySelector("#nb-root iframe"); try { return f.contentWindow.document.readyState === "complete" && typeof f.contentWindow.Engine === "function"; } catch { return false; } }, null, 30000);
   // v2.145.2: the harness browser has no GPU and (like Chrome ≥ 139) no software WebGL, so the game must explain it in Arabic
   // instead of hanging; wasm itself must still compile on the game page (its CSP) and stay refused on the app shell.
-  await p.waitForFunction(() => /WebGL2/.test(document.querySelector("#nb-root iframe").contentDocument.getElementById("err")?.textContent || ""), null, { timeout: 30000 });
+  await until(() => /WebGL2/.test(document.querySelector("#nb-root iframe").contentDocument.getElementById("err")?.textContent || ""), null, 30000);
   const WASM = [0, 97, 115, 109, 1, 0, 0, 0];
   assert.equal(await p.evaluate((b) => document.querySelector("#nb-root iframe").contentWindow.WebAssembly.compile(new Uint8Array(b)).then(() => "ok", (e) => e.name), WASM), "ok", "wasm compiles on the game page");
   assert.notEqual(await p.evaluate((b) => WebAssembly.compile(new Uint8Array(b)).then(() => "ok", (e) => e.name), WASM), "ok", "wasm refused on the app shell");
-  const ready = await p.waitForFunction(() => document.querySelector("#nb-root.ready"), null, { timeout: 45000 }).then(() => true, () => false);
+  const ready = await until(() => !!document.querySelector("#nb-root.ready"), null, 45000).then(() => true, () => false);
   console.log("# nabd:ready in headless:", ready);
   assert.deepEqual(viol, [], "no CSP violations");
-  await p.click(".nb-x"); await p.waitForFunction(() => !document.querySelector("#nb-root") && !location.hash.startsWith("#/city"), null, { timeout: 10000 });
+  await p.click(".nb-x"); await until(() => !document.querySelector("#nb-root") && !location.hash.startsWith("#/city"), null, 10000);
   assert.ok(!(await p.evaluate(() => document.body.classList.contains("nb-on"))));
   await p.goto(S.base + "/#/city/riyadh"); await p.waitForTimeout(2500);
   assert.equal(await p.$("#nb-root"), null, "#/city/<name> is the nearby page, not the game");

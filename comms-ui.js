@@ -689,7 +689,7 @@ body.cm-chat{padding-bottom:calc(var(--cm-comp-h,72px) + 12px)!important}
   }
   /* v2.135 stage 2: the bubble's «ترجمة» button (ai-ui) uses this when the paid translate service is not available;
    * a scam warning explains itself; dates/tasks are listed and added only on a tap (.ics download / copy) */
-  window.MPMsgAI = { ok: () => aiOk(ctx?.conv), translate: (mid) => aiCall({ tool: "translate", mid }) };
+  window.MPMsgAI = { ok: () => aiOk(ctx?.conv) }; // v2.188: message translation removed (owner's order)
   const RISK_TXT = { otp: "يطلب رمز تحقق", card: "يطلب بيانات بطاقة أو حساب بنكي", password: "يطلب كلمة مرور", suspended: "يدّعي تعليق حسابك", prize: "يدّعي أنك ربحت جائزة", urgent: "يستعجلك بمهلة قصيرة", transfer: "يطلب تحويل مبلغ أو رسوم", shortlink: "فيه رابط مختصر يخفي وجهته", fakeofficial: "ينتحل جهة رسمية أو دعماً فنياً" };
   async function aiRisk(m) {
     const local = (m.risk || []).map((k) => RISK_TXT[k]).filter(Boolean), smart = aiOk(ctx?.conv);

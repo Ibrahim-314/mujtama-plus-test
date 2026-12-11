@@ -20,6 +20,26 @@ const REVIEWED = new Set([
   "082_drop_game.js: DROP INDEX IF EXISTS game_missions_user",
   "082_drop_game.js: DROP TABLE IF EXISTS game_missions",
   "082_drop_game.js: DROP TABLE IF EXISTS game_players",
+  // 2026-12-10 v2.188 «Mujtama+ AI Core» (owner's order): the old AI tables are ARCHIVED, not dropped — renamed to <t>_legacy with every
+  // row kept (reversible by down()); on PostgreSQL the primary-key index is renamed too so the new ai_oauth_states can reuse its name.
+  // Note: up() awaits a table-existence check before its first exec, so the static pass captures 0 statements of 100 and these
+  // entries are documentation of the review; `--apply` checks each renamed table's rows and columns under its *_legacy name (v2.188.1).
+  "100_ai_core.js: ALTER TABLE ai_oauth_states RENAME TO ai_oauth_states_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_oauth_states_pkey RENAME TO ai_oauth_states_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE ai_links RENAME TO ai_links_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_links_pkey RENAME TO ai_links_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE ai_link_prefs RENAME TO ai_link_prefs_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_link_prefs_pkey RENAME TO ai_link_prefs_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE ai_link_usage RENAME TO ai_link_usage_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_link_usage_pkey RENAME TO ai_link_usage_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE ai_usage RENAME TO ai_usage_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_usage_pkey RENAME TO ai_usage_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE ai_period_stats RENAME TO ai_period_stats_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS ai_period_stats_pkey RENAME TO ai_period_stats_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE translations_cache RENAME TO translations_cache_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS translations_cache_pkey RENAME TO translations_cache_legacy_pkey",
+  "100_ai_core.js: ALTER TABLE translate_prefs RENAME TO translate_prefs_legacy",
+  "100_ai_core.js: ALTER INDEX IF EXISTS translate_prefs_pkey RENAME TO translate_prefs_legacy_pkey",
 ]);
 function staticCheck(from = FROM) {
   const dir = path.join(__dirname, "..", "migrations"), problems = [], seen = [];
@@ -60,6 +80,13 @@ async function applyCheck(db, log = console.log) {
   for (const [t, b] of Object.entries(before)) {
     const a = after[t];
     if (t === "schema_migrations") continue; // gains one row per applied migration by design
+    // v2.188.1: an archive (migration 100 renames <t> → <t>_legacy, rows kept) is checked on the archived table; a new table may reuse the name
+    const arch = !before[t + "_legacy"] && after[t + "_legacy"];
+    if (arch) {
+      if (arch.rows !== b.rows) problems.push(`table ${t} (archived as ${t}_legacy): ${b.rows} → ${arch.rows} rows`);
+      for (const c of b.cols) if (!arch.cols.includes(c)) problems.push(`table ${t} (archived as ${t}_legacy): column ${c} disappeared`);
+      continue;
+    }
     if (!a) { problems.push(`table ${t} disappeared`); continue; }
     if (a.rows !== b.rows) problems.push(`table ${t}: ${b.rows} → ${a.rows} rows`);
     for (const c of b.cols) if (!a.cols.includes(c)) problems.push(`table ${t}: column ${c} disappeared`);

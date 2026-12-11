@@ -83,7 +83,10 @@ module.exports = (ctx, opts = {}) => {
    *  source 'appreciation', ref 'u:<recipient>:p:<post>') */
   async function appreciationOf(uid, q = db) {
     const A2 = DEF.mjt.services.appreciation;
-    const rows = await q.all("SELECT SUBSTR(created_at,1,10) d, COUNT(*) n FROM mjt_reward_entries WHERE kind='spend' AND status='posted' AND source='appreciation' AND ref LIKE $1 GROUP BY SUBSTR(created_at,1,10)", ["u:" + uid + ":%"]).catch(() => []);
+    // v2.188.1: SUBSTR() on a PostgreSQL timestamptz is an error, and inside the wallet transaction (mjt-safety capRoom → capLevel) it
+    // aborted the whole credit; the UTC day is the same string SQLite's ISO text gives
+    const dayOf = db.dialect === "postgres" ? "to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD')" : "SUBSTR(created_at,1,10)";
+    const rows = await q.all(`SELECT ${dayOf} d, COUNT(*) n FROM mjt_reward_entries WHERE kind='spend' AND status='posted' AND source='appreciation' AND ref LIKE $1 GROUP BY ${dayOf}`, ["u:" + uid + ":%"]).catch(() => []);
     return rows.reduce((x, r) => x + Math.min(A2.repPerDay, Number(r.n) * A2.repPerItem), 0);
   }
   async function unified(uid, q = db) { const S = await settings(); const p = await parts(uid, S, q); return { ...p, ...levelInfo(p.score) }; }

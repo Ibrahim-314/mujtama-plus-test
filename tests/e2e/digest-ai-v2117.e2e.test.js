@@ -1,8 +1,9 @@
-/* v2.117 «نشرتك الذكية» on «فاتك اليوم» (#/digest) — AI from «مركز الذكاء» (free allowance stub). Made on request, sectioned
+/* v2.117 «نشرتك الذكية» on «فاتك اليوم» (#/digest) — AI from «مركز الذكاء» (v2.188: AI Core, the member's own connection — stub provider). Made on request, sectioned
  * (top / people you follow / communities / topics), every point cites real source posts (made-up ids and empty sections dropped),
  * cached (reload shows it without a new model call), refresh makes a new one, source chip opens the post, junk → clear error. */
 const test = require("node:test"), assert = require("node:assert");
 const { startStack, onboard, meId, MOBILE } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 
 let mode = "ok", calls = 0, lastAsk = "";
 const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
@@ -17,10 +18,11 @@ const freeProvider = { label: "مجتمع بلس", async chat(msgs) {
 let S, ctx, ctx2, p, q, post; const errors = [];
 const call = (pg, method, url, body) => pg.evaluate(async ([m, u, b]) => { const r = await fetch(u, { method: m, headers: { "X-Requested-With": "mujtama", "content-type": "application/json" }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, body: await r.json().catch(() => null) }; }, [method, url, body]);
 test.before(async () => {
-  S = await startStack({ aihubOpts: { freeProvider } });
+  S = await startStack({ ...coreOpts() });
   ctx = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" }); ctx2 = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" });
   p = await ctx.newPage(); p.on("pageerror", (e) => errors.push(e.message)); q = await ctx2.newPage();
   await onboard(p, S.base, "dbr_reader", "قارئ"); await onboard(q, S.base, "dbr_sara", "سارة");
+  await linkStub(S, "dbr_reader", freeProvider);
   const sara = await meId(q);
   assert.ok((await call(p, "PUT", "/api/follows/" + sara, {})).status < 300, "follow");
   post = "p_dbr" + Date.now().toString(36);

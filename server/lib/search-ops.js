@@ -7,7 +7,7 @@
 const OPS = { from: "from", "من": "from", to: "to", "إلى": "to", "الى": "to", since: "since", "منذ": "since", until: "until", "حتى": "until",
   min_faves: "minFaves", min_likes: "minFaves", min_replies: "minReplies", min_comments: "minReplies", lang: "lang", near: "near", "قرب": "near", filter: "filter", in: "in", "في": "in" };
 const FILTERS = ["media", "images", "videos", "links", "questions", "polls", "articles", "quotes", "saved"]; // v2.130: saved = the reader's own collections
-const day = (s) => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))); if (!m) return null; const t = Date.UTC(+m[1], +m[2] - 1, +m[3]); return isNaN(t) ? null : t; };
+const day = (s) => { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))); if (!m) return null; const t = Date.UTC(+m[1], +m[2] - 1, +m[3]); return isNaN(t) ? null : t; };
 const handle = (s) => String(s || "").replace(/^@/, "").toLowerCase().replace(/[^\w.]/g, "").slice(0, 40);
 function parse(raw) {
   const ops = { from: [], to: [], mention: [], tags: [], phrases: [], exclude: [], excludePhrases: [], filters: [], notFilters: [], since: null, until: null, minFaves: 0, minReplies: 0, lang: null, near: null, in: null };

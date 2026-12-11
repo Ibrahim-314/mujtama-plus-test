@@ -46,7 +46,7 @@ test("LTR (en): moderation tabs, automod and #/cappeal show no untranslated UI s
   report.sheet = await own.evaluate(() => [...document.querySelectorAll("#sheet *")].flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && /[\u0600-\u06FF]/.test(n.nodeValue)).map((n) => n.nodeValue.trim())));
   await shot(own, "1440-ltr-action-sheet"); await own.keyboard.press("Escape");
   await mem.evaluate(() => window.MPI18n?.setLang("en")); await go(mem, `#/cappeal/${cid}`); report.cappeal = await leftovers(mem);
-  fs.writeFileSync(path.join(SHOTS || ".", "ltr-leftovers.json"), JSON.stringify(report, null, 1));
+  if (SHOTS) fs.writeFileSync(path.join(SHOTS, "ltr-leftovers.json"), JSON.stringify(report, null, 1)); // only with SHOTS set: never into the repo root
   const total = Object.values(report).flat().length; console.log("LTR leftovers:", total, JSON.stringify(report));
   assert.ok(!report.queue.includes("الطابور") && !report.automod.includes("سُلَّم العقوبات") && !report.cappeal.includes("قراراتي والاستئناف") && report.options.length === 0, "key v2.59 strings are translated: " + JSON.stringify(report));
 });

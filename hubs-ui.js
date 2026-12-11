@@ -48,7 +48,11 @@
     if (head) head.insertAdjacentHTML("afterend", html(hit.hub, r));
     else if (wrap) wrap.insertAdjacentHTML("afterbegin", html(hit.hub, r));
     else return;
-    const on = v.querySelector(".hub-tabs .tab.on"); if (on && on.scrollIntoView) { try { on.scrollIntoView({ block: "nearest", inline: "center" }); } catch { /* old engines */ } }
+    /* v2.188.1: centre the current tab by scrolling the ROW sideways only. scrollIntoView({ block: "nearest" }) also scrolled the PAGE
+     * whenever the row was above the screen — on back to a hub screen the reader was put near the top instead of where they were
+     * (it fought nav.js's scroll restore; jobs-nav). Same physical delta works in RTL and LTR. */
+    const on = v.querySelector(".hub-tabs .tab.on"), row = on && on.parentElement;
+    if (on && row) { const a = row.getBoundingClientRect(), b = on.getBoundingClientRect(), dx = b.left + b.width / 2 - (a.left + a.width / 2); if (Math.abs(dx) > 1) row.scrollLeft += dx; }
   }
   let q = 0;
   const soon = () => { if (q) return; q = requestAnimationFrame(() => { q = 0; paint(); }); };

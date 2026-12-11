@@ -1,6 +1,6 @@
 /* Swappable language-model provider layer (Phase 25).
- * • Providers: "extractive" (built in, always available, zero cost) and "openai" (only when OPENAI_API_KEY
- *   is set; any OpenAI-compatible endpoint via OPENAI_BASE_URL). Others can be registered at runtime.
+ * • Providers: "extractive" (built in, always available, zero cost). v2.188.1: the app-key "openai" provider (OPENAI_API_KEY) is no
+ *   longer built — no app-paid AI (BYOK only, docs/AI-CORE.md). Others can be registered at runtime (register()).
  * • Cost limits: a daily budget in USD (LLM_DAILY_BUDGET_USD, default 1), an input cap per call
  *   (LLM_MAX_INPUT_CHARS) and an output cap (max_tokens). Spend is recorded per day in `llm_usage`;
  *   when a call would exceed the budget the layer falls back to the extractive provider.
@@ -89,7 +89,11 @@ function openaiProvider({ key, base = "https://api.openai.com/v1", model = "gpt-
 
 function createLLM(db, { env = process.env, log = console, secret = (k) => env[k] } = {}) {
   const providers = { extractive: { name: "extractive", paid: false, async complete(o) { return extractive(o); } } };
-  const key = secret("OPENAI_API_KEY");
+  /* v2.188.1 «AI Core» close-out: summaries are requested by members, so the app no longer pays a provider for them with its own key.
+   * OPENAI_API_KEY / OPENAI_BASE_URL / OPENAI_MODEL are IGNORED here (no app-key provider is built); every summary uses the built-in
+   * extractive provider (verbatim sentences, no external call, no cost). A model-written summary will come back as an AI Core tool on
+   * the member's own connection (docs/AI-CORE.md). register() still lets a test or a future AI Core bridge add a provider explicitly. */
+  const key = null;
   if (key) providers.openai = openaiProvider({ key, base: env.OPENAI_BASE_URL || undefined, model: env.OPENAI_MODEL || undefined });
   const limits = {
     dailyBudget: +(env.LLM_DAILY_BUDGET_USD || 1), maxInputChars: +(env.LLM_MAX_INPUT_CHARS || 12000), maxTokens: +(env.LLM_MAX_OUTPUT_TOKENS || 400),

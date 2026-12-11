@@ -1,10 +1,12 @@
 /* v2.187 «مساعد بلس» against the real server (production build, MOBILE): the ✨ button on every page (44 px, labelled, never over
  * the bottom bar or a compose bar, lazy chunk fetched on the first tap), the sheet with the tools that fit the page, the chat
- * with cited sources whose links are real routes, and the honest «غير مفعّل بعد» while no provider is on. Light, dark, English.
- * Stub providers only (no API key). */
+ * with cited sources whose links are real routes, and the honest «غير مفعّل بعد» while the AI Core is off (no AI_VAULT_KEY).
+ * v2.188 «Mujtama+ AI Core»: «on» = a second stack with a throwaway vault key where the member has Plus and their OWN connection
+ * (a stub provider linked through the registry). Light, dark, English. Stub providers only (no API key, no network). */
 const test = require("node:test"), assert = require("node:assert");
 const { startStack, onboard, MOBILE } = require("./harness");
-let S;
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
+let S, V; // S: AI Core off (no vault key, like production before the key is set) · V: vault key set
 const stub = {
   name: "stub", private: true, model: "m", canEmbed: false,
   async chat(messages) {
@@ -15,15 +17,16 @@ const stub = {
     return { text: "• الفكرة الأساسية باختصار\n• نقطة ثانية", costMicros: 0 };
   }
 };
-test.before(async () => { process.env.SEED_ROOT = require("node:path").join(__dirname, "..", ".."); S = await startStack({ seedDemo: true }); });
-test.after(async () => { S.app.ctx.services.assistant.setProvider(null); await S.close(); });
+test.before(async () => { process.env.SEED_ROOT = require("node:path").join(__dirname, "..", ".."); S = await startStack({ seedDemo: true }); V = await startStack({ seedDemo: true, ...coreOpts() }); });
+test.after(async () => { await S?.close(); await V?.close(); });
 const axeRun = async (p, sel) => { await p.addScriptTag({ path: require.resolve("axe-core/axe.min.js") }); return p.evaluate(async (sel) => (await axe.run(document.querySelector(sel), { runOnly: ["wcag2a", "wcag2aa"] })).violations.map((v) => v.id + ":" + v.nodes.length), sel); };
 async function open(name, o = {}) {
-  const c = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce", colorScheme: o.dark ? "dark" : "light" });
+  const X = o.plus ? V : S;
+  const c = await X.browser.newContext({ ...MOBILE, reducedMotion: "reduce", colorScheme: o.dark ? "dark" : "light" });
   const p = await c.newPage(); const errors = []; p.on("pageerror", (e) => errors.push(e.message));
-  S.app.ctx.rl?.w?.clear?.();
-  await onboard(p, S.base, name, "رائدة");
-  if (o.plus) await S.app.ctx.services.ai.grant({ id: "adm", role: "admin" }, { user: name, days: 30 });
+  X.app.ctx.rl?.w?.clear?.();
+  await onboard(p, X.base, name, "رائدة");
+  if (o.plus) await linkStub(X, name, stub); // Plus (current membership engine) + the member's own connection (stub provider)
   if (o.en) { await p.evaluate(() => window.MPI18n.setLang("en")); await p.waitForFunction(() => document.documentElement.dir === "ltr"); await p.waitForTimeout(1200); }
   if (o.dark) await p.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
   return { c, p, errors };
@@ -44,8 +47,7 @@ const fabOk = (p) => p.evaluate(() => {
   return bad;
 });
 
-test("off (no provider): ✨ on every page, lazy chunk on first tap, honest «غير مفعّل بعد» sheet + chat, axe clean", async () => {
-  S.app.ctx.services.assistant.setProvider(null);
+test("off (no AI_VAULT_KEY): ✨ on every page, lazy chunk on first tap, honest «غير مفعّل بعد» sheet + chat, axe clean", async () => {
   const { c, p, errors } = await open("pa_off");
   for (const h of ["#/home", "#/explore", "#/jobs", "#/courses", "#/messages", "#/post/" + (await postId(p))]) { await go(p, h); assert.deepEqual(await fabOk(p), [], h); }
   assert.equal(await p.evaluate(() => !!window.MPPlusAI || !!document.querySelector('script[data-chunk="plusai"]')), false, "the sheet chunk is not loaded before the first tap");
@@ -67,14 +69,13 @@ test("off (no provider): ✨ on every page, lazy chunk on first tap, honest «غ
   assert.equal(await p.evaluate(() => document.activeElement?.id), "pl-fab", "focus returns to ✨");
   // the API is honest too
   const r = await p.evaluate(async () => { const x = await fetch("/api/assistant/chat", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ messages: [{ role: "user", content: "مرحبا" }] }) }); return [x.status, (await x.json()).code]; });
-  assert.deepEqual(r, [503, "not_configured"]);
+  assert.deepEqual(r, [503, "vault_not_configured"]);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   assert.deepEqual(errors, []); await c.close();
 });
 
 test("Plus on: post tools (summary, reply idea into the comment box), job fit tips, chat with real cited links only", async () => {
-  S.app.ctx.services.assistant.setProvider(stub);
-  const db = S.app.ctx.db, at = new Date().toISOString();
+  const db = V.app.ctx.db, at = new Date().toISOString();
   const { c, p, errors } = await open("pa_on", { plus: true });
   const me = (await db.get("SELECT id FROM users WHERE handle='pa_on'")).id;
   await db.run("INSERT INTO jobs(id,poster_id,kind,title,body,category,mode,pay_type,status,created_at,updated_at,published_at) VALUES('jb_e2e',$1,'job','مطور بايثون','نبحث عن مطور بايثون لمنصة تعليمية، خبرة سنتين','tech','remote','fixed','open',$2,$2,$2) ON CONFLICT (id) DO NOTHING", [me, at]);
@@ -115,7 +116,6 @@ test("Plus on: post tools (summary, reply idea into the comment box), job fit ti
 });
 
 test("dark and English: the sheet and chat follow the theme and the direction", async () => {
-  S.app.ctx.services.assistant.setProvider(stub);
   for (const o of [{ dark: true }, { en: true }, { en: true, dark: true }]) {
     const n = "pa_" + (o.en ? "en" : "ar") + (o.dark ? "d" : "l");
     const { c, p, errors } = await open(n, { ...o, plus: true });

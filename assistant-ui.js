@@ -1,6 +1,6 @@
 /* AI assistant «المساعد الذكي» UI (phase 42). Lazy chunk `assistant` (loaded by the `ai` chunk). Contract: docs/integration/p42.md.
  * • «✨ المساعد» next to the post composer (#txt) and the comment box (#cin). Non-subscriber → the existing «مجتمع بلس Plus» upsell
- *   (MPAI.upsell) + «المساعد الذكي غير مفعّل بعد» when no provider. Subscriber → sheet: rephrase / improve / shorter / polite,
+ *   (v2.188: no Plus → link to #/membership; no connection → link to #/aihub; BYOK on the AI Core) + «المساعد الذكي غير مفعّل بعد». Subscriber → sheet: rephrase / improve / shorter / polite,
  *   polite reply suggestions (comment box), ask the community (cited answer), semantic search, and «ما الذي يراه المساعد؟».
  * • Suggestions are never applied silently: the user taps «استخدام». No inline handlers (CSP); CSS lives in this chunk. */
 (function AssistantUI() {
@@ -9,8 +9,9 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const T = (s) => (window.MPI18n ? window.MPI18n.t(s) : s);
   const OFF = "المساعد الذكي غير مفعّل بعد";
+  const go = (msg, href, lbl) => sheet(`<div role="status"><p>${esc(T(msg))}</p><a class="btn" href="${href}">${esc(T(lbl))}</a></div>`); // v2.188: Plus → #/membership, no connection → #/aihub
   const MODES = [["rephrase", "إعادة صياغة"], ["improve", "تحسين"], ["shorter", "أقصر"], ["polite", "أكثر تهذيباً"]];
-  const errText = (e) => ({ not_configured: OFF, usage_limit: "بلغت حدّ المساعد الشهري", budget_exhausted: "توقف المساعد مؤقتاً لبلوغ ميزانيته الشهرية", private_content: "لا يُرسل المساعد المحتوى غير العام", rate_limited: "تمهّل قليلاً" }[e?.code] || e?.message || "تعذّر الوصول إلى المساعد");
+  const errText = (e) => ({ not_configured: OFF, vault_not_configured: OFF, plus_required: "المساعد لأعضاء Plus — يعمل بحسابك الخاص لدى مزوّد الذكاء", no_connection: "اربط حسابك لدى مزوّد ذكاء من مركز الذكاء", needs_relink: "أعد ربط حسابك في مركز الذكاء", private_content: "لا يُرسل المساعد المحتوى غير العام", rate_limited: "تمهّل قليلاً" }[e?.code] || e?.message || "تعذّر الوصول إلى المساعد"); // v2.188: BYOK (AI Core)
   let me = null, cfg = null, meP = null;
   const load = (force) => { if (!on()) return Promise.resolve(null); if (force || !meP) meP = Promise.all([api("GET", "/api/assistant/me"), api("GET", "/api/assistant/config")]).then(([m, c]) => { me = m; cfg = c; return m; }).catch(() => (meP = null)); return meP; };
 
@@ -37,22 +38,17 @@
   async function open(field) {
     if (!on()) return toast(T("سجّل الدخول لاستخدام المساعد"));
     await load(true);
-    if (!me?.entitled) {
-      if (!window.MPAI) await window.MPChunks?.load("ai").catch(() => { });
-      // v2.51: /api/assistant/* just seeded `assistant` into the «مجتمع بلس Plus» plan — refresh the AI chunk's cached plan so the upsell lists it
-      if (window.MPAI) { await window.MPAI.refresh?.(); await window.MPAI.upsell(); const s = document.getElementById("sheet"); if (s && !me?.available && !s.querySelector("#mp-as-off")) s.querySelector("#mp-sub-n")?.insertAdjacentHTML("beforebegin", `<p class="muted" id="mp-as-off" role="status">${esc(T(OFF))}</p>`); }
-      else toast(T(OFF));
-      return;
-    }
+    if (!me?.entitled) { if (typeof closeSheet === "function") closeSheet(); go("المساعد لأعضاء Plus — يعمل بحسابك الخاص لدى مزوّد الذكاء", "#/membership", "العضوية"); return; }
+    if (!me.available) { go(me.vault && !me.vault.configured ? OFF : "اربط حسابك لدى مزوّد ذكاء من مركز الذكاء", "#/aihub", "مركز الذكاء"); return; }
     const comment = field.id === "cin", postId = (/^#\/post\/([^/?]+)/.exec(location.hash) || [])[1];
     const s = sheet(`<div id="mp-as-sheet"><h3><svg class="ic hi" aria-hidden="true"><use href="#i-sparkle"/></svg>${esc(T("المساعد الذكي"))}</h3>
       ${me.available ? "" : `<p class="muted" role="status" id="mp-as-off">${esc(T(OFF))}</p>`}
       <div class="mp-as-acts">${MODES.map(([k, l]) => `<button class="btn ghost" type="button" data-mode="${k}">${esc(T(l))}</button>`).join("")}${comment && postId ? `<button class="btn ghost" type="button" id="mp-as-rep">${esc(T("اقترح ردوداً مهذبة"))}</button>` : ""}</div>
-      <div class="mp-as-row"><input id="mp-as-q" maxlength="500" placeholder="${esc(T("اسأل المجتمع أو ابحث بالمعنى…"))}" dir="auto"><button class="btn" type="button" id="mp-as-ask">${esc(T("اسأل"))}</button><button class="btn ghost" type="button" id="mp-as-find">${esc(T("بحث"))}</button></div>
+      <div class="mp-as-row"><input id="mp-as-q" maxlength="500" placeholder="${esc(T("اسأل المجتمع أو ابحث…"))}" dir="auto"><button class="btn" type="button" id="mp-as-ask">${esc(T("اسأل"))}</button><button class="btn ghost" type="button" id="mp-as-find">${esc(T("بحث"))}</button></div>
       <div id="mp-as-res" role="status" aria-live="polite"></div>
       <p class="mp-as-lbl"><a href="#" id="mp-as-why">${esc(T("ما الذي يراه المساعد؟"))}</a>${me.usage ? ` · ${esc(T("استخدامك هذا الشهر"))} ${me.usage.pct}%` : ""}</p></div>`);
     const res = s.querySelector("#mp-as-res");
-    const busy = (b, f) => async () => { if (b.disabled) return; b.disabled = true; res.textContent = T("جارٍ التفكير…"); try { await f(); } catch (e) { res.textContent = T(errText(e)); if (e.code === "subscription_required") { me = null; meP = null; } } finally { b.disabled = false; } };
+    const busy = (b, f) => async () => { if (b.disabled) return; b.disabled = true; res.textContent = T("جارٍ التفكير…"); try { await f(); } catch (e) { res.textContent = T(errText(e)); if (["plus_required", "no_connection", "needs_relink"].includes(e.code)) { me = null; meP = null; } } finally { b.disabled = false; } };
     const use = (text) => { field.value = text; field.dispatchEvent(new Event("input", { bubbles: true })); closeSheet(); field.focus(); toast(T("أُدرج المقترح، راجعه قبل النشر")); };
     s.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", busy(b, async () => {
       if (!field.value.trim()) { res.textContent = T("اكتب نصاً أولاً"); return; }
@@ -111,8 +107,8 @@
   fab.type = "button"; fab.id = "pl-fab"; fab.className = "pl-fab"; fab.hidden = true;
   fab.setAttribute("aria-haspopup", "dialog"); fab.setAttribute("aria-label", T("مساعد بلس وأدوات هذه الصفحة")); fab.title = T("مساعد بلس");
   fab.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>';
-  st.textContent += `.pl-fab{position:fixed;z-index:19;inset-inline-end:max(12px,calc(50% - var(--col) / 2 + 12px));bottom:calc(var(--pl-b,90px) + env(safe-area-inset-bottom));width:48px;height:48px;padding:0;border:0;border-radius:16px;display:grid;place-items:center;cursor:pointer;color:var(--accent-ink);background:var(--elev);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 24px -10px color-mix(in srgb,var(--accent) 60%,transparent),var(--sh-1);transition:bottom .3s var(--ease),transform .2s var(--spring),opacity .2s;-webkit-tap-highlight-color:transparent}
-.pl-fab .ic{width:24px;height:24px;stroke-width:2}.pl-fab::after{content:"";position:absolute;inset:-4px;border-radius:20px}.pl-fab:active{transform:scale(.92)}.pl-fab:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  st.textContent += `.pl-fab{position:fixed;z-index:19;inset-inline-end:max(12px,calc(50% - var(--col) / 2 + 12px));bottom:calc(16px + env(safe-area-inset-bottom));transform:translateY(calc(16px - var(--pl-b,90px)));width:48px;height:48px;padding:0;border:0;border-radius:16px;display:grid;place-items:center;cursor:pointer;color:var(--accent-ink);background:var(--elev);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 10px 24px -10px color-mix(in srgb,var(--accent) 60%,transparent),var(--sh-1);transition:transform .3s var(--ease),opacity .2s;-webkit-tap-highlight-color:transparent}
+.pl-fab .ic{width:24px;height:24px;stroke-width:2}.pl-fab::after{content:"";position:absolute;inset:-4px;border-radius:20px}.pl-fab:active{transform:translateY(calc(16px - var(--pl-b,90px))) scale(.92)}.pl-fab:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .pl-fab[hidden]{display:none}body.calm .pl-fab,body.composing .pl-fab{opacity:0;pointer-events:none}
 @media (min-width:760px){.pl-fab{inset-inline-end:calc(100% - max(96px,calc(50% - 310px)) - var(--col) + 16px)}}@media (min-width:1180px){.pl-fab{inset-inline-end:calc(100% - var(--cx,250px) - var(--col) + 16px)}}
 @media (prefers-reduced-motion:reduce){.pl-fab{transition:none}}`;
@@ -128,6 +124,8 @@
       avoid.push(el);
     }
   }
+  /* v2.188.1: the lift above the bottom bar is a transform (translateY of --pl-b), not `bottom`: moving `bottom` while the bar hides and
+   * shows on scroll was a layout shift on every scroll step (home CLS 0.038, all from #pl-fab); a transform is not one */
   function place() {
     if (fab.hidden) return;
     const H = innerHeight, f = fab.getBoundingClientRect(); let occ = 0;

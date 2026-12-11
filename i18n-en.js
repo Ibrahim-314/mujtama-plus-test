@@ -219,7 +219,7 @@
 "الإشعارات والوقت": "Notifications & time",
 "ما يصلك وأوقات الهدوء، الرفاهية الرقمية": "What reaches you, quiet hours, digital wellbeing",
 "المحتوى والخلاصة": "Content & feed",
-"الاهتمامات والمكتوم، ترتيب الخلاصة، الترجمة، الإعلانات": "Interests and muted, feed order, translation, ads",
+"الاهتمامات والمكتوم، ترتيب الخلاصة، الإعلانات": "Interests and muted, feed order, ads",
 "المظهر واللغة": "Appearance & language",
 "اللغة والسمة، الخط وإمكانية الوصول، التطبيق": "Language and theme, text and accessibility, the app",
 "المدفوعات والمحفظة": "Payments & wallet",

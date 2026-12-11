@@ -46,6 +46,9 @@ test.before(async () => {
   const o = api(O);
   cid = (await o("POST", "/api/communities", { name: "مجتمع الأبعاد", desc: "صور بأبعادها", topic: "dev" })).community.id;
   await api(U)("PUT", `/api/communities/${cid}/membership`);
+  // v2.155: home shows the newest followed post in «يستحق اهتمامك» and drops it from the feed (no post twice) — this viewer hides
+  // that section so the public post below is measured as a feed card
+  await api(U)("PUT", "/api/prefs", { ns: "home", values: { layout: { order: ["quick", "attention", "communities", "opps", "studio", "learn", "ai"], hidden: ["attention", "studio", "learn", "ai"] } } });
   const me = (await api(U)("GET", "/api/me")).user; await o("PUT", "/api/follows/" + me.id); await api(U)("PUT", "/api/follows/" + (await o("GET", "/api/me")).user.id);
   const old = await upload(O, path.join(FX, "wide1600.jpg"));
   P.old = (await o("POST", "/api/posts", { type: "post", markdown: "منشور قديم بلا أبعاد", images: [old.url], visibility: "public" })).post;

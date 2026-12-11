@@ -98,8 +98,12 @@ test("390 light RTL author: every kind in the sheet, link an event, pin a clip",
   assert.equal(await p.$eval(".vt-grid li", li => li.querySelector(".vt-tile").getAttribute("href")), "#/clips?start=clipx_2");
   assert.match(await p.textContent(".vt-grid li.is-pinned .vt-tile-pin"), /مثبّت/);
   assert.equal(await p.$$eval('.vt-grid a[href="#/clips?start=clipx_2"]', a => a.length), 1, "not repeated");
-  const pb = await p.$eval(".vt-grid li.is-pinned .vt-pin", b => b.getBoundingClientRect());
-  assert.ok(pb.width >= 44 && pb.height >= 44, "pin target size");
+  /* v2.188.1: measure once the profile's enter animation (enterP, a horizontal slide) has ended, and in layout units: the grid's
+   * three columns put the 44 px button at a fractional x, where getBoundingClientRect() can read 43.99998 (1/64 px LayoutUnit
+   * rounding) — that made this check fail depending on where the slide and the columns left it */
+  await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity), null, { timeout: 5000 });
+  const pb = await p.$eval(".vt-grid li.is-pinned .vt-pin", b => { const r = b.getBoundingClientRect(); return { width: Math.round(r.width * 64) / 64, height: Math.round(r.height * 64) / 64 }; });
+  assert.ok(pb.width >= 44 && pb.height >= 44, "pin target size " + JSON.stringify(pb));
   assert.deepEqual(await axe(p, ".vt-pf"), []);
   assert.deepEqual(errs, []);
   authorState = await c.storageState();

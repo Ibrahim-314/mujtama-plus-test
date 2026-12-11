@@ -24,7 +24,6 @@ const FREE = [
   "الوظائف والفرص والعمل الحر",
   "المشاريع والفرق حسب صلاحياتك الحالية",
   "الدورات والمكتبة المعرفية المتاحة",
-  "مركز الذكاء بحسابك الخاص (OpenRouter وغيره)",
   "تحليلات الاستوديو حتى 90 يوماً",
   "مجتمع كوين: تكسبه بمساهماتك وتستخدمه في خدماته",
   "تخصيص الصفحة الرئيسية"
@@ -68,7 +67,7 @@ module.exports = (ctx, opts = {}) => {
     await db.run("INSERT INTO membership_meta(key,value,updated_at) VALUES('plus_seeded','1',$1) ON CONFLICT (key) DO NOTHING", [nowIso()]);
   })().catch((e) => { seeded = null; throw e; }));
 
-  /** server-side entitlement for a stable feature key (translate, assistant, studio_extended, …) */
+  /** server-side entitlement for a stable feature key (ai_hub, studio_extended, …) */
   async function can(uid, feature) { await ensure(); return !!(await ai().entitled(uid, feature)).ok; }
   /** throws 402 subscription_required (+ upsell) for a non-Plus member */
   async function require_(uid, feature) { await ensure(); return ai().requireFeature(uid, feature); }

@@ -1,17 +1,19 @@
-/* Phase 42 e2e against the REAL server (production build, Pi payments off, no assistant provider — exactly like production).
- * Then a staff grant + a stub provider installed server-side (services.assistant.setProvider) prove the subscriber path:
- * ✨ button in the comment composer → upsell for non-subscribers («المساعد الذكي غير مفعّل بعد», «مدفوعات Pi غير مفعّلة بعد»)
- * → subscriber sheet with «المساعد الذكي غير مفعّل بعد» → transparency sheet → with a provider: improve → «استخدام» fills the box.
+/* Phase 42 e2e against the REAL server (production build, Pi payments off). v2.188 «Mujtama+ AI Core»: the assistant runs on the
+ * member's OWN provider connection (BYOK), so the stack boots with a throwaway vault key and a stub provider is linked for the member:
+ * ✨ button in the comment composer → non-Plus: «المساعد لأعضاء Plus» with a link to #/membership (API 402) → Plus without a
+ * connection: «اربط حسابك…» with a link to #/aihub → connection linked: sheet → transparency sheet → improve → «استخدام» fills the
+ * box (never posted), usage recorded by the AI Core.
  * Also: no page errors, no inline handlers in the new chunk, core JS + CSS budgets untouched. */
 const test = require("node:test"), assert = require("node:assert");
 const fs = require("node:fs"), path = require("node:path");
 const { startStack, onboard, MOBILE, ROOT } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 
 let S, ctx, p; const errors = [];
 const SUG = "شكراً جزيلاً على هذه النصيحة القيّمة";
 const until = async (fn, arg, ms = 10000) => p.waitForFunction(fn, arg, { timeout: ms });
 test.before(async () => {
-  S = await startStack();
+  S = await startStack({ ...coreOpts() });
   ctx = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" });
   p = await ctx.newPage(); p.on("pageerror", (e) => errors.push(e.message));
   await onboard(p, S.base, "as_e2e", "مختبر المساعد");
@@ -23,47 +25,41 @@ test("real server: ✨ assistant in the composer — upsell, not-enabled note, t
   const pid = mk.post.id;
   await p.goto(S.base + "/?nosw#/post/" + pid);
   await p.waitForSelector("#cin + .mp-asb", { timeout: 20000 }); // lazy `assistant` chunk attached the button to the comment box
-  // non-subscriber → the existing «مجتمع بلس Plus» upsell, with the assistant note (no provider) and Pi off
+  // non-subscriber → «المساعد لأعضاء Plus» with a link to the membership page
   await p.click("#cin + .mp-asb");
-  await p.waitForSelector("#mp-sub", { timeout: 10000 });
-  const sh = await p.textContent("#sheet");
-  assert.match(sh, /مجتمع بلس Plus/); assert.match(sh, /المساعد الذكي غير مفعّل بعد/); assert.match(sh, /المساعد الذكي: صياغة/);
-  // v2.186: no AI provider → Plus is not sold: a disabled «قريباً» button + the honest note; the Pi «غير مفعّلة بعد» note stays
-  assert.equal(await p.$eval("#mp-sub", (b) => b.disabled && b.textContent.trim()), "قريباً");
-  assert.match(sh, /خدمات الذكاء غير مفعّلة بعد — الاشتراك موقوف مؤقتاً/); assert.match(sh, /مدفوعات Pi غير مفعّلة بعد/);
-  await p.click("#mp-not");
+  await p.waitForSelector('#sheet a[href="#/membership"]', { timeout: 10000 });
+  assert.match(await p.textContent("#sheet"), /المساعد لأعضاء Plus/);
   // API truth: 402 for non-subscribers
-  const st = await p.evaluate(async () => (await fetch("/api/assistant/write", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ text: "مرحبا", mode: "improve" }) })).status);
-  assert.equal(st, 402);
-  // staff grant (DB) → subscriber sheet still says the assistant is not enabled (no provider key)
+  const st = await p.evaluate(async () => { const r = await fetch("/api/assistant/write", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ text: "مرحبا", mode: "improve" }) }); return [r.status, (await r.json()).code]; });
+  assert.deepEqual(st, [402, "plus_required"]);
+  // staff grant (Plus, current membership engine) but no provider connection → «اربط حسابك…» with a link to #/aihub
   const { db } = S.app.ctx; const uid = (await db.get("SELECT id FROM users WHERE handle='as_e2e'")).id;
-  await S.app.ctx.services.ai.ensurePlans();
-  const plan = await db.get("SELECT id FROM ai_plans WHERE slug='ai_plus'"), now = new Date();
-  await db.run("INSERT INTO ai_subscriptions(id,user_id,plan_id,state,source,period_start,period_end,created_at,updated_at) VALUES('aisub_as_e2e',$1,$2,'active','grant',$3,$4,$3,$3)", [uid, plan.id, now.toISOString(), new Date(+now + 7 * 864e5).toISOString()]);
+  await S.app.ctx.services.ai.grant({ id: uid }, { user: uid, days: 7 });
+  await p.reload(); await p.waitForSelector("#cin + .mp-asb", { timeout: 20000 });
   await p.click("#cin + .mp-asb");
-  await p.waitForSelector("#mp-as-sheet", { timeout: 10000 });
-  assert.match(await p.textContent("#mp-as-off"), /المساعد الذكي غير مفعّل بعد/);
-  await p.click('[data-mode="improve"]');
-  await until(() => /اكتب نصاً أولاً/.test(document.querySelector("#mp-as-res")?.textContent || ""));
-  // transparency: what the assistant sees
+  await p.waitForSelector('#sheet a[href="#/aihub"]', { timeout: 10000 });
+  assert.match(await p.textContent("#sheet"), /اربط حسابك لدى مزوّد ذكاء/);
+  // the member's own connection (stub provider) → sheet → transparency → improve → «استخدام» fills the comment box (never posted)
+  await linkStub(S, "as_e2e", { async chat() { return { text: SUG }; } }, { plus: false });
+  await p.reload(); await p.waitForSelector("#cin + .mp-asb", { timeout: 20000 });
+  await p.fill("#cin", "شكرا عالنصيحه");
+  await p.click("#cin + .mp-asb");
+  await p.waitForSelector("#mp-as-sheet [data-mode=improve]", { timeout: 10000 });
+  assert.equal(await p.$("#mp-as-off"), null);
   await p.click("#mp-as-why");
   await p.waitForSelector("#mp-as-why-s", { timeout: 10000 });
   const why = await p.textContent("#mp-as-why-s");
   assert.match(why, /ما الذي يراه المساعد؟/); assert.match(why, /المشفّرة طرفياً/); assert.match(why, /لا نخزّن/);
   await p.click("#mp-as-ok");
-  // a provider on the real server → improve → «استخدام» fills the comment box (never posted automatically)
-  S.app.ctx.services.assistant.setProvider({ name: "stub", private: true, async chat(m) { return { text: SUG, costMicros: 1 }; }, async embed(t) { return { vectors: t.map(() => [1, 0]), costMicros: 0 }; } });
-  await p.fill("#cin", "شكرا عالنصيحه");
   await p.click("#cin + .mp-asb");
   await p.waitForSelector("#mp-as-sheet [data-mode=improve]", { timeout: 10000 });
-  assert.equal(await p.$("#mp-as-off"), null);
   await p.click('[data-mode="improve"]');
   await p.waitForSelector("#mp-as-use", { timeout: 10000 });
   assert.match(await p.textContent("#mp-as-res"), /مقترح من المساعد الذكي/);
   await p.click("#mp-as-use");
   await until((v) => document.querySelector("#cin")?.value === v, SUG);
   assert.equal(Number((await db.get("SELECT COUNT(*) n FROM comments WHERE post=$1", [pid])).n), 0, "nothing posted by the assistant");
-  assert.equal(Number((await db.get("SELECT requests FROM ai_usage WHERE user_id=$1 AND feature='assistant'", [uid])).requests), 1);
+  assert.equal(Number((await db.get("SELECT COALESCE(SUM(requests),0) n FROM ai_usage_records WHERE user_id=$1 AND feature='assistant' AND status='ok'", [uid])).n), 1);
   assert.deepEqual(errors, []);
 });
 

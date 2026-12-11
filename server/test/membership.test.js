@@ -86,11 +86,11 @@ test("1 · a new member is Free, with the comparison and no hard-coded price", a
   const m = await me(free);
   assert.equal(m.status, 200, m.error);
   assert.equal(m.tier, "free"); assert.equal(m.state, "free"); assert.equal(m.subscription, null); assert.equal(m.plus, false);
-  assert.deepEqual(m.features, { translate: false, assistant: false, studio_extended: false });
+  assert.deepEqual(m.features, { ai_hub: false, studio_extended: false }); // v2.188: translate/assistant → ai_hub (AI Core, BYOK)
   assert.equal(m.network, "testnet"); assert.deepEqual(m.payments, []);
   const c = await new H.Client().req("GET", "/api/membership/plans");
   assert.equal(c.status, 200); assert.equal(c.plus.label, "مجتمع بلس Plus"); assert.equal(c.plus.price, 10, "v2.167: the fixed Plus price (app-defaults, env PLUS_PRICE_PI)");
-  assert.ok(c.free.features.length >= 8); assert.deepEqual(c.plus.features.map((f) => f.key).sort(), ["studio_extended", "translate"]);
+  assert.ok(c.free.features.length >= 8); assert.deepEqual(c.plus.features.map((f) => f.key).sort(), ["ai_hub", "studio_extended"]);
   assert.equal((await new H.Client().req("GET", "/api/membership/me")).status, 401);
 });
 
@@ -148,7 +148,7 @@ test("3 · 6 · 7 · a verified testnet payment activates Plus once; a duplicate
   const p = await payFull(buyer, await intentFor(buyer));
   const m = await me(buyer);
   assert.equal(m.tier, "plus"); assert.equal(m.state, "plus_active"); assert.equal(m.subscription.daysLeft, 30);
-  assert.deepEqual(m.features, { translate: true, assistant: false, studio_extended: true });
+  assert.deepEqual(m.features, { ai_hub: true, studio_extended: true });
   const end1 = m.subscription.periodEnd;
   assert.ok(Math.abs(new Date(end1) - new Date(m.subscription.periodStart) - 30 * DAY) < 5000);
   // duplicate completion (double tap / replayed callback) and a replayed bus event

@@ -779,32 +779,44 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
   const aiErr = (e) => { const link = /اربط|غير مفعّل|مجاناً اليوم/.test(e.message || "") || e.status === 503 || e.status === 429; return `<p>${h(e.message || "تعذّر الطلب")}</p>${link ? `<a class="btn sm" href="#/aihub">اربط حسابك في مركز الذكاء</a>` : ""}`; };
   const openCites = (el) => el.querySelectorAll("[data-cite]").forEach((b) => b.onclick = () => (location.hash = "#/post/" + b.dataset.cite));
   const askLog = [];
+  /* v2.188.1: the digest page re-renders itself while a question or a «ليش رائج؟» request is still out (a same-route rerender()
+   * when mutes/wellbeing/language/prefs finish loading, or going back to the page). Every paint looks up the CURRENT #dask-out /
+   * #dwhy-out instead of the node captured when the request started — painting into the detached one left the visible page on
+   * «يبحث في يومك…» forever (seen as digest-ai-v2118 failing in the loaded full E2E run). */
   function dayAsk() {
     const box = $("#dask"); if (!box) return;
     api("GET", "/api/aihub/brief").then((r) => { briefAv(r.available || 0); if (box.isConnected) box.hidden = !r.available; }).catch(() => {});
-    const out = $("#dask-out"), inp = $("#dask-q");
-    const paint = () => { out.innerHTML = askLog.map((x) => `<div class="dbr-it dask-a"><b class="u-t-xs muted"><bdi>${h(x.q)}</bdi></b><div>${x.wait ? `<span class="muted">يبحث في يومك…</span><div class="skel"></div>` : x.err ? x.err : `<bdi>${h(x.answer)}</bdi>`}</div>${x.cites ? `<div class="dbr-c">${chips(x.cites, x.sources || {})}</div>` : ""}</div>`).join(""); openCites(out); };
+    const paint = () => { const out = document.getElementById("dask-out"); if (!out) return; out.innerHTML = askLog.map((x) => `<div class="dbr-it dask-a"><b class="u-t-xs muted"><bdi>${h(x.q)}</bdi></b><div>${x.wait ? `<span class="muted">يبحث في يومك…</span><div class="skel"></div>` : x.err ? x.err : `<bdi>${h(x.answer)}</bdi>`}</div>${x.cites ? `<div class="dbr-c">${chips(x.cites, x.sources || {})}</div>` : ""}</div>`).join(""); openCites(out); };
     const ask = async (q) => {
-      q = String(q || "").trim(); if (q.length < 2) { inp.focus(); return; }
-      const item = { q, wait: true }; askLog.unshift(item); if (askLog.length > 5) askLog.pop(); inp.value = ""; paint();
+      const inp = document.getElementById("dask-q");
+      q = String(q || "").trim(); if (q.length < 2) { inp?.focus(); return; }
+      const item = { q, wait: true }; askLog.unshift(item); if (askLog.length > 5) askLog.pop(); if (inp) inp.value = ""; paint();
       try { Object.assign(item, await api("POST", "/api/aihub/brief/ask", { q }), { wait: false }); } catch (e) { Object.assign(item, { wait: false, err: aiErr(e) }); }
-      if (out.isConnected) paint();
+      paint();
     };
     box.querySelectorAll("[data-ask]").forEach((b) => b.onclick = () => ask(b.dataset.ask));
-    $("#dask-f").onsubmit = (e) => { e.preventDefault(); ask(inp.value); };
+    $("#dask-f").onsubmit = (e) => { e.preventDefault(); ask(document.getElementById("dask-q")?.value); };
     if (askLog.length) paint();
   }
+  let why = null, whySeq = 0; /* the last «ليش رائج؟» request: { tag, html } — repainted when the page re-renders */
   function trendWhy() {
-    const box = $("#dwhy"); if (!box) return; const out = $("#dwhy-out");
+    const box = $("#dwhy"); if (!box) return;
+    const show = (tag, html) => {
+      why = { tag, html }; const b2 = document.getElementById("dwhy"), out = document.getElementById("dwhy-out"); if (!b2 || !out) return;
+      b2.querySelectorAll("[data-why]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.why === tag)));
+      out.innerHTML = html; openCites(out);
+    };
     box.querySelectorAll("[data-why]").forEach((b) => b.onclick = async () => {
-      box.querySelectorAll("[data-why]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      out.innerHTML = `<p class="muted">يقرأ منشورات #${h(b.dataset.why)}…</p><div class="skel"></div><div class="skel"></div>`;
+      const tag = b.dataset.why, seq = ++whySeq;
+      show(tag, `<p class="muted">يقرأ منشورات #${h(tag)}…</p><div class="skel"></div><div class="skel"></div>`);
+      let html;
       try {
-        const r = await api("POST", "/api/aihub/trend", { tag: b.dataset.why }); if (!out.isConnected) return;
-        out.innerHTML = r.why ? `<p class="dbr-lead"><bdi>${h(r.why)}</bdi></p>${r.angles.map((a) => `<div class="dbr-it"><bdi>${h(a.text)}</bdi><div class="dbr-c">${chips(a.cites, r.sources)}</div></div>`).join("")}<p class="muted u-t-xs">مولّد بالذكاء من ${nf(r.count)} منشوراً — افتح المصادر للتفاصيل · <a href="#/tag/${enc(r.tag)}">كل منشورات الوسم</a></p>` : `<p class="muted">${h(r.message || "")}</p>`;
-        openCites(out);
-      } catch (e) { if (out.isConnected) out.innerHTML = aiErr(e); }
+        const r = await api("POST", "/api/aihub/trend", { tag });
+        html = r.why ? `<p class="dbr-lead"><bdi>${h(r.why)}</bdi></p>${r.angles.map((a) => `<div class="dbr-it"><bdi>${h(a.text)}</bdi><div class="dbr-c">${chips(a.cites, r.sources)}</div></div>`).join("")}<p class="muted u-t-xs">مولّد بالذكاء من ${nf(r.count)} منشوراً — افتح المصادر للتفاصيل · <a href="#/tag/${enc(r.tag)}">كل منشورات الوسم</a></p>` : `<p class="muted">${h(r.message || "")}</p>`;
+      } catch (e) { html = aiErr(e); }
+      if (seq === whySeq) show(tag, html); /* a later tap on another tag wins */
     });
+    if (why && [...box.querySelectorAll("[data-why]")].some((x) => x.dataset.why === why.tag)) show(why.tag, why.html);
   }
   /* v2.117 «نشرتك الذكية» — AI from «مركز الذكاء» (member's linked account for «digest», else the free daily allowance).
    * Made on request (saves the allowance), kept 2 h server-side; every point links to the posts it came from. */

@@ -19,7 +19,7 @@
  *    month: money paid in, platform share (platform:fees|ai|ads), creator / seller payouts (…:earnings), refunds (credits back
  *    to user:*:pi_out), P2P transfer volume; liabilities held (escrow, held, unspent ad budgets).
  * 5. Costs: manual monthly entries (Railway, providers, other; US cents) + provider usage counters already recorded by the app
- *    (llm_usage cost, ai_period_stats cost_micros, emails sent). A usage counter is counted as a cost only when no manual entry
+ *    (llm_usage cost, ai_period_stats_legacy cost_micros — archived by migration 100 —, emails sent). A usage counter is counted as a cost only when no manual entry
  *    exists for that provider in that month (no double counting). Margin and break-even need a Pi→USD rate (finance setting
  *    pi_usd_rate, else AI_PI_USD_RATE); without it they answer null with a note. CSV export (UTF-8 BOM for spreadsheets). */
 const { E, HttpError, str, id } = require("../lib/core");
@@ -247,7 +247,11 @@ module.exports = (ctx, opts = {}) => {
   async function usage(fromM, toM) {
     const out = {}, add = (m, x) => { if (m >= fromM && m <= toM) (out[m] ||= []).push(x); };
     for (const r of await db.all("SELECT substr(day,1,7) m, provider, SUM(cost) c, SUM(calls) n FROM llm_usage GROUP BY substr(day,1,7), provider").catch(() => [])) add(r.m, { provider: r.provider, kind: "llm", usd: Number(r.c || 0), units: Number(r.n || 0) });
-    for (const r of await db.all("SELECT period m, provider, feature, SUM(cost_micros) c, SUM(requests) n FROM ai_period_stats GROUP BY period, provider, feature").catch(() => [])) add(r.m, { provider: r.provider, kind: "ai:" + r.feature, usd: Number(r.c || 0) / 1e6, units: Number(r.n || 0) });
+    /* v2.188.1: migration 100 archived the app-paid AI meter as ai_period_stats_legacy — reading the old name found no table and the
+     * .catch() silently dropped those months' AI provider cost. Read the archive (the live name only on a schema before 100).
+     * AI Core (v2.188) runs on each member's own provider account, so it adds no app cost here. */
+    const aiStats = (t) => db.all(`SELECT period m, provider, feature, SUM(cost_micros) c, SUM(requests) n FROM ${t} GROUP BY period, provider, feature`);
+    for (const r of await aiStats("ai_period_stats_legacy").catch(() => aiStats("ai_period_stats")).catch(() => [])) add(r.m, { provider: r.provider, kind: "ai:" + r.feature, usd: Number(r.c || 0) / 1e6, units: Number(r.n || 0) });
     const mails = await db.all("SELECT created_at FROM email_log WHERE status IN ('sent','delivered') AND created_at >= $1", [fromM + "-01T00:00:00.000Z"]).catch(() => []);
     const byM = {}; for (const r of mails) { const m = monthOf(iso(r.created_at)); byM[m] = (byM[m] || 0) + 1; }
     for (const [m, n] of Object.entries(byM)) add(m, { provider: "smtp", kind: "email", usd: 0, units: n });

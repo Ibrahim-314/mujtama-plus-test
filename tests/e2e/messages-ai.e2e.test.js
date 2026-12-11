@@ -1,10 +1,11 @@
-/* v2.134 «الذكاء في الرسائل» end-to-end (production build, phone width, fake model behind the AI Hub free allowance):
+/* v2.134 «الذكاء في الرسائل» end-to-end (production build, phone width, fake model behind the AI Core — v2.188: the member's own connection, stub provider):
  * the «لخّص لي اللي فاتني» pill appears with 5+ unread → summary sheet → a point jumps to its message; ✨ in the composer
  * shows suggested replies that fill the box (never sent), tone chips rewrite the draft with «الأصل» undo; encrypted chats get
  * no ✨; the Settings switch turns everything off and back on. Screenshots go to SHOTS_DIR when set. */
 const test = require("node:test"), assert = require("node:assert");
 const path = require("node:path"), fs = require("node:fs");
 const { startStack, onboard, MOBILE } = require("./harness");
+const { coreOpts, linkStub } = require("./ai-core-e2e"); // v2.188: AI Core (BYOK) with a stub provider
 const { id } = require("../../server/lib/core");
 
 const fake = {
@@ -23,12 +24,12 @@ const shot = async (n) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive:
 const until = async (fn, arg, ms = 10000) => { const end = Date.now() + ms; for (;;) { if (await A.evaluate(fn, arg).catch(() => false)) return; if (Date.now() > end) throw new Error("timeout: " + fn); await A.waitForTimeout(150); } };
 
 test.before(async () => {
-  S = await startStack({ aihubOpts: { env: { AIHUB_SEAL_KEY: "e2e" }, freeProvider: fake } });
+  S = await startStack({ ...coreOpts() });
   const { db } = S.app.ctx, ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
   const ctx = await S.browser.newContext({ ...MOBILE, reducedMotion: "reduce" }); A = await ctx.newPage(); A.on("pageerror", (e) => errors.push(e.message));
   await onboard(A, S.base, "noura_ai", "نورة السبيعي");
+  await linkStub(S, "noura_ai", fake);
   const me = (await A.evaluate(async () => (await (await fetch("/api/me")).json()).user.id));
-  await db.run("UPDATE ai_link_usage SET requests=0").catch(() => { });
   const k = id("u"), r = id("u");
   for (const [u, h, n] of [[k, "khaled_ai", "خالد العتيبي"], [r, "reem_ai2", "ريم المصري"]]) await db.run("INSERT INTO users(id,handle,name,bio,color,role,prefs,created_at) VALUES($1,$2,$3,'','#1d4ed8','user',$4,$5)", [u, h, n, { onboarded: true }, ago(9000)]);
   g = id("cv"); await db.run("INSERT INTO conversations(id,kind,title,owner,created_at,updated_at) VALUES($1,'group','فريق تطبيق جدة',$2,$3,$3)", [g, k, ago(600)]);
