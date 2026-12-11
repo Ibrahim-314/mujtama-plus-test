@@ -4077,7 +4077,7 @@
 "جارٍ التحقق…": "Checking…",
 "احصل على مفتاح": "Get a key",
 "يُتحقق من المفتاح مع المزوّد ثم يُشفَّر على الخادم ولا يظهر بعد الحفظ.": "The key is checked with the provider, then encrypted on the server and never shown again.",
-"لدى المزوّد طبقة مجانية بحدود": "The provider has a limited free tier",
+"لدى المزوّد طبقة مجانية محدودة لبعض الحسابات بشروطه": "The provider has a limited free tier for some accounts, on its terms",
 "على حسابك لدى المزوّد": "Billed to your provider account",
 "بانتظار موافقة المزوّد": "Waiting for provider approval",
 "المفتاح لم يعد صالحاً": "Key no longer valid",
@@ -4189,5 +4189,17 @@
 "واجهات العوالم (مخطط لها)": "World hooks (planned)",
 "أوقفه المزوّد أو يحوّله لنموذج آخر": "Retired or rerouted by the provider",
 "قدراته غير موثّقة": "Capabilities unverified",
-"مجتمع بلس يرسل حالياً رسائل نصية ويستقبل رداً نصياً فقط، مهما كانت قدرات النموذج.": "Mujtama+ currently sends text and receives a text reply only, whatever the model can do."
+"مجتمع بلس يرسل حالياً رسائل نصية ويستقبل رداً نصياً فقط، مهما كانت قدرات النموذج.": "Mujtama+ currently sends text and receives a text reply only, whatever the model can do.",
+/* v2.189.2 cost clarity (BYOK) + OpenRouter Auto */
+"من يدفع تكلفة الاستخدام؟": "Who pays for usage?",
+"التكلفة متغيرة": "Variable cost",
+"اشتراك Plus Pro لا يشمل رصيد API ولا يدفع تكلفة النماذج، ولا نضمن أن أي نموذج أو خطة مجانية. راجع أسعار المزوّد وحدوده قبل الإرسال.": "Plus Pro does not include API credit or pay for model usage, and we don't guarantee any model or plan is free. Check the provider's pricing and limits before sending.",
+"النموذج الفعلي": "Actual model",
+"اخترت": "You chose",
+"لم يذكر المزوّد في رده النموذج الفعلي": "The provider's reply did not name the actual model",
+"التكلفة كما ذكرها OpenRouter في الرد": "Cost as stated by OpenRouter in the reply",
+"رصيد OpenRouter (credits)": "OpenRouter credits",
+"لم يذكر المزوّد التكلفة في رده؛ تجدها في حسابك لديه": "The reply did not state a cost; see it in your provider account",
+"مع مفاتيحك الخاصة داخل OpenRouter (BYOK) قد يحاسبك المزوّد الأصلي أيضاً على حسابك لديه": "With your own keys inside OpenRouter (BYOK), the upstream provider may also bill your account there",
+"0$ حسب قائمة المزوّد": "$0 per provider list"
 });

@@ -119,6 +119,8 @@ module.exports = function createConnections({ db, vault, registry, perms, audit,
     return rows;
   }
   const ESTIMATE_NOTE = "تقدير من أسعار المزوّد المعلنة، وليس فاتورة المزوّد";
+  // (ai_connection_models has no provider column; router ids are namespaced «openrouter/…», so the OpenRouter check is exact)
+  const costVaries = (r, pricing) => pricing?.variable === true || registry.isRouter("openrouter", r.model_key);
   const rowView = (r) => {
     const caps = parse(r.capabilities, null), pricing = parse(r.pricing, null);
     // v2.189.1 status: available (capabilities proven by the provider's list or an official page) / unverified (listed by the provider,
@@ -127,7 +129,9 @@ module.exports = function createConnections({ db, vault, registry, perms, audit,
     return { id: r.model_key, name: r.display_name || r.model_key, available, reason: r.reason || null, status, selectable: status === "available",
       capabilities: caps ? { in: caps.in || [], out: caps.out || [], features: caps.features || [] } : null, capsSource: r.caps_source || null, capsUrl: caps?.url || null,
       ctx: r.context_window == null ? null : Number(r.context_window),
-      estimate: pricing ? { inPerM: pricing.inPerM, outPerM: pricing.outPerM, currency: pricing.currency || "USD", note: ESTIMATE_NOTE } : null };
+      // v2.189.2: a router (OpenRouter Auto) or a model the provider lists with no fixed price → no estimate, ever; the note says why
+      ...(costVaries(r, pricing) ? { costVaries: true, costNote: registry.ROUTER_NOTE } : {}),
+      estimate: pricing && !costVaries(r, pricing) && Number.isFinite(Number(pricing.inPerM)) && Number.isFinite(Number(pricing.outPerM)) ? { inPerM: pricing.inPerM, outPerM: pricing.outPerM, currency: pricing.currency || "USD", note: ESTIMATE_NOTE } : null };
   };
   async function cachedModels(uid, cid) { return (await db.all("SELECT * FROM ai_connection_models WHERE connection_id=$1 AND user_id=$2 ORDER BY available DESC, model_key", [cid, uid])).map(rowView); }
   async function modelRow(uid, cid, key) { const r = await db.get("SELECT * FROM ai_connection_models WHERE connection_id=$1 AND user_id=$2 AND model_key=$3", [cid, uid, key]); return r ? rowView(r) : null; }

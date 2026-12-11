@@ -18,7 +18,7 @@ const VERIFIED = "2026-12-11";
 const CATALOG = [
   { id: "openrouter", name: "OpenRouter", maker: "OpenRouter", auth: "oauth_pkce", adapter: "openai_compatible", base: "https://openrouter.ai/api/v1", models: "/models/user", keyCheck: "/key", defaultModel: "openrouter/auto", freeTier: true,
     keyPrefix: /^sk-or-[0-9A-Za-z_-]{16,}$/, docs: ["https://openrouter.ai/docs/guides/overview/auth/oauth", "https://openrouter.ai/docs/api-reference/errors", "https://openrouter.ai/docs/api/api-reference/models/get-models", "https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key"],
-    blurb: "ضغطة واحدة تفتح لك نماذج ChatGPT وClaude وGemini وDeepSeek وغيرها من حسابك، ومنها نماذج مجانية.",
+    blurb: "ضغطة واحدة تفتح لك نماذج ChatGPT وClaude وGemini وDeepSeek وغيرها من حسابك أنت في OpenRouter، ويُحتسب الاستخدام على رصيدك هناك بسعر كل نموذج.",
     privacy: "تُرسل رسالتك إلى OpenRouter ثم إلى مزوّد النموذج الذي تختاره، وتُحتسب على رصيدك في OpenRouter.", color: "#6467F2", mono: "OR" },
   { id: "chatgpt", name: "ChatGPT", maker: "OpenAI", auth: "oauth_pending", adapter: "openai_compatible", base: "https://api.openai.com/v1", models: "/models", defaultModel: "", freeTier: false, unsupported: true,
     docs: ["https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus", "https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform"],
@@ -31,7 +31,7 @@ const CATALOG = [
     privacy: "في الطبقة المجانية قد تستخدم Google ما ترسله لتحسين منتجاتها. لا ترسل معلومات خاصة.", color: "#4285F4", mono: "G" },
   { id: "groq", name: "Groq", maker: "Groq", auth: "api_key", adapter: "openai_compatible", base: "https://api.groq.com/openai/v1", models: "/models", keyUrl: "https://console.groq.com/keys", defaultModel: "openai/gpt-oss-120b", freeTier: true,
     docs: ["https://console.groq.com/docs/api-reference", "https://console.groq.com/docs/errors", "https://console.groq.com/docs/models"],
-    blurb: "سريع جداً، ومفتاحه مجاني بحدود يومية.",
+    blurb: "سريع جداً. لدى Groq طبقة مجانية محدودة لبعض الحسابات، بشروطه وحدوده هو.",
     steps: ["افتح لوحة Groq وسجّل دخولك", "اضغط «Create API Key»", "انسخ المفتاح والصقه هنا"],
     privacy: "تُرسل رسالتك إلى Groq لمعالجتها فقط.", color: "#F55036", mono: "Gq" },
   { id: "openai", name: "OpenAI API", maker: "OpenAI", auth: "api_key", adapter: "openai_compatible", base: "https://api.openai.com/v1", models: "/models", keyUrl: "https://platform.openai.com/api-keys", defaultModel: "gpt-6-luna", freeTier: false,
@@ -46,12 +46,12 @@ const CATALOG = [
     privacy: "تُرسل رسالتك إلى Anthropic وتُحتسب على رصيدك.", color: "#D97757", mono: "C" },
   { id: "deepseek", name: "DeepSeek", maker: "DeepSeek", auth: "api_key", adapter: "openai_compatible", base: "https://api.deepseek.com", models: "/models", keyUrl: "https://platform.deepseek.com/api_keys", defaultModel: "deepseek-flash", freeTier: false,
     docs: ["https://api-docs.deepseek.com/api/list-models", "https://api-docs.deepseek.com/quick_start/error_codes", "https://api-docs.deepseek.com/quick_start/pricing"],
-    blurb: "نماذج قوية بأسعار منخفضة جداً.",
+    blurb: "نماذج قوية، بالدفع حسب الاستخدام من رصيدك لدى DeepSeek.",
     steps: ["افتح منصة DeepSeek وسجّل دخولك", "اضغط «Create new API key»", "انسخ المفتاح والصقه هنا"],
     privacy: "تُرسل رسالتك إلى DeepSeek وتُحتسب على رصيدك.", color: "#4D6BFE", mono: "DS" },
   { id: "mistral", name: "Mistral", maker: "Mistral AI", auth: "api_key", adapter: "openai_compatible", base: "https://api.mistral.ai/v1", models: "/models", keyUrl: "https://console.mistral.ai/api-keys", defaultModel: "mistral-small-latest", freeTier: false,
     docs: ["https://docs.mistral.ai/llms/api/endpoint/models/llms.txt", "https://docs.mistral.ai/llms/models/llms.txt"],
-    blurb: "نماذج أوروبية سريعة، وفيها خطة تجريبية.",
+    blurb: "نماذج أوروبية سريعة. لدى Mistral خطة تجريبية بشروطها هي.",
     steps: ["افتح لوحة Mistral وسجّل دخولك", "اختر «API Keys» ثم «Create new key»", "انسخ المفتاح والصقه هنا"],
     privacy: "تُرسل رسالتك إلى Mistral وتُحتسب على حسابك.", color: "#FA520F", mono: "M" },
   { id: "xai", name: "Grok", maker: "xAI", auth: "api_key", adapter: "openai_compatible", base: "https://api.x.ai/v1", models: "/models", keyUrl: "https://console.x.ai", defaultModel: "grok-4.3", freeTier: false,
@@ -62,14 +62,14 @@ const CATALOG = [
 ];
 for (const p of CATALOG) { p.verifiedAt = VERIFIED; p.realTested = false; }
 const EN = {
-  openrouter: { blurb: "One tap opens ChatGPT, Claude, Gemini, DeepSeek and more from your own account, including free models." },
+  openrouter: { blurb: "One tap opens ChatGPT, Claude, Gemini, DeepSeek and more from your own OpenRouter account; usage is billed to your OpenRouter credit at each model's price." },
   chatgpt: { blurb: "A ChatGPT plan (Plus or Pro) does not include API access, and OpenAI offers no way to link it to other apps. To use OpenAI models here, link «OpenAI API» with a key from the developer platform." },
   gemini: { blurb: "A key from Google AI Studio in a minute, with a limited free tier (if Google deems your project eligible).", steps: ["Open Google AI Studio and sign in with your Google account", "Tap «Create API key»", "Copy the key and paste it here"] },
-  groq: { blurb: "Very fast, with a free key and daily limits.", steps: ["Open the Groq console and sign in", "Tap «Create API Key»", "Copy the key and paste it here"] },
+  groq: { blurb: "Very fast. Groq has a limited free tier for some accounts, on its own terms and limits.", steps: ["Open the Groq console and sign in", "Tap «Create API Key»", "Copy the key and paste it here"] },
   openai: { blurb: "GPT models through the OpenAI developer platform, paid per use from your credit. A ChatGPT plan does not include this.", steps: ["Open the OpenAI platform and sign in", "Tap «Create new secret key»", "Copy the key and paste it here"] },
   anthropic: { blurb: "Claude models from Anthropic, paid per use from your credit. A Claude Pro plan does not include the API.", steps: ["Open the Claude Console and sign in", "Tap «Create Key»", "Copy the key and paste it here"] },
-  deepseek: { blurb: "Strong models at very low prices.", steps: ["Open the DeepSeek platform and sign in", "Tap «Create new API key»", "Copy the key and paste it here"] },
-  mistral: { blurb: "Fast European models, with a trial plan.", steps: ["Open the Mistral console and sign in", "Choose «API Keys», then «Create new key»", "Copy the key and paste it here"] },
+  deepseek: { blurb: "Strong models, paid per use from your DeepSeek balance.", steps: ["Open the DeepSeek platform and sign in", "Tap «Create new API key»", "Copy the key and paste it here"] },
+  mistral: { blurb: "Fast European models. Mistral has a trial plan on its own terms.", steps: ["Open the Mistral console and sign in", "Choose «API Keys», then «Create new key»", "Copy the key and paste it here"] },
   xai: { blurb: "Grok models from xAI, paid per use.", steps: ["Open the xAI console and sign in", "Create a new API key", "Copy the key and paste it here"] }
 };
 for (const p of CATALOG) if (EN[p.id]) p.en = EN[p.id];
@@ -78,4 +78,8 @@ const CAPS = ["chat", "json"];
 /** shown to members: a consumer chat subscription is not API access (official pages in docs/AI-PROVIDERS.md) */
 const CONSUMER_NOTE = ["اشتراكات المحادثة الاستهلاكية (ChatGPT Plus، Claude Pro، Google AI Pro / Gemini Advanced) لا تعطي وصولاً برمجياً (API). تحتاج مفتاح API من منصة المطورين لدى المزوّد، والاستخدام يُحتسب هناك. بعض الخطط العليا تمنح رصيد API شهرياً، لكنه يُستخدم أيضاً بمفتاح API من المنصة.",
   "Consumer chat plans (ChatGPT Plus, Claude Pro, Google AI Pro / Gemini Advanced) do not include API access. You need an API key from the provider's developer platform, billed there. Some higher plans grant monthly API credit, but it is still used with a developer-platform API key."];
-module.exports = { CATALOG, CAPS, CONSUMER_NOTE, VERIFIED };
+/* v2.189.2 — cost responsibility, shown once where a member adds a connection or picks a model (owner brief 2026-12-11). No price,
+ * no «free» promise: a provider's free tier (where one exists) is its own, for some accounts, on its own terms. */
+const COST_NOTE = (name) => [`تربط حسابك أنت ومفتاح API الخاص بك لدى ${name}. قد يكون استخدام الـ API مدفوعاً حسب أسعار ${name}، وتدفع له مباشرة. اشتراك Plus Pro لا يشمل رصيد API ولا يدفع تكلفة النماذج، ومجتمع بلس لا يضمن أن أي نموذج أو خطة مجانية. راجع أسعار ${name} وحدوده قبل إرسال الطلبات.`,
+  `You link your own ${name} account and API key. API use may be paid at ${name}'s prices, and you pay ${name} directly. Plus Pro does not include API credit or pay for model usage, and Mujtama+ does not guarantee that any model or plan is free. Check ${name}'s pricing and limits before sending requests.`];
+module.exports = { CATALOG, CAPS, CONSUMER_NOTE, VERIFIED, COST_NOTE };

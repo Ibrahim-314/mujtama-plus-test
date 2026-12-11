@@ -98,3 +98,6 @@ Note: `verify-migrations --static` only captures statements issued before the mi
 ## 7. Tests
 
 `server/test/ai-core-v2188.test.js` (vault, isolation, Plus gate, routing, masking, 410s, migration), `server/test/ai-core-stub.js` (boot options with a throwaway vault key + `linkStub(H, member, stub)`); API and e2e AI suites run through the same stub provider (`aiCoreOpts`).
+
+## v2.189.2 — وضوح التكلفة وOpenRouter Auto
+الموجّه يعيد `actualModel` (من حقل `model` في رد المزوّد، أو `null`) و`routed` و`reportedCost` (OpenRouter `usage.cost` بوحدة credits فقط إن وُجد). لا تقدير لموجّه OpenRouter Auto. التفاصيل والمصادر في `docs/AI-PROVIDERS.md` §4ب.

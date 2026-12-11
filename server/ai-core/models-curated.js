@@ -67,6 +67,16 @@ const RETIRED = [
 const RBY = new Map(RETIRED.map((m) => [m.provider + ":" + m.id, m]));
 /** @returns {null | { replacement: string|null, status: "rerouted"|"shut_down", source: string }} */
 const retired = (provider, id) => RBY.get(provider + ":" + String(id || "").replace(/^models\//, "")) || null;
+/* v2.189.2 — ROUTERS: model ids that are not one model but a router choosing a model per request. OpenRouter documents for
+ * `openrouter/auto`: «each request is billed at the price of the model it is routed to, so it has no price of its own» and «the
+ * response's `model` field tells you which model served it» (https://openrouter.ai/openrouter/auto/llms.txt,
+ * https://openrouter.ai/docs/guides/routing/routers/auto-router). Its public list states no price (prompt/completion "-1").
+ * So: no estimate is ever shown for it, the member sees ROUTER_NOTE next to it, and after a reply the app shows the `model` /
+ * `usage.cost` the response itself reports — nothing else, never a guess. The app always SENDS the id the member chose. */
+const ROUTERS = new Set(["openrouter:openrouter/auto"]);
+const isRouter = (provider, id) => ROUTERS.has(provider + ":" + String(id || ""));
+const ROUTER_NOTE = ["«OpenRouter Auto» يختار OpenRouter فيه النموذج لكل طلب، فقد يتغيّر النموذج الفعلي من طلب لآخر. التكلفة ليست ثابتة: تُحتسب بسعر النموذج الذي اختاره OpenRouter فعلاً، وتُخصم من حسابك ومفتاحك أنت في OpenRouter. لا نعرض سعراً تقديرياً له، ولا نغيّر اختيارك.",
+  "With «OpenRouter Auto», OpenRouter picks the model for each request, so the actual model may change from one request to the next. The cost is not fixed: it is charged at the price of the model OpenRouter actually chose, to your own OpenRouter account and key. We show no estimated price for it and never change your choice."];
 /** what Mujtama+ itself sends and reads today, whatever the model can do (adapters: text messages, text reply, optional JSON mode) */
 const APP_SUPPORTS = { in: ["text"], out: ["text"], features: ["json"] };
 const BY = new Map(CURATED.map((m) => [m.provider + ":" + m.id, m]));
@@ -74,4 +84,4 @@ const BY = new Map(CURATED.map((m) => [m.provider + ":" + m.id, m]));
 const curated = (provider, id) => BY.get(provider + ":" + id) || null;
 /** flat capability list stored in ai_model_capabilities: chat + in:<m> + out:<m> + features */
 const flat = (c) => [...(c.out.includes("text") ? ["chat"] : []), ...c.in.map((x) => "in:" + x), ...c.out.map((x) => "out:" + x), ...c.features];
-module.exports = { CURATED, curated, flat, RETIRED, retired, APP_SUPPORTS, VERIFIED_AT: D };
+module.exports = { CURATED, curated, flat, RETIRED, retired, APP_SUPPORTS, VERIFIED_AT: D, ROUTERS, isRouter, ROUTER_NOTE };

@@ -5,9 +5,9 @@
  * • The global model list holds each provider's default model (seed). The member's live list comes from the provider with the
  *   member's own key (connections.models) and is not stored per member. */
 "use strict";
-const { CATALOG, CAPS, CONSUMER_NOTE } = require("./catalog");
+const { CATALOG, CAPS, CONSUMER_NOTE, COST_NOTE } = require("./catalog");
 const OAI = require("./adapters/openai-compatible");
-const { CURATED, curated, flat, retired, APP_SUPPORTS } = require("./models-curated");
+const { CURATED, curated, flat, retired, APP_SUPPORTS, isRouter, ROUTER_NOTE } = require("./models-curated");
 
 /** @param {{ db: any, now: () => string, audit: any }} d */
 module.exports = function createRegistry({ db, now, audit }) {
@@ -79,7 +79,7 @@ module.exports = function createRegistry({ db, now, audit }) {
       ...(row.auth_type === "oauth_pending" ? { note: p.unsupported ? "غير مدعوم من المزوّد: الاشتراك لا يشمل الوصول البرمجي (API)" : "بانتظار موافقة المزوّد — نفعّله فور وصولها" } : {}),
       ...(p.unsupported ? { unsupported: true, available: false } : {}),
       adapter: p.adapter || "openai_compatible", integration: { status: p.unsupported ? "unsupported" : "mock_tested", realTested: !!p.realTested, verifiedAt: p.verifiedAt || null, docs: p.docs || [] },
-      consumerNote: CONSUMER_NOTE, keyFormat: p.keyPrefix ? String(p.keyPrefix.source).replace(/^\^/, "").split(/[[(]/)[0] || null : null,
+      consumerNote: CONSUMER_NOTE, ...(p.unsupported ? {} : { costNote: COST_NOTE(p.maker || p.name) }), keyFormat: p.keyPrefix ? String(p.keyPrefix.source).replace(/^\^/, "").split(/[[(]/)[0] || null : null,
       keyUrl: meta.keyUrl || null, freeTier: !!meta.freeTier, billing: "member", billingNote: "الاستخدام يُحتسب على حسابك لدى المزوّد مباشرة؛ مجتمع بلس لا يدفع عنك ولا يبيع رصيداً",
       blurb: p.blurb, steps: p.steps || null, privacy: p.privacy, color: p.color, mono: p.mono, defaultModel: p.defaultModel || null, en: p.en || null };
   }
@@ -91,6 +91,8 @@ module.exports = function createRegistry({ db, now, audit }) {
     modelInfo: (providerId, modelKey) => curated(providerId, modelKey),
     /** the provider retired this model or reroutes it to another one (official page) → never sent; null otherwise */
     retired: (providerId, modelKey) => retired(providerId, modelKey),
+    /** v2.189.2: a router id (OpenRouter Auto) — the provider picks the model per request; its cost is not fixed (ROUTER_NOTE) */
+    isRouter: (providerId, modelKey) => isRouter(providerId, modelKey), ROUTER_NOTE,
     /** what the app itself sends/reads today, whatever the model can do */
     appSupports: APP_SUPPORTS,
     /** pluggable: a new adapter (e.g. a non-OpenAI wire format) */

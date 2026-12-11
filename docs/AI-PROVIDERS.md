@@ -63,6 +63,14 @@
 
 **تدقيق الإغلاق (v2.189.1، 2026-12-11):** حالة كل نموذج في قائمة الاتصال: `available` (قدرات مثبتة من قائمة المزوّد أو صفحة رسمية) · `unverified` (يدرجه المفتاح لكن قدراته غير معروفة → لا يُعرض للاختيار الجديد، والمحادثة القديمة أو الافتراضي الحالي عليه يستمر) · `not_in_account` · `not_chat` · `retired` (أوقفه المزوّد أو يحوّله لنموذج آخر — قائمة `RETIRED` في `models-curated.js` بمصادرها؛ الموجّه لا يرسله أبداً) · `deprecated`. ما يرسله التطبيق نفسه اليوم: نص ← نص (+ وضع JSON) — `appSupports`.
 
+## 4ب. OpenRouter Auto ومسؤولية التكلفة (v2.189.2، تحقق 2026-12-11 من توثيق OpenRouter الرسمي)
+- `openrouter/auto` موجّه وليس نموذجاً: «each request is billed at the price of the model it is routed to, so it has no price of its own» (https://openrouter.ai/openrouter/auto/llms.txt)، وسعره في القائمة العامة `"-1"`. لا تقدير للتكلفة أبداً، وتنبيه `ROUTER_NOTE` بجانبه.
+- النموذج الفعلي: حقل `model` في الرد «The response's `model` field tells you which model served it» (https://openrouter.ai/docs/guides/routing/routers/auto-router). يُعرض بعد الرد كـ`actualModel`، و`null` إن لم يرد.
+- التكلفة: `usage.cost` «Cost in credits (optional)» و`is_byok` (https://openrouter.ai/docs/api/reference/overview، https://openrouter.ai/docs/guides/administration/usage-accounting: «cost: The total amount charged to your account»). تُعرض فقط إن كانت رقماً غير سالب في الرد نفسه، بوحدة credits كما هي، ولا تُحفظ (لا migration).
+- `GET /api/v1/generation?id=` يعيد `model` و`total_cost` («Total cost of the generation in USD») و`router` (https://openrouter.ai/docs/api/api-reference/generations/get-request-&-usage-metadata-for-a-generation) — موثّق ولا نستدعيه (طلب إضافي بمفتاح العضو).
+- التطبيق يرسل `openrouter/auto` كما اختاره العضو، بلا `models` احتياطية ولا `plugins`/`provider`.
+- ملاحظة مسؤولية التكلفة (`COST_NOTE`) للمزوّدين الثمانية: في إضافة الاتصال وقائمة النماذج ومنتقي الافتراضي، مرة واحدة لكل شاشة.
+
 ## 5. اختبار الاتصال (`POST /api/ai-core/connections/:id/test`)
 1. الشكل (بلا شبكة) 2. صلاحية المفتاح (فحص مجاني) 3. الانتهاء والرصيد إن أعلنهما المزوّد (OpenRouter) 4. الوصول للنموذج (القائمة المجانية) 5. **طلب حي صغير اختياري** (`{live:true, consent:true}` فقط؛ تهدئة 60 ثانية لكل اتصال، 10 يومياً لكل عضو). النتيجة: نجاح/فشل، المرحلة، الرمز، الرسالة، الحل، الزمن. السجل `ai_connection_checks` بلا مفتاح ولا محتوى. لا اختبار مدفوع تلقائي أبداً.
 

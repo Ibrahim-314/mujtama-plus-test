@@ -10,7 +10,9 @@
  *    → the connection's default model → the provider's default in the Model Registry. Never upgraded or swapped for another model.
  * 4. the adapter calls the provider with the member's decrypted key (server-side only), usage is recorded, a bad key / exhausted
  *    quota / revoked OAuth link marks the connection so the hub can say so. Minors get a stricter system line. Inputs/outputs are
- *    never logged. A cost ESTIMATE is attached only when the provider's own model list states prices (never an invoice). */
+ *    never logged. A cost ESTIMATE is attached only when the provider's own model list states prices (never an invoice).
+ * 5. v2.189.2: `actualModel` = the model the provider's RESPONSE names (null when it names none); `reportedCost` = OpenRouter's own
+ *    `usage.cost` (credits) from that response, when present. A router id (OpenRouter Auto) is sent as chosen and gets no estimate. */
 "use strict";
 const SYS = "أنت مساعد ذكي داخل «مجتمع بلس»، شبكة اجتماعية عربية. أجب بلغة المستخدم، بوضوح واختصار واحترام. لا تدّعِ أنك إنسان، ولا تختلق حقائق؛ قل «لا أعرف» عند الشك.";
 const SYS_MINOR = " المستخدم قاصر: التزم بمحتوى آمن ومناسب للعمر تماماً، وارفض بلطف أي طلب غير مناسب.";
@@ -73,8 +75,11 @@ module.exports = function createRouter({ db, registry, connections, perms, usage
     await connections.touch(user.id, c.id);
     await usage.record(user.id, { connectionId: c.id, providerId: c.provider_id, model: out.model || model, feature, inTok: out.usage?.in, outTok: out.usage?.out });
     if (!String(out.text || "").trim()) throw fail(502, "empty", "لم يرسل النموذج رداً. جرّب نموذجاً آخر.");
-    const est = known?.estimate && out.usage ? { amount: +(((out.usage.in || 0) * known.estimate.inPerM + (out.usage.out || 0) * known.estimate.outPerM) / 1e6).toFixed(6), currency: known.estimate.currency, note: known.estimate.note } : null;
-    return { text: out.text, provider: c.provider_id, connectionId: c.id, model: out.model || model || null, requestedModel: model || null, usage: out.usage || null, ...(est ? { estimate: est } : {}) };
+    // v2.189.2: OpenRouter Auto (a router) — never an estimate; the member gets what the RESPONSE reports (model, usage.cost) or nothing
+    const routed = !!(model && (registry.isRouter(c.provider_id, model) || known?.costVaries));
+    const est = !routed && known?.estimate && out.usage ? { amount: +(((out.usage.in || 0) * known.estimate.inPerM + (out.usage.out || 0) * known.estimate.outPerM) / 1e6).toFixed(6), currency: known.estimate.currency, note: known.estimate.note } : null;
+    return { text: out.text, provider: c.provider_id, connectionId: c.id, model: out.model || model || null, requestedModel: model || null, usage: out.usage || null,
+      actualModel: out.served || null, routed, ...(out.reported ? { reportedCost: out.reported } : {}), ...(est ? { estimate: est } : {}) };
   }
   return { complete, resolve, SYS };
 };

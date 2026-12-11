@@ -74,7 +74,10 @@ module.exports = function createConversations({ db, router, perms, now, newId, c
       await t.run("INSERT INTO ai_messages(id,conversation_id,user_id,role,content,model_key,input_tokens,output_tokens,created_at) VALUES($1,$2,$3,'assistant',$4,$5,0,$6,$7)", [am, c.id, user.id, String(out.text).slice(0, 20000), out.model, out.usage?.out || 0, t2]);
       await t.run("UPDATE ai_conversations SET updated_at=$1, connection_id=COALESCE(connection_id,$2), provider_id=COALESCE(provider_id,$3), model_key=COALESCE(model_key,$4), title=COALESCE(title,$5) WHERE id=$6 AND user_id=$7", [t2, out.connectionId, out.provider, out.requestedModel || out.model, content.slice(0, 60), c.id, user.id]);
     });
-    return { conversation: c.id, reply: { id: am, role: "assistant", content: out.text, model: out.model, createdAt: t2 }, provider: out.provider, ...(out.estimate ? { estimate: out.estimate } : {}) };
+    // v2.189.2: what the provider's response itself said, shown right after the reply — the actual model (null if not reported),
+    // the model the member chose, tokens, and OpenRouter's reported cost (credits) when the response carries it. Never a guess.
+    const meta = { requestedModel: out.requestedModel || null, actualModel: out.actualModel || null, routed: !!out.routed, usage: out.usage || null, ...(out.reportedCost ? { cost: out.reportedCost } : {}) };
+    return { conversation: c.id, reply: { id: am, role: "assistant", content: out.text, model: out.model, createdAt: t2, ...meta }, provider: out.provider, ...(out.estimate ? { estimate: out.estimate } : {}) };
   }
   return { list, create, update, get, remove, send };
 };

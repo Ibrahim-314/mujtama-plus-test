@@ -20,7 +20,7 @@
     providers: ["المزوّدون", "Providers"], add: ["إضافة اتصال", "Add a connection"], oneTap: ["اربط بضغطة واحدة", "Link in one tap"], opening: ["جارٍ الفتح…", "Opening…"],
     keyLbl: (n) => [`مفتاح ${n}`, `${n} key`], label: ["اسم للاتصال (اختياري)", "Connection name (optional)"], save: ["تحقق واحفظ", "Check & save"], checking: ["جارٍ التحقق…", "Checking…"],
     getKey: ["احصل على مفتاح", "Get a key"], keyNote: ["يُتحقق من المفتاح مع المزوّد ثم يُشفَّر على الخادم ولا يظهر بعد الحفظ.", "The key is checked with the provider, then encrypted on the server and never shown again."],
-    freeTier: ["لدى المزوّد طبقة مجانية بحدود", "The provider has a limited free tier"], billing: ["على حسابك لدى المزوّد", "Billed to your provider account"],
+    freeTier: ["لدى المزوّد طبقة مجانية محدودة لبعض الحسابات بشروطه", "The provider has a limited free tier for some accounts, on its terms"], billing: ["على حسابك لدى المزوّد", "Billed to your provider account"],
     pending: ["بانتظار موافقة المزوّد", "Waiting for provider approval"], ok: ["يعمل", "Working"], invalid: ["المفتاح لم يعد صالحاً", "Key no longer valid"], quota: ["انتهى الرصيد لدى المزوّد", "Out of provider credit"],
     relink: ["أعد الربط", "Re-link needed"], revoked: ["موقوف", "Revoked"], def: ["الافتراضي", "Default"], makeDef: ["اجعله الافتراضي", "Make default"], model: ["النموذج", "Model"],
     loadModels: ["اختر نموذجاً", "Choose a model"], replace: ["استبدل المفتاح", "Replace key"], del: ["حذف", "Delete"], delQ: ["حذف هذا الاتصال ومفتاحه نهائياً؟", "Delete this connection and its key for good?"],
@@ -31,6 +31,14 @@
     usage: ["استخدامك (30 يوماً)", "Your usage (30 days)"], req: ["طلب", "requests"], err: ["أخطاء", "errors"],
     privacy: ["الخصوصية", "Privacy"], p1: ["مفاتيحك مشفّرة على الخادم ولا تظهر لأحد بعد الحفظ — ولا للإدارة.", "Your keys are encrypted on the server and shown to no one after saving — not even admins."],
     p2: ["محادثاتك محفوظة لك وحدك، وتحذفها متى شئت.", "Your chats are stored for you only; delete them any time."], p3: ["كل طلب يذهب إلى حسابك لدى المزوّد ويُحتسب عليه؛ مجتمع بلس لا يدفع عنك ولا يبيع رصيداً.", "Every request goes to your provider account and is billed there; Mujtama Plus pays nothing and sells no credit."],
+    // v2.189.2 cost clarity (BYOK) + OpenRouter Auto: the note text itself comes from the server (catalog.js COST_NOTE, models-curated.js ROUTER_NOTE)
+    costTitle: ["من يدفع تكلفة الاستخدام؟", "Who pays for usage?"], varCost: ["التكلفة متغيرة", "Variable cost"],
+    p4: ["اشتراك Plus Pro لا يشمل رصيد API ولا يدفع تكلفة النماذج، ولا نضمن أن أي نموذج أو خطة مجانية. راجع أسعار المزوّد وحدوده قبل الإرسال.", "Plus Pro does not include API credit or pay for model usage, and we don't guarantee any model or plan is free. Check the provider's pricing and limits before sending."],
+    actual: ["النموذج الفعلي", "Actual model"], chosen: ["اخترت", "You chose"], notRep: ["لم يذكر المزوّد في رده النموذج الفعلي", "The provider's reply did not name the actual model"],
+    costRep: ["التكلفة كما ذكرها OpenRouter في الرد", "Cost as stated by OpenRouter in the reply"], credits: ["رصيد OpenRouter (credits)", "OpenRouter credits"],
+    noCost: ["لم يذكر المزوّد التكلفة في رده؛ تجدها في حسابك لديه", "The reply did not state a cost; see it in your provider account"],
+    byok: ["مع مفاتيحك الخاصة داخل OpenRouter (BYOK) قد يحاسبك المزوّد الأصلي أيضاً على حسابك لديه", "With your own keys inside OpenRouter (BYOK), the upstream provider may also bill your account there"],
+    zero: ["0$ حسب قائمة المزوّد", "$0 per provider list"],
     admin: ["إدارة مركز الذكاء", "AI Hub admin"], vault: ["خزنة التشفير", "Vault"], vOn: ["مضبوطة", "Configured"], vOffS: ["غير مضبوطة (AI_VAULT_KEY)", "Not set (AI_VAULT_KEY)"], ver: ["الإصدار", "version"],
     conns: ["اتصالات", "connections"], today: ["اليوم", "Today"],
     // v2.189 phase 2 pages
@@ -67,6 +75,23 @@
   const paint = (root) => { for (const el of root.querySelectorAll("[data-c]")) if (el.dataset.c) el.style.setProperty("--ah-c", el.dataset.c); };
   const chip = (c) => { const k = c.status === "active" ? (c.state === "error" ? "error" : "ok") : c.status === "needs_relink" || c.state === "needs_relink" ? "relink" : c.status; const cls = k === "ok" ? "ok" : "warn"; return `<span class="ah-chip ${cls}" data-state="${esc(c.state || "")}">${ic(cls === "ok" ? "check" : "alert", "sm")} ${esc(t(k))}</span>`; };
 
+  /* v2.189.2 — cost clarity. costNote: once on «add a connection» and on the model pickers (models page, default page), per provider.
+   * routeNote: next to OpenRouter Auto wherever it can be picked. replyMeta: after a reply, ONLY what the provider's response said
+   * (actual model, OpenRouter's reported cost in credits) — no estimate, no guess. */
+  const costNote = (p) => (p && p.costNote ? `<section class="card ah-note" role="note" data-cost-note="${esc(p.id)}">${ic("info", "sm")}<span><b>${esc(t("costTitle"))}</b><br><small>${esc(pick(p.costNote))}</small></span></section>` : "");
+  const routeNote = (m) => (m && m.costVaries && m.costNote ? `<p class="ah-fine ah-route" role="note" data-route-note="${esc(m.id)}">${ic("info", "sm")} <span>${esc(pick(m.costNote))}</span></p>` : "");
+  const amount = (n) => { const v = Number(n); return Number.isFinite(v) ? (v === 0 ? "0" : v < 0.0001 ? v.toExponential(2) : String(+v.toFixed(6))) : ""; };
+  function replyMeta(m) {
+    if (m.role === "user" || m.err) return "";
+    const live = m.routed || m.actualModel || m.cost, bits = [];
+    if (!live) return m.model ? `<div class="ah-meta"><small class="muted" dir="ltr">${esc(m.model)}</small></div>` : "";
+    bits.push(m.actualModel ? `${esc(t("actual"))}: <span dir="ltr">${esc(m.actualModel)}</span>` : esc(t("notRep")));
+    if (m.routed && m.requestedModel) bits.push(`${esc(t("chosen"))}: <span dir="ltr">${esc(m.requestedModel)}</span>`);
+    if (m.cost) bits.push(`${esc(t("costRep"))}: <span dir="ltr">${esc(amount(m.cost.amount))}</span> ${esc(t("credits"))}${m.cost.byok ? ` · ${esc(t("byok"))}` : ""}`);
+    else if (m.routed) bits.push(esc(t("noCost")));
+    return `<div class="ah-meta ah-usage" data-usage><small class="muted">${bits.join(" · ")}</small></div>`;
+  }
+
   let S = null, conv = null, busy = false, flash = null;
   const head = () => `<h2 class="u-mb8">${ic("sparkle", "hi")} ${esc(t("title"))}</h2><p class="muted">${esc(t("sub"))}</p>`;
   async function view0() {
@@ -92,7 +117,7 @@
     box.innerHTML = `${f && f.lerr ? `<div class="ah-banner bad" role="alert">${ic("alert", "sm")}<span>${esc(pick(T.linkErr[f.lerr] || T.linkErr.exchange))}</span></div>` : ""}
       ${f && f.linked ? `<div class="ah-banner good" role="status">${ic("check", "sm")}<span>${esc(t("linkedOk", (S.providers.find((p) => p.id === f.linked) || { name: f.linked }).name))}</span></div>` : ""}
       ${gate}${chatCard()}<h3 class="ah-h">${esc(t("providers"))}</h3><div class="ah-list">${S.providers.map(card).join("")}</div>${usageCard()}
-      <section class="card ah-priv"><h3>${ic("lock", "sm")} ${esc(t("privacy"))}</h3><p>${esc(t("p1"))}</p><p>${esc(t("p2"))}</p><p>${esc(t("p3"))}</p></section>`;
+      <section class="card ah-priv"><h3>${ic("lock", "sm")} ${esc(t("privacy"))}</h3><p>${esc(t("p1"))}</p><p>${esc(t("p2"))}</p><p>${esc(t("p3"))}</p><p>${esc(t("p4"))}</p></section>`;
     paint(box); wire(box);
   }
   const canUse = () => S.st.vault.configured && S.st.plus.active;
@@ -129,7 +154,7 @@
   function paintLog(box) {
     const log = box.querySelector("#ah-log"); if (!log) return;
     const msgs = conv ? conv.messages : [];
-    log.innerHTML = msgs.map((m) => `<div class="ah-msg ${m.role === "user" ? "me" : m.err ? "bad" : "ai"}"><div class="ah-bub" dir="auto">${esc(m.content)}</div>${m.model ? `<div class="ah-meta"><small class="muted" dir="ltr">${esc(m.model)}</small></div>` : ""}</div>`).join("")
+    log.innerHTML = msgs.map((m) => `<div class="ah-msg ${m.role === "user" ? "me" : m.err ? "bad" : "ai"}"><div class="ah-bub" dir="auto">${esc(m.content)}</div>${replyMeta(m)}</div>`).join("")
       + (busy ? `<div class="ah-msg ai"><div class="ah-bub ah-typing" role="status"><span class="ah-sr">${esc(t("thinking"))}</span><i></i><i></i><i></i></div></div>` : "");
     log.scrollTop = log.scrollHeight;
   }
@@ -140,7 +165,7 @@
       if (!conv) { conv = (await api("POST", "/api/ai-core/conversations", {})).conversation; conv.messages = []; S.convs.unshift(conv); }
       conv.messages.push({ role: "user", content: text }); paintLog(box);
       const r = await api("POST", `/api/ai-core/conversations/${encodeURIComponent(conv.id)}/messages`, { content: text });
-      conv.messages.push({ role: "assistant", content: r.reply.content, model: r.reply.model });
+      conv.messages.push({ role: "assistant", content: r.reply.content, model: r.reply.model, requestedModel: r.reply.requestedModel, actualModel: r.reply.actualModel, routed: r.reply.routed, cost: r.reply.cost });
     } catch (e) { conv && conv.messages.push({ role: "assistant", content: errText(e), err: true }); }
     busy = false; paintLog(box);
   }
@@ -155,8 +180,10 @@
         const slot = b.closest("[data-conn]").querySelector("[data-slot]"); b.disabled = true;
         try {
           const r = await api("GET", "/api/ai-core/connections/" + encodeURIComponent(b.dataset.models) + "/models");
-          slot.innerHTML = `<label class="ah-lbl">${esc(t("model"))}<select dir="ltr">${r.models.filter((m) => m.selectable || m.id === r.current).map((m) => `<option value="${esc(m.id)}"${m.id === r.current ? " selected" : ""}>${esc(m.name || m.id)}${m.free ? " · free" : ""}</option>`).join("")}</select></label>`;
-          slot.querySelector("select").addEventListener("change", async (ev) => { try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(r.connection), { defaultModel: ev.target.value }); toastT(t("saved")); } catch (x) { toastT(errText(x)); } });
+          slot.innerHTML = `<label class="ah-lbl">${esc(t("model"))}<select dir="ltr">${r.models.filter((m) => m.selectable || m.id === r.current).map((m) => `<option value="${esc(m.id)}"${m.id === r.current ? " selected" : ""}>${esc(m.name || m.id)}${m.free ? " · " + esc(t("zero")) : ""}</option>`).join("")}</select></label><div data-route></div>`;
+          const showRoute = (id) => { slot.querySelector("[data-route]").innerHTML = routeNote(r.models.find((m) => m.id === id)); };
+          showRoute(r.current);
+          slot.querySelector("select").addEventListener("change", async (ev) => { showRoute(ev.target.value); try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(r.connection), { defaultModel: ev.target.value }); toastT(t("saved")); } catch (x) { toastT(errText(x)); } });
         } catch (x) { toastT(errText(x)); } finally { b.disabled = false; } return;
       }
       if (b.id === "ah-new") { conv = null; render(box); box.querySelector("#ah-in")?.focus(); return; }
@@ -248,7 +275,7 @@
       const p = P2.providers.find((x) => x.id === pid);
       if (!p || !p.available) { box.innerHTML = UI.empty({ title: t("notFound"), text: p ? (p.note || p.blurb) : "", action: `<a class="btn" href="#/aihub/providers">${esc(t("navProv"))}</a>` }); return; }
       box.innerHTML = `<article class="card ah-p" data-add="${esc(p.id)}"><div class="ah-row">${mono(p)}<div class="ah-grow"><h4>${esc(t("addFor", p.name))}</h4><small class="muted">${esc(t("billing"))}</small></div></div>
-        <p class="ah-fine">${ic("lock", "sm")} <span>${esc(t("noChat"))}</span></p>
+        <p class="ah-fine">${ic("lock", "sm")} <span>${esc(t("noChat"))}</span></p>${costNote(p)}
         ${p.auth === "oauth_pkce" ? `<button class="btn ah-cta" type="button" data-oauth="${esc(p.id)}">${ic("sparkle", "sm")} ${esc(t("oneTap"))}</button>` : keyForm(p).replace("<details class=\"ah-key\">", "<details class=\"ah-key\" open>")}</article>${consumerCard()}`;
       wireForms(box, (r) => { location.hash = r && r.connection ? "#/aihub/connection/" + r.connection.id : "#/aihub/connections"; });
       box.querySelector("[data-oauth]")?.addEventListener("click", (e) => oauthGo(e.currentTarget));
@@ -302,9 +329,9 @@
       let r; try { r = await api("GET", "/api/ai-core/connections/" + encodeURIComponent(id) + "/models" + (refresh ? "?refresh=1" : "")); } catch (e) { box.innerHTML = UI.empty({ title: t("load"), text: errText(e), action: `<a class="btn" href="#/aihub/connection/${esc(id)}">${esc(t("details"))}</a>` }); return; }
       const ms = r.models || [];
       box.innerHTML = `<p class="ah-row"><a class="btn ghost sm" href="#/aihub/connection/${esc(id)}">${esc(t("details"))}</a><span class="ah-grow"></span><button class="btn ghost sm" type="button" id="ah-mref">${esc(t("refresh"))}</button></p>
-        <p class="ah-fine muted">${esc(r.estimateNote || "")}</p><p class="ah-fine muted">${esc(t("appNow"))}</p>
-        <div class="ah-models">${ms.map((m) => `<div class="card ah-model${m.available ? "" : " off"}" data-model="${esc(m.id)}"><p class="ah-row"><b class="ah-grow" dir="ltr">${esc(m.name || m.id)}</b>${m.id === r.current ? `<span class="ah-tag">${esc(t("current"))}</span>` : ""}<span class="ah-chip ${m.selectable ? "ok" : "warn"}">${esc(m.selectable ? t("avail") : m.available ? t("unverif") : pick(T.why[m.reason]) || m.reason)}</span></p>
-          ${capsHtml(m)}${m.estimate ? `<small class="muted" dir="auto">$${esc(m.estimate.inPerM)} / $${esc(m.estimate.outPerM)} ${esc(t("perM"))} · ${esc(m.estimate.note)}</small>` : ""}
+        ${costNote(P2.providers.find((p) => p.id === r.provider))}<p class="ah-fine muted">${esc(r.estimateNote || "")}</p><p class="ah-fine muted">${esc(t("appNow"))}</p>
+        <div class="ah-models">${ms.map((m) => `<div class="card ah-model${m.available ? "" : " off"}" data-model="${esc(m.id)}"><p class="ah-row"><b class="ah-grow" dir="ltr">${esc(m.name || m.id)}</b>${m.id === r.current ? `<span class="ah-tag">${esc(t("current"))}</span>` : ""}<span class="ah-chip ${m.selectable ? "ok" : "warn"}">${esc(m.selectable ? t("avail") : m.available ? t("unverif") : pick(T.why[m.reason]) || m.reason)}</span>${m.costVaries ? `<span class="ah-chip pend" data-var-cost>${esc(t("varCost"))}</span>` : ""}</p>
+          ${capsHtml(m)}${routeNote(m)}${m.estimate && !m.costVaries ? `<small class="muted" dir="auto">$${esc(m.estimate.inPerM)} / $${esc(m.estimate.outPerM)} ${esc(t("perM"))} · ${esc(m.estimate.note)}</small>` : ""}
           ${m.selectable && m.id !== r.current ? `<button class="btn ghost sm" type="button" data-use="${esc(m.id)}">${esc(t("useModel"))}</button>` : ""}</div>`).join("")}</div>`;
       box.querySelector("#ah-mref").addEventListener("click", () => modelsPage(id, true));
       box.addEventListener("click", async (e) => { const b = e.target.closest("[data-use]"); if (!b) return; b.disabled = true; try { await api("PUT", "/api/ai-core/connections/" + encodeURIComponent(id), { defaultModel: b.dataset.use }); toastT(t("saved")); modelsPage(id); } catch (x) { toastT(errText(x)); b.disabled = false; } });
@@ -315,12 +342,15 @@
       const d = (await api("GET", "/api/ai-core/defaults")).defaults, usable = P2.conns.filter((c) => c.hasCredential);
       if (!usable.length) { box.innerHTML = UI.empty({ title: t("noConns"), text: t("needConn"), action: `<a class="btn" href="#/aihub/providers">${esc(t("navProv"))}</a>` }); return; }
       box.innerHTML = `<section class="card"><p class="muted">${esc(t("defX"))}</p><form id="ah-def" novalidate><label class="ah-lbl">${esc(t("pickConn"))}<select name="conn">${usable.map((c) => `<option value="${esc(c.id)}"${c.id === d.connectionId ? " selected" : ""}>${esc((c.label || pname(c.provider)) + " · " + pname(c.provider))}</option>`).join("")}</select></label>
-        <label class="ah-lbl">${esc(t("pickModel"))}<select name="model" dir="ltr"></select></label><button class="btn" type="submit">${esc(t("saveDef"))}</button><p class="ah-err" role="alert"></p></form></section>`;
-      const f = box.querySelector("#ah-def"), sel = f.elements.model;
+        <label class="ah-lbl">${esc(t("pickModel"))}<select name="model" dir="ltr"></select></label><div data-route></div><div data-cost></div><button class="btn" type="submit">${esc(t("saveDef"))}</button><p class="ah-err" role="alert"></p></form></section>`;
+      const f = box.querySelector("#ah-def"), sel = f.elements.model; let ms = [];
+      const showRoute = () => { box.querySelector("[data-route]").innerHTML = routeNote(ms.find((m) => m.id === sel.value)); };
+      sel.addEventListener("change", showRoute);
       const fillModels = async () => {
         sel.innerHTML = `<option value="">…</option>`; sel.disabled = true;
-        try { const r = await api("GET", "/api/ai-core/connections/" + encodeURIComponent(f.elements.conn.value) + "/models"); const cur = f.elements.conn.value === d.connectionId ? d.model : r.current;
-          sel.innerHTML = r.models.filter((m) => m.selectable || m.id === cur).map((m) => `<option value="${esc(m.id)}"${m.id === cur ? " selected" : ""}>${esc(m.name || m.id)}</option>`).join(""); }
+        try { const r = await api("GET", "/api/ai-core/connections/" + encodeURIComponent(f.elements.conn.value) + "/models"); const cur = f.elements.conn.value === d.connectionId ? d.model : r.current; ms = r.models;
+          sel.innerHTML = r.models.filter((m) => m.selectable || m.id === cur).map((m) => `<option value="${esc(m.id)}"${m.id === cur ? " selected" : ""}>${esc(m.name || m.id)}</option>`).join("");
+          box.querySelector("[data-cost]").innerHTML = costNote(P2.providers.find((p) => p.id === r.provider)); showRoute(); }
         catch (x) { sel.innerHTML = ""; f.querySelector(".ah-err").textContent = errText(x); }
         sel.disabled = false;
       };
@@ -336,6 +366,6 @@
     next();
     if (!a && DB.isAdmin) queueMicrotask(() => { if (location.hash === "#/admin" && !document.getElementById("ah-adm-link")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-db u-ci card" id="ah-adm-link" href="#/admin/aihub">${esc(t("admin"))}</a>`); });
   });
-  window.MPAIHub = { view: view0, adminView, pages: SUB, version: "2.189.1" };
+  window.MPAIHub = { view: view0, adminView, pages: SUB, notes: { costNote, routeNote, replyMeta }, version: "2.189.2" };
   if (typeof DB !== "undefined" && DB.onboarded && /^#\/(aihub|admin\/aihub)(\/|$|\?)/.test(location.hash) && typeof route === "function") route();
 })();

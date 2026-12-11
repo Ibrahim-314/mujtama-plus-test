@@ -9,6 +9,8 @@
  *   • chat(): POST /chat/completions. OpenAI's current models are reasoning models: `max_completion_tokens` (max_tokens is
  *     deprecated and rejected by reasoning models) and no temperature. Anthropic via its OpenAI-compatibility layer (kept only for
  *     the phase-1 path; the catalogue now uses the native `anthropic` adapter): no response_format json_object, no temperature.
+ *   • v2.189.2: chat() also returns `served` (the response's own `model`) and, for OpenRouter, `reported` (its `usage.cost`, credits)
+ *     only when the response carries them — see docs/AI-PROVIDERS.md «OpenRouter Auto».
  *   • errors → the stable codes of adapters/errors.js. The key travels only in request headers; inputs/outputs are never logged. */
 "use strict";
 const { ProviderError, classify, request } = require("./errors");
@@ -37,6 +39,9 @@ function priceFromList(pid, m) {
     const i = Number(m.pricing.prompt), o = Number(m.pricing.completion);
     if (Number.isFinite(i) && Number.isFinite(o) && i >= 0 && o >= 0) return { inPerM: +(i * 1e6).toFixed(6), outPerM: +(o * 1e6).toFixed(6), currency: "USD", source: "provider_list" };
   }
+  // v2.189.2: OpenRouter routers (e.g. openrouter/auto) list "-1" — no price of their own (billed at the routed model's price).
+  // Marked `variable`, never turned into an estimate.
+  if (pid === "openrouter" && m.pricing && (Number(m.pricing.prompt) < 0 || Number(m.pricing.completion) < 0)) return { variable: true, source: "provider_list" };
   if (pid === "xai") { // USD cents per 100M tokens → USD per 1M tokens = value / 10000
     const i = Number(m.prompt_text_token_price), o = Number(m.completion_text_token_price);
     if (Number.isFinite(i) && Number.isFinite(o) && m.prompt_text_token_price != null && m.completion_text_token_price != null) return { inPerM: i / 10000, outPerM: o / 10000, currency: "USD", source: "provider_list" };
@@ -80,7 +85,13 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000,
         ...(strictCompat || reasoning ? {} : { temperature }), ...(json && !strictCompat ? { response_format: { type: "json_object" } } : {}) });
       const err = j?.error || j?.choices?.[0]?.error; // OpenRouter: an error after the 200 status arrives in the body
       if (err) throw new ProviderError(classify(Number(err.code) || 502, String(err.message || "") + " " + String(err?.metadata?.error_type || "")), Number(err.code) || 502);
-      return { text: String(j?.choices?.[0]?.message?.content ?? ""), model: j?.model || m || model, usage: { in: Number(j?.usage?.prompt_tokens) || 0, out: Number(j?.usage?.completion_tokens) || 0 } };
+      // v2.189.2: `served` = the model the RESPONSE says answered (OpenRouter: «Model used for completion»; for openrouter/auto the model
+      // the router picked) — null when the response does not say. `reported` = OpenRouter's own `usage.cost` («Cost in credits»,
+      // optional) only when it is a real number in THIS response; nothing is computed or estimated here.
+      const served = typeof j?.model === "string" && j.model.trim() ? j.model.trim().slice(0, 200) : null;
+      const u = j?.usage || {}, cost = typeof u.cost === "number" && Number.isFinite(u.cost) && u.cost >= 0 ? u.cost : null;
+      const reported = p.id === "openrouter" && cost != null ? { amount: cost, unit: "credits", byok: u.is_byok === true, source: "provider_response" } : null;
+      return { text: String(j?.choices?.[0]?.message?.content ?? ""), model: served || m || model, served, usage: { in: Number(u.prompt_tokens) || 0, out: Number(u.completion_tokens) || 0 }, ...(reported ? { reported } : {}) };
     }
   };
 }

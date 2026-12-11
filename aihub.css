@@ -150,3 +150,5 @@
 .ah-cap { font-style: normal; padding: 1px 8px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-ink); font-size: var(--fs-xs); }
 .ah-cap.soft { background: var(--bg-2); color: var(--text-2); }
 a.ah-linked { text-decoration: none; color: inherit; }
+/* v2.189.2 — what the provider's reply said (actual model / reported cost): wraps, never truncated */
+.ah-meta.ah-usage small { max-width: none; white-space: normal; line-height: 1.5; }

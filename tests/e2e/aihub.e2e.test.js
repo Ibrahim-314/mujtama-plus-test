@@ -125,7 +125,7 @@ test("EN / LTR, dark, desktop 1440 render cleanly", async () => {
   await q.waitForSelector("#ah-box .ah-p", { timeout: 15000 }); await q.waitForTimeout(400);
   assert.match(await q.textContent(".ah h2"), /AI Hub/);
   assert.match(await q.textContent(".ah-p:has(#ah-p-chatgpt)"), /does not include API access/);
-  assert.match(await q.textContent(".ah-p:has(#ah-p-openrouter)"), /including free models/);
+  assert.match(await q.textContent(".ah-p:has(#ah-p-openrouter)"), /billed to your OpenRouter credit/);
   const over = await q.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(over <= 1, "no horizontal overflow");
   await shot(q, "1440-dark-en");
