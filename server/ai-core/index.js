@@ -1,4 +1,5 @@
-/* Mujtama+ AI Core (v2.188, phase 1) — one BYOK AI engine for the whole app. Docs: docs/AI-CORE.md.
+/* Mujtama+ AI Core (v2.188 phase 1 · v2.189 phase 2: native Gemini/Anthropic adapters, connection tests, per-connection model
+ * lists with verified capabilities, member defaults, admin integration status, vault re-encryption tool — docs/AI-PROVIDERS.md) — one BYOK AI engine for the whole app. Docs: docs/AI-CORE.md.
  *   vault.js         Secure Credential Vault (AES-256-GCM, AI_VAULT_KEY, key_id/version for rotation, no fallback key)
  *   registry.js      Provider Manager + Model Registry (pluggable adapters / providers)
  *   connections.js   Provider Connections (API key or OAuth PKCE; many per provider per member; masked tail only)
@@ -29,8 +30,8 @@ module.exports = function createAICore(ctx, opts = {}) {
   const connections = require("./connections")({ db, vault, registry, perms, audit, now, newId, fetchImpl, clock, publicOrigin });
   const usage = require("./usage")({ db, now, newId });
   const isMinor = async (uid) => { try { return !!(await ctx.services?.minors?.isMinorUser?.(uid)); } catch { return false; } };
-  const router = require("./router")({ db, registry, connections, perms, usage, isMinor, fetchImpl, referer: env.PUBLIC_ORIGIN });
-  const conversations = require("./conversations")({ db, router, perms, now, newId });
+  const router = require("./router")({ db, registry, connections, perms, usage, isMinor, fetchImpl, referer: env.PUBLIC_ORIGIN, clock });
+  const conversations = require("./conversations")({ db, router, perms, now, newId, connections });
   const consumers = require("./consumers")();
   const core = { vault, registry, perms, connections, router, usage, conversations, audit, consumers, now };
 
@@ -41,6 +42,17 @@ module.exports = function createAICore(ctx, opts = {}) {
     return { vault: { configured: vault.configured() }, plus: { active: plus, href: "#/membership" }, connections: conns.length,
       ready: vault.configured() && plus && conns.some((c) => c.status === "active" && c.hasCredential),
       ...(vault.configured() ? {} : { note: perms.MSG.vault }) };
+  };
+  /** the member's default connection + model (phase 2): what answers when nothing more specific is chosen */
+  core.defaults = async (user) => {
+    const c = await db.get("SELECT * FROM ai_provider_connections WHERE user_id=$1 AND is_default=1", [user.id]);
+    return { connectionId: c?.id || null, provider: c?.provider_id || null, model: c ? c.default_model || registry.def(c.provider_id)?.defaultModel || null : null };
+  };
+  core.setDefaults = async (user, b = {}) => {
+    if (typeof b.connectionId !== "string") throw perms.fail(400, "bad_request", "اختر اتصالاً");
+    const body = { isDefault: true, ...(b.model !== undefined ? { defaultModel: b.model } : {}) };
+    await connections.update(user, b.connectionId, body);
+    return core.defaults(user);
   };
   /** for other services: one AI call on the member's own connection (throws plus_required / no_connection / vault_not_configured) */
   core.complete = (user, o) => router.complete(user, o);

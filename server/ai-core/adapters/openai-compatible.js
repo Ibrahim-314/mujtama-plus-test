@@ -1,47 +1,87 @@
-/* AI Core — adapter for every OpenAI-compatible endpoint (chat/completions + GET /models). Moved from lib/aihub-lib.js (v2.77).
- * Errors map to stable codes (bad_key, quota, rate, model_not_found, bad_request, timeout, provider_error) so the UI can say
- * something useful. The key travels only in the request headers to the provider; inputs and outputs are never logged. */
+/* AI Core — adapter for the providers whose OWN docs define an OpenAI-style API: OpenAI, DeepSeek, Mistral, Groq, xAI, OpenRouter
+ * (base urls, auth and model-list shapes in docs/AI-PROVIDERS.md). Moved from lib/aihub-lib.js (v2.77), provider-aware since v2.189:
+ *   • auth: `Authorization: Bearer <key>` (all six document it). OpenRouter also gets HTTP-Referer / X-Title (its app attribution).
+ *   • verify(): the free check that proves the key — GET /models, except OpenRouter whose catalogue is public: GET /api/v1/key
+ *     (also returns the key's expiry and remaining limit, so «expired» and «no credit» are told apart without spending tokens).
+ *   • models(): OpenRouter GET /models/user (only the models this key may use); capabilities are read from the list when the
+ *     provider reports them (OpenRouter architecture + supported_parameters, DeepSeek input/output_modalities, Mistral
+ *     capabilities); prices only from the list itself (OpenRouter per-token USD, xAI cents per 100M tokens) — never guessed.
+ *   • chat(): POST /chat/completions. OpenAI's current models are reasoning models: `max_completion_tokens` (max_tokens is
+ *     deprecated and rejected by reasoning models) and no temperature. Anthropic via its OpenAI-compatibility layer (kept only for
+ *     the phase-1 path; the catalogue now uses the native `anthropic` adapter): no response_format json_object, no temperature.
+ *   • errors → the stable codes of adapters/errors.js. The key travels only in request headers; inputs/outputs are never logged. */
 "use strict";
-const CODES = { 400: "bad_request", 401: "bad_key", 403: "bad_key", 402: "quota", 404: "model_not_found", 429: "rate" };
-class ProviderError extends Error { constructor(code, status) { super(code); this.code = code; this.status = status || 0; } }
-const HIDE = /embed|whisper|tts|dall-e|image|moderation|audio|transcri|realtime|guard|rerank/i;
+const { ProviderError, classify, request } = require("./errors");
+const HIDE = /embed|whisper|tts|dall-e|moderation|transcri|realtime|guard|rerank/i; // list noise only — capabilities are never inferred from it
+const MOD = { file: "pdf" };
+const normMods = (a) => (Array.isArray(a) ? [...new Set(a.map((x) => MOD[String(x).toLowerCase()] || String(x).toLowerCase()).filter((x) => /^(text|image|audio|video|pdf)$/.test(x)))] : null);
+
+function capsFromList(pid, m) {
+  if (pid === "openrouter" && m.architecture) {
+    const sp = Array.isArray(m.supported_parameters) ? m.supported_parameters : [];
+    const inp = normMods(m.architecture.input_modalities), out = normMods(m.architecture.output_modalities);
+    if (inp && out) return { in: inp, out, features: [...(sp.includes("structured_outputs") || sp.includes("response_format") ? ["json"] : []), ...(sp.includes("tools") ? ["tools"] : []), ...(sp.includes("reasoning") ? ["reasoning"] : [])] };
+  }
+  if (pid === "deepseek" && (m.input_modalities || m.output_modalities)) {
+    const inp = normMods(m.input_modalities), out = normMods(m.output_modalities);
+    if (inp && out) return { in: inp, out, features: [] };
+  }
+  if (pid === "mistral" && m.capabilities && typeof m.capabilities === "object") {
+    const c = m.capabilities;
+    return { in: ["text", ...(c.vision ? ["image"] : [])], out: c.completion_chat ? ["text"] : [], features: [...(c.function_calling ? ["tools"] : [])] };
+  }
+  return null;
+}
+function priceFromList(pid, m) {
+  if (pid === "openrouter" && m.pricing) {
+    const i = Number(m.pricing.prompt), o = Number(m.pricing.completion);
+    if (Number.isFinite(i) && Number.isFinite(o) && i >= 0 && o >= 0) return { inPerM: +(i * 1e6).toFixed(6), outPerM: +(o * 1e6).toFixed(6), currency: "USD", source: "provider_list" };
+  }
+  if (pid === "xai") { // USD cents per 100M tokens → USD per 1M tokens = value / 10000
+    const i = Number(m.prompt_text_token_price), o = Number(m.completion_text_token_price);
+    if (Number.isFinite(i) && Number.isFinite(o) && m.prompt_text_token_price != null && m.completion_text_token_price != null) return { inPerM: i / 10000, outPerM: o / 10000, currency: "USD", source: "provider_list" };
+  }
+  return null;
+}
 
 /** @param {{ provider: any, key: string, model?: string, fetchImpl?: typeof fetch, timeoutMs?: number, referer?: string }} o */
 function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000, referer }) {
   const url = (path) => String(p.base || "").replace(/\/$/, "") + path;
-  const headers = () => ({ "Content-Type": "application/json", Authorization: "Bearer " + key,
-    ...(p.id === "anthropic" ? { "x-api-key": key, "anthropic-version": "2023-06-01" } : {}),
+  const headers = () => ({ "Content-Type": "application/json",
+    ...(p.id === "anthropic" ? { "x-api-key": key, "anthropic-version": "2023-06-01" } : { Authorization: "Bearer " + key }), // Anthropic: send only one auth header
     ...(p.id === "openrouter" ? { "HTTP-Referer": referer || "https://mujtama.plus", "X-Title": "Mujtama Plus" } : {}) });
-  async function call(method, path, body) {
-    let r;
-    try { r = await fetchImpl(url(path), { method, headers: headers(), body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeoutMs) }); }
-    catch (e) { throw new ProviderError(e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "provider_error"); }
-    if (!r.ok) {
-      let code = CODES[r.status] || "provider_error";
-      if (r.status === 429 || r.status === 400) { const t = await r.text().catch(() => ""); if (/quota|insufficient|credit|billing|balance/i.test(t)) code = "quota"; else if (r.status === 400 && /api.?key|invalid.*key|unauthori/i.test(t)) code = "bad_key"; }
-      throw new ProviderError(code, r.status);
-    }
-    return r.json().catch(() => { throw new ProviderError("provider_error", r.status); });
+  const call = (method, path, body) => request(fetchImpl, url(path), { method, headers: headers(), body: body ? JSON.stringify(body) : undefined }, timeoutMs);
+  async function models() {
+    const j = await call("GET", p.models || "/models");
+    const list = Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : [];
+    return list.map((m) => {
+      const id = String(m.id || m.name || "").replace(/^models\//, "");
+      const caps = capsFromList(p.id, m);
+      return { id, name: String(m.display_name || m.name || m.id || "").replace(/^models\//, ""),
+        free: p.id === "openrouter" ? /:free$/.test(id) || (m.pricing && Number(m.pricing.prompt) === 0 && Number(m.pricing.completion) === 0) : undefined,
+        ctx: Number(m.context_length || m.context_window || m.max_context_length || 0) || undefined,
+        caps, capsSource: caps ? "provider" : null, pricing: priceFromList(p.id, m), deprecated: m.archived === true || undefined };
+    }).filter((m) => m.id && !(HIDE.test(m.id) && !m.caps)).slice(0, 400);
   }
   return {
-    name: p.id, model: model || p.defaultModel,
-    async models() {
-      const j = await call("GET", p.models || "/models");
-      return (Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : []).map((m) => ({
-        id: String(m.id || m.name || "").replace(/^models\//, ""), name: String(m.display_name || m.name || m.id || "").replace(/^models\//, ""),
-        free: p.id === "openrouter" ? /:free$/.test(String(m.id || "")) || (m.pricing && Number(m.pricing.prompt) === 0 && Number(m.pricing.completion) === 0) : undefined,
-        ctx: Number(m.context_length || m.context_window || 0) || undefined
-      })).filter((m) => m.id && !HIDE.test(m.id)).slice(0, 400);
+    name: p.id, model: model || p.defaultModel, models,
+    /** the free key check (no tokens): { expiresAt?, limitRemaining? } — throws ProviderError */
+    async verify() {
+      if (p.keyCheck) {
+        const j = await call("GET", p.keyCheck), d = j?.data || {};
+        return { expiresAt: typeof d.expires_at === "string" ? d.expires_at : null, limitRemaining: d.limit_remaining == null ? null : Number(d.limit_remaining), freeTier: d.is_free_tier === true };
+      }
+      await models(); return {};
     },
     async chat(messages, { maxTokens = 800, json = false, temperature = 0.4, model: m } = {}) {
-      /* v2.188.1: Anthropic's OpenAI-compatibility layer answers 400 to response_format json_object (only json_schema + strict) and,
-       * on Claude 4.7+, to any temperature below 1 (docs: platform.claude.com «OpenAI SDK compatibility»). For Anthropic the JSON
-       * request stays in the prompt (every caller already asks for JSON in its text and parses leniently) and the provider default
-       * temperature is used. Other providers unchanged. */
-      const strictCompat = p.id === "anthropic";
-      const j = await call("POST", "/chat/completions", { model: m || model || p.defaultModel, messages, max_tokens: maxTokens, ...(strictCompat ? {} : { temperature }), ...(json && !strictCompat ? { response_format: { type: "json_object" } } : {}) });
+      const strictCompat = p.id === "anthropic", reasoning = p.id === "openai";
+      const j = await call("POST", "/chat/completions", { model: m || model || p.defaultModel, messages,
+        ...(reasoning ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }),
+        ...(strictCompat || reasoning ? {} : { temperature }), ...(json && !strictCompat ? { response_format: { type: "json_object" } } : {}) });
+      const err = j?.error || j?.choices?.[0]?.error; // OpenRouter: an error after the 200 status arrives in the body
+      if (err) throw new ProviderError(classify(Number(err.code) || 502, String(err.message || "") + " " + String(err?.metadata?.error_type || "")), Number(err.code) || 502);
       return { text: String(j?.choices?.[0]?.message?.content ?? ""), model: j?.model || m || model, usage: { in: Number(j?.usage?.prompt_tokens) || 0, out: Number(j?.usage?.completion_tokens) || 0 } };
     }
   };
 }
-module.exports = { create, ProviderError };
+module.exports = { create, ProviderError, capsFromList, priceFromList };

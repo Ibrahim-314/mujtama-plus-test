@@ -20,8 +20,15 @@ async function fakeFetch(url, o = {}) {
   calls.push({ url: u, auth, body });
   const ok = (j) => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) });
   const no = (status, t = "") => ({ ok: false, status, json: async () => ({}), text: async () => t });
+  // v2.189: Gemini runs on its NATIVE API (x-goog-api-key, /v1beta/models, :generateContent) — no Bearer, no OpenAI shape
+  if (u.startsWith("https://generativelanguage.googleapis.com/v1beta/")) {
+    if (o.headers?.["x-goog-api-key"] === GEMINI_BAD) return no(400, JSON.stringify({ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } }));
+    if (/\/models\?/.test(u)) return ok({ models: [{ name: "models/gemini-4-hydrogen", displayName: "Gemini 4 Hydrogen", supportedGenerationMethods: ["generateContent"] }] });
+    if (/:generateContent$/.test(u)) return ok({ candidates: [{ content: { role: "model", parts: [{ text: "رد: " + body.contents[body.contents.length - 1].parts[0].text }] } }], usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 2 }, modelVersion: "gemini-4-hydrogen" });
+  }
+  if (u === "https://openrouter.ai/api/v1/key") return ok({ data: { label: "x", limit_remaining: null, expires_at: null, is_free_tier: false } });
   if (u === "https://openrouter.ai/api/v1/auth/keys") return body?.code === "good-code" && body?.code_verifier ? ok({ key: OR_KEY }) : no(403);
-  if (/\/models$/.test(u)) {
+  if (/\/models(\/user)?$/.test(u)) {
     if (auth === "Bearer " + GEMINI_BAD) return no(400, "API key not valid");
     if (u.startsWith("https://api.groq.com")) return ok({ data: [{ id: "openai/gpt-oss-120b" }, { id: "llama-3.3-70b-versatile" }] });
     if (u.startsWith("https://generativelanguage")) return ok({ data: [{ id: "models/gemini-2.5-flash" }] });

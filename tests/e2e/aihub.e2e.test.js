@@ -14,7 +14,11 @@ const { startStack, onboard, MOBILE, ROOT } = require("./harness");
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 const calls = [];
 async function stubFetch(url, init = {}) {
-  const u = String(url); calls.push({ u, auth: (init.headers || {}).Authorization || (init.headers || {})["x-api-key"] || "" });
+  const u = String(url); calls.push({ u, auth: (init.headers || {}).Authorization || (init.headers || {})["x-api-key"] || (init.headers || {})["x-goog-api-key"] || "" });
+  // v2.189: Gemini is called on its native API (x-goog-api-key · GET /v1beta/models · POST …:generateContent)
+  if (u.startsWith("https://generativelanguage.googleapis.com/") && (init.headers || {})["x-goog-api-key"] !== GEM) return J({ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } }, 400); // as Google answers an unknown key (the shape check passes: Google documents no key prefix)
+  if (u.startsWith("https://generativelanguage.googleapis.com/v1beta/models?")) return J({ models: [{ name: "models/gemini-4-hydrogen", displayName: "Gemini 4 Hydrogen", supportedGenerationMethods: ["generateContent"] }] });
+  if (/generativelanguage\.googleapis\.com\/v1beta\/models\/[^/]+:generateContent$/.test(u)) return J({ candidates: [{ content: { role: "model", parts: [{ text: "أهلاً! هذا رد من حسابك المرتبط." }] } }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 5 } });
   if (u.includes("openrouter.ai/api/v1/auth/keys")) { const b = JSON.parse(init.body || "{}"); return b.code === "good-code" && b.code_verifier ? J({ key: "sk-or-v1-" + "a".repeat(48) }) : J({ error: "bad" }, 400); }
   if (u.endsWith("/models")) return J({ data: [{ id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" }, { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" }, { id: "openrouter/auto", name: "Auto" }] });
   if (u.endsWith("/chat/completions")) return J({ model: "gemini-2.5-flash", choices: [{ message: { role: "assistant", content: "أهلاً! هذا رد من حسابك المرتبط." } }] });
@@ -49,7 +53,7 @@ test("without Plus: the Plus gate, no key form, ChatGPT pending with no button, 
   assert.match(await p.textContent(".ah-hero"), /مركز الذكاء لأعضاء Plus/);
   assert.equal(await p.locator("form.ah-kf, [data-oauth]").count(), 0, "no linking without Plus");
   const gpt = p.locator('[data-p="chatgpt"], .ah-p:has(#ah-p-chatgpt)');
-  assert.match(await gpt.textContent(), /بانتظار موافقة المزوّد/);
+  assert.match(await gpt.textContent(), /لا يشمل الوصول البرمجي/, "v2.189: honest — a ChatGPT plan is not API access");
   assert.equal(await gpt.locator("button, input, form").count(), 0, "no fake ChatGPT button");
   assert.match(await p.textContent(".ah-priv"), /مشفّرة على الخادم/);
   const r = await p.evaluate(async () => (await fetch("/api/ai-core/connections", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mujtama", "content-type": "application/json" }, body: JSON.stringify({ provider: "gemini", key: "AIza" + "B".repeat(35) }) })).status);
@@ -80,7 +84,7 @@ test("chat on the member's own key; the conversation is kept for the member", as
   await p.waitForSelector("#ah-in", { timeout: 10000 });
   await p.fill("#ah-in", "اختبار"); await p.click(".ah-send");
   await p.waitForFunction(() => /من حسابك المرتبط/.test(document.querySelector("#ah-log")?.textContent || ""), null, { timeout: 15000 });
-  assert.ok(calls.some((c) => c.u.endsWith("/chat/completions") && c.auth.includes(GEM)));
+  assert.ok(calls.some((c) => c.u.endsWith(":generateContent") && c.auth === GEM), "Gemini native call with the member's own key in x-goog-api-key");
   const convs = await p.evaluate(() => Remote.api("GET", "/api/ai-core/conversations"));
   assert.equal(convs.conversations.length, 1);
 });
@@ -120,7 +124,7 @@ test("EN / LTR, dark, desktop 1440 render cleanly", async () => {
   if (!(await q.evaluate(() => DB.settings && DB.settings.lang === "en"))) { await q.evaluate(() => { DB.settings.lang = "en"; document.documentElement.dir = "ltr"; document.documentElement.lang = "en"; MPAIHub.view(); }); await ready(q); }
   await q.waitForSelector("#ah-box .ah-p", { timeout: 15000 }); await q.waitForTimeout(400);
   assert.match(await q.textContent(".ah h2"), /AI Hub/);
-  assert.match(await q.textContent(".ah-p:has(#ah-p-chatgpt)"), /Waiting for provider approval/);
+  assert.match(await q.textContent(".ah-p:has(#ah-p-chatgpt)"), /does not include API access/);
   assert.match(await q.textContent(".ah-p:has(#ah-p-openrouter)"), /including free models/);
   const over = await q.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(over <= 1, "no horizontal overflow");

@@ -1,4 +1,6 @@
-# Mujtama+ AI Core (v2.188, المرحلة الأولى)
+# Mujtama+ AI Core (v2.188 المرحلة الأولى · v2.189 المرحلة الثانية)
+
+> **المرحلة الثانية (v2.189.0):** محوّلات حقيقية لكل مزوّد (Gemini وClaude أصليّان)، اختبار الاتصال، قوائم نماذج كل اتصال بقدرات موثّقة، الافتراضي للعضو، حالة التكامل للإدارة، أداة تدوير الخزنة. التفاصيل والمصادر الرسمية وخطوات الاختبار الحقيقي: [`docs/AI-PROVIDERS.md`](AI-PROVIDERS.md). كل ذلك مختبر بمحاكاة HTTP فقط — لا اختبار بمزوّد حقيقي بعد.
 
 > **الخلاصة:** محرك ذكاء واحد للتطبيق كله. كل عضو يستخدم **حسابه الخاص** لدى مزوّد الذكاء (BYOK). التطبيق لا يدفع شيئاً، لا يبيع رصيداً، ولا يحتفظ بمفتاح ذكاء خاص به للمساعد أو الأدوات. المفاتيح تُشفَّر على الخادم ولا تعود إلى المتصفح أبداً. الاستخدام لأعضاء Plus النشطين عبر نظام العضوية الحالي.
 
@@ -27,7 +29,12 @@ ctx.aiCore (server/ai-core/index.js)
 | `vault.js` | Secure Credential Vault: AES-256-GCM, 12-byte IV, auth tag, AAD bound to `<purpose>\|<user>\|<row>`, `key_id` + `key_version` per row, rotation through `AI_VAULT_KEY_PREVIOUS`. **No fallback key** — without `AI_VAULT_KEY` it refuses (`vault_not_configured`). `mask()` → `••••ab12`. |
 | `catalog.js` | Static provider catalogue (OpenRouter OAuth PKCE; Gemini, Groq, OpenAI, Claude, DeepSeek, Mistral, Grok by API key; ChatGPT `oauth_pending`), Arabic + English texts, key prefixes, default models. |
 | `registry.js` | Provider Manager + Model Registry: seeds `ai_providers` / `ai_models` / `ai_model_capabilities` at boot (keeps the admin's `enabled` switch), `registerAdapter()`, `registerProvider()`, `publicView()` (client-safe). |
-| `adapters/openai-compatible.js` | Chat completions + `GET /models` for every OpenAI-compatible endpoint; maps errors to stable codes (`bad_key`, `quota`, `rate`, `model_not_found`, `bad_request`, `timeout`, `provider_error`). |
+| `adapters/openai-compatible.js` | Chat completions + `GET /models` for the providers whose own docs define an OpenAI-style API (OpenAI, DeepSeek, Mistral, Groq, xAI, OpenRouter); `verify()` = free key check (OpenRouter `GET /key`); capabilities/prices read from the list only when the provider reports them. |
+| `adapters/gemini.js` (v2.189) | Google's native Gemini API (`x-goog-api-key`, `/v1beta/models`, `:generateContent`). |
+| `adapters/anthropic.js` (v2.189) | Anthropic's native Messages API (`x-api-key`, `anthropic-version: 2026-10-21`, `/v1/models` with `capabilities`, `/v1/messages`). |
+| `adapters/errors.js` (v2.189) | One error vocabulary: `bad_key`, `quota`, `permission`, `model_not_found`, `rate`, `outage`, `timeout`, `bad_request`, `blocked`, `provider_error` (+ `expired`, `internal_error` in connections). |
+| `models-curated.js` (v2.189) | Verified model facts (in/out modalities, features) with the official source URL and date, for providers whose list reports none. |
+| `rotate.js` + `scripts/ai-vault-rotate.js` (v2.189) | Vault key rotation: plan / dry-run / backup / guarded apply / restore. Not run on production. |
 | `connections.js` | A member's connections (many per provider): create with key (checked live with the provider, then encrypted), replace key, label / default model / default connection / feature routing, delete, live model list, OAuth PKCE start/finish (verifier sealed by the vault, single-use state). |
 | `router.js` | Model Router: permissions → connection (explicit → routed for the feature → default → first active) → model (explicit → connection default → registry default) → adapter. Marks a connection `invalid` / `quota` on provider errors. Stricter system line for minors. |
 | `permissions.js` | Signed-in, **active Plus through the current membership engine** (`402 plus_required`), vault configured (`503 vault_not_configured`), ownership checks (`AND user_id=$me`, other ids → 404), admin role. Removing one's own keys / conversations works without Plus. |
@@ -43,6 +50,8 @@ ctx.aiCore (server/ai-core/index.js)
 
 Member (signed in): `GET /api/ai-core/state` · `GET /api/ai-core/providers` · `GET|POST /api/ai-core/connections` · `PUT|DELETE /api/ai-core/connections/:id` · `PUT /api/ai-core/connections/:id/key` · `GET /api/ai-core/connections/:id/models` · `POST /api/ai-core/oauth/:provider/start` · `GET /api/ai-core/oauth/:provider/callback` (302 → `#/aihub?linked=…`) · `GET|POST /api/ai-core/conversations` · `GET|DELETE /api/ai-core/conversations/:id` · `POST /api/ai-core/conversations/:id/messages` · `GET /api/ai-core/usage` · `GET /api/ai-core/audit` · `GET /api/ai-core/consumers`.
 
+Phase 2 (v2.189): `GET /api/ai-core/connections/:id` · `POST /api/ai-core/connections/:id/test {model?, live?, consent?}` · `GET /api/ai-core/connections/:id/checks` · `GET /api/ai-core/connections/:id/models?refresh=1` · `GET|PUT /api/ai-core/defaults {connectionId, model?}` · `PUT /api/ai-core/conversations/:id {connectionId?, model?, title?}` · `POST /api/ai-core/oauth/openrouter/start {connectionId}` (re-link). UI: `#/aihub/providers`, `#/aihub/connections`, `#/aihub/add/<provider>`, `#/aihub/connection/<id>`, `#/aihub/models/<id>`, `#/aihub/defaults`.
+
 Admin: `GET /api/admin/ai-core` (vault status, providers + connection counts, today's totals, consumers — never a key, never a member's conversation) · `PUT /api/admin/ai-core/providers/:id {enabled}`.
 
 Consumers of the core: `/api/aihub/{studio,brief,brief/ask,trend,search,messages,community}` and `/api/assistant/{write,replies,ask,chat,tool}`.
@@ -57,7 +66,9 @@ Archived (renamed `*_legacy`, rows kept; `down()` restores them): `ai_links`, `a
 
 Plus plan: feature keys `translate` / `assistant` → `ai_hub` (old list archived in `ai_plan_features_legacy`). Kept as is: `ai_plans`, `ai_subscriptions`, `ai_payments` (Plus membership + Pi), `assistant_vectors`, `assistant_meta`, `provider_settings`, `ui_strings`.
 
-`down()` drops the ten new tables (connections, keys, conversations created after the upgrade are lost — export first).
+Migration `101_ai_core_phase2` (v2.189, additive only): connection test/error/expiry columns on `ai_provider_connections`, `ai_oauth_states.connection_id` (re-link), `ai_conversations.provider_id`, new `ai_connection_models` (per-connection model list) and `ai_connection_checks` (test log, no secrets). Its `down()` drops only those.
+
+`down()` (100) drops the ten new tables (connections, keys, conversations created after the upgrade are lost — export first).
 
 Note: `verify-migrations --static` only captures statements issued before the migration's first `await`; migration 100 checks table existence first, so the static pass sees 0 statements for it. The two renames per archived table are listed as REVIEWED in `server/scripts/verify-migrations.js`. `--apply` (PostgreSQL) would report the archived tables as «disappeared» (they are renamed, not lost). The migration has been exercised on SQLite by the test suite and, in the v2.188.1 close-out, on a local throwaway PostgreSQL 17 (prior schema 001–099 + seeded legacy rows → up → AI Core use → down → up → down → up: archived rows byte-identical, plan features restored, indexes/FKs/constraints as designed; `verify-migrations --apply` now recognises `<t>` → `<t>_legacy` as an archive, not a loss).
 

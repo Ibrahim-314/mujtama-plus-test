@@ -5,12 +5,14 @@
  * • The global model list holds each provider's default model (seed). The member's live list comes from the provider with the
  *   member's own key (connections.models) and is not stored per member. */
 "use strict";
-const { CATALOG, CAPS } = require("./catalog");
+const { CATALOG, CAPS, CONSUMER_NOTE } = require("./catalog");
 const OAI = require("./adapters/openai-compatible");
+const { CURATED, curated, flat } = require("./models-curated");
 
 /** @param {{ db: any, now: () => string, audit: any }} d */
 module.exports = function createRegistry({ db, now, audit }) {
-  const adapters = new Map([["openai_compatible", OAI.create]]);
+  // v2.189: native adapters for the providers whose API is not OpenAI-shaped (no assumed compatibility)
+  const adapters = new Map([["openai_compatible", OAI.create], ["gemini", require("./adapters/gemini").create], ["anthropic", require("./adapters/anthropic").create]]);
   const defs = new Map(CATALOG.map((p) => [p.id, p])); // static definition (blurb, steps, keyPrefix, base) by provider id
   let ready = null;
 
@@ -18,10 +20,20 @@ module.exports = function createRegistry({ db, now, audit }) {
     const at = now(), meta = JSON.stringify({ keyUrl: p.keyUrl || null, freeTier: !!p.freeTier, color: p.color || null, mono: p.mono || null });
     await db.run(`INSERT INTO ai_providers(id,name,maker,auth_type,adapter,base_url,enabled,meta,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,1,$7,$8,$8)
       ON CONFLICT (id) DO UPDATE SET name=$2, maker=$3, auth_type=$4, adapter=$5, base_url=$6, meta=$7, updated_at=$8`, [p.id, p.name, p.maker || null, p.auth, p.adapter || "openai_compatible", p.base || null, meta, at]);
+    // v2.189: verified model facts (models-curated.js) are upserted with their source; no model row is ever deleted, so a past
+    // conversation that names an older model still opens (ai_messages keeps the model key as text). A replaced default is only
+    // un-flagged (is_default=0), never removed.
+    for (const c of CURATED.filter((x) => x.provider === p.id)) {
+      const mid = p.id + ":" + c.id, meta = JSON.stringify({ source: c.source, verifiedAt: c.verifiedAt, in: c.in, out: c.out, features: c.features });
+      await db.run(`INSERT INTO ai_models(id,provider_id,model_key,display_name,enabled,is_default,context_window,source,meta,created_at,updated_at) VALUES($1,$2,$3,$4,1,$5,$6,'curated',$7,$8,$8)
+        ON CONFLICT (id) DO UPDATE SET display_name=$4, is_default=$5, context_window=$6, source='curated', meta=$7, updated_at=$8`, [mid, p.id, c.id, c.name, c.id === p.defaultModel ? 1 : 0, c.ctx || null, meta, at]);
+      for (const cap of flat(c)) await db.run("INSERT INTO ai_model_capabilities(model_id,capability) VALUES($1,$2) ON CONFLICT DO NOTHING", [mid, cap]);
+    }
     if (p.defaultModel) {
       const mid = p.id + ":" + p.defaultModel;
       await db.run(`INSERT INTO ai_models(id,provider_id,model_key,display_name,enabled,is_default,source,created_at,updated_at) VALUES($1,$2,$3,$3,1,1,'seed',$4,$4) ON CONFLICT (id) DO NOTHING`, [mid, p.id, p.defaultModel, at]);
-      for (const c of p.caps || CAPS) await db.run("INSERT INTO ai_model_capabilities(model_id,capability) VALUES($1,$2) ON CONFLICT DO NOTHING", [mid, c]);
+      if (!curated(p.id, p.defaultModel)) for (const c of p.caps || CAPS) await db.run("INSERT INTO ai_model_capabilities(model_id,capability) VALUES($1,$2) ON CONFLICT DO NOTHING", [mid, c]);
+      await db.run("UPDATE ai_models SET is_default=0 WHERE provider_id=$1 AND model_key<>$2 AND is_default=1", [p.id, p.defaultModel]);
     }
   }
   const ensure = () => (ready ||= (async () => { for (const p of defs.values()) await upsertProvider(p); })().catch((e) => { ready = null; throw e; }));
@@ -37,7 +49,12 @@ module.exports = function createRegistry({ db, now, audit }) {
     await ensure();
     const rows = await db.all("SELECT * FROM ai_models WHERE provider_id=$1 AND enabled=1 ORDER BY is_default DESC, model_key", [providerId]);
     const out = [];
-    for (const m of rows) out.push({ id: m.id, key: m.model_key, name: m.display_name || m.model_key, isDefault: !!Number(m.is_default), capabilities: (await db.all("SELECT capability FROM ai_model_capabilities WHERE model_id=$1 ORDER BY capability", [m.id])).map((x) => x.capability) });
+    for (const m of rows) {
+      const meta = (() => { try { return typeof m.meta === "string" ? JSON.parse(m.meta) : m.meta || {}; } catch { return {}; } })();
+      out.push({ id: m.id, key: m.model_key, name: m.display_name || m.model_key, isDefault: !!Number(m.is_default), source: m.source, ctx: m.context_window || null,
+        verified: m.source === "curated" ? { source: meta.source || null, at: meta.verifiedAt || null } : null,
+        capabilities: (await db.all("SELECT capability FROM ai_model_capabilities WHERE model_id=$1 ORDER BY capability", [m.id])).map((x) => x.capability) });
+    }
     return out;
   }
   /** the adapter instance for a provider + key (server-side only) */
@@ -56,13 +73,19 @@ module.exports = function createRegistry({ db, now, audit }) {
   function publicView({ row, def: p }) {
     const meta = (() => { try { return typeof row.meta === "string" ? JSON.parse(row.meta) : row.meta || {}; } catch { return {}; } })();
     return { id: p.id, name: p.name, maker: p.maker, auth: row.auth_type, available: row.auth_type !== "oauth_pending" && !!Number(row.enabled),
-      ...(row.auth_type === "oauth_pending" ? { note: "بانتظار موافقة المزوّد — نفعّله فور وصولها" } : {}),
+      ...(row.auth_type === "oauth_pending" ? { note: p.unsupported ? "غير مدعوم من المزوّد: الاشتراك لا يشمل الوصول البرمجي (API)" : "بانتظار موافقة المزوّد — نفعّله فور وصولها" } : {}),
+      ...(p.unsupported ? { unsupported: true, available: false } : {}),
+      adapter: p.adapter || "openai_compatible", integration: { status: p.unsupported ? "unsupported" : "mock_tested", realTested: !!p.realTested, verifiedAt: p.verifiedAt || null, docs: p.docs || [] },
+      consumerNote: CONSUMER_NOTE, keyFormat: p.keyPrefix ? String(p.keyPrefix.source).replace(/^\^/, "").split(/[[(]/)[0] || null : null,
       keyUrl: meta.keyUrl || null, freeTier: !!meta.freeTier, billing: "member", billingNote: "الاستخدام يُحتسب على حسابك لدى المزوّد مباشرة؛ مجتمع بلس لا يدفع عنك ولا يبيع رصيداً",
       blurb: p.blurb, steps: p.steps || null, privacy: p.privacy, color: p.color, mono: p.mono, defaultModel: p.defaultModel || null, en: p.en || null };
   }
   return {
     ensure, resync: () => { ready = null; return ensure(); }, def, provider, providers, models, adapter, setEnabled, publicView,
+    /** shape check before any network call: printable ASCII, 16–400 chars; the prefix only where the provider documents one */
     keyLooksValid(providerId, key) { const p = def(providerId); if (!p || !key || key.length < 16 || key.length > 400 || /[^\x21-\x7E]/.test(key)) return false; return p.keyPrefix ? p.keyPrefix.test(key) : true; },
+    /** verified facts of a model (models-curated.js) or null — never guessed from the name */
+    modelInfo: (providerId, modelKey) => curated(providerId, modelKey),
     /** pluggable: a new adapter (e.g. a non-OpenAI wire format) */
     registerAdapter(name, factory) { if (!/^[a-z0-9_]{2,40}$/.test(name) || typeof factory !== "function") throw new Error("bad_adapter"); adapters.set(name, factory); },
     /** pluggable: a new provider definition; persisted on the next ensure() */
