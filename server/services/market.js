@@ -67,7 +67,7 @@ module.exports = (ctx, opts = {}) => {
     pageSize: 24
   };
   const feeOf = (units) => Math.floor((Number(units) * cfg.feePct) / 100);
-  const hooks = { beforeOrder: [] }; // phase 58
+  const hooks = { beforeOrder: [], priceFor: [], decorate: [] }; // phase 58; v2.197: priceFor (accepted offers), decorate (sale price, trusted seller)
   const { postJournal } = createLedger({ now: nowIso });
   const inList = (arr, start = 1) => arr.map((_, i) => "$" + (i + start)).join(",");
   const iso = (v) => (v == null ? null : typeof v === "string" ? v : new Date(v).toISOString());
@@ -225,7 +225,7 @@ module.exports = (ctx, opts = {}) => {
     if (!rows.length) return [];
     const um = await usersMap(rows.map((r) => r.seller_id)), rt = await ratingsOf(rows.map((r) => r.seller_id));
     const imgs = rows.map((r) => parseList(r.images)), mm = await mediaMap(imgs.map((x) => x[0]?.id));
-    return rows.map((r, i) => {
+    const out = rows.map((r, i) => {
       const u = um.get(r.seller_id), cover = imgs[i][0] ? imageClient(imgs[i][0], mm.get(imgs[i][0].id)) : null;
       return {
         id: r.id, kind: r.kind, title: r.title, price: pi(r.price), currency: "PI", category: r.category, condition: r.item_condition, delivery: r.delivery,
@@ -235,6 +235,8 @@ module.exports = (ctx, opts = {}) => {
         ...(viewer && viewer.id === r.seller_id ? { mine: true, views: Number(r.views || 0) } : {})
       };
     });
+    for (const f of hooks.decorate) { try { await f(out, rows, viewer); } catch (e) { logger.warn?.("market decorate failed", { err: e.message }); } }
+    return out;
   }
   async function buyState(viewer, l) {
     if (!viewer) return "sign_in";
@@ -293,6 +295,7 @@ module.exports = (ctx, opts = {}) => {
     if (q.kind) { if (!KINDS.includes(q.kind)) throw invalid("نوع غير معروف"); add("l.kind=?", q.kind); }
     if (q.condition && CONDITIONS.includes(q.condition)) add("l.item_condition=?", q.condition);
     if (q.delivery && DELIVERY.includes(q.delivery)) add("l.delivery=?", q.delivery);
+    if (q.city && String(q.city).trim()) add("LOWER(COALESCE(l.location,'')) LIKE ?", "%" + String(q.city).trim().toLowerCase().replace(/[%_\\]/g, "").slice(0, 60) + "%"); // v2.197 «قريب مني»
     if (q.community) add("l.community_id=?", String(q.community).slice(0, 80));
     for (const [k, op] of [["min", ">="], ["max", "<="]]) if (q[k] !== undefined && q[k] !== "") {
       const v = Number(q[k]); if (!Number.isFinite(v) || v < 0) throw fail(400, "price_invalid", "نطاق السعر غير صالح");
@@ -344,6 +347,7 @@ module.exports = (ctx, opts = {}) => {
     const cols = Object.keys(v);
     await db.run(`UPDATE market_listings SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(", ")}, updated_at=$${cols.length + 1} WHERE id=$${cols.length + 2}`, [...cols.map((c) => v[c]), nowIso(), l.id]);
     await reindex(l.id);
+    bus.emit("MARKET_LISTING_UPDATED", { listing: l.id, seller: user.id, oldPrice: Number(l.price), oldQty: l.quantity == null ? null : Number(l.quantity), oldStatus: l.status, actor: user.id });
     return { listing: await listingFull(await getListing(l.id), user) };
   }
   async function removeListing(user, lid) {
@@ -403,7 +407,9 @@ module.exports = (ctx, opts = {}) => {
     if (!piOn()) throw fail(409, "not_configured", OFF);
     for (const f of hooks.beforeOrder) await f(user, l, b); // phase 58: digital products (one per buyer, qty 1, product not blocked)
     if (!rl.hit("pi_intent", "market:" + user.id)) throw E.rate();
-    const unit = Number(l.price), total = unit * qty;
+    let unit = Number(l.price);
+    for (const f of hooks.priceFor) { const p = await f(user, l, qty); if (Number.isInteger(p) && p > 0 && p < unit) unit = p; } // v2.197: an accepted offer (qty 1)
+    const total = unit * qty;
     if (total > cfg.maxPrice) throw fail(400, "qty_invalid", `إجمالي الطلب أكبر من الحد (${pi(cfg.maxPrice)} Pi)`);
     const oid = id("mo"), at = nowIso();
     // reserve the quantity and open the conversation; the Pi intent comes last and is compensated on failure
