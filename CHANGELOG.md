@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.195.1 — 2026-12-12 (hotfix)
+- market-ui.js: local `icon()` helper. The shell's `icon` is not global inside the built market chunk, so #/market/new, #/market/orders and #/market/advisor threw «icon is not defined». Checked on mobile 390x844, light + dark.
+
 ## 2.195.0 — 2026-12-12 (Store Advisor «مستشار المتجر»)
 - New service `server/services/store-advisor.js` on the seller's own AI Core connection (feature `assistant`, rate key `store_advisor` 20/min). Nothing is posted, replied or changed by it; no buyer names or messages reach the provider.
 - Phase 1 (listing form): «مستشار المتجر» card — description in 3 tones, 3 titles, category + tags, English translation (each with use / copy), local pre-publish check (title, description, 2+ images, category, price, quantity, no off-app contact or payment). Price range of similar active listings under the price (no AI).
