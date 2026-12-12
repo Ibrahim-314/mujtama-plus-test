@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.197.0 — 2026-12-12 («انشر في مجتمعاتي»)
+- Store Advisor → النمو → منشور ترويجي: the post is now an editable textarea with «انشر في مجتمعاتي» (plus copy). The sheet lists the seller's communities (memberships not pending/banned/muted, not archived), «تحديد الكل», max 8 per press, and a per-community result (نُشر / بانتظار المشرف / reason).
+- Server: GET /api/market/advisor/share-targets, POST /api/market/advisor/promo/share {listingId, text, communities}. Each post goes through content.createPost (community rules, automod, approval queue). The listing link (PUBLIC_ORIGIN) is appended, and dropped for communities that forbid links. content.js: a crosspost mark skips the 24 h duplicate-text check only for these community posts.
+- Promo card moved to full row width. Checked on mobile light/dark with a real server (3 communities: 2 posted, 1 pending).
+
 ## 2.196.0 — 2026-12-12 (market redesign)
 - Market styles moved out of market-ui.js into `market.css`, a lazy CSS chunk ("market"). This also fixes a broken rule that dropped the grid's 3/4-column container queries.
 - #/market: hero card (title, one-line promise, «أضف إعلاناً» + «طلباتي», trust chips), pill search, gradient active chip, filter pill, «أحدث الإعلانات» header with visible count, cards with inset rounded photo, glass kind badge and price first.

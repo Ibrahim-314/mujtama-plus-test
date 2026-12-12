@@ -650,6 +650,38 @@
     $("#mk-category").addEventListener("change", price); price();
   }
 
+  /* v2.197 «انشر في مجتمعاتي»: pick one, several or all of your communities, then the promo goes out as a normal post in each */
+  async function shareSheet(listingId, text) {
+    if (String(text || "").trim().length < 10) return toast("اكتب نص المنشور أولاً");
+    const s = sheet(`<div class="mk-sheet mk-share" role="dialog" aria-modal="true" aria-labelledby="mk-sh-t"><h3 id="mk-sh-t" tabindex="-1" class="u-m0 u-mb6">${icon("share")} انشر في مجتمعاتي</h3>
+      <p class="u-t-sm muted u-m0 u-mb10">اختر المجتمعات اللي تبي ينزل فيها المنشور. ينشر باسمك ويمر بقواعد كل مجتمع، وبعضها يحتاج موافقة المشرف.</p>
+      <div id="mk-sh-b"><div class="skel"></div></div>
+      <div class="mk-btns"><button type="button" class="btn" id="mk-sh-go" disabled>${icon("send")} انشر</button><button type="button" class="btn ghost" id="mk-sh-x">إغلاق</button></div></div>`);
+    const $s = (q) => s.querySelector(q), box = $s("#mk-sh-b"), go = $s("#mk-sh-go");
+    $s("#mk-sh-x").addEventListener("click", () => closeSheet()); $s("#mk-sh-t").focus();
+    let list0; try { list0 = (await api("GET", "/api/market/advisor/share-targets")).communities || []; } catch (e) { box.innerHTML = `<p class="mk-ferr" role="alert">${h(errText(e))}</p>`; return; }
+    if (!list0.length) { box.innerHTML = `<div class="empty mk-empty">ما انضممت لأي مجتمع بعد.<br><br><a class="btn" href="#/communities">تصفّح المجتمعات</a></div>`; return; }
+    const MAX = 8;
+    box.innerHTML = `<label class="mk-sh-all"><input type="checkbox" id="mk-sh-all"> <b>تحديد الكل</b> <span class="muted u-t-xs">(حتى ${cnt(MAX)} في المرة)</span></label>
+      <ul class="mk-sh-list" aria-label="مجتمعاتي">${list0.map(c => `<li><label class="mk-sh-c" data-sh="${h(c.id)}"><input type="checkbox" value="${h(c.id)}"><span class="mk-sh-av" aria-hidden="true">${h((c.name || "؟").trim().charAt(0))}</span><span class="grow"><b>${h(c.name)}</b><small>${cnt(c.members)} عضو</small></span><span class="mk-sh-st" aria-live="polite"></span></label></li>`).join("")}</ul>`;
+    const boxes = [...box.querySelectorAll(".mk-sh-list input")], all = $s("#mk-sh-all");
+    const sync = () => { const n = boxes.filter(x => x.checked).length; go.disabled = !n; go.innerHTML = `${icon("send")} ${n ? `انشر في ${cnt(n)} ${n === 1 ? "مجتمع" : "مجتمعات"}` : "انشر"}`; all.checked = n && n === Math.min(MAX, boxes.length); boxes.forEach(x => { x.disabled = !x.checked && n >= MAX; }); };
+    boxes.forEach(x => x.addEventListener("change", sync));
+    all.addEventListener("change", () => { boxes.forEach((x, i) => { x.checked = all.checked && i < MAX; }); sync(); if (all.checked && boxes.length > MAX) toast(`حُدّد أول ${cnt(MAX)}، والباقي في المرة الجاية`); });
+    go.addEventListener("click", async () => {
+      const ids = boxes.filter(x => x.checked).map(x => x.value); if (!ids.length) return;
+      busyBtn(go, true);
+      try {
+        const r = await api("POST", "/api/market/advisor/promo/share", { listingId, text, communities: ids });
+        for (const x of r.results || []) { const row = box.querySelector(`[data-sh="${CSS.escape(x.id)}"]`); if (!row) continue; const st = row.querySelector(".mk-sh-st"); row.classList.add(x.ok ? "ok" : "no"); row.querySelector("input").checked = false;
+          st.innerHTML = x.ok ? (x.pending ? `<span class="mk-flag warn">بانتظار المشرف</span>` : `<span class="mk-flag star">${icon("check")} نُشر</span>`) : `<span class="mk-flag bad" title="${h(x.error)}">${h(x.error)}</span>`; }
+        toast(r.sent ? `نُشر في ${cnt(r.sent)} من ${cnt(ids.length)}` : "ما انتشر في أي مجتمع"); say(`نُشر في ${cnt(r.sent)} مجتمع`);
+      } catch (e) { toast(errText(e)); }
+      busyBtn(go, false); sync();
+    });
+    sync();
+  }
+
   const AV = { tab: "customers" };
   const FLAG = { seen_not_sold: ["يُشاف وما ينباع", "warn"], few_images: ["صور قليلة", "warn"], short_desc: ["وصف قصير", "warn"], star: ["الأكثر مبيعاً", "star"] };
   async function advisorView() {
@@ -698,8 +730,8 @@
       panel.innerHTML = `<div class="mk-kpis"><div><b>${cnt(t.listings)}</b><small>إعلانات</small></div><div><b>${cnt(t.views)}</b><small>مشاهدات</small></div><div><b>${cnt(t.orders)}</b><small>طلبات</small></div><div><b>${cnt(t.week)}</b><small>طلبات هالأسبوع</small></div><div><b>${t.rating != null ? h(Number(t.rating).toLocaleString("ar-EG")) + "★" : "—"}</b><small>${cnt(t.reviews)} تقييم</small></div></div>
         ${items.length ? `<div class="u-dflex u-aic u-g8"><b class="u-f1">إعلاناتك</b><button type="button" class="btn sm" id="mk-tips-b">${icon("bulb")} نصيحة لكل إعلان</button></div><div id="mk-tips-o" aria-live="polite"></div>
         <ul class="card mk-list u-mt10">${items.map(x => { const f = FLAG[x.flag]; return `<li class="mk-row" data-gi="${h(x.id)}"><div class="grow"><a href="#/market/item/${enc(x.id)}">${h(x.title)}</a>
-          <div class="u-t-sm muted">${icon("eye")} ${cnt(x.views)} مشاهدة · ${cnt(x.orders)} طلب${x.week ? ` · ${cnt(x.week)} هالأسبوع` : ""}</div>${f ? `<span class="mk-flag ${f[1]}">${f[0]}</span>` : ""}<div data-tip></div><div data-promo></div></div>
-          <div class="mk-side">${chip(LST, x.status)}<button type="button" class="btn ghost sm" data-promo-b="${h(x.id)}">منشور ترويجي</button><a class="u-t-sm muted" href="#/market/edit/${enc(x.id)}">تحسين</a></div></li>`; }).join("")}</ul>`
+          <div class="u-t-sm muted">${icon("eye")} ${cnt(x.views)} مشاهدة · ${cnt(x.orders)} طلب${x.week ? ` · ${cnt(x.week)} هالأسبوع` : ""}</div>${f ? `<span class="mk-flag ${f[1]}">${f[0]}</span>` : ""}<div data-tip></div></div>
+          <div class="mk-side">${chip(LST, x.status)}<button type="button" class="btn ghost sm" data-promo-b="${h(x.id)}">منشور ترويجي</button><a class="u-t-sm muted" href="#/market/edit/${enc(x.id)}">تحسين</a></div><div class="mk-promo-slot" data-promo></div></li>`; }).join("")}</ul>`
         : `<div class="empty mk-empty">ما عندك إعلانات بعد.<br><br><a class="btn" href="#/market/new">أضف أول إعلان مع المستشار</a></div>`}`;
       panel.querySelector("#mk-tips-b")?.addEventListener("click", async (e) => {
         const b = e.currentTarget, o = panel.querySelector("#mk-tips-o"); busyBtn(b, true); o.innerHTML = "";
@@ -711,8 +743,10 @@
       panel.addEventListener("click", async (e) => {
         const b = e.target.closest("[data-promo-b]"); if (!b) return;
         const slot = b.closest("[data-gi]").querySelector("[data-promo]"); busyBtn(b, true);
-        try { const r2 = await adv("promo", { listingId: b.dataset.promoB }); slot.innerHTML = `<div class="mk-adv-card u-mt6"><span class="mk-adv-t">منشور جاهز للمجتمعات</span><p dir="auto">${h(r2.post)}</p><div class="mk-adv-acts"><button type="button" class="btn sm" data-cp>${icon("copy")} نسخ</button></div></div>`;
-          slot.querySelector("[data-cp]").addEventListener("click", () => copyTxt(r2.post + "\n\n" + location.origin + "/" + r2.href));
+        try { const r2 = await adv("promo", { listingId: b.dataset.promoB }); slot.innerHTML = `<div class="mk-adv-card u-mt6"><span class="mk-adv-t">منشور جاهز للمجتمعات · عدّله لو تبي</span><label class="mk-sr" for="mk-pt-${h(b.dataset.promoB)}">نص المنشور</label><textarea class="mk-promo-t" id="mk-pt-${h(b.dataset.promoB)}" dir="auto" maxlength="1500">${h(r2.post)}</textarea><div class="mk-adv-acts"><button type="button" class="btn sm" data-share>${icon("share")} انشر في مجتمعاتي</button><button type="button" class="btn ghost sm" data-cp>${icon("copy")} نسخ</button></div></div>`;
+          const ta = slot.querySelector("textarea");
+          slot.querySelector("[data-cp]").addEventListener("click", () => copyTxt(ta.value + "\n\n" + location.origin + "/" + r2.href));
+          slot.querySelector("[data-share]").addEventListener("click", () => shareSheet(b.dataset.promoB, ta.value));
         } catch (er) { slot.innerHTML = `<p class="mk-ferr" role="alert">${advErr(er)}</p>`; }
         busyBtn(b, false);
       });
