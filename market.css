@@ -180,3 +180,19 @@
 .mk-row{align-items:center}
 .mk-row .mk-th{border-radius:var(--r);width:60px;height:60px}
 .mk-kpis div{border-radius:var(--r-lg)}
+
+/* v2.197 «انشر في مجتمعاتي» */
+.mk-promo-t{width:100%;min-height:150px;margin:6px 0;border-radius:var(--r);line-height:1.75;resize:vertical}
+.mk-adv-acts [data-share]{flex:1 1 auto}
+.mk-sh-all{display:flex;align-items:center;gap:8px;min-height:var(--h-md);padding:4px 2px 10px;border-bottom:1px solid var(--line);cursor:pointer}
+.mk-sh-all input,.mk-sh-c input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--accent)}
+.mk-sh-list{list-style:none;margin:6px 0 4px;padding:0;max-height:min(46vh,360px);overflow-y:auto}
+.mk-sh-c{display:flex;align-items:center;gap:10px;padding:10px 4px;border-radius:var(--r);cursor:pointer}
+.mk-sh-c:has(input:checked){background:var(--accent-soft)}
+.mk-sh-c:has(input:disabled){opacity:.5;cursor:default}
+.mk-sh-c .grow{flex:1;min-width:0}.mk-sh-c b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mk-sh-c small{color:var(--muted);font-size:var(--fs-xs)}
+.mk-sh-av{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:12px;background:var(--grad);color:var(--white);font-weight:800}
+.mk-sh-st:empty{display:none}.mk-sh-st .ix{width:12px;height:12px}
+.mk-flag.bad{background:var(--danger-soft);color:var(--danger-ink);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-share .mk-btns .btn:first-child{flex:2 1 160px}
+.mk-row[data-gi]{flex-wrap:wrap}.mk-promo-slot{flex:1 1 100%;min-width:0}.mk-promo-slot:empty{display:none}
