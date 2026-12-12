@@ -17,6 +17,7 @@
   const api = (m, p, b, raw) => Remote.api(m, p, b, raw);
   const h = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const enc = encodeURIComponent;
+  const icon = (n) => `<svg class="ix" aria-hidden="true"><use href="#i-${n}"/></svg>`; // v2.195.1: the shell's icon() is not global in the built chunk
   const num = (n) => { const x = Number(n); return Number.isFinite(x) ? x.toLocaleString("en-US", { maximumFractionDigits: 7 }) : String(n ?? ""); };
   const pi = (n) => `<bdi dir="ltr" class="mk-n">${h(num(n))} π</bdi>`;
   const piTxt = (n) => `${num(n)} Pi`;
