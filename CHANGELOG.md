@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.196.0 — 2026-12-12 (market redesign)
+- Market styles moved out of market-ui.js into `market.css`, a lazy CSS chunk ("market"). This also fixes a broken rule that dropped the grid's 3/4-column container queries.
+- #/market: hero card (title, one-line promise, «أضف إعلاناً» + «طلباتي», trust chips), pill search, gradient active chip, filter pill, «أحدث الإعلانات» header with visible count, cards with inset rounded photo, glass kind badge and price first.
+- #/market/new and edit: segmented product/service switch, sections التفاصيل / السعر والتصنيف / التسليم / الصور with two-column rows, dashed photo drop tile, pill submit bar; advisor buttons in a 2-column grid.
+- Product page, orders and advisor: token colours only (no hard-coded light/dark hex), rounder cards, buy box on accent tint. Checked on mobile 390x844, light + dark.
+
 ## 2.195.1 — 2026-12-12 (hotfix)
 - market-ui.js: local `icon()` helper. The shell's `icon` is not global inside the built market chunk, so #/market/new, #/market/orders and #/market/advisor threw «icon is not defined». Checked on mobile 390x844, light + dark.
 

@@ -8,7 +8,7 @@
  * • #/market/orders (buyer / seller / my listings tabs), #/market/orders/:id (stepper + timeline, escrow state, role actions
  *   ship / deliver / confirm / cancel, order chat, review, dispute with evidence + dispute messages).
  * • #/market/seller/:handle (rating summary, reviews, seller replies), #/admin/market/disputes (queue + resolve).
- * REST contract: docs/integration/p39-contract.md. Styles injected here (#mk-css). CSP: no inline handlers, no javascript: URLs.
+ * REST contract: docs/integration/p39-contract.md. Styles: market.css (lazy chunk). CSP: no inline handlers, no javascript: URLs.
  * ===================================================================== */
 (function MarketUI() {
   if (window.MPMarket) return;
@@ -64,80 +64,7 @@
   const back = (href, label) => `<a href="${href}" class="muted">→ ${h(label)}</a>`;
   const errBox = (e) => `<div class="card mk-errbox" role="alert">${h(errText(e))} <button type="button" class="btn ghost" data-ui="route">إعادة المحاولة</button></div>`;
 
-  /* ---------- styles (kept out of the core CSS budget) ---------- */
-  if (!document.getElementById("mk-css")) document.head.insertAdjacentHTML("beforeend", `<style id="mk-css">
-.mk-list{list-style:none!important;margin:0!important;padding:4px 14px!important}
-.mk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.mk-n{white-space:nowrap;font-variant-numeric:tabular-nums}.mk-page{container-type:inline-size}.mk-page h2:focus,.mk-sheet h3:focus{outline:none}
-.mk-page [hidden],.mk-sheet [hidden]{display:none!important}
-@media (min-width:1180px){body.mk-wide{--col:976px}body.mk-wide #rail{display:none!important}}
-.mk-f{display:grid;gap:6px;margin:0 0 var(--s3);font-size:var(--fs-sm);font-weight:600;color:var(--text-2)}.mk-f>span,.mk-f>legend{font-weight:600}.mk-hint{color:var(--muted);font-size:var(--fs-xs);margin:4px 0 0}.mk-f [aria-invalid=true]{border-color:var(--danger)}.mk-ferr{color:var(--danger);font-weight:600;font-size:var(--fs-xs);margin:4px 0 0}
-.mk-filters{padding:4px 14px;margin:0 0 var(--s3)}.mk-acts{gap:6px}.mk-search .btn{display:none}.mk-page .mk-cb{gap:4px}.mk-filters summary{cursor:pointer;font-weight:800;padding:8px 0;min-height:28px}
-.mk-fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;padding-bottom:8px}.mk-fgrid 
-@container (min-width:560px){.mk-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.mk-fgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}@container (min-width:860px){.mk-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.mk-ph{aspect-ratio:1;background:var(--bg-2);position:relative;overflow:hidden}.mk-ph img{width:100%;height:100%;object-fit:cover;display:block}
-.mk-ph .mk-kind{position:absolute;top:8px;inset-inline-start:8px;background:rgba(20,10,40,.72);color:var(--white);border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700}
-.mk-cb{padding:8px 10px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}.mk-cb .mk-t{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.mk-cb .mk-pr{font-weight:850;font-size:var(--fs-md);color:var(--brand-1,#6d3cf4)}[data-theme=dark] .mk-cb .mk-pr{color:#c9b6ff}.mk-cb .mk-m{font-size:var(--fs-xs);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mk-more{display:flex;justify-content:center;padding:14px}
-.mk-stars{position:relative;display:inline-block;font-size:14px;line-height:1;letter-spacing:1px;vertical-align:-1px}.mk-s0{color:#d6d0e4}[data-theme=dark] .mk-s0{color:#4a4360}
-.mk-s1{position:absolute;top:0;inset-inline-start:0;overflow:hidden;white-space:nowrap;color:#f5a524}
-.mk-gal{position:relative;border-radius:20px;overflow:hidden;background:var(--bg-2);touch-action:pan-y;user-select:none}.mk-gal:focus-visible{outline:3px solid var(--brand-1,#6d3cf4);outline-offset:2px}
-.mk-track{display:flex;transition:transform .3s var(--ease,ease)}.mk-slide{flex:0 0 100%;aspect-ratio:4/3;display:grid;place-items:center;margin:0;cursor:zoom-in}.mk-slide img{width:100%;height:100%;object-fit:contain;display:block}
-.mk-gbtn{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(20,10,40,.6);color:var(--white);font-size:var(--fs-2xl);cursor:pointer;display:grid;place-items:center;direction:ltr}
-.mk-gbtn[disabled]{opacity:.3;cursor:default}.mk-prev{inset-inline-start:8px}.mk-next{inset-inline-end:8px}
-.mk-count{position:absolute;bottom:8px;inset-inline-end:10px;background:rgba(20,10,40,.7);color:var(--white);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
-.mk-thumbs{display:flex;gap:8px;overflow-x:auto;padding:8px 2px;margin:0;list-style:none;scrollbar-width:thin}.mk-thumbs button{flex:none;width:62px;height:62px;padding:0;border-radius:12px;border:2.5px solid transparent;overflow:hidden;background:var(--bg-2);cursor:pointer}
-.mk-thumbs button[aria-current=true]{border-color:var(--brand-1,#6d3cf4)}.mk-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
-.mk-lb{position:fixed;inset:0;z-index:1000;background:rgba(8,4,18,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px}
-.mk-lb img{max-width:100%;max-height:calc(100vh - 120px);object-fit:contain}.mk-lb .mk-lbx{position:absolute;top:12px;inset-inline-end:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:var(--white);font-size:var(--fs-2xl);cursor:pointer}
-.mk-lb .mk-gbtn{background:rgba(255,255,255,.18)}.mk-lb p{color:#fff;margin:10px 0 0;font-size:14px;text-align:center}
-.mk-price{font-size:var(--fs-3xl);font-weight:900;margin:2px 0 6px}.mk-tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
-.mk-buy{border:1.5px solid #c9b6f2;border-radius:18px;padding:12px 14px;margin:12px 0;background:linear-gradient(160deg,#f6f1ff,#fff8e8);color:#2b1a4f}[data-theme=dark] .mk-buy{background:linear-gradient(160deg,#241a3a,#2a2416);border-color:#5b4a86;color:#efe8ff}
-.mk-buy .mk-off{font-weight:700;color:#6e4300;background:#fff3d6;border-radius:10px;padding:6px 10px;margin:8px 0 0}[data-theme=dark] .mk-buy .mk-off{background:#3a2c0c;color:#ffd27a}
-.mk-buy .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.mk-buy .row .mk-f{flex:0 0 110px;margin:0}.mk-buy .row .pi-btn{flex:1 1 180px}
-.mk-desc{white-space:pre-wrap;line-height:1.75;overflow-wrap:anywhere}
-.mk-seller{display:flex;align-items:center;gap:12px}.mk-av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;background:var(--grad);color:var(--white);font-weight:800}
-.mk-seller .grow,.mk-row .grow{flex:1;min-width:0}.mk-row{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.mk-row:last-child{border:0}
-.mk-row .mk-th{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;background:var(--bg-2)}.mk-row .grow>a,.mk-row .grow>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
-.mk-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
-.mk-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.mk-btns>*{flex:1 1 130px;text-align:center;text-decoration:none}
-.mk-steps{display:flex;gap:4px;list-style:none;margin:6px 0 12px;padding:0;counter-reset:s}.mk-steps li{flex:1;text-align:center;font-size:11.5px;color:var(--muted);position:relative;padding-top:26px}
-.mk-steps li::before{counter-increment:s;content:counter(s,arabic-indic);position:absolute;top:0;inset-inline-start:50%;transform:translateX(50%);width:22px;height:22px;border-radius:50%;background:var(--bg-2);display:grid;place-items:center;font-weight:800;color:var(--text-2)}
-[dir=ltr] .mk-steps li::before{transform:translateX(-50%)}.mk-steps li.done{color:var(--text)}.mk-steps li.done::before{content:"✓";background:#13603a;color:#fff}.mk-steps li[aria-current=step]{color:var(--text);font-weight:800}.mk-steps li[aria-current=step]::before{background:var(--grad);color:#fff}
-.mk-tl{list-style:none;margin:0;padding:0;border-inline-start:2px solid var(--line)}.mk-tl li{position:relative;padding:4px 14px 10px}.mk-tl li::before{content:"";position:absolute;inset-inline-start:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--brand-1,#6d3cf4)}
-.mk-escrow{border-inline-start:4px solid #13603a}.mk-escrow.refunded,.mk-escrow.split{border-color:#e8a412}.mk-note{border-inline-start:4px solid #e8a412}
-.mk-imgs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;list-style:none;margin:6px 0;padding:0}@container (min-width:560px){.mk-imgs{grid-template-columns:repeat(8,minmax(0,1fr))}}
-.mk-imgs li{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--bg-2)}.mk-imgs img{width:100%;height:100%;object-fit:cover;display:block}
-.mk-imgs .mk-cover{position:absolute;top:4px;inset-inline-start:4px;background:var(--grad);color:var(--white);border-radius:999px;padding:0 7px;font-size:11px;font-weight:800}
-.mk-imgs .mk-ia{position:absolute;bottom:0;inset-inline:0;display:flex;justify-content:space-between;background:rgba(20,10,40,.65)}.mk-imgs .mk-ia button{border:0;background:none;color:#fff;min-width:28px;min-height:30px;font-size:15px;cursor:pointer;padding:0}
-.mk-imgs .mk-ia button[disabled]{opacity:.35}.mk-imgs .mk-up{display:grid;place-items:center;font-size:var(--fs-xs);color:var(--muted)}
-.mk-add{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.mk-add input{position:absolute;opacity:0;width:1px;height:1px}.mk-add:focus-within{outline:3px solid var(--brand-1,#6d3cf4);outline-offset:2px;border-radius:12px}
-.mk-rate{border:0;padding:0;margin:8px 0}.mk-rate legend{font-weight:700;margin-bottom:4px}.mk-rate .mk-rs{display:inline-flex;flex-direction:row-reverse;gap:2px}[dir=rtl] .mk-rate .mk-rs{flex-direction:row-reverse}
-.mk-rate input{position:absolute;opacity:0;width:1px;height:1px}.mk-rate label{font-size:30px;line-height:1;color:#d6d0e4;cursor:pointer;padding:2px;min-width:40px;text-align:center}
-.mk-rate label:hover,.mk-rate label:hover~label,.mk-rate input:checked~label{color:#f5a524}.mk-rate input:focus-visible+label{outline:3px solid var(--brand-1,#6d3cf4);border-radius:8px}
-.mk-rev{padding:12px 0;border-bottom:1px solid var(--line)}.mk-rev:last-child{border:0}.mk-rev p{margin:6px 0;line-height:1.7;overflow-wrap:anywhere}.mk-reply{margin:8px 0 0;padding:8px 12px;border-radius:12px;background:var(--bg-2);font-size:14px}
-.mk-sum{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.mk-sum .big{font-size:38px;font-weight:900;line-height:1}
-.mk-msgs{list-style:none;margin:0 0 8px;padding:0;max-height:320px;overflow-y:auto}.mk-msgs li{padding:8px 10px;border-radius:12px;background:var(--bg-2);margin:6px 0;font-size:14px}.mk-msgs li.adm{background:#efe7ff}[data-theme=dark] .mk-msgs li.adm{background:#2f2350}
-.mk-ev{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.mk-ev a,.mk-ev span{display:block;width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--bg-2)}.mk-ev img{width:100%;height:100%;object-fit:cover}
-.mk-radio{display:flex;align-items:center;gap:8px;margin:6px 0;font-weight:600;min-height:32px}.mk-radio input{width:20px;height:20px;margin:0}
-.mk-errsum{border:2px solid #c62828;border-radius:14px;padding:10px 14px;margin:8px 0}.mk-errsum:focus{outline:none}.mk-errsum ul{margin:6px 0 0;padding-inline-start:20px}
-.mk-adv{margin:4px 0 14px;padding:14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 9%,var(--card)),var(--card))}
-.mk-adv-hd{display:flex;align-items:center;gap:10px}.mk-adv-hd small{display:block;font-size:var(--fs-xs)}.mk-adv-ic{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:12px;background:var(--grad);color:var(--white)}
-.mk-adv-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.mk-adv-btns .btn{display:inline-flex;align-items:center;gap:6px}
-.mk-adv-out:empty{display:none}.mk-adv-out{margin-top:12px;display:grid;gap:10px}
-.mk-adv-card{padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}.mk-adv-card p{margin:6px 0;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
-.mk-adv-card .mk-adv-t{font-size:var(--fs-xs);font-weight:800;color:var(--accent)}.mk-adv-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.mk-tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.mk-tags span{padding:3px 10px;border-radius:999px;background:var(--bg-2);font-size:var(--fs-xs)}
-.mk-chk{list-style:none;margin:0;padding:0}.mk-chk li{display:flex;gap:8px;align-items:flex-start;padding:5px 0;line-height:1.6}.mk-chk .ok{color:var(--ok-ink)}.mk-chk .no{color:var(--danger-ink)}
-.mk-adv-price{margin:-4px 0 10px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--card));font-size:var(--fs-sm);line-height:1.6}
-.mk-adv-entry{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:12px 14px;border-radius:16px;text-decoration:none;color:var(--text);border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 10%,var(--card)),var(--card))}
-.mk-adv-entry small{display:block;color:var(--muted);font-size:var(--fs-xs)}
-.mk-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:0 0 12px}.mk-kpis div{padding:10px;border-radius:14px;background:var(--card);border:1px solid var(--line);text-align:center}.mk-kpis b{display:block;font-size:var(--fs-xl)}.mk-kpis small{color:var(--muted);font-size:var(--fs-xs)}
-.mk-flag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:var(--fs-xs);background:var(--bg-2)}.mk-flag.star{background:var(--ok-soft);color:var(--ok-ink)}.mk-flag.warn{background:var(--warn-soft);color:var(--text)}
-.mk-tip{margin:6px 0 0;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--card));font-size:var(--fs-sm);line-height:1.6}
-.mk-adv-sum ul{margin:4px 0 8px;padding-inline-start:20px;line-height:1.7}.mk-adv-sum h4{margin:10px 0 2px;font-size:var(--fs-sm)}
-</style>`);
+  /* styles: market.css (lazy CSS chunk "market", v2.196) */
 
   /* ---------- Pi availability ---------- */
   async function piCfg() { const c = online() ? await A()?.config?.().catch?.(() => null) : null; if (Number(c?.marketMaxPrice) > 0) maxPrice = Number(c.marketMaxPrice); return c || { enabled: false }; }
@@ -151,24 +78,26 @@
     const im = imgOf(c), src = safeUrl(im?.thumb || im?.url), sel = c.seller || {}, r = sel.rating || {};
     return `<li class="mk-item" data-mk-id="${h(c.id)}"><a class="mk-card f-card" href="#/market/item/${enc(c.id)}">
       <div class="mk-ph">${src ? `<img src="${h(src)}" alt="${h(im.alt || c.title)}" loading="lazy" decoding="async"${im.w && im.h ? ` width="${Number(im.w) | 0}" height="${Number(im.h) | 0}"` : ""}>` : ""}<span class="mk-kind">${h(KIND[c.kind] || "")}</span></div>
-      <div class="mk-cb"><b class="mk-t">${h(c.title)}</b><span class="mk-pr">${pi(c.price)}</span>
+      <div class="mk-cb"><span class="mk-pr">${pi(c.price)}</span><b class="mk-t">${h(c.title)}</b>
       <span class="mk-m">${r.count ? stars(r.avg, r.count) + " " : ""}${sel.handle ? `@${h(sel.handle)}` : ""}${c.condition && c.condition !== "na" ? ` · ${h(COND[c.condition] || "")}` : ""}${c.status === "sold_out" ? " · نفدت" : ""}</span></div></a></li>`;
   };
   const query = (cursor) => { const p = new URLSearchParams(); for (const k of ["q", "category", "kind", "condition", "min", "max"]) if (String(G[k]).trim()) p.set(k, String(G[k]).trim()); if (G.sort && G.sort !== "new") p.set("sort", G.sort); if (cursor) p.set("cursor", cursor); const s = p.toString(); return "/api/market/listings" + (s ? "?" + s : ""); };
   async function gridView() {
     const v = view, token = begin();
     if (!online()) { v.innerHTML = `<div class="wrap mk-page"><header class="page-head"><div class="ph-main"><div><h2 id="mk-h" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg>السوق</h2></div></div></header><div class="empty mk-empty">السوق يحتاج الاتصال بالخادم.</div></div>`; return focusH(); }
-    v.innerHTML = `<div class="wrap mk-page"><header class="page-head row-head"><div class="ph-main"><div><h2 id="mk-h" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg>السوق</h2></div><div class="acts mk-acts"><a class="btn outline sm" href="#/market/orders"><svg class=ix aria-hidden=true><use href=#i-box /></svg>طلباتي</a><a class="btn sm" href="#/market/new"><svg class=ix aria-hidden=true><use href=#i-plus /></svg>أضف إعلاناً</a></div></div></header>
+    v.innerHTML = `<div class="wrap mk-page"><header class="page-head mk-hero"><div class="mk-hero-t"><span class="mk-hero-ic" aria-hidden="true">${icon("bag")}</span><div><h2 id="mk-h" tabindex="-1">السوق</h2><p class="mk-hero-s">اشترِ وبِع داخل المجتمع، والدفع بـ Pi محجوز بالضمان.</p></div></div>
+      <div class="mk-hero-acts"><a class="btn mk-hbtn" href="#/market/new">${icon("plus")}أضف إعلاناً</a><a class="btn ghost mk-hbtn2" href="#/market/orders">${icon("box")}طلباتي</a></div>
+      <ul class="mk-trust" aria-label="مزايا السوق"><li>${icon("shield")}دفع بالضمان</li><li>${icon("star")}تقييمات المشترين</li><li>${icon("comment")}محادثة مع البائع</li></ul></header>
       <form class="mk-search fx-host" role="search" id="mk-sf"><label class="mk-sr" for="mk-q">ابحث في السوق</label><input type="search" id="mk-q" placeholder="ابحث عن منتج أو خدمة…" value="${h(G.q)}" autocomplete="off" enterkeyhint="search"><button class="btn" type="submit">بحث</button></form>
       <ul class="mk-cats f-chips" role="list" aria-label="الفئات"><li><button type="button" class="chip f mk-cat" data-mk-cat="" aria-pressed="${!G.category}">الكل</button></li>${CATS.map(([k, l, e]) => `<li><button type="button" class="chip f mk-cat" data-mk-cat="${k}" aria-pressed="${G.category === k}"> ${h(l)}</button></li>`).join("")}</ul>
-      <details class="mk-filters card flat" id="mk-fd"${G.kind || G.condition || G.min || G.max || G.sort !== "new" ? " open" : ""}><summary>تصفية وترتيب</summary><div class="mk-fgrid f-form">
+      <details class="mk-filters" id="mk-fd"${G.kind || G.condition || G.min || G.max || G.sort !== "new" ? " open" : ""}><summary>${icon("sliders")}<span>تصفية وترتيب</span></summary><div class="mk-fgrid f-form">
         <label class="mk-f"><span>النوع</span><select id="mk-kind"><option value="">الكل</option>${Object.entries(KIND).map(([k, l]) => `<option value="${k}"${G.kind === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="mk-f"><span>الحالة</span><select id="mk-cond"><option value="">الكل</option><option value="new"${G.condition === "new" ? " selected" : ""}>جديد</option><option value="used"${G.condition === "used" ? " selected" : ""}>مستعمل</option></select></label>
         <label class="mk-f"><span>أقل سعر (Pi)</span><input type="number" id="mk-min" min="0" step="any" inputmode="decimal" dir="ltr" value="${h(G.min)}"></label>
         <label class="mk-f"><span>أعلى سعر (Pi)</span><input type="number" id="mk-max" min="0" step="any" inputmode="decimal" dir="ltr" value="${h(G.max)}"></label>
         <label class="mk-f"><span>الترتيب</span><select id="mk-sort">${Object.entries(SORT).map(([k, l]) => `<option value="${k}"${G.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select></label></div>
         <p class="mk-ferr" id="mk-ferr" role="alert"></p></details>
-      <p class="mk-sr" id="mk-cnt" role="status"></p>
+      <div class="mk-sec-h"><h3>أحدث الإعلانات</h3><p class="mk-cntv" id="mk-cnt" role="status"></p></div>
       <ul class="mk-grid f-grid" id="mk-grid" aria-busy="true" aria-label="الإعلانات"></ul><div class="mk-more" id="mk-more"></div></div>`;
     focusH();
     const $ = (q) => v.querySelector(q), grid = $("#mk-grid"), more = $("#mk-more");
@@ -355,25 +284,29 @@
     const desc = (n, hint) => `aria-describedby="mk-e-${n}${hint ? ` mk-hn-${n}` : ""}"`;
     v.innerHTML = `<div class="wrap mk-page">${back(edit ? `#/market/item/${enc(id)}` : "#/market", edit ? "الإعلان" : "السوق")}<h2 id="mk-h" tabindex="-1">${edit ? "تعديل الإعلان" : "إعلان جديد في السوق"}</h2>
       <div id="mk-es" class="mk-errsum" role="alert" tabindex="-1" hidden></div>
-      <form id="mk-form" class="card" novalidate>
-        <fieldset class="u-b0 u-p0 u-m0 mk-f"><legend>نوع الإعلان</legend><label class="mk-radio"><input type="radio" name="kind" value="product"${L.kind !== "service" ? " checked" : ""}> منتج</label><label class="mk-radio"><input type="radio" name="kind" value="service"${L.kind === "service" ? " checked" : ""}> خدمة</label></fieldset>
+      <form id="mk-form" class="mk-form" novalidate>
+        <fieldset class="mk-seg-f"><legend>نوع الإعلان</legend><div class="mk-seg"><label class="mk-seg-o"><input type="radio" name="kind" value="product"${L.kind !== "service" ? " checked" : ""}>${icon("box")}<span>منتج</span></label><label class="mk-seg-o"><input type="radio" name="kind" value="service"${L.kind === "service" ? " checked" : ""}>${icon("brief")}<span>خدمة</span></label></div></fieldset>
         ${advCard()}
+        <section class="mk-sec" aria-labelledby="mk-s1"><h3 id="mk-s1">${icon("pen")}التفاصيل</h3>
         ${fld("title", "العنوان", `<input type="text" id="mk-title" name="title" maxlength="120" required value="${h(L.title || "")}" ${desc("title", 1)}>`, "من 3 إلى 120 حرفاً.")}
         ${fld("description", "الوصف", `<textarea id="mk-description" name="description" maxlength="5000" ${desc("description", 1)}>${h(L.description || "")}</textarea>`, "حتى 5000 حرف. اذكر الحالة والمواصفات وطريقة التسليم.")}
+        </section>
+        <section class="mk-sec" aria-labelledby="mk-s2"><h3 id="mk-s2">${icon("tag")}السعر والتصنيف</h3><div class="mk-2c">
         ${fld("price", "السعر (Pi)", `<input type="number" id="mk-price" name="price" min="0.01" max="${maxPrice}" step="any" inputmode="decimal" dir="ltr" required value="${h(L.price ?? "")}" ${desc("price", 1)}>`, `من 0.01 إلى ${h(num(maxPrice))} Pi، حتى 7 خانات عشرية.`)}
-        <p class="mk-adv-price" id="mk-pr-ai" role="status" hidden></p>
+        ${fld("quantity", "الكمية المتاحة", `<input type="number" id="mk-quantity" name="quantity" min="0" step="1" inputmode="numeric" dir="ltr" value="${h(L.quantity ?? "")}" ${desc("quantity", 1)}>`, `<span id="mk-qh">${L.kind === "service" ? "اتركها فارغة لخدمة غير محدودة." : "عدد القطع المتاحة للبيع."}</span>`)}</div>
+        <p class="mk-adv-price" id="mk-pr-ai" role="status" hidden></p><div class="mk-2c">
         ${fld("category", "الفئة", `<select id="mk-category" name="category" required ${desc("category")}><option value="">اختر فئة…</option>${opt(CAT, L.category)}</select>`)}
-        <div id="mk-pw">${fld("condition", "حالة المنتج", `<select id="mk-condition" name="condition" ${desc("condition")}>${opt({ new: "جديد", used: "مستعمل" }, L.condition)}</select>`)}</div>
-        ${fld("quantity", "الكمية المتاحة", `<input type="number" id="mk-quantity" name="quantity" min="0" step="1" inputmode="numeric" dir="ltr" value="${h(L.quantity ?? "")}" ${desc("quantity", 1)}>`, `<span id="mk-qh">${L.kind === "service" ? "اتركها فارغة لخدمة غير محدودة." : "عدد القطع المتاحة للبيع."}</span>`)}
+        <div id="mk-pw">${fld("condition", "حالة المنتج", `<select id="mk-condition" name="condition" ${desc("condition")}>${opt({ new: "جديد", used: "مستعمل" }, L.condition)}</select>`)}</div></div></section>
+        <section class="mk-sec" aria-labelledby="mk-s3"><h3 id="mk-s3">${icon("truck")}التسليم</h3><div class="mk-2c">
         ${fld("delivery", "طريقة التسليم", `<select id="mk-delivery" name="delivery" ${desc("delivery")}>${opt(DELIV, L.delivery)}</select>`)}
-        ${fld("location", "الموقع (اختياري)", `<input type="text" id="mk-location" name="location" maxlength="120" value="${h(L.location || "")}" ${desc("location")}>`)}
-        <fieldset class="u-b0 u-p0 u-my10 mk-f" id="mk-w-images" aria-describedby="mk-e-images mk-hn-images"><legend>الصور (<span id="mk-ic">${cnt(imgs.length)}</span> / ٨)</legend>
+        ${fld("location", "الموقع (اختياري)", `<input type="text" id="mk-location" name="location" maxlength="120" value="${h(L.location || "")}" ${desc("location")}>`)}</div></section>
+        <fieldset class="mk-sec mk-f" id="mk-w-images" aria-describedby="mk-e-images mk-hn-images"><legend>الصور (<span id="mk-ic">${cnt(imgs.length)}</span> / ٨)</legend>
           <ul class="mk-imgs" id="mk-imgs" aria-label="صور الإعلان بالترتيب، الأولى هي الغلاف"></ul>
-          <label class="btn ghost mk-add" id="mk-addw"><input type="file" id="mk-files" accept="image/*" multiple aria-describedby="mk-hn-images"><span aria-hidden="true"><svg class=ix aria-hidden=true><use href=#i-camera /></svg></span> إضافة صور</label>
+          <label class="mk-add" id="mk-addw"><input type="file" id="mk-files" accept="image/*" multiple aria-describedby="mk-hn-images"><span class="mk-add-ic" aria-hidden="true">${icon("camera")}</span><span><b>إضافة صور</b><small>اسحب أو اختر حتى 8 صور</small></span></label>
           <p class="mk-hint" id="mk-hn-images">من صورة واحدة إلى 8 صور. الأولى غلاف الإعلان؛ استخدم الأسهم لإعادة الترتيب.</p><p class="mk-ferr" id="mk-e-images"></p><p class="mk-sr" id="mk-ist" role="status"></p></fieldset>
         <p class="mk-ferr" id="mk-e-form" role="alert"></p>
-        <div class="mk-btns"><button type="submit" class="btn" id="mk-save" data-status="active">${edit ? "حفظ التغييرات" : "نشر الإعلان"}</button>${!edit || L.status === "draft" ? `<button type="submit" class="btn ghost" id="mk-draft" data-status="draft">حفظ كمسودة</button>` : ""}</div>
-        ${edit ? `<div class="mk-btns">${L.status === "active" ? `<button type="button" class="btn ghost" id="mk-pause">إيقاف مؤقت</button>` : L.status === "paused" ? `<button type="button" class="btn ghost" id="mk-resume">إعادة التفعيل</button>` : ""}<button type="button" class="btn ghost" id="mk-del" style="color:#a11616">حذف الإعلان</button></div>` : ""}
+        <div class="mk-btns mk-submit"><button type="submit" class="btn" id="mk-save" data-status="active">${edit ? "حفظ التغييرات" : "نشر الإعلان"}</button>${!edit || L.status === "draft" ? `<button type="submit" class="btn ghost" id="mk-draft" data-status="draft">حفظ كمسودة</button>` : ""}</div>
+        ${edit ? `<div class="mk-btns">${L.status === "active" ? `<button type="button" class="btn ghost" id="mk-pause">إيقاف مؤقت</button>` : L.status === "paused" ? `<button type="button" class="btn ghost" id="mk-resume">إعادة التفعيل</button>` : ""}<button type="button" class="btn ghost mk-danger" id="mk-del">حذف الإعلان</button></div>` : ""}
       </form></div>`;
     focusH();
     const $ = (q) => v.querySelector(q), form = $("#mk-form");
