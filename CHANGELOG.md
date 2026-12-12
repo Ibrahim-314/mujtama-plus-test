@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.195.0 — 2026-12-12 (Store Advisor «مستشار المتجر»)
+- New service `server/services/store-advisor.js` on the seller's own AI Core connection (feature `assistant`, rate key `store_advisor` 20/min). Nothing is posted, replied or changed by it; no buyer names or messages reach the provider.
+- Phase 1 (listing form): «مستشار المتجر» card — description in 3 tones, 3 titles, category + tags, English translation (each with use / copy), local pre-publish check (title, description, 2+ images, category, price, quantity, no off-app contact or payment). Price range of similar active listings under the price (no AI).
+- Phase 2 (`#/market/advisor` → العملاء): review summary (praise, complaints, repeated questions, one action) and an AI-drafted reply per unreplied review, edited and posted through the existing reply endpoint.
+- Phase 3 (النمو): KPIs, per-listing views / orders / this week with flags (seen not sold, few images, short description, best seller), one AI tip per listing + overall, promo post per listing (copy with link).
+- Endpoints: POST /api/market/advisor/{listing,reviews/summary,reply,tips,promo}, GET /api/market/advisor/{reviews,report,pricing}. Entry card on «طلباتي في السوق». No e2e run (user asked to ship at once).
 ## 2.194.0 — 2026-12-11 (AI chat delight)
 - Empty chat: time-of-day greeting with the member's first name, 4 starter cards with icons (Write / Learn / Ideas / Work) that prefill the composer, floating icon.
 - Background moods (palette button in the top bar): glow (default), stars, dusk, calm — saved in localStorage `mp.ahc.mood`.
