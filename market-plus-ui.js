@@ -80,7 +80,7 @@
     const qHtml = `<section class="card" aria-labelledby="mp-qh"><h3 id="mp-qh" class="u-m0 u-mb8 u-t-lg">${icon("comment")} أسئلة عن الإعلان</h3>
       ${qs.length ? `<ul class="u-lsn u-m0 u-p0" id="mp-qs">${qs.map(qItem).join("")}</ul>` : `<p class="muted u-m0" id="mp-q0">ما فيه أسئلة بعد.</p><ul class="u-lsn u-m0 u-p0" id="mp-qs"></ul>`}
       ${!o.mine && meId() ? `<form id="mp-qf" class="mk-ansf u-mt8" novalidate><label class="mk-sr" for="mp-qt">سؤالك</label><input type="text" id="mp-qt" maxlength="300" placeholder="اسأل البائع علناً (بدون أرقام أو روابط)"><button class="btn sm" type="submit">اسأل</button></form><p class="mk-ferr" id="mp-qe" role="alert"></p>` : ""}</section>`;
-    const sim = (x.similar || []).length ? `<section aria-labelledby="mp-simh"><h3 id="mp-simh" class="u-t-lg">منتجات مشابهة</h3><ul class="mk-grid mk-sim">${x.similar.map(card).join("")}</ul></section>` : "";
+    const sim = (x.similar || []).length ? `<section aria-labelledby="mp-simh"><h3 id="mp-simh" class="u-t-lg">منتجات مشابهة</h3><ul class="mk-grid f-grid mk-sim">${x.similar.map(card).join("")}</ul></section>` : "";
     (desc || root.lastElementChild).insertAdjacentHTML("afterend", revHtml + qHtml);
     root.querySelector(":scope > p.u-t-xs")?.insertAdjacentHTML("beforebegin", sim);
     v.querySelector("#mp-rsum")?.addEventListener("click", async (e) => { const b = e.currentTarget, out = v.querySelector("#mp-rso"); b.disabled = true; out.innerHTML = `<div class="skel sm"></div>`;
@@ -146,7 +146,7 @@
     let a, b; try { [a, b] = await Promise.all([api("GET", `${PLUS}/saves`), api("GET", `${PLUS}/searches`)]); } catch (e) { if (live(token)) v.querySelector("#mp-svl").innerHTML = errBox(e); return; }
     if (!live(token)) return;
     const items = a.items || [];
-    v.querySelector("#mp-svl").innerHTML = items.length ? `<ul class="mk-grid">${items.map((c) => card(c).replace('<span class="mk-m">', c.dropped ? `<span class="mk-drop">${icon("trendUp")} نزل من ${h(piTxt(c.savedPrice))}</span><span class="mk-m">` : '<span class="mk-m">')).join("")}</ul>`
+    v.querySelector("#mp-svl").innerHTML = items.length ? `<ul class="mk-grid f-grid">${items.map((c) => card(c).replace('<span class="mk-m">', c.dropped ? `<span class="mk-drop">${icon("trendUp")} نزل من ${h(piTxt(c.savedPrice))}</span><span class="mk-m">` : '<span class="mk-m">')).join("")}</ul>`
       : `<div class="empty mk-empty">المفضلة فاضية. اضغط ♥ على أي إعلان ونبهك إذا نزل سعره.<br><br><a class="btn" href="#/market">تصفّح السوق</a></div>`;
     const ss = b.items || [];
     const sss = v.querySelector("#mp-sss");
@@ -192,7 +192,7 @@
       err.textContent = ""; out.innerHTML = `<div class="skel"></div>`;
       try {
         const r = await api("POST", `${PLUS}/assist`, { need, budget: v.querySelector("#mp-asb").value, city: v.querySelector("#mp-asc").value });
-        out.innerHTML = r.picks?.length ? `<h3 class="u-t-lg">${r.ai ? "أنسب الخيارات لك" : "إعلانات تطابق طلبك"}</h3><ul class="mk-grid">${r.picks.map((p) => card(p.listing).replace("</a></li>", `${p.why ? `<span class="mk-why">${h(p.why)}</span>` : ""}</a></li>`)).join("")}</ul>${r.ai ? "" : `<p class="u-t-xs muted">اربط مزوّد ذكاء من مركز الذكاء ويرتّبها لك المساعد مع السبب.</p>`}`
+        out.innerHTML = r.picks?.length ? `<h3 class="u-t-lg">${r.ai ? "أنسب الخيارات لك" : "إعلانات تطابق طلبك"}</h3><ul class="mk-grid f-grid">${r.picks.map((p) => card(p.listing).replace("</a></li>", `${p.why ? `<span class="mk-why">${h(p.why)}</span>` : ""}</a></li>`)).join("")}</ul>${r.ai ? "" : `<p class="u-t-xs muted">اربط مزوّد ذكاء من مركز الذكاء ويرتّبها لك المساعد مع السبب.</p>`}`
           : `<div class="empty mk-empty">${h(r.note || "ما لقيت شي مطابق.")}<br><br><button type="button" class="btn ghost" id="mp-ass">${icon("bell")}احفظ البحث ونبهك</button></div>`;
         out.querySelector("#mp-ass")?.addEventListener("click", () => saveSearch({ q: need, max: v.querySelector("#mp-asb").value, city: v.querySelector("#mp-asc").value }));
       } catch (er) { out.innerHTML = `<p role="alert">${h(errText(er))}</p>`; } });
@@ -205,9 +205,9 @@
     const acts = v.querySelector("#mk-acts"); if (!acts) return;
     let html = "";
     const t = x.tracking;
-    if (t || x.canTrack) html += `<section class="card mk-track" aria-labelledby="mp-trh"><h3 id="mp-trh" class="u-m0 u-mb6 u-t-lg">${icon("mapPin")} تتبّع الشحنة</h3>
+    if (t || x.canTrack) html += `<section class="card mk-trk" aria-labelledby="mp-trh"><h3 id="mp-trh" class="u-m0 u-mb6 u-t-lg">${icon("mapPin")} تتبّع الشحنة</h3>
       ${t ? `<p class="u-m0">${t.carrierName ? h(t.carrierName) + " · " : ""}<bdi dir="ltr">${h(t.number)}</bdi> <button type="button" class="btn ghost sm" id="mp-trc">${icon("copy")}نسخ</button>${t.url ? ` <a class="btn sm" href="${h(t.url)}" target="_blank" rel="noopener noreferrer">تتبّع عند الشركة</a>` : ""}</p>` : `<p class="u-m0 muted">ما أُضيف رقم شحنة بعد.</p>`}
-      ${x.canTrack ? `<form id="mp-trf" class="mk-2c u-mt8" novalidate>${field("mp-trk", "شركة الشحن", `<select id="mp-trk">${x.carriers.map((c) => `<option value="${c.id}"${t?.carrier === c.id ? " selected" : ""}>${h(c.name)}</option>`).join("")}</select>`)}${field("mp-trn", "رقم الشحنة", `<input type="text" id="mp-trn" maxlength="60" dir="ltr" value="${h(t?.number || "")}">`)}<button class="btn sm" type="submit">${t ? "حدّث" : "أضف"} رقم الشحنة</button></form>` : ""}</section>`;
+      ${x.canTrack ? `<form id="mp-trf" class="mk-trf u-mt8" novalidate>${field("mp-trk", "شركة الشحن", `<select id="mp-trk">${x.carriers.map((c) => `<option value="${c.id}"${t?.carrier === c.id ? " selected" : ""}>${h(c.name)}</option>`).join("")}</select>`)}${field("mp-trn", "رقم الشحنة", `<input type="text" id="mp-trn" maxlength="60" dir="ltr" value="${h(t?.number || "")}">`)}<button class="btn sm" type="submit">${t ? "حدّث" : "أضف"} رقم الشحنة</button></form>` : ""}</section>`;
     if (role === "seller") {
       const br = x.buyerRating || {};
       html += `<section class="card"><h3 class="u-m0 u-mb6 u-t-lg">المشتري</h3><p class="u-m0 u-t-sm">${br.count ? `${stars(br.avg, br.count)} ${h(Number(br.avg).toLocaleString("ar-EG"))} من ${cnt(br.count)} بائع` : "ما عنده تقييمات من بائعين بعد"} · ${cnt(br.completed)} طلب مكتمل</p>

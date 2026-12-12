@@ -407,7 +407,7 @@ module.exports = (ctx) => {
       return j && typeof j === "object" ? j : null;
     } catch (e) { if (e?.status === 429) throw e; return null; }
   }
-  const words = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 1).map((w) => w.replace(/^ال/, ""));
+  const words = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).map((w) => (w.length > 3 ? w.replace(/^ال/, "") : w)).filter((w) => w.length > 1);
   async function shopAssist(user, b) {
     hit("market_assist", user.id);
     const need = cut(b.need, 300);
@@ -418,7 +418,7 @@ module.exports = (ctx) => {
     if (city) { args.push(`%${city.toLowerCase()}%`); where.push(`LOWER(COALESCE(l.location,'')) LIKE $${args.length}`); }
     const pool = await db.all(`SELECT l.* FROM market_listings l JOIN users u ON u.id=l.seller_id WHERE ${where.join(" AND ")} ORDER BY l.created_at DESC LIMIT 200`, args);
     const nw = words(need);
-    const scored = pool.map((l) => { const hay = words(`${l.title} ${l.description || ""} ${l.category}`); const s = nw.reduce((a, w) => a + (hay.some((h) => h.includes(w) || w.includes(h)) ? 1 : 0), 0); return { l, s }; })
+    const scored = pool.map((l) => { const hay = words(`${l.title} ${l.description || ""} ${l.category}`); const s = nw.reduce((a, w) => a + (hay.some((h) => h.includes(w) || (h.length >= 3 && w.includes(h))) ? 1 : 0), 0); return { l, s }; })
       .filter((x) => x.s > 0).sort((a, b) => b.s - a.s || Number(a.l.price) - Number(b.l.price)).slice(0, 12);
     if (!scored.length) return { picks: [], ai: false, note: "ما لقيت إعلانات تطابق طلبك الحين. احفظ البحث ونبهك أول ما ينزل شي." };
     let order = scored.map((x) => ({ l: x.l, why: "" })), usedAi = false;
@@ -517,6 +517,7 @@ module.exports = (ctx) => {
       if (os.length) {
         const oi = os.map((o) => o.id);
         await db.run(`DELETE FROM market_reviews WHERE order_id IN (${inList(oi)})`, oi);
+        await db.run(`DELETE FROM market_escrow WHERE order_id IN (${inList(oi)})`, oi);
         await db.run(`DELETE FROM market_buyer_reviews WHERE order_id IN (${inList(oi)})`, oi);
         await db.run(`DELETE FROM market_orders WHERE id IN (${inList(oi)})`, oi);
       }
@@ -552,6 +553,7 @@ module.exports = (ctx) => {
       await db.run(`INSERT INTO market_orders(id,listing_id,buyer_id,seller_id,title,qty,unit_price,total,fee,status,tracking,created_at,updated_at,paid_at,shipped_at,delivered_at,completed_at)
         VALUES($1,$2,$3,$4,$5,1,$6,$6,0,$7,$8,$9,$9,$9,$10,$11,$12)`, [oid, l.id, buyer, l.seller_id, l.title, l.price, status, ["shipped", "delivered", "completed"].includes(status) ? "aramex:3456789012" : null, t,
         ["shipped", "delivered", "completed"].includes(status) ? t : null, ["delivered", "completed"].includes(status) ? t : null, done ? t : null]);
+      if (status !== "pending_payment") await db.run("INSERT INTO market_escrow(order_id,amount,fee,buyer_amount,seller_amount,state,created_at,settled_at) VALUES($1,$2,0,0,$3,$4,$5,$6) ON CONFLICT DO NOTHING", [oid, l.price, done ? l.price : 0, done ? "released" : "held", t, done ? t : null]);
       if (review) await db.run("INSERT INTO market_reviews(id,order_id,listing_id,buyer_id,seller_id,rating,text,hidden,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,0,$8,$8)", [`mr_dm_${n}x${user.id.slice(-4)}`, oid, l.id, buyer, l.seller_id, review[0], review[1], t]);
     };
     // trusted demo seller: 6 completed sales, good reviews

@@ -204,3 +204,11 @@ test("admin demo seed and clear", async () => {
   assert.equal(Number((await db().get("SELECT COUNT(*) n FROM users WHERE id LIKE 'dm_%'")).n), 0);
   assert.equal(Number((await db().get("SELECT COUNT(*) n FROM market_orders WHERE id LIKE 'mo_dm_%'")).n), 0);
 });
+
+test("assistant keyword match ignores bare «ال» and short fragments", async () => {
+  const img = await upload(sara);
+  ok(await sara.req("POST", "/api/market/listings", base([img.id], { title: "عطر عود فاخر أصلي", description: "عطر بثبات عالٍ", price: 9, category: "fashion" })));
+  const r = ok(await lina.req("POST", "/api/market/plus/assist", { need: "عطر عود" }));
+  assert.ok(r.picks.length >= 1);
+  assert.ok(r.picks.every((p) => /عطر|عود/.test(p.listing.title)), r.picks.map((p) => p.listing.title).join(" | "));
+});
