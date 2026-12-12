@@ -32,6 +32,7 @@
   async function item(v, L, o) {
     let x; try { x = await api("GET", `${PLUS}/listing/${enc(L.id)}`); } catch { return; }
     if (!o.live()) return;
+    window.MPStore?.item(v, L, o); // v2.198: vacation notice + store coupon
     const root = v.querySelector(".mk-page"), title = v.querySelector("#mk-h"), price = v.querySelector(".mk-price"), buy = v.querySelector(".mk-buy"), sellerCard = v.querySelector(".mk-seller");
     if (x.sale && price) price.insertAdjacentHTML("beforeend", ` <s class="mk-was">${pi(x.sale.wasPrice)}</s><span class="mk-sale-t">${icon("clock")} الخصم ينتهي بعد ${h(left(x.sale.endsAt))}</span>`);
     if (x.lowStock && price) price.insertAdjacentHTML("afterend", `<p class="mk-low" role="note">${icon("alert")} باقي ${cnt(x.lowStock)} فقط</p>`);
@@ -254,7 +255,7 @@
       <div class="mk-btns">${w.pendingOffers ? `<a class="btn sm" href="#/market/offers">ردّ على العروض</a>` : ""}${w.toShip ? `<a class="btn ghost sm" href="#/market/orders">اشحن الطلبات</a>` : ""}<a class="btn ghost sm" href="#/market/store">${icon("store")}متجري</a></div></section>`;
   }
 
-  function route(a) { if (a === "offers") return offersView(); if (a === "saved") return savedView(); if (a === "store") return storeView(); if (a === "assist") return assistView(); return Views.notFound(); }
+  function route(a) { if (a === "offers") return offersView(); if (a === "saved") return savedView(); if (a === "store") return window.MPStore ? window.MPStore.editor() : storeView(); if (a === "assist") return assistView(); return Views.notFound(); }
   window.MPMarketPlus = { item, order, seller, weekly, saleSheet, saveSearch, route, chip, confirmSheet };
   if (/^#\/market\/(offers|saved|store|assist)/.test(location.hash) && typeof DB !== "undefined" && DB.onboarded) route(location.hash.split("/")[2].split("?")[0]);
 })();

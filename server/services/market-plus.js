@@ -528,6 +528,7 @@ module.exports = (ctx) => {
       }
       await db.run(`DELETE FROM market_follows WHERE seller_id IN (${inList(ids)}) OR user_id IN (${inList(ids, ids.length + 1)})`, [...ids, ...ids]);
       await db.run(`DELETE FROM market_stores WHERE user_id IN (${inList(ids)})`, ids);
+      await db.run(`DELETE FROM market_store_design WHERE user_id IN (${inList(ids)})`, ids).catch(() => {});
       await db.run(`DELETE FROM media WHERE id LIKE 'md_dm%'`);
       await db.run(`DELETE FROM users WHERE id IN (${inList(ids)})`, ids);
       return { listings: ls.length, orders: os.length };
@@ -547,6 +548,11 @@ module.exports = (ctx) => {
         VALUES($1,$2,$3,$4,$5,$6,'PI',$7,$8,$9,$10,$11,$12,'active',$13,$14,$14)`, [id_, seller, kind, title, desc, Math.round(price * 1e7), cat, cond, qty, JSON.stringify([{ id: `md_dm${img}xx`, alt: title }]), loc, kind === "service" ? "onsite" : "shipping", 12 + i * 7, at(20 - i)]);
       await ctx.services.market.reindex(id_).catch(() => {});
     }
+    // v2.198: the trusted demo seller's storefront design (theme, featured, a collection, FAQ, policies)
+    await db.run("INSERT INTO market_store_design(user_id,design,updated_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", ["dm_s_yousef", JSON.stringify({ theme: "tech", bannerText: "إلكترونيات أصلية بضمان", announce: "شحن مجاني للطلبات فوق 20 Pi هذا الأسبوع",
+      featured: [lid[0], lid[3]], collections: [{ title: "صوتيات ومكتب", ids: [lid[0], lid[3]] }], faq: [{ q: "هل المنتجات أصلية؟", a: "كل المنتجات أصلية ومفحوصة قبل الشحن." }, { q: "كم مدة الشحن؟", a: "يومين عمل لكل المدن." }],
+      policies: { shipping: "نشحن خلال يوم عمل مع رقم تتبع.", returns: "استرجاع خلال 3 أيام إذا كان المنتج مختلفاً عن الوصف.", other: "" }, hours: "يومياً من 10 صباحاً إلى 11 مساءً",
+      coupons: [{ code: "WELCOME10", percent: 10, until: "", note: "لأول طلب" }] }), at(1)]).catch(() => {});
     let n = 0;
     const order = async (li, buyer, status, days, review) => {
       const l = await M().getListing(lid[li]), oid = `mo_dm_${++n}x${user.id.slice(-4)}`, t = at(days), done = status === "completed";

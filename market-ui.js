@@ -231,7 +231,7 @@
     focusH();
     bindGallery(v, imgs, L.title);
     v.querySelector("[data-mk-gocat]")?.addEventListener("click", (e) => { G.category = e.currentTarget.dataset.mkGocat; });
-    v.querySelector("#mk-buy")?.addEventListener("click", () => { if (!can) return; const q = Math.max(1, Math.min(qmax || 1, parseInt(v.querySelector("#mk-qty")?.value || "1", 10) || 1)); buySheet(L._offer && q === 1 ? { ...L, price: L._offer } : L, q); });
+    v.querySelector("#mk-buy")?.addEventListener("click", () => { if (!can) return; const q = Math.max(1, Math.min(qmax || 1, parseInt(v.querySelector("#mk-qty")?.value || "1", 10) || 1)); buySheet({ ...L, price: Math.min(Number(L.price), L._offer && q === 1 ? Number(L._offer) : Infinity, L._cprice ? Number(L._cprice) : Infinity) }, q); /* v2.198: a store coupon (L._cprice) — the server re-checks it */ });
     window.MPMarketPlus?.item(v, L, { mine, can, token, live: () => live(token) });
   }
 
@@ -258,7 +258,7 @@
       if (!av.ok) { err.textContent = av.reason || OFF; return; }
       err.textContent = ""; go.disabled = true; go.setAttribute("aria-busy", "true"); $s(".mk-lbl").textContent = "جارٍ الدفع…"; note.textContent = "أكمل التأكيد في نافذة Pi…";
       try {
-        await window.MPPi.pay({ amount: total, memo: `السوق: ${L.title}`.slice(0, 120), purpose: "market", refId: L.id, intent: async () => { const r = await api("POST", `/api/market/listings/${enc(L.id)}/order`, { qty }); order = r.order; return r.intent; } });
+        await window.MPPi.pay({ amount: total, memo: `السوق: ${L.title}`.slice(0, 120), purpose: "market", refId: L.id, intent: async () => { const r = await api("POST", `/api/market/listings/${enc(L.id)}/order`, { qty, ...(L._coupon ? { coupon: L._coupon } : {}) }); order = r.order; return r.intent; } });
         closeSheet(); toast("تم الدفع، المبلغ محجوز في الضمان ✓"); say("تم الدفع وأُنشئ الطلب");
         location.hash = `#/market/orders/${enc(order?.id || "")}`;
       } catch (e) {
@@ -776,7 +776,7 @@
     if (a === "new") return formView(null);
     if (a === "edit" && id) return formView(id);
     if (a === "orders") return id ? orderView(id) : ordersView();
-    if (a === "seller" && id) return sellerView(id);
+    if (a === "seller" && id) return window.MPStore && !/[?&]all=reviews/.test(location.hash) ? window.MPStore.front(id) : sellerView(id); // v2.198: the storefront; «كل التقييمات» keeps the full reviews page
     if (a === "advisor") return advisorView();
     if (["offers", "saved", "store", "assist"].includes(a) && window.MPMarketPlus) return window.MPMarketPlus.route(a, id);
     return Views.notFound();

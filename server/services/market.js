@@ -408,7 +408,7 @@ module.exports = (ctx, opts = {}) => {
     for (const f of hooks.beforeOrder) await f(user, l, b); // phase 58: digital products (one per buyer, qty 1, product not blocked)
     if (!rl.hit("pi_intent", "market:" + user.id)) throw E.rate();
     let unit = Number(l.price);
-    for (const f of hooks.priceFor) { const p = await f(user, l, qty); if (Number.isInteger(p) && p > 0 && p < unit) unit = p; } // v2.197: an accepted offer (qty 1)
+    for (const f of hooks.priceFor) { const p = await f(user, l, qty, b); if (Number.isInteger(p) && p > 0 && p < unit) unit = p; } // v2.197: an accepted offer (qty 1); v2.198: a store coupon (b.coupon)
     const total = unit * qty;
     if (total > cfg.maxPrice) throw fail(400, "qty_invalid", `إجمالي الطلب أكبر من الحد (${pi(cfg.maxPrice)} Pi)`);
     const oid = id("mo"), at = nowIso();
