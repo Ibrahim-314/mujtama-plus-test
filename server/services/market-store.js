@@ -330,7 +330,7 @@ module.exports = (ctx) => {
     const n = norm(cmd), patch = {}, summary = [];
     for (const [re, th] of TH_RE) if (re.test(n)) { patch.theme = th; patch.accent = PRESET[th].accent; summary.push(`الثيم ← ${TH_AR[th]}`); break; }
     for (const [re, c] of COL_RE) if (re.test(n)) { patch.accent = c; summary.push("لون المتجر تغيّر"); break; }
-    let secs = (d.sections || []).map((x) => ({ ...x }));
+    const secs = (d.sections || []).map((x) => ({ ...x }));
     const hits = SEC_RE.filter(([re]) => re.test(n)).map(([, sid]) => sid).filter((x, i, a) => a.indexOf(x) === i);
     for (const sid of hits.slice(0, 2)) {
       const i = secs.findIndex((x) => x.id === sid); if (i < 0) continue;

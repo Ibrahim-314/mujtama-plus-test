@@ -5,9 +5,7 @@ const { boot } = require("./helpers");
 const KEY = "sk_test_market_456";
 const TOKEN = (uid, name) => `at-secret-${uid}-${name}`;
 const payments = new Map();
-let seq = 0;
 const res = (status, body) => ({ ok: status < 400, status, json: async () => body });
-const pay = (o) => { const p = { identifier: "mpay_" + (++seq), user_uid: o.uid, amount: o.amount, memo: o.memo || "m", metadata: o.metadata || {}, direction: "user_to_app", network: "Pi Testnet", created_at: new Date().toISOString(), status: { developer_approved: false, transaction_verified: false, developer_completed: false, cancelled: false, user_cancelled: false }, transaction: null }; payments.set(p.identifier, p); return p; };
 async function fakeFetch(url, o = {}) {
   if (new URL(url).pathname === "/pi/auth/v1/login") {
     const m = /^at-secret-([^-]+)-(.+)$/.exec(String(JSON.parse(o.body || "{}").accessToken || ""));
@@ -29,11 +27,9 @@ const DAY = 864e5;
 const offset = 0;
 const now = () => new Date(Date.now() + offset);
 
-let H, admin, sara, omar, lina;
+let H, sara, omar, lina;
 const db = () => H.app.ctx.db;
-const market = () => H.app.ctx.services.market;
 const L = {}; // listing ids
-const O = {}; // order ids
 const mk = async (handle) => {
   H.app.ctx.rl.w.clear();
   const c = new H.Client(); const r = await c.req("POST", "/api/auth/register", { name: "عضو " + handle, handle, password: "secret123" });
@@ -42,16 +38,6 @@ const mk = async (handle) => {
   return c;
 };
 const linkPi = async (c) => { const r = await c.req("POST", "/api/pi/auth", { accessToken: TOKEN(c.handle.replace(/_/g, ""), c.handle), link: true }); assert.equal(r.status, 200, r.error); c.uid = "uid_" + c.handle.replace(/_/g, ""); };
-const settle = async () => { await H.app.ctx.services.paid.settle(); await market().settle(); };
-async function payIntent(c, intent) {
-  const p = pay({ uid: c.uid, amount: intent.amount, metadata: intent.metadata });
-  const a = await c.req("POST", "/api/pi/payments/approve", { paymentId: p.identifier }); assert.equal(a.status, 200, a.error);
-  p.transaction = { txid: "tx_" + p.identifier, verified: true }; p.status.transaction_verified = true;
-  const d = await c.req("POST", "/api/pi/payments/complete", { paymentId: p.identifier, txid: "tx_" + p.identifier }); assert.equal(d.status, 200, d.error);
-  await settle();
-  return p;
-}
-const check = async () => { const r = await admin.req("GET", "/api/admin/ledger/check"); assert.equal(r.status, 200); assert.equal(r.balanced, true, JSON.stringify(r.imbalances)); return r; };
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082", "hex");
 async function upload(c) {
   H.app.ctx.rl.w.clear();
@@ -59,8 +45,6 @@ async function upload(c) {
   const j = await r.json(); assert.equal(r.status, 200, j.error); return j.media;
 }
 const base = (imgs, extra = {}) => ({ kind: "product", title: "هاتف ذكي مستعمل بحالة ممتازة", description: "هاتف نظيف مع الشاحن الأصلي والعلبة", price: 12.5, category: "electronics", condition: "used", quantity: 2, images: imgs, location: "جدة", delivery: "shipping", ...extra });
-const order = async (c, lid, qty = 1) => { H.app.ctx.rl.w.clear(); return c.req("POST", `/api/market/listings/${lid}/order`, { qty }); };
-const notes = async (uid, kind) => db().all("SELECT * FROM notifications WHERE user_id=$1 AND kind=$2", [uid, kind]);
 
 
 test.before(async () => {
@@ -71,7 +55,7 @@ test.before(async () => {
     const text = await r.text(); let j = {}; try { j = JSON.parse(text); } catch { j = { raw: text }; }
     return { ...j, body: j, text, status: r.status, headers: r.headers };
   };
-  admin = await mk("ms_admin"); sara = await mk("ms_sara"); omar = await mk("ms_omar"); lina = await mk("ms_lina");
+  sara = await mk("ms_sara"); omar = await mk("ms_omar"); lina = await mk("ms_lina");
   for (const c of [omar, lina]) await linkPi(c);
 });
 test.after(() => H.app.close());
