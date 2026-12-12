@@ -3,7 +3,8 @@
  * Phase 2 (customers): review summary (praise / complaints / repeated questions), a drafted reply per review (the seller edits and posts it).
  * Phase 3 (growth): weekly numbers per listing (no AI), one AI tip per listing, a promo post per listing, a price range of similar
  *   active listings in the app (no AI, guidance only — the seller sets the price).
- * Limits: nothing is posted, replied or changed by the advisor; only the seller's own listing text, their reviews' text and their
+ * v2.197: «انشر في مجتمعاتي» posts the promo the seller reviewed, only on their press, to the communities they pick.
+ * Limits: nothing is posted, replied or changed by the advisor on its own; only the seller's own listing text, their reviews' text and their
  * listing counts reach the seller's provider — no buyer names, ids or messages. Inputs and outputs are not stored. */
 "use strict";
 const { E, HttpError, str } = require("../lib/core");
@@ -136,6 +137,32 @@ module.exports = (ctx) => {
     return { count: ps.length, low: at(0.25), median: at(0.5), high: at(0.75), min: ps[0], max: ps[ps.length - 1] };
   }
 
+  /* v2.197 «انشر في مجتمعاتي»: the seller picks communities they belong to and the promo goes out as a normal post in each one,
+   * through content.createPost (every community rule, automod and approval queue still applies). Max 8 per press (post rate 8/min). */
+  const XPOST = Symbol.for("mujtama.crosspost"), BLOCKED = ["pending", "banned", "muted"];
+  async function shareTargets(user) {
+    const rows = await db.all("SELECT c.id, c.name, c.member_count, m.role FROM memberships m JOIN communities c ON c.id=m.community WHERE m.user_id=$1 AND c.archived_at IS NULL ORDER BY c.name ASC LIMIT 200", [user.id]);
+    return { communities: rows.filter((r) => !BLOCKED.includes(r.role)).map((r) => ({ id: r.id, name: r.name, members: Number(r.member_count) || 0, role: r.role })) };
+  }
+  async function share(user, b = {}) {
+    const l = await own(user, b.listingId);
+    const text = str(b.text, 1500).trim(); if (text.length < 10) throw E.bad("اكتب نص المنشور أولاً");
+    const ids = [...new Set((Array.isArray(b.communities) ? b.communities : []).map(String))].slice(0, 8);
+    if (!ids.length) throw E.bad("اختر مجتمعاً واحداً على الأقل");
+    const origin = String(process.env.PUBLIC_ORIGIN || "").replace(/\/$/, "");
+    const link = origin ? `\n\n${origin}/#/market/item/${l.id}` : "";
+    const content = ctx.services.content, results = [];
+    for (const id of ids) {
+      const role = (await db.get("SELECT role FROM memberships WHERE community=$1 AND user_id=$2", [id, user.id]))?.role;
+      if (!role || BLOCKED.includes(role)) { results.push({ id, ok: false, error: "لست عضواً يمكنه النشر هنا" }); continue; }
+      let post = null, err = null;
+      try { post = await content.createPost(user, { text: text + link, community: id, [XPOST]: true }); }
+      catch (e) { if (link && /الروابط/.test(e.message || "")) { try { post = await content.createPost(user, { text, community: id, [XPOST]: true }); } catch (e2) { err = e2; } } else err = e; }
+      results.push(post ? { id, ok: true, pending: post.status === "pending", postId: post.id } : { id, ok: false, error: cut(err?.message || "تعذّر النشر", 140) });
+    }
+    return { results, sent: results.filter((r) => r.ok).length };
+  }
+
   const body = (req) => (req.body && typeof req.body === "object" ? req.body : {});
   R.post("/api/market/advisor/listing", A(async (req) => listing(req.user, body(req))));
   R.get("/api/market/advisor/reviews", A(async (req) => ({ reviews: await myReviews(req.user) })));
@@ -144,6 +171,8 @@ module.exports = (ctx) => {
   R.get("/api/market/advisor/report", A(async (req) => report(req.user)));
   R.post("/api/market/advisor/tips", A(async (req) => tips(req.user)));
   R.post("/api/market/advisor/promo", A(async (req) => promo(req.user, body(req))));
+  R.get("/api/market/advisor/share-targets", A(async (req) => shareTargets(req.user)));
+  R.post("/api/market/advisor/promo/share", A(async (req) => share(req.user, body(req))));
   R.get("/api/market/advisor/pricing", A(async (req) => pricing(req.user, req.query || {})));
-  return { listing, reviewSummary, draftReply, report, tips, promo, pricing };
+  return { listing, reviewSummary, draftReply, report, tips, promo, pricing, shareTargets, share };
 };

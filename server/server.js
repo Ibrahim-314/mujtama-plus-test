@@ -139,6 +139,7 @@ async function createApp(overrides = {}) {
   ctx.services.aihub = require("./services/aihub")(ctx, config.aihubOpts);       // v2.188: the app's AI tools (studio, digest, smart search, messages, community) — run on AI Core with the member's own connection
   ctx.services.assistant = require("./services/assistant")(ctx, config.assistantOpts); // v2.188: «مساعد بلس» + writing tools on AI Core (member's own connection; no app key)
   ctx.services.storeAdvisor = require("./services/store-advisor")(ctx); // v2.195: «مستشار المتجر» — AI help for sellers on their own AI Core connection
+  ctx.services.marketPlus = require("./services/market-plus")(ctx); // v2.197: «السوق بلس» buyer & seller extras (saves, offers, questions, stores, sales, tracking)
   ctx.services.a11y = require("./services/a11y")(ctx, config.a11yOpts);       // Phase 43: display settings (a11y.*), alt text, WebVTT captions, periodic audit (free)
   ctx.services.prefs = require("./services/prefs")(ctx, config.prefsOpts);    // Phase 44: server-stored preferences (themes, density, nav, icons) + cross-device sync (free)
   ctx.services.wellbeing = require("./services/wellbeing")(ctx, config.wellbeingOpts); // Phase 45: digital wellbeing (free; usage measured on device, opt-in weekly totals)

@@ -121,6 +121,17 @@ const KINDS = {
   market_review: { tab: "interactions", imp: 55, ch: { inapp: 1, push: 1, email: 0 }, group: 1, v: ["قيّم تعاملك معه في السوق", "قيّما تعاملك في السوق", "قيّموا تعاملك في السوق"], label: "تقييمات السوق" },
   market_dispute_opened: { tab: "system", imp: 85, ch: { inapp: 1, push: 1, email: 1 }, v: ["فتح نزاعاً على طلب في السوق"], label: "نزاعات السوق" },
   market_dispute_resolved: { tab: "system", imp: 80, ch: { inapp: 1, push: 1, email: 1 }, v: ["حُسم نزاع على طلبك في السوق"], label: "قرارات نزاعات السوق", system: 1 },
+  // v2.197 «السوق بلس» (ref = listing id)
+  mkt_price_drop: { tab: "system", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["نزل سعر منتج في مفضلتك"], label: "نزول أسعار المفضلة" },
+  mkt_back_in_stock: { tab: "system", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["رجع منتج من مفضلتك متوفراً"], label: "رجوع توفر المفضلة" },
+  mkt_store_new: { tab: "interactions", imp: 45, ch: { inapp: 1, push: 0, email: 0 }, group: 1, v: ["نزّل منتجاً جديداً في متجره"], label: "منتجات جديدة من متاجر تتابعها" },
+  mkt_store_sale: { tab: "interactions", imp: 50, ch: { inapp: 1, push: 1, email: 0 }, group: 1, v: ["عنده خصم لفترة محدودة"], label: "خصومات المتاجر التي تتابعها" },
+  mkt_search_hit: { tab: "system", imp: 55, ch: { inapp: 1, push: 1, email: 0 }, v: ["نزل إعلان يطابق بحثك المحفوظ"], label: "البحث المحفوظ في السوق" },
+  mkt_offer_new: { tab: "interactions", imp: 70, ch: { inapp: 1, push: 1, email: 0 }, v: ["قدّم عرض سعر على إعلانك"], label: "عروض الأسعار" },
+  mkt_offer_reply: { tab: "interactions", imp: 70, ch: { inapp: 1, push: 1, email: 0 }, v: ["ردّ على عرض السعر"], label: "الرد على عروضك" },
+  mkt_question_new: { tab: "interactions", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["سأل عن إعلانك"], label: "أسئلة الإعلانات" },
+  mkt_question_answer: { tab: "interactions", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["ردّ على سؤالك"], label: "أجوبة أسئلتك" },
+  mkt_low_stock: { tab: "system", imp: 55, ch: { inapp: 1, push: 0, email: 0 }, v: ["منتجك قارب ينفد، حدّث الكمية"], label: "تنبيه المخزون", system: 1 },
   // phase 40 — ethical ads (ref = campaign id)
   ad_approved: { tab: "system", imp: 65, ch: { inapp: 1, push: 1, email: 0 }, v: ["تمت الموافقة على حملتك الإعلانية"], label: "الموافقة على الحملات الإعلانية", system: 1 },
   ad_rejected: { tab: "system", imp: 70, ch: { inapp: 1, push: 1, email: 1 }, v: ["لم تُقبل حملتك الإعلانية؛ اطّلع على سبب المراجعة"], label: "رفض الحملات الإعلانية", system: 1 },
@@ -402,6 +413,9 @@ function hrefFor(n) {
   if (n.kind === "call" || n.kind === "call_missed") return "/#/messages";
   if (n.kind.startsWith("security_")) return "/#/security";
   if (n.kind === "follow_request") return "/#/privacy";
+  if (n.kind === "mkt_low_stock") return n.ref ? `/#/market/edit/${encodeURIComponent(n.ref)}` : "/#/market/orders";
+  if (n.kind === "mkt_offer_new" || n.kind === "mkt_offer_reply") return "/#/market/offers";
+  if (n.kind.startsWith("mkt_")) return n.ref ? `/#/market/item/${encodeURIComponent(n.ref)}` : "/#/market";
   if (n.kind === "market_review") return n.ref ? `/#/market/seller/${encodeURIComponent(n.ref)}` : "/#/market/orders";
   if (n.kind.startsWith("market_")) return n.ref ? `/#/market/orders/${n.ref}` : "/#/market/orders";
   if (n.kind.startsWith("ai_")) return "/#/ai";

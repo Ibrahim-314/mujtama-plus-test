@@ -11,6 +11,7 @@ const MEDIA = /^\/media\/[\w.-]{6,80}$/;
 const safeMedia = (m) => (typeof m === "string" && (GRAD.test(m) || MEDIA.test(m))) ? m : null;
 const ROLE_MOD = ["owner", "admin", "moderator"];
 const PAID_MARK = Symbol.for("mujtama.paid");
+const XPOST = Symbol.for("mujtama.crosspost"); // v2.197: «انشر في مجتمعاتي» posts one promo to several communities (set by store-advisor.js only)
 
 /* v2.62: a guard rejection carries its step (n/max, mutedUntil, locked, masked words) — never the word list */
 const guardErr = (v) => { const e = E.bad(v.message); if (v.guard) { e.code = "autoguard"; e.details = { guard: { n: v.guard.n, max: v.guard.max, hours: v.guard.hours, locked: v.guard.locked, mutedUntil: v.guard.mutedUntil, words: v.guard.words } }; } return e; };
@@ -94,7 +95,7 @@ module.exports = (ctx) => {
     if (["article", "discussion"].includes(type) && !title) throw E.bad("العنوان مطلوب");
     const full = `${title || ""} ${text}`;
     if (Classifier.spam(full)) { await ctx.audit("SPAM_BLOCKED", user.id, "Spam pattern", "system"); throw new (require("../lib/core").HttpError)(422, "يبدو المحتوى كرسالة مزعجة ولم يُنشر", "spam"); }
-    const dup = text && !b[PAID_MARK] && await db.get("SELECT id FROM posts WHERE author=$1 AND text=$2 AND created_at > $3 AND status <> 'deleted'", [user.id, text, new Date(Date.now() - 864e5).toISOString()]);
+    const dup = text && !b[PAID_MARK] && !(b[XPOST] && b.community) && await db.get("SELECT id FROM posts WHERE author=$1 AND text=$2 AND created_at > $3 AND status <> 'deleted'", [user.id, text, new Date(Date.now() - 864e5).toISOString()]);
     if (dup) throw E.conflict("نشرت نفس المحتوى مؤخراً");
     const community = b.community ? await db.get("SELECT * FROM communities WHERE id=$1", [b.community]) : null;
     let status = "published";
