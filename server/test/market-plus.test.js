@@ -26,10 +26,10 @@ async function fakeFetch(url, o = {}) {
 }
 const PI_ENV = { PI_ENABLED: "1", PI_API_KEY: KEY, PI_API_URL: "https://pi.stub", PI_MAX_AMOUNT: "1000" };
 const DAY = 864e5;
-let offset = 0;
+const offset = 0;
 const now = () => new Date(Date.now() + offset);
 
-let H, admin, sara, omar, lina, minnie, bob, unlinked;
+let H, admin, sara, omar, lina;
 const db = () => H.app.ctx.db;
 const market = () => H.app.ctx.services.market;
 const L = {}; // listing ids
@@ -52,7 +52,6 @@ async function payIntent(c, intent) {
   return p;
 }
 const check = async () => { const r = await admin.req("GET", "/api/admin/ledger/check"); assert.equal(r.status, 200); assert.equal(r.balanced, true, JSON.stringify(r.imbalances)); return r; };
-const balance = async (account) => { const r = await db().get("SELECT COALESCE(SUM(credit),0) AS c, COALESCE(SUM(debit),0) AS d FROM ledger_entries WHERE account=$1", [account]); return (Number(r.c) - Number(r.d)) / 1e7; };
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082", "hex");
 async function upload(c) {
   H.app.ctx.rl.w.clear();

@@ -32,7 +32,7 @@ module.exports = (ctx) => {
   const logger = (() => { try { return require("../lib/log").log; } catch { return console; } })();
   const fail = (status, code, msg, details) => Object.assign(new HttpError(status, msg, code), details ? { details } : {});
   const nowIso = () => new Date().toISOString();
-  const cut = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, n);
+  const cut = (v, n) => [...String(v ?? "")].filter((c) => c === "\n" || c === "\t" || c.charCodeAt(0) >= 32).join("").trim().slice(0, n);
   const one = (v, n) => cut(v, n).replace(/\s+/g, " ");
   const isAdmin = (u) => u?.role === "admin";
   const inList = (arr, start = 1) => arr.map((_, i) => "$" + (i + start)).join(",");
