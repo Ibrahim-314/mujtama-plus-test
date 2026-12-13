@@ -131,7 +131,7 @@
     const H = innerHeight, f = fab.getBoundingClientRect(); let occ = 0;
     for (const el of avoid) {
       if (!el.isConnected) continue; const cs = getComputedStyle(el); if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) continue;
-      const r = el.getBoundingClientRect(); if (!r.width || r.top >= H - 1 || r.bottom < H * 0.55 || r.right < f.left - 4 || r.left > f.right + 4) continue;
+      const r = el.getBoundingClientRect(); if (!r.width || r.top >= H - 1 || r.bottom < H * 0.8 || r.right < f.left - 4 || r.left > f.right + 4) continue; // v2.200: only boxes anchored near the bottom lift the button (a sticky tab row mid-screen is not a bottom bar)
       occ = Math.max(occ, H - r.top);
     }
     fab.style.setProperty("--pl-b", Math.round((occ ? occ + 12 : 16)) + "px");
