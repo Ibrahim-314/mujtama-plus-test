@@ -227,7 +227,7 @@ test("product page: gallery (thumbnails, arrow keys, swipe, alt text, lazy image
   assert.equal(await P.$$eval("[data-mk-th]", n => n.length), 3);
   const idx = () => P.evaluate(() => document.getElementById("mk-gal").dataset.index);
   await P.focus("#mk-gal"); await P.keyboard.press("ArrowLeft"); assert.equal(await idx(), "1"); // RTL: left = next
-  assert.match(await P.textContent("#mk-gc"), /٢ \/ ٣/);
+  assert.match(await P.textContent("#mk-gc"), /٢ من ٣/); // v2.203 M0: «٢ من ٣»
   await P.keyboard.press("ArrowRight"); assert.equal(await idx(), "0");
   await P.keyboard.press("End"); assert.equal(await idx(), "2"); assert.equal(await P.isDisabled("#mk-gn"), true);
   await P.click("[data-mk-th='0']"); assert.equal(await idx(), "0"); assert.equal(await P.getAttribute("[data-mk-th='0']", "aria-current"), "true");
@@ -384,6 +384,7 @@ test("order page (buyer): stepper, escrow, chat link, confirm receipt; review; d
   assert.ok(await P.$("#mk-disp"));
   assert.deepEqual(await axeOn(P, "#view"), []);
   // dispute with evidence
+  await P.click("#mk0-more"); await P.waitForSelector("#sheet #mk-disp"); // v2.203 M0: dispute lives in the ⋯ sheet
   await P.click("#mk-disp"); await P.waitForSelector("#mk-df");
   await P.check("input[name=mk-dr][value=damaged]"); await P.fill("#mk-dtext", "قصير"); await P.click("#mk-dgo");
   await until(() => /10 أحرف/.test(document.getElementById("mk-derr").textContent));

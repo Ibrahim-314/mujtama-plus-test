@@ -1,0 +1,116 @@
+/* =====================================================================
+ * mk-kit — مجتمع بلس · نظام تصميم السوق الموحّد (v2.203.0 «السوق M0»; documented in DESIGN.md «mk-kit»)
+ * Lazy: sub-chunk "mk0" of "market" (with market-m0.css + market-m0-ui.js) — 0 bytes in the core bundle.
+ * Tokens  --mk-*  spacing 4/8/12/16/24 · radius 12/16 · 2 shadows · type 12/14/16/20/24 · brand #6d3cf4 only
+ * Parts   .mkk-*  button (primary solid · secondary tonal · text) · icon button · price · stars · ONE badge · placeholder ·
+ *                 skeleton · tabs · segmented · qty · assurance row · Pi notice · key/value · bottom sheet · ⋯ menu · sticky bar
+ * Rules   no gradients on market buttons · no Pi palette · stars amber · tap targets ≥ 44px · digits tabular
+ * ===================================================================== */
+:root, .m0, .mkk-sheet, .mkk-bar {
+  /* spacing · radius · control heights (type scale: 12 = --fs-xs · 14 · 16 · 20 = --fs-xl · 24) */
+  --mk-1: 4px; --mk-2: 8px; --mk-3: 12px; --mk-4: 16px; --mk-5: 24px;
+  --mk-r1: 12px; --mk-r2: 16px; --mk-rp: 999px; --mk-h: 48px;
+  /* colour: the app's theme tokens (light + dark come with them), with the kit's few own values */
+  --mk-bg: var(--bg); --mk-surface: var(--card); --mk-elev: var(--elev); --mk-sunken: color-mix(in srgb, var(--accent) 4%, color-mix(in srgb, var(--text) 4%, var(--card)));
+  --mk-text: var(--text); --mk-text-2: var(--text-2); --mk-muted: var(--muted); --mk-line: var(--line); --mk-line-2: var(--line-2);
+  --mk-brand: var(--brand-1); --mk-brand-hover: color-mix(in srgb, var(--brand-1) 88%, var(--text)); --mk-on-brand: var(--white); --mk-brand-soft: var(--accent2); --mk-brand-ink: var(--accent-ink);
+  --mk-ok: var(--ok); --mk-ok-ink: var(--ok-ink); --mk-ok-soft: var(--ok-soft);
+  --mk-warn-ink: color-mix(in srgb, var(--warn) 62%, var(--text)); --mk-warn-soft: var(--warn-soft);
+  --mk-danger: var(--danger-ink, var(--danger)); --mk-danger-soft: var(--danger-soft);
+  --mk-star: #f59e0b; --mk-star-off: var(--line-2);
+  --mk-sh1: var(--sh-1); --mk-sh2: var(--sh-2);
+  --mk-img: var(--mk-sunken);
+}
+
+/* ---------- sections + boxes ---------- */
+.mkk-sec { background: var(--mk-surface); padding: var(--mk-4); }
+.mkk-box { background: var(--mk-surface); border-radius: var(--mk-r2); box-shadow: var(--mk-sh1); padding: var(--mk-4); }
+.mkk-box > h3, .mkk-sec > h3 { margin: 0 0 var(--mk-3); font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--mk-text); }
+
+/* ---------- buttons: primary solid · secondary tonal · text (no gradients) ---------- */
+.mkk-btn { min-height: var(--mk-h); padding: 0 var(--mk-4); border: 0; border-radius: var(--mk-r1); display: inline-flex; align-items: center; justify-content: center; gap: var(--mk-2); font: inherit; font-size: 16px; font-weight: 700; line-height: 1.2; white-space: nowrap; text-decoration: none; cursor: pointer; background: var(--mk-brand); color: var(--mk-on-brand); box-shadow: none; transition: background .15s; }
+.mkk-btn .ix { width: 18px; height: 18px; }
+.mkk-btn.pri:hover { background: var(--mk-brand-hover); }
+.mkk-btn.sec { background: var(--mk-brand-soft); color: var(--mk-brand-ink); }
+.mkk-btn.txt { background: none; color: var(--mk-brand-ink); padding: 0 var(--mk-2); }
+.mkk-btn.sm { min-height: 40px; font-size: 14px; padding: 0 var(--mk-3); border-radius: 10px; }
+.mkk-btn[disabled] { background: var(--mk-sunken); color: var(--mk-muted); cursor: not-allowed; }
+.mkk-btn:focus-visible, .mkk-ibtn:focus-visible { outline: 2px solid var(--mk-brand); outline-offset: 2px; }
+.mkk-ibtn { width: 44px; height: 44px; border: 0; padding: 0; border-radius: var(--mk-rp); display: inline-grid; place-items: center; color: var(--mk-text); background: none; flex: none; cursor: pointer; position: relative; }
+.mkk-ibtn .ix { width: 20px; height: 20px; }
+.mkk-ibtn.tonal { background: var(--mk-sunken); border-radius: var(--mk-r1); box-shadow: inset 0 0 0 1px var(--mk-line); }
+.mkk-ibtn.float { background: color-mix(in srgb, var(--mk-surface) 90%, transparent); box-shadow: var(--mk-sh1); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* ---------- price · stars · ONE badge ---------- */
+.mkk-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px var(--mk-2); }
+.mkk-price .now { font-size: 24px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.mkk-price .was { font-size: 14px; color: var(--mk-muted); text-decoration: line-through; }
+.mkk-off { font-size: var(--fs-xs); font-weight: 700; color: var(--mk-danger); background: var(--mk-danger-soft); padding: 1px 8px; border-radius: 6px; line-height: 1.6; align-self: center; font-variant-numeric: tabular-nums; }
+.mkk-badge { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 8px; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; line-height: 1; background: var(--mk-brand-soft); color: var(--mk-brand-ink); }
+.mkk-badge .ix { width: 14px; height: 14px; }
+.mkk-badge.ok { background: var(--mk-ok-soft); color: var(--mk-ok-ink); }
+.mkk-soon { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: var(--mk-surface); color: var(--mk-muted); border: 1px solid var(--mk-line-2); margin-inline-start: 6px; vertical-align: 1px; }
+
+/* ---------- elegant no-image placeholder · skeleton ---------- */
+.mkk-ph { background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--mk-brand) 12%, transparent) 0, transparent 55%), radial-gradient(circle at 75% 80%, color-mix(in srgb, var(--mk-brand) 9%, transparent) 0, transparent 50%), var(--mk-sunken); }
+@keyframes mkk-sh { to { background-position: -200% 0; } }
+.mkk-sk { background: linear-gradient(90deg, var(--mk-sunken) 0, color-mix(in srgb, var(--mk-sunken) 50%, var(--mk-surface)) 50%, var(--mk-sunken) 100%); background-size: 200% 100%; animation: mkk-sh 1.4s linear infinite; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .mkk-sk { animation: none; } }
+
+/* ---------- tabs · segmented ---------- */
+.mkk-tabs { display: flex; border-bottom: 1px solid var(--mk-line); background: var(--mk-surface); overflow-x: auto; scrollbar-width: none; }
+.mkk-tabs::-webkit-scrollbar { display: none; }
+.mkk-tabs [role=tab] { flex: 1 0 auto; min-height: 48px; padding: 0 var(--mk-3); border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--mk-muted); position: relative; white-space: nowrap; cursor: pointer; }
+.mkk-tabs [role=tab][hidden] { display: none; }
+.mkk-tabs [role=tab][aria-selected=true] { color: var(--mk-brand-ink); font-weight: 700; }
+.mkk-tabs [role=tab][aria-selected=true]::after { content: ""; position: absolute; bottom: -1px; inset-inline: 18%; height: 3px; border-radius: 3px 3px 0 0; background: var(--mk-brand); }
+.mkk-tabs [role=tab] small { font-size: var(--fs-xs); font-weight: 500; color: var(--mk-muted); font-variant-numeric: tabular-nums; }
+.mkk-tabs [role=tab]:focus-visible { outline: 2px solid var(--mk-brand); outline-offset: -4px; border-radius: 10px; }
+.mkk-seg { display: flex; background: var(--mk-sunken); border-radius: var(--mk-r1); padding: 4px; gap: 4px; }
+.mkk-seg[hidden] { display: none; }
+.mkk-seg button { flex: 1; min-height: 38px; border: 0; border-radius: 9px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--mk-muted); cursor: pointer; }
+.mkk-seg button[aria-pressed=true] { background: var(--mk-surface); color: var(--mk-text); box-shadow: var(--mk-sh1); }
+.mkk-seg small { font-size: var(--fs-xs); font-weight: 500; }
+
+/* ---------- qty stepper (wraps the real number input) ---------- */
+.mkk-qty { display: inline-flex; align-items: center; height: 44px; border: 1px solid var(--mk-line-2); border-radius: var(--mk-r1); background: var(--mk-surface); }
+.mkk-qty button { width: 44px; height: 100%; border: 0; background: none; display: grid; place-items: center; color: var(--mk-text-2); cursor: pointer; padding: 0; }
+.mkk-qty button .ix { width: 16px; height: 16px; }
+.mkk-qty input { width: 36px; min-height: 0; height: 100%; border: 0; padding: 0; background: none; text-align: center; font: inherit; font-weight: 700; color: var(--mk-text); -moz-appearance: textfield; box-shadow: none; }
+.mkk-qty input::-webkit-inner-spin-button, .mkk-qty input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ---------- assurance row · Pi notice · key/value ---------- */
+.mkk-assure { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--mk-3) 0 0; padding: 0; list-style: none; border: 1px solid var(--mk-line); border-radius: var(--mk-r1); }
+.mkk-assure li { padding: var(--mk-3) 6px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; font-size: var(--fs-xs); color: var(--mk-muted); line-height: 1.45; min-width: 0; }
+.mkk-assure li + li { border-inline-start: 1px solid var(--mk-line); }
+.mkk-assure b { color: var(--mk-text); font-size: var(--fs-xs); font-weight: 700; }
+.mkk-assure .ix { color: var(--mk-brand-ink); width: 22px; height: 22px; margin-bottom: 2px; }
+.mkk-pi { display: flex; gap: var(--mk-3); align-items: flex-start; margin-top: var(--mk-3); padding: var(--mk-3); border-radius: var(--mk-r1); background: var(--mk-sunken); border: 1px dashed var(--mk-line-2); }
+.mkk-pi .ic { width: 36px; height: 36px; border-radius: 10px; background: var(--mk-surface); color: var(--mk-brand-ink); display: grid; place-items: center; flex: none; box-shadow: var(--mk-sh1); }
+.mkk-pi .ic .ix { width: 20px; height: 20px; }
+.mkk-pi > div { flex: 1; min-width: 0; }
+.mkk-pi b, .mkk-pi .mk-off { display: block; margin: 0; padding: 0; background: none; border: 0; font-size: 14px; font-weight: 700; color: var(--mk-text); line-height: 1.5; }
+.mkk-pi p { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--mk-muted); line-height: 1.6; }
+.mkk-kv { display: grid; grid-template-columns: minmax(96px, auto) 1fr; margin: 0; font-size: 14px; }
+.mkk-kv > * { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--mk-line); }
+.mkk-kv dt { color: var(--mk-muted); padding-inline-end: var(--mk-3); }
+.mkk-kv dd { font-weight: 600; color: var(--mk-text); min-width: 0; overflow-wrap: anywhere; }
+.mkk-kv > :nth-last-child(-n+2) { border-bottom: 0; }
+
+/* ---------- bottom sheet · ⋯ menu ---------- */
+#sheet .panel:has(> .mkk-sheet) { background: var(--mk-elev); border-radius: 20px 20px 0 0; }
+.mkk-sheet { color: var(--mk-text); padding-bottom: calc(var(--mk-2) + env(safe-area-inset-bottom)); }
+.mkk-grab { display: block; width: 40px; height: 4px; border-radius: 4px; background: var(--mk-line-2); margin: 0 auto var(--mk-3); }
+.mkk-shh { display: flex; align-items: center; justify-content: space-between; gap: var(--mk-2); margin-bottom: var(--mk-2); }
+.mkk-shh h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.mkk-shh .mkk-ibtn { margin-inline-end: -10px; color: var(--mk-muted); }
+.mkk-menu { display: grid; gap: 2px; }
+.mkk-menu > * { display: flex !important; align-items: center; justify-content: flex-start !important; gap: var(--mk-3) !important; width: 100%; min-height: 52px !important; height: auto !important; margin: 0 !important; padding: 0 var(--mk-3) !important; border: 0 !important; border-radius: 12px !important; background: none !important; box-shadow: none !important; color: var(--mk-text) !important; font: inherit !important; font-size: 16px !important; font-weight: 500 !important; text-align: start; text-decoration: none !important; cursor: pointer; }
+.mkk-menu > *:hover, .mkk-menu > *:focus-visible { background: var(--mk-sunken) !important; }
+.mkk-menu > * .ix { width: 22px; height: 22px; color: var(--mk-muted); flex: none; }
+.mkk-menu > *[disabled] { color: var(--mk-muted) !important; cursor: default; }
+
+/* ---------- sticky bottom bar (the app nav is hidden on these screens) ---------- */
+.mkk-bar.mk3-bar { bottom: 0; z-index: 30; gap: var(--mk-2); padding: var(--mk-3) var(--mk-4) calc(var(--mk-3) + env(safe-area-inset-bottom)); background: var(--mk-surface); border-top: 1px solid var(--mk-line); box-shadow: 0 -6px 20px -12px rgba(22, 14, 50, .18); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.mkk-bar[hidden] { display: none; }
+@media (min-width: 1024px) { .mkk-bar.mk3-bar { bottom: 16px; border-radius: var(--mk-r2); border: 1px solid var(--mk-line); padding-bottom: var(--mk-3); } }

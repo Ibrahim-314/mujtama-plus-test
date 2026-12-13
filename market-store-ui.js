@@ -110,9 +110,9 @@
 
   /* ---------- #/market/seller/:handle ---------- */
   async function front(handle) {
-    const v = view, token = begin();
-    v.innerHTML = `<div class="wrap mk-page">${back("#/market", "السوق")}<div class="skel"></div><div class="skel"></div></div>`;
-    let d; try { d = await api("GET", `${ST}/front/${enc(handle)}`); } catch (e) { if (live(token)) { v.innerHTML = `<div class="wrap mk-page">${back("#/market", "السوق")}<h2 id="mk-h" tabindex="-1">@${h(handle)}</h2>${e?.status === 404 ? `<div class="empty mk-empty">لا يوجد متجر بهذا الاسم.</div>` : errBox(e)}</div>`; focusH(); } return; }
+    const v = view, token = begin(), m0p = U.m0w?.();
+    v.innerHTML = `<div class="wrap mk-page m0 m0-st" aria-busy="true">${back("#/market", "السوق")}<div class="mk0-stsk" aria-hidden="true"><div class="cv"></div><div class="lg"></div><span class="sk-l"></span><span class="sk-l s"></span><div class="st"></div><ul class="g">${"<li><div></div><span class=\"sk-l\"></span><span class=\"sk-l s\"></span></li>".repeat(4)}</ul></div></div>`; // v2.203 M0: kit skeleton shaped like the storefront
+    let d; try { d = await api("GET", `${ST}/front/${enc(handle)}`); await m0p; } catch (e) { if (live(token)) { v.innerHTML = `<div class="wrap mk-page">${back("#/market", "السوق")}<h2 id="mk-h" tabindex="-1">@${h(handle)}</h2>${e?.status === 404 ? `<div class="empty mk-empty">لا يوجد متجر بهذا الاسم.</div>` : errBox(e)}</div>`; focusH(); } return; }
     if (!live(token)) return;
     const S = d.store, L = d.listings || [];
     v.innerHTML = `<div class="wrap mk-page ${rootCls(S)}">${back("#/market", "السوق")}${S.mine ? `<p class="st-own">${icon("eye")}<span>هذا متجرك كما يشوفه الزوار.</span><a href="#/market/sell?tab=store">عدّل التصميم</a></p>` : ""}${frontHtml(S, L, false)}</div>`;
@@ -122,6 +122,7 @@
     $("#st-ask")?.addEventListener("click", () => askSheet(S));
     $("#st-fw")?.addEventListener("click", async (e) => { const b = e.currentTarget; b.disabled = true; try { const x = await api("POST", `/api/market/plus/follow/${enc(S.seller.id)}`); b.setAttribute("aria-pressed", String(x.following)); b.textContent = x.following ? "تتابع المتجر" : "تابع المتجر"; const fc = $(".st-fc"); if (fc && x.followers != null) fc.textContent = cnt(x.followers); toast(x.following ? "تابعت المتجر، يوصلك كل جديد" : "ألغيت المتابعة"); } catch (er) { toast(errText(er)); } b.disabled = false; });
     v.querySelectorAll("[data-st-cp]").forEach((b) => b.addEventListener("click", () => copy(b.dataset.stCp, `نُسخ الكود ${b.dataset.stCp} ✓ استخدمه عند الشراء`)));
+    window.MPMarketM0?.store(v, S, L, () => live(token)); // v2.203 «السوق M0»: cover, stats, follow/share/⋯, tabs, sort
     U.v6?.((x) => x.front(v, S, () => live(token))); // v2.202: «بائع موثق», «من نحن», short link, report
     // in-store search + category filter
     const byId = new Map(L.map((c) => [c.id, c])), F = { q: "", cat: "" };

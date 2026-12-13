@@ -25,8 +25,8 @@
   const ic = (n) => icon(n);
   const copy = async (t, msg) => { try { await navigator.clipboard.writeText(t); toast(msg || "نُسخ"); } catch { toast(t); } };
   const fld = (id, label, input, hint = "") => `<label class="mk-f" for="${id}"><span>${label}</span>${input}${hint ? `<small class="mk-hint">${hint}</small>` : ""}</label>`;
-  const when = (iso) => { if (!iso) return ""; try { return new Intl.DateTimeFormat("ar", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)); } catch { return ""; } };
-  const dShort = (iso) => { if (!iso) return ""; try { return new Intl.DateTimeFormat("ar", { day: "numeric", month: "short" }).format(new Date(iso)); } catch { return ""; } };
+  const when = (iso) => { if (!iso) return ""; try { return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(" في ", "، "); } catch { return ""; } }; // v2.203 M0: Arabic digits like every market date
+  const dShort = (iso) => { if (!iso) return ""; try { return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long" }).format(new Date(iso)); } catch { return ""; } };
   const shortUrl = (p) => (p ? location.origin + p : "");
   const TIER_IC = "mk6medal";
   const tierPill = (t, cls = "") => (t ? `<span class="mk6-tier t-${h(t.id)} ${cls}" title="${h(t.label)}">${ic(TIER_IC)}${h(t.label)}</span>` : "");
