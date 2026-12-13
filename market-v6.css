@@ -10,7 +10,6 @@
 .mk6-tier.in{border:0;padding:0;background:none}
 .mk6-trow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px}
 .mk6-why{font-size:var(--fs-xs);color:var(--muted);text-decoration:none}
-.mk3-seller .mk6-fw{flex:none}.mk6-fw[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent}
 
 /* ---------- policies on the product ---------- */
 .mk6-pl{padding:4px 14px}
@@ -37,7 +36,7 @@
 .mk6-tl li.done .dot{background:var(--ok);border-color:var(--ok);color:var(--white)}
 .mk6-tl li.cur .dot{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
 .mk6-tl b{font-size:var(--fs-sm);color:var(--text-2)}.mk6-tl li.done b,.mk6-tl li.cur b{color:var(--text)}
-.mk6-tl small{font-size:var(--fs-xs);color:var(--muted);min-height:1.4em;font-variant-numeric:tabular-nums}
+.mk6-tl small{font-size:var(--fs-xs);color:var(--muted);min-height:1.4em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mk6-tl.two li::before{width:100%}
 .mk6-tla{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:4px 0 12px}
 
@@ -82,7 +81,7 @@
 .mk6-inv header .nm{display:block;font-size:var(--fs-lg);color:var(--accent-ink)}.mk6-inv header small{color:var(--muted)}
 .mk6-inv dl{margin:0;display:grid;gap:2px;font-size:var(--fs-sm)}.mk6-inv dl div{display:flex;gap:6px}.mk6-inv dt{color:var(--muted)}.mk6-inv dd{margin:0;font-weight:600}
 .mk6-inv .pt{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
-.mk6-inv .pt div{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-sm)}.mk6-inv .pt small{color:var(--muted)}
+.mk6-inv .pt div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:var(--fs-sm)}.mk6-inv .pt small{color:var(--muted)}
 .mk6-inv table{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
 .mk6-inv th,.mk6-inv td{padding:8px 6px;text-align:start;border-bottom:1px solid var(--line)}
 .mk6-inv thead th{color:var(--muted);font-weight:600}
@@ -133,12 +132,13 @@
 .mk6-rule{margin:6px 0 0;padding-inline-start:18px;color:var(--text-2);line-height:1.7}
 .mk6-sl2{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .mk6-sl2 li{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}.mk6-sl2 a{flex:1;min-width:50%;font-weight:600;color:var(--text)}.mk6-sl2 span{font-size:var(--fs-xs);color:var(--muted)}
-.sd-row .mk6-dup{border:0;background:none;padding:0;font:inherit;cursor:pointer}
+.sd-row .mk6-dup{border:0;background:none;padding:0 4px;font:inherit;font-weight:600;color:var(--accent-ink);cursor:pointer;min-height:32px}
+.mk4-bkb{flex-wrap:wrap}.mk4-bkb span{flex:1 1 100%}
 .mk6-bl{margin:10px 0 0;padding-inline-start:18px;font-size:var(--fs-sm);color:var(--text-2)}
 .mk6-spf .mk6-slug{display:flex;align-items:stretch;border:1px solid var(--line-2);border-radius:var(--r-sm);overflow:hidden;background:var(--bg)}
 .mk6-slug .pre{display:flex;align-items:center;padding:0 10px;background:var(--bg-2);color:var(--muted);font-size:var(--fs-sm);white-space:nowrap}
 .mk6-slug input{flex:1;min-width:0;border:0;border-radius:0;background:transparent}
-.mk6-sheet .mk-radio{display:flex;align-items:center;gap:8px;min-height:40px}
+
 
 /* ---------- add product ---------- */
 .mk6-ai{margin:12px 0;padding:12px;border-radius:var(--r);background:linear-gradient(135deg,var(--accent-soft),color-mix(in srgb,var(--accent-soft) 40%,var(--card)));border:1px solid color-mix(in srgb,var(--accent) 25%,transparent)}

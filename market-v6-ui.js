@@ -26,6 +26,7 @@
   const copy = async (t, msg) => { try { await navigator.clipboard.writeText(t); toast(msg || "نُسخ"); } catch { toast(t); } };
   const fld = (id, label, input, hint = "") => `<label class="mk-f" for="${id}"><span>${label}</span>${input}${hint ? `<small class="mk-hint">${hint}</small>` : ""}</label>`;
   const when = (iso) => { if (!iso) return ""; try { return new Intl.DateTimeFormat("ar", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)); } catch { return ""; } };
+  const dShort = (iso) => { if (!iso) return ""; try { return new Intl.DateTimeFormat("ar", { day: "numeric", month: "short" }).format(new Date(iso)); } catch { return ""; } };
   const shortUrl = (p) => (p ? location.origin + p : "");
   const TIER_IC = "mk6medal";
   const tierPill = (t, cls = "") => (t ? `<span class="mk6-tier t-${h(t.id)} ${cls}" title="${h(t.label)}">${ic(TIER_IC)}${h(t.label)}</span>` : "");
@@ -67,12 +68,7 @@
     let x; try { x = await api("GET", `${V6}/listing/${enc(L.id)}`); } catch { return; }
     if (!o.live() || v.querySelector(".mk6-pol")) return;
     const sel = v.querySelector(".mk3-seller .grow");
-    if (sel && x.tier) sel.insertAdjacentHTML("beforeend", `<div class="mk6-trow">${tierPill(x.tier)}<a class="mk6-why" href="#/market/seller/${enc(x.seller.handle || "")}?tier=1">${cnt(x.followers)} متابع</a></div>`);
-    const sb = v.querySelector(".mk3-seller");
-    if (sb && !x.mine && meId()) {
-      sb.insertAdjacentHTML("beforeend", `<button type="button" class="btn ghost sm mk6-fw" aria-pressed="${x.following}">${x.following ? "تتابعه" : "تابع"}</button>`);
-      sb.querySelector(".mk6-fw").addEventListener("click", async (e) => { const b = e.currentTarget; b.disabled = true; try { const r = await api("POST", `/api/market/plus/follow/${enc(x.seller.id)}`); b.setAttribute("aria-pressed", String(r.following)); b.textContent = r.following ? "تتابعه" : "تابع"; toast(r.following ? "تابعت المتجر، يوصلك تنبيه بمنتجاته الجديدة" : "ألغيت المتابعة"); } catch (er) { toast(errText(er)); } b.disabled = false; });
-    }
+    if (sel && x.tier) sel.insertAdjacentHTML("beforeend", `<div class="mk6-trow">${tierPill(x.tier)}<span class="mk6-why">${cnt(x.followers)} متابع</span></div>`);
     const P = x.policies || {}, rows = [["shipping", "box", "الشحن والتوصيل"], ["returns", "mk6ret", "الاسترجاع والاستبدال"], ["warranty", "shield", "الكفالة"], ["other", "info", "معلومات أخرى"]].filter(([k]) => P[k]);
     const desc = v.querySelector(".mk-desc")?.closest("section");
     const polHtml = `<section class="mk3-blk mk6-pol" aria-labelledby="mk6-ph"><h3 id="mk6-ph">سياسات المتجر</h3>${rows.length ? `<div class="card mk6-pl">${rows.map(([k, i, t], n) => `<details${n ? "" : " open"}><summary>${ic(i)}<span>${t}</span></summary><p dir="auto">${h(P[k])}</p></details>`).join("")}</div>`
@@ -106,7 +102,7 @@
     const steps = v.querySelector(".mk-steps"), acts = v.querySelector("#mk-acts");
     const T_IC = { paid: "lock", preparing: "box", shipped: "truck", arrived: "check" };
     if (!x.ended && x.timeline?.length) {
-      const html = `<ol class="mk6-tl${x.timeline.length === 2 ? " two" : ""}" aria-label="مراحل الطلب">${x.timeline.map((s) => `<li class="${s.done ? "done" : ""}${s.current ? " cur" : ""}"${s.current ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${ic(T_IC[s.key] || "check")}</span><b>${h(s.label)}</b><small>${s.at ? h(when(s.at)) : s.done ? "تم" : s.current ? "الآن" : ""}</small></li>`).join("")}</ol>`
+      const html = `<ol class="mk6-tl${x.timeline.length === 2 ? " two" : ""}" aria-label="مراحل الطلب">${x.timeline.map((s) => `<li class="${s.done ? "done" : ""}${s.current ? " cur" : ""}"${s.current ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${ic(T_IC[s.key] || "check")}</span><b>${h(s.label)}</b><small${s.at ? ` title="${h(day(s.at))}"` : ""}>${s.at ? h(dShort(s.at)) : s.done ? "تم" : s.current ? "الآن" : ""}</small></li>`).join("")}</ol>`
         + (x.tracking?.url || x.canPrepare ? `<div class="mk6-tla">${x.tracking?.url ? `<a class="btn sm" href="${h(x.tracking.url)}" target="_blank" rel="noopener noreferrer">${ic("truck")}تتبّع مع ${h(x.tracking.carrierName || "شركة الشحن")}</a>` : ""}${x.canPrepare ? `<button type="button" class="btn sm" id="mk6-prep">${ic("box")}بدأت التجهيز</button>` : ""}</div>` : "");
       if (steps) steps.outerHTML = html; else acts?.insertAdjacentHTML("beforebegin", html);
     }
