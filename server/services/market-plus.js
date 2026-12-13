@@ -351,7 +351,7 @@ module.exports = (ctx) => {
       reviewStats(l.seller_id), storeRow(l.seller_id), db.get("SELECT * FROM market_sales WHERE listing_id=$1 AND ends_at > $2", [l.id, nowIso()])
     ]);
     const out = { questions: qs, similar: await M().cards(sim, viewer || null), reviews: stats, trusted: (await trustedSet([l.seller_id])).has(l.seller_id), tagline: st?.tagline || "",
-      sale: sale ? { wasPrice: pi(sale.old_price), endsAt: sale.ends_at } : null, lowStock: l.kind === "product" && l.quantity != null && Number(l.quantity) > 0 && Number(l.quantity) <= 2 ? Number(l.quantity) : null, mine };
+      sale: sale ? { wasPrice: pi(sale.old_price), endsAt: sale.ends_at } : null, sellerStats: await sellerStats(l.seller_id).catch(() => null), lowStock: l.kind === "product" && l.quantity != null && Number(l.quantity) > 0 && Number(l.quantity) <= 2 ? Number(l.quantity) : null, mine };
     if (viewer && !mine) {
       await expireOffers();
       out.saved = !!(await db.get("SELECT 1 AS x FROM market_saves WHERE user_id=$1 AND listing_id=$2", [viewer.id, l.id]));
@@ -585,9 +585,43 @@ module.exports = (ctx) => {
     return { ok: true, listings: lid.length, orders: n };
   }
 
+  /* ======================= v2.200 «السوق v4»: search suggestions, recently viewed, seller response times ======================= */
+  const median = (xs) => { const a = xs.filter((x) => Number.isFinite(x) && x >= 0).sort((p, q) => p - q); return a.length ? a[Math.floor((a.length - 1) / 2)] : null; };
+  const hrs = (a, b) => (Date.parse(b) - Date.parse(a)) / 36e5;
+  /** median hours to answer a public question / to ship a paid order (last 50 each), member since — null when there is no history */
+  async function sellerStats(sellerId) {
+    const [qs, os, u] = await Promise.all([
+      db.all("SELECT created_at, answered_at FROM market_questions WHERE seller_id=$1 AND answered_at IS NOT NULL ORDER BY created_at DESC LIMIT 50", [sellerId]),
+      db.all("SELECT paid_at, shipped_at FROM market_orders WHERE seller_id=$1 AND paid_at IS NOT NULL AND shipped_at IS NOT NULL ORDER BY created_at DESC LIMIT 50", [sellerId]),
+      db.get("SELECT created_at FROM users WHERE id=$1", [sellerId])
+    ]);
+    const r = median(qs.map((x) => hrs(x.created_at, x.answered_at))), sh = median(os.map((x) => hrs(x.paid_at, x.shipped_at)));
+    return { replyHours: r == null ? null : Math.max(1, Math.ceil(r)), shipHours: sh == null ? null : Math.max(1, Math.ceil(sh)), since: u?.created_at || null };
+  }
+  /** GET /api/market/plus/suggest?q= — up to 6 listing titles + 3 stores that contain the text (active only) */
+  async function suggest(q) {
+    const t = one(q, 40).toLowerCase();
+    if ([...t.replace(/[%_\\\s]/g, "")].length < 2) return { titles: [], sellers: [] };
+    const like = "%" + t.replace(/[\\%_]/g, (c) => "\\" + c) + "%"; // LIKE wildcards are matched literally (ESCAPE '\\')
+    const rows = await db.all("SELECT l.title FROM market_listings l JOIN users u ON u.id=l.seller_id WHERE l.status='active' AND u.status='active' AND LOWER(l.title) LIKE $1 ESCAPE '\\' ORDER BY l.views DESC, l.created_at DESC LIMIT 24", [like]);
+    const titles = []; for (const r of rows) { const x = one(r.title, 80); if (!titles.includes(x)) titles.push(x); if (titles.length >= 6) break; }
+    const sellers = (await db.all("SELECT u.id, u.handle, u.name, u.avatar FROM users u WHERE u.status='active' AND (LOWER(u.name) LIKE $1 ESCAPE '\\' OR LOWER(u.handle) LIKE $1 ESCAPE '\\') AND EXISTS (SELECT 1 FROM market_listings l WHERE l.seller_id=u.id AND l.status='active') LIMIT 3", [like])).map(brief);
+    return { titles, sellers };
+  }
+  /** GET /api/market/plus/recent?ids=a,b — fresh cards for the viewer's recently viewed ids (kept on the device), in the given order, active only */
+  async function recentCards(viewer, raw) {
+    const ids = [...new Set(String(raw || "").split(",").map((x) => x.trim()).filter((x) => /^[\w-]{1,64}$/.test(x)))].slice(0, 20);
+    if (!ids.length) return { items: [] };
+    const rows = await db.all(`SELECT l.* FROM market_listings l JOIN users u ON u.id=l.seller_id WHERE l.status IN ('active','sold_out') AND u.status='active' AND l.id IN (${inList(ids)})`, ids);
+    rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    return { items: await M().cards(rows, viewer || null) };
+  }
+
   /* ======================= routes ======================= */
   const admin = (f) => A(async (req) => { if (!isAdmin(req.user)) throw E.forbid("للمشرف فقط"); return f(req); });
   R.get("/api/market/plus/listing/:id", async (req) => extras(req.user || null, req.params.id));
+  R.get("/api/market/plus/suggest", async (req) => { hit("mk_suggest", req.user?.id || req.ip || "anon"); return suggest(req.query?.q); });
+  R.get("/api/market/plus/recent", async (req) => recentCards(req.user || null, req.query?.ids));
   R.post("/api/market/plus/saves/:id", A(async (req) => toggleSave(req.user, req.params.id)));
   R.get("/api/market/plus/saves", A(async (req) => mySaves(req.user)));
   R.post("/api/market/plus/follow/:sellerId", A(async (req) => toggleFollow(req.user, req.params.sellerId)));
@@ -615,5 +649,5 @@ module.exports = (ctx) => {
 
   M().hooks.priceFor.push(acceptedOfferPrice);
   M().hooks.decorate.push(decorate);
-  return { extras, weekly, trustedSet, sweepSales, CARRIERS };
+  return { extras, weekly, trustedSet, sweepSales, CARRIERS, suggest, recentCards, sellerStats };
 };
