@@ -30,7 +30,7 @@ const LISTING_STATUSES = ["draft", "active", "paused", "sold_out", "removed"];
 const ORDER_STATUSES = ["pending_payment", "paid_held", "shipped", "delivered", "completed", "cancelled", "refunded", "disputed"];
 const DISPUTE_REASONS = ["not_received", "not_as_described", "damaged", "other"];
 const RESOLUTIONS = ["refund_buyer", "release_seller", "split"];
-const SORTS = ["new", "price_asc", "price_desc", "rating"];
+const SORTS = ["new", "price_asc", "price_desc", "rating", "best"]; // v2.199: best = most paid orders (read-only sort for «الأكثر مبيعاً»)
 const ESCROW = "escrow:market";
 const SELLER = (uid) => `seller:${uid}:earnings`;
 const MEDIA_ID = /^(?:\/?media\/)?([a-z]{1,4}_[a-z0-9]{4,40})/i;
@@ -305,7 +305,8 @@ module.exports = (ctx, opts = {}) => {
     if (blocked.length) { where.push(`l.seller_id NOT IN (${inList(blocked, args.length + 1)})`); args.push(...blocked); }
     const sort = SORTS.includes(q.sort) ? q.sort : "new";
     const order = { new: "l.created_at DESC, l.id DESC", price_asc: "l.price ASC, l.created_at DESC, l.id DESC", price_desc: "l.price DESC, l.created_at DESC, l.id DESC",
-      rating: "COALESCE((SELECT AVG(r.rating * 1.0) FROM market_reviews r WHERE r.seller_id=l.seller_id AND r.hidden=0), 0) DESC, l.created_at DESC, l.id DESC" }[sort];
+      rating: "COALESCE((SELECT AVG(r.rating * 1.0) FROM market_reviews r WHERE r.seller_id=l.seller_id AND r.hidden=0), 0) DESC, l.created_at DESC, l.id DESC",
+      best: "(SELECT COUNT(*) FROM market_orders o WHERE o.listing_id=l.id AND o.status NOT IN ('pending_payment','cancelled','refunded')) DESC, l.created_at DESC, l.id DESC" }[sort];
     const limit = Math.min(48, Math.max(1, Number(q.limit) || cfg.pageSize)), off = offsetOf(q.cursor);
     const rows = await db.all(`SELECT l.* FROM market_listings l JOIN users u ON u.id=l.seller_id WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ${limit + 1} OFFSET ${off}`, args);
     const more = rows.length > limit;

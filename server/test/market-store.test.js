@@ -78,12 +78,12 @@ test("design: save, strict validation, own listings / images only, accent + tagl
   L.b = ok(await sara.req("POST", "/api/market/listings", base([img.id], { title: "عطر عود فاخر", category: "fashion", price: 20 }))).listing.id;
   L.o = ok(await omar.req("POST", "/api/market/listings", base([other.id], { title: "كتاب قديم", category: "books" }))).listing.id;
   const e0 = ok(await sara.req("GET", "/api/market/store/design"));
-  assert.equal(e0.design.theme, "elegant"); assert.equal(e0.design.sections.length, 8); assert.equal(e0.listings.length, 2);
+  assert.equal(e0.design.theme, "classic"); assert.equal(e0.design.sections.length, 8); assert.equal(e0.listings.length, 2);
   const r = ok(await sara.req("PUT", "/api/market/store/design", { tagline: "إلكترونيات وعطور", accent: "teal", design: { theme: "tech", banner: img.id, bannerText: "أصلي بضمان", announce: "شحن مجاني",
     sections: [{ id: "offers", on: true }, { id: "products", on: true }, { id: "faq", on: false }], featured: [L.a, L.o, "nope"], collections: [{ title: "الأفضل", ids: [L.a, L.b, L.o] }, { title: "", ids: [L.a] }],
     faq: [{ q: "كم الشحن؟", a: "يومين" }, { q: "بدون جواب", a: "" }], policies: { shipping: "خلال يومين", returns: "3 أيام" }, hours: "10-11", coupons: [{ code: "welcome10", percent: 10 }], ignored: 1 } }));
   const d = r.design;
-  assert.equal(d.theme, "tech"); assert.equal(d.sections[0].id, "offers"); assert.equal(d.sections.length, 8);
+  assert.equal(d.theme, "classic", "v2.199: a legacy theme maps to the nearest template"); assert.equal(d.sections[0].id, "offers"); assert.equal(d.sections.length, 8);
   assert.equal(d.sections.find((x) => x.id === "faq").on, false); assert.equal(d.sections.find((x) => x.id === "about").on, false);
   assert.deepEqual(d.featured, [L.a]); assert.deepEqual(d.collections, [{ title: "الأفضل", ids: [L.a, L.b] }]);
   assert.equal(d.faq.length, 1); assert.equal(d.coupons[0].code, "WELCOME10"); assert.ok(d.bannerUrl); assert.equal(d.ignored, undefined);
@@ -94,7 +94,8 @@ test("design: save, strict validation, own listings / images only, accent + tagl
   assert.equal((await sara.req("PUT", "/api/market/store/design", { accent: "neon", design: {} })).status, 400);
   // partial update keeps the rest
   const r2 = ok(await sara.req("PUT", "/api/market/store/design", { design: { announce: "عرض جديد" } }));
-  assert.equal(r2.design.theme, "tech"); assert.equal(r2.design.announce, "عرض جديد"); assert.equal(r2.design.coupons.length, 1);
+  assert.equal(r2.design.theme, "classic");
+  for (const [old, nw] of [["heritage", "gallery"], ["minimal", "boutique"], ["gallery", "gallery"], ["classic", "classic"]]) assert.equal(ok(await sara.req("PUT", "/api/market/store/design", { design: { theme: old } })).design.theme, nw); assert.equal(r2.design.announce, "عرض جديد"); assert.equal(r2.design.coupons.length, 1);
   assert.equal((await new H.Client().req("GET", "/api/market/store/design")).status, 401);
 });
 
@@ -102,7 +103,7 @@ test("public storefront payload + visits counted (not the owner's)", async () =>
   const anon = new H.Client();
   const f = ok(await anon.req("GET", "/api/market/store/front/ms_sara"));
   const s = f.store;
-  assert.equal(s.theme, "tech"); assert.equal(s.accent, "teal"); assert.equal(s.seller.handle, "ms_sara"); assert.equal(s.mine, false);
+  assert.equal(s.theme, "classic"); assert.equal(s.accent, "teal"); assert.equal(s.seller.handle, "ms_sara"); assert.equal(s.mine, false);
   assert.equal(f.listings.length, 2); assert.deepEqual(s.featured, [L.a]); assert.equal(s.collections[0].ids.length, 2);
   assert.equal(s.coupons[0].code, "WELCOME10"); assert.equal(s.vacation.on, false); assert.ok(Array.isArray(s.badges)); assert.ok(s.rating);
   assert.ok(s.categories.length >= 2); assert.ok(s.link.includes("/#/market/seller/ms_sara"));
@@ -116,13 +117,13 @@ test("public storefront payload + visits counted (not the owner's)", async () =>
 test("AI designer without a provider: rule-based proposals, edit by command, content", async () => {
   const p = ok(await sara.req("POST", "/api/market/store/ai/design", { what: "عطور وعود فاخرة", audience: "الرجال" }));
   assert.equal(p.ai, false); assert.equal(p.proposals.length, 3);
-  assert.equal(p.proposals[0].theme, "elegant");
+  assert.equal(p.proposals[0].theme, "boutique");
   assert.equal(new Set(p.proposals.map((x) => x.theme)).size, 3);
   for (const x of p.proposals) { assert.ok(x.tagline && x.about && x.bannerText); assert.equal(x.sections.length, 8); }
-  assert.equal(ok(await omar.req("POST", "/api/market/store/ai/design", { what: "جوالات وسماعات" })).proposals[0].theme, "tech");
+  assert.equal(ok(await omar.req("POST", "/api/market/store/ai/design", { what: "جوالات وسماعات" })).proposals[0].theme, "classic");
   assert.equal((await lina.req("POST", "/api/market/store/ai/design", { what: "" })).status, 400);
   const e = ok(await sara.req("POST", "/api/market/store/ai/edit", { command: "خلّ المتجر أفخم وقدّم العروض" }));
-  assert.equal(e.patch.theme, "elegant"); assert.equal(e.patch.sections[0].id, "offers"); assert.ok(e.summary.length >= 2);
+  assert.equal(e.patch.theme, "boutique"); assert.equal(e.patch.sections[0].id, "offers"); assert.ok(e.summary.length >= 2);
   const h = ok(await sara.req("POST", "/api/market/store/ai/edit", { command: "أخفِ التقييمات" }));
   assert.equal(h.patch.sections.find((x) => x.id === "reviews").on, false);
   assert.ok(ok(await sara.req("POST", "/api/market/store/ai/edit", { command: "مرحبا" })).note);
