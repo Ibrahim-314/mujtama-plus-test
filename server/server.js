@@ -141,6 +141,7 @@ async function createApp(overrides = {}) {
   ctx.services.storeAdvisor = require("./services/store-advisor")(ctx); // v2.195: «مستشار المتجر» — AI help for sellers on their own AI Core connection
   ctx.services.marketPlus = require("./services/market-plus")(ctx); // v2.197: «السوق بلس» buyer & seller extras (saves, offers, questions, stores, sales, tracking)
   ctx.services.marketStore = require("./services/market-store")(ctx); // v2.198: «متجري العالمي» storefront design, themes, sections, AI designer, score, coupons, vacation, stats
+  ctx.services.marketV5 = require("./services/market-v5")(ctx); // v2.201: «السوق v5» banners, rails, variants, video, reviews with photos, «نبّهني», viewers now, cart, addresses
   ctx.services.a11y = require("./services/a11y")(ctx, config.a11yOpts);       // Phase 43: display settings (a11y.*), alt text, WebVTT captions, periodic audit (free)
   ctx.services.prefs = require("./services/prefs")(ctx, config.prefsOpts);    // Phase 44: server-stored preferences (themes, density, nav, icons) + cross-device sync (free)
   ctx.services.wellbeing = require("./services/wellbeing")(ctx, config.wellbeingOpts); // Phase 45: digital wellbeing (free; usage measured on device, opt-in weekly totals)

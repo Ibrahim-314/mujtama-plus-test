@@ -132,6 +132,10 @@ const KINDS = {
   mkt_question_new: { tab: "interactions", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["سأل عن إعلانك"], label: "أسئلة الإعلانات" },
   mkt_question_answer: { tab: "interactions", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["ردّ على سؤالك"], label: "أجوبة أسئلتك" },
   mkt_low_stock: { tab: "system", imp: 55, ch: { inapp: 1, push: 0, email: 0 }, v: ["منتجك قارب ينفد، حدّث الكمية"], label: "تنبيه المخزون", system: 1 },
+  // v2.201 «السوق v5» (ref = listing id; mkt_cart_reminder: no ref → the cart)
+  mkt_watch_price: { tab: "system", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["نزل سعر منتج طلبت التنبيه عليه"], label: "تنبيهات نزول السعر" },
+  mkt_watch_stock: { tab: "system", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["رجع متوفراً منتج طلبت التنبيه عليه"], label: "تنبيهات رجوع التوفر" },
+  mkt_cart_reminder: { tab: "system", imp: 40, ch: { inapp: 1, push: 0, email: 0 }, v: ["منتجات في سلتك تنتظرك"], label: "تذكير السلة", system: 1 },
   // phase 40 — ethical ads (ref = campaign id)
   ad_approved: { tab: "system", imp: 65, ch: { inapp: 1, push: 1, email: 0 }, v: ["تمت الموافقة على حملتك الإعلانية"], label: "الموافقة على الحملات الإعلانية", system: 1 },
   ad_rejected: { tab: "system", imp: 70, ch: { inapp: 1, push: 1, email: 1 }, v: ["لم تُقبل حملتك الإعلانية؛ اطّلع على سبب المراجعة"], label: "رفض الحملات الإعلانية", system: 1 },
@@ -415,6 +419,7 @@ function hrefFor(n) {
   if (n.kind === "follow_request") return "/#/privacy";
   if (n.kind === "mkt_low_stock") return n.ref ? `/#/market/edit/${encodeURIComponent(n.ref)}` : "/#/market/orders";
   if (n.kind === "mkt_offer_new" || n.kind === "mkt_offer_reply") return "/#/market/offers";
+  if (n.kind === "mkt_cart_reminder") return "/#/market/cart";
   if (n.kind.startsWith("mkt_")) return n.ref ? `/#/market/item/${encodeURIComponent(n.ref)}` : "/#/market";
   if (n.kind === "market_review") return n.ref ? `/#/market/seller/${encodeURIComponent(n.ref)}` : "/#/market/orders";
   if (n.kind.startsWith("market_")) return n.ref ? `/#/market/orders/${n.ref}` : "/#/market/orders";

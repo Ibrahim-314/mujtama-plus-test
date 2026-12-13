@@ -68,6 +68,10 @@ module.exports = (ctx, opts = {}) => {
   };
   const feeOf = (units) => Math.floor((Number(units) * cfg.feePct) / 100);
   const hooks = { beforeOrder: [], priceFor: [], decorate: [] }; // phase 58; v2.197: priceFor (accepted offers), decorate (sale price, trusted seller)
+  /* v2.201 «السوق v5» (additive; a listing without variants / an order without them is unchanged): unitFor (the chosen variant's base unit
+   * price, before the discounts in priceFor), reserve (inside the order transaction: variant stock + order metadata), restore (put a variant's
+   * stock back wherever restoreQty runs), orderOut (variant + shipping address on the order the parties read) */
+  Object.assign(hooks, { unitFor: [], reserve: [], restore: [], orderOut: [] });
   const { postJournal } = createLedger({ now: nowIso });
   const inList = (arr, start = 1) => arr.map((_, i) => "$" + (i + start)).join(",");
   const iso = (v) => (v == null ? null : typeof v === "string" ? v : new Date(v).toISOString());
@@ -395,6 +399,7 @@ module.exports = (ctx, opts = {}) => {
   async function restoreQty(t, o) {
     await t.run("UPDATE market_listings SET quantity = CASE WHEN quantity IS NULL THEN NULL ELSE quantity + $1 END, status = CASE WHEN status='sold_out' THEN 'active' ELSE status END, updated_at=$2 WHERE id=$3",
       [Number(o.qty), nowIso(), o.listing_id]);
+    for (const f of hooks.restore) await f(t, o); // v2.201: a variant's stock
   }
   async function placeOrder(user, lid, b) {
     const l = await getListing(lid);
@@ -412,7 +417,9 @@ module.exports = (ctx, opts = {}) => {
     for (const f of hooks.beforeOrder) await f(user, l, b); // phase 58: digital products (one per buyer, qty 1, product not blocked)
     if (!rl.hit("pi_intent", "market:" + user.id)) throw E.rate();
     let unit = Number(l.price);
-    for (const f of hooks.priceFor) { const p = await f(user, l, qty, b); if (Number.isInteger(p) && p > 0 && p < unit) unit = p; } // v2.197: an accepted offer (qty 1); v2.198: a store coupon (b.coupon)
+    for (const f of hooks.unitFor) { const p = await f(user, l, qty, b); if (Number.isInteger(p) && p > 0) unit = p; } // v2.201: the chosen variant (price + its delta)
+    const lu = unit === Number(l.price) ? l : { ...l, price: unit };
+    for (const f of hooks.priceFor) { const p = await f(user, lu, qty, b); if (Number.isInteger(p) && p > 0 && p < unit) unit = p; } // v2.197: an accepted offer (qty 1); v2.198: a store coupon (b.coupon)
     const total = unit * qty;
     if (total > cfg.maxPrice) throw fail(400, "qty_invalid", `إجمالي الطلب أكبر من الحد (${pi(cfg.maxPrice)} Pi)`);
     const oid = id("mo"), at = nowIso();
@@ -424,6 +431,7 @@ module.exports = (ctx, opts = {}) => {
       const cid = await openConversation(t, user.id, l.seller_id, l.title, at);
       await t.run(`INSERT INTO market_orders(id,listing_id,buyer_id,seller_id,title,qty,unit_price,total,fee,status,conversation_id,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending_payment',$10,$11,$11)`,
         [oid, l.id, user.id, l.seller_id, l.title, qty, unit, total, feeOf(total), cid, at]);
+      for (const f of hooks.reserve) await f(t, { order: oid, listing: l, qty, body: b || {}, user, at }); // v2.201: variant stock + order metadata (throws → nothing was reserved)
     });
     let it;
     try {
@@ -487,6 +495,7 @@ module.exports = (ctx, opts = {}) => {
       review: review ? reviewClient(review, um) : null,
       actions: role ? actionsFor(o, role, dispute, review) : []
     };
+    for (const f of hooks.orderOut) { try { await f(out, o, viewer, role); } catch (e) { logger.warn?.("market orderOut failed", { err: e.message }); } } // v2.201
     if (brief) return out;
     out.escrow = escrowClient(await escrowOf(o.id));
     out.timeline = timelineOf(o);

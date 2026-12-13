@@ -303,6 +303,7 @@ module.exports = (ctx) => {
     const l = await M().getListing(lid);
     for (const s of await db.all("SELECT user_id FROM market_saves WHERE listing_id=$1 AND price_at > $2 LIMIT 1000", [lid, price])) await notify(s.user_id, "mkt_price_drop", { actor: l?.seller_id || null, ref: lid });
     await db.run("UPDATE market_saves SET price_at=$1 WHERE listing_id=$2 AND price_at > $1", [price, lid]);
+    await ctx.services.marketV5?.watchPrice?.(lid, price); // v2.201 «نبّهني» (watchers who did not save it)
   }
   const safe = (f) => async (e) => { try { await f(e); } catch (err) { logger.warn?.("market-plus event failed", { err: err.message }); } };
   bus.on("MARKET_LISTING_CREATED", safe(async (e) => {
@@ -351,7 +352,7 @@ module.exports = (ctx) => {
       reviewStats(l.seller_id), storeRow(l.seller_id), db.get("SELECT * FROM market_sales WHERE listing_id=$1 AND ends_at > $2", [l.id, nowIso()])
     ]);
     const out = { questions: qs, similar: await M().cards(sim, viewer || null), reviews: stats, trusted: (await trustedSet([l.seller_id])).has(l.seller_id), tagline: st?.tagline || "",
-      sale: sale ? { wasPrice: pi(sale.old_price), endsAt: sale.ends_at } : null, sellerStats: await sellerStats(l.seller_id).catch(() => null), lowStock: l.kind === "product" && l.quantity != null && Number(l.quantity) > 0 && Number(l.quantity) <= 2 ? Number(l.quantity) : null, mine };
+      sale: sale ? { wasPrice: pi(sale.old_price), endsAt: sale.ends_at } : null, sellerStats: await sellerStats(l.seller_id).catch(() => null), lowStock: l.kind === "product" && l.quantity != null && Number(l.quantity) > 0 && Number(l.quantity) <= 5 ? Number(l.quantity) : null /* v2.201: «باقي N فقط» from 5 */, mine };
     if (viewer && !mine) {
       await expireOffers();
       out.saved = !!(await db.get("SELECT 1 AS x FROM market_saves WHERE user_id=$1 AND listing_id=$2", [viewer.id, l.id]));
@@ -529,6 +530,7 @@ module.exports = (ctx) => {
       await db.run(`DELETE FROM market_follows WHERE seller_id IN (${inList(ids)}) OR user_id IN (${inList(ids, ids.length + 1)})`, [...ids, ...ids]);
       await db.run(`DELETE FROM market_stores WHERE user_id IN (${inList(ids)})`, ids);
       await db.run(`DELETE FROM market_store_design WHERE user_id IN (${inList(ids)})`, ids).catch(() => {});
+      await ctx.services.marketV5?.demoClear?.(ls).catch?.(() => {}); // v2.201: banners, variants, review photos, …
       await db.run(`DELETE FROM media WHERE id LIKE 'md_dm%'`);
       await db.run(`DELETE FROM users WHERE id IN (${inList(ids)})`, ids);
       return { listings: ls.length, orders: os.length };
@@ -582,6 +584,7 @@ module.exports = (ctx) => {
     await db.run("INSERT INTO market_follows(user_id,seller_id,created_at) VALUES('dm_b_sara',$1,$2),('dm_b_ali',$1,$2) ON CONFLICT DO NOTHING", [user.id, at(2)]);
     await db.run("INSERT INTO market_saves(user_id,listing_id,price_at,created_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", [user.id, lid[4], 20 * 1e7, at(3)]);
     await db.run("INSERT INTO market_sales(listing_id,old_price,ends_at,created_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", [lid[4], 20 * 1e7, new Date(now + 2 * DAY).toISOString(), at(1)]);
+    await ctx.services.marketV5?.demoSeed?.(user, lid, at); // v2.201: banners, variants, Q&A, reviews with photos, a weekly best seller
     return { ok: true, listings: lid.length, orders: n };
   }
 
