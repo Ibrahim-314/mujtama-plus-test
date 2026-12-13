@@ -56,6 +56,7 @@
         <div class="sd-k"><span class="l">ثقة المتجر</span><span class="sd-rw"><span class="v">${cnt(s)}</span>${ring(s)}</span></div>`;
       const n = v.querySelector('[data-sd-n="orders"]'); if (wait.length) { n.textContent = cnt(wait.length); n.hidden = false; }
       const o = wait[0]; v.querySelector("#sd-alert").innerHTML = o ? `<div class="sd-alert" role="status"><span class="ib" aria-hidden="true">${icon("box")}</span><div class="grow"><b>طلب بانتظار الشحن</b><small>${h(o.listing?.title || o.title)} · ${h(day(o.createdAt))}</small></div><a class="btn sm" href="#/market/orders/${enc(o.id)}">اشحن</a></div>` : "";
+      window.MPMarketV4?.sellerTop(v, { wait: wait.length, live }); // v2.200: quick actions + every alert
     })();
     /* ---- منتجاتي ---- */
     async function products() {
@@ -65,7 +66,7 @@
       const by = { "": rows, physical: rows.filter((x) => x.kind !== "digital"), digital: rows.filter((x) => x.kind === "digital"), paused: rows.filter((x) => x.status !== "active") };
       p.innerHTML = `<form class="sd-tools" role="search" id="sd-sf">${icon("search")}<label class="mk-sr" for="sd-q">ابحث في منتجاتك</label><input type="search" id="sd-q" placeholder="ابحث في منتجاتك" value="${h(F.q)}" autocomplete="off"></form>
         <ul class="sd-chips" aria-label="تصفية المنتجات">${[["", "الكل", ""], ["physical", "ملموس", "box"], ["digital", "رقمي", "bolt"], ["paused", "موقوف", ""]].map(([k, l, ic]) => `<li><button type="button" class="chip f" data-sd-k="${k}" aria-pressed="${F.kind === k}">${ic ? icon(ic) : ""}${l} · ${cnt(by[k].length)}</button></li>`).join("")}</ul>
-        <ul class="card sd-rows" id="sd-rows"></ul><p class="empty mk-empty" id="sd-none" hidden>ما فيه منتجات هنا.</p>
+        <ul class="card sd-rows" id="sd-rows"></ul><p class="empty mk-empty mk4-none" id="sd-none" hidden>ما فيه منتجات هنا.</p>
         <div class="sd-fab"><a class="btn" href="#/market/new">${icon("plus")}منتج جديد</a></div>`;
       const draw = () => {
         const q = F.q.trim().toLowerCase(), xs = by[F.kind].filter((x) => !q || x.title.toLowerCase().includes(q));
@@ -74,9 +75,10 @@
             <div class="mt">${piA(L.price, "pr")}<span class="pill ${dig ? "dig" : "phy"}">${icon(dig ? "bolt" : "box")}${dig ? "رقمي" : L.kind === "service" ? "خدمة" : "ملموس"}</span>${L.status !== "active" ? chip(LST, L.status) : ""}<span>${L.quantity != null && !dig ? (L.quantity ? `متبقٍ ${cnt(L.quantity)}` : "نفدت الكمية") : L.views != null ? `${cnt(L.views)} مشاهدة` : ""}</span><a href="#/market/edit/${enc(L.id)}" class="ed">تعديل</a></div></div>
             <button type="button" class="sd-tg" role="switch" aria-checked="${L.status === "active"}" aria-label="نشط: ${h(L.title)}" data-sd-tg="${h(L.id)}"${tog ? "" : " disabled"}></button></li>`; }).join("");
         p.querySelector("#sd-none").hidden = xs.length > 0;
-        if (!rows.length) p.querySelector("#sd-none").innerHTML = `ما عندك منتجات بعد.<br><br><a class="btn" href="#/market/new">أضف أول منتج</a>`;
+        if (!rows.length) p.querySelector("#sd-none").innerHTML = `<span class="mk4-eic" aria-hidden="true">${icon("box")}</span><span class="empty-t">ما عندك منتجات بعد</span><span class="empty-x">ابدأ بمنتج ملموس أو ملف رقمي، وتظهر هنا مع حالتها ومخزونها.</span><a class="btn" href="#/market/new">أضف أول منتج</a>`;
       };
       draw();
+      window.MPMarketV4?.bulk(p, rows, draw); // v2.200: bulk pause / activate
       let t; p.querySelector("#sd-q").addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => { F.q = e.target.value; draw(); }, 150); });
       p.querySelector("#sd-sf").addEventListener("submit", (e) => e.preventDefault());
       p.querySelectorAll("[data-sd-k]").forEach((b) => b.addEventListener("click", () => { F.kind = b.dataset.sdK; p.querySelectorAll("[data-sd-k]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); draw(); }));
@@ -102,14 +104,14 @@
           ${d.note ? `<p class="u-t-sm muted">${h(d.note)}</p>` : ""}
           <ul class="card mk-list">${(d.items || []).map((x) => `<li class="mk-row"><div class="grow"><a href="#/market/item/${enc(x.listingId)}">${h(x.title)}</a>${x.status === "blocked" ? " <small>(موقوف)</small>" : ""}<div class="u-t-sm muted">${cnt(x.sales)} مبيعات · ${pi(x.net)} · ${cnt(x.downloads)} تنزيل · ${cnt(x.refunds)} استرداد</div><div data-lic-o></div></div><div class="mk-side"><button type="button" class="btn ghost sm" data-lic="${h(x.listingId)}">التراخيص</button></div></li>`).join("") || `<li class="mk-row muted">ما عندك منتجات رقمية بعد. <a href="#/market/new?kind=digital">أضف منتجاً رقمياً</a></li>`}</ul>
           <form id="sd-vk" class="sd-vk"><label class="mk-sr" for="sd-k">تحقق من مفتاح ترخيص</label><input id="sd-k" dir="ltr" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"><button class="btn ghost sm">تحقق</button></form>`;
-        host.querySelectorAll("[data-lic]").forEach((b) => b.addEventListener("click", async () => { const o = b.closest(".mk-row").querySelector("[data-lic-o]"); try { const r = await api("GET", "/api/me/digital/licenses?listingId=" + enc(b.dataset.lic)); o.innerHTML = (r.items || []).map((x) => `<div class="u-t-sm"><bdi class="sd-key">${h(x.key)}</bdi> @${h(x.buyer)} · ${h(day(x.grantedAt))} · ${h(x.status)}</div>`).join("") || `<div class="u-t-sm muted">لا مفاتيح (المنتج بلا ترخيص أو لم يُبع بعد)</div>`; } catch (er) { toast(errText(er)); } }));
+        host.querySelectorAll("[data-lic]").forEach((b) => b.addEventListener("click", async () => { const o = b.closest(".mk-row").querySelector("[data-lic-o]"); try { const r = await api("GET", "/api/me/digital/licenses?listingId=" + enc(b.dataset.lic)); o.innerHTML = (r.items || []).map((x) => `<div class="u-t-sm"><bdi class="sd-key">${h(x.key)}</bdi> <bdi dir="ltr">@${h(x.buyer)}</bdi> · ${h(day(x.grantedAt))} · ${h(x.status)}</div>`).join("") || `<div class="u-t-sm muted">لا مفاتيح (المنتج بلا ترخيص أو لم يُبع بعد)</div>`; } catch (er) { toast(errText(er)); } }));
         host.querySelector("#sd-vk").addEventListener("submit", async (e) => { e.preventDefault(); const k = host.querySelector("#sd-k").value.trim(); if (!k) return; try { const r = await api("GET", "/api/me/digital/licenses?key=" + enc(k)); toast(r.valid ? `مفتاح صالح: ${r.title}` : "المفتاح غير صالح أو ليس لمنتجاتك"); } catch (er) { toast(errText(er)); } });
         return;
       }
       let rows; try { rows = list(await api("GET", "/api/me/market/orders?role=seller"), "items", "orders"); } catch (e) { if (live()) host.innerHTML = errBox(e); return; }
       if (!live()) return;
       host.innerHTML = rows.length ? `<ul class="card mk-list">${rows.map((o) => { const L = o.listing || {}, im = imgOf(L), src = safeUrl(im?.thumb || im?.url); return `<li class="mk-row" data-mk-o="${h(o.id)}">${src ? `<img class="mk-th" src="${h(src)}" alt="" loading="lazy">` : `<span class="mk-th" aria-hidden="true"></span>`}<div class="grow"><a href="#/market/orders/${enc(o.id)}">${h(L.title || o.title || "طلب")}</a>
-        <div class="u-t-sm muted">${pi(o.total)}${o.qty > 1 ? ` · ${cnt(o.qty)} قطع` : ""}${o.buyer?.handle ? ` · @${h(o.buyer.handle)}` : ""} · ${h(day(o.createdAt))}</div></div><div class="mk-side">${L.kind === "digital" ? `<span class="pill dig">${icon("bolt")}رقمي</span>` : ""}${chip(OST, o.status)}</div></li>`; }).join("")}</ul>` : `<div class="empty mk-empty">لا مبيعات بعد. شارك متجرك في مجتمعاتك عشان يوصلك أول طلب.</div>`;
+        <div class="u-t-sm muted">${pi(o.total)}${o.qty > 1 ? ` · ${cnt(o.qty)} قطع` : ""}${o.buyer?.handle ? ` · <bdi dir="ltr">@${h(o.buyer.handle)}</bdi>` : ""}</div><div class="mk4-st">${L.kind === "digital" ? `<span class="pill dig">${icon("bolt")}رقمي</span>` : ""}${chip(OST, o.status)}<span class="u-t-xs muted">${h(day(o.createdAt))}</span></div></div></li>`; }).join("")}</ul>` : `<div class="empty mk-empty mk4-none"><span class="mk4-eic" aria-hidden="true">${icon("tag")}</span><span class="empty-t">لا مبيعات بعد</span><span class="empty-x">شارك متجرك في مجتمعاتك عشان يوصلك أول طلب.</span></div>`;
     }
     /* ---- متجري: the store builder ---- */
     function store(t) { panel().innerHTML = `<div id="sd-host"></div>`; view._mk = { h: location.hash }; return window.MPStore?.editor(t); }

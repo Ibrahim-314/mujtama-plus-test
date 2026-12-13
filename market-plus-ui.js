@@ -93,6 +93,7 @@
       f.querySelector("button").disabled = false; });
     v.querySelectorAll("[data-ans]").forEach((f) => f.addEventListener("submit", async (e) => { e.preventDefault(); const t = f.querySelector("input"); if (!t.value.trim()) return; f.querySelector("button").disabled = true;
       try { await api("POST", `${PLUS}/questions/${enc(f.dataset.ans)}/answer`, { text: t.value }); f.outerHTML = `<p class="u-m0 mk-ans"><b>ج:</b> ${h(t.value.trim())}</p>`; toast("نُشر جوابك"); } catch (er) { f.querySelector("button").disabled = false; toast(errText(er)); } }));
+    window.MPMarketV4?.itemExtras(v, L, x, o); // v2.200: rating breakdown, seller badges, same-store + recently viewed rails
   }
 
   /* ---------- sale sheet (seller) ---------- */
