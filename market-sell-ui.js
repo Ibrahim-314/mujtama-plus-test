@@ -11,8 +11,8 @@
   if (window.MPSell || !window.MPMarket?._u) return;
   const U = window.MPMarket._u;
   const { h, enc, api, cnt, day, icon, errText, errBox, chip, OST, LST, imgOf, safeUrl, cover, arN, piA, pi, list, meId } = U;
-  const TABS = [["products", "منتجاتي"], ["orders", "الطلبات والعروض"], ["store", "متجري"], ["growth", "النمو"]];
-  const SUBS = [["sales", "المبيعات"], ["offers", "عروض الأسعار"], ["digital", "المبيعات الرقمية"]];
+  const TABS = [["products", "منتجاتي"], ["perf", "الأداء"], ["orders", "الطلبات والعروض"], ["store", "متجري"], ["growth", "النمو"]]; // v2.202: + «الأداء» (market-v6-ui.js)
+  const SUBS = [["sales", "المبيعات"], ["returns", "الاسترجاع"], ["offers", "عروض الأسعار"], ["digital", "المبيعات الرقمية"]];
   const F = { kind: "", q: "" };
   const qp = () => new URLSearchParams(location.hash.split("?")[1] || "");
   const DONE = ["pending_payment", "cancelled", "refunded"];
@@ -36,7 +36,7 @@
       history.replaceState(null, "", "#/market/sell?tab=" + k + (k === "orders" && qp().get("sub") ? "&sub=" + qp().get("sub") : ""));
       tabs.forEach((t) => { const on = t.dataset.sdTab === k; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
       v.querySelector("#sd-panel").setAttribute("aria-labelledby", "sd-t-" + k);
-      ({ products, orders, store, growth })[k]();
+      ({ products, perf, orders, store, growth })[k]();
     };
     tabs.forEach((t, i) => { t.addEventListener("click", () => pick(t.dataset.sdTab)); t.addEventListener("keydown", (e) => { const d = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0; if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length].dataset.sdTab, true); } }); });
     const panel = () => v.querySelector("#sd-panel");
@@ -58,6 +58,8 @@
       const o = wait[0]; v.querySelector("#sd-alert").innerHTML = o ? `<div class="sd-alert" role="status"><span class="ib" aria-hidden="true">${icon("box")}</span><div class="grow"><b>طلب بانتظار الشحن</b><small>${h(o.listing?.title || o.title)} · ${h(day(o.createdAt))}</small></div><a class="btn sm" href="#/market/orders/${enc(o.id)}">اشحن</a></div>` : "";
       window.MPMarketV4?.sellerTop(v, { wait: wait.length, live }); // v2.200: quick actions + every alert
     })();
+    /* ---- الأداء (v2.202, market-v6-ui.js) ---- */
+    function perf() { const p = panel(); p.innerHTML = `<div class="skel"></div>`; U.v6((x) => x.perf(p, () => live() && qp().get("tab") === "perf")); }
     /* ---- منتجاتي ---- */
     async function products() {
       const p = panel(); p.innerHTML = `<div class="skel"></div>`;
@@ -72,13 +74,14 @@
         const q = F.q.trim().toLowerCase(), xs = by[F.kind].filter((x) => !q || x.title.toLowerCase().includes(q));
         p.querySelector("#sd-rows").innerHTML = xs.map((L) => { const im = imgOf(L), src = safeUrl(im?.thumb || im?.url), dig = L.kind === "digital", tog = ["active", "paused"].includes(L.status);
           return `<li class="sd-row" data-sd-l="${h(L.id)}"><a class="th" href="#/market/item/${enc(L.id)}" tabindex="-1" aria-hidden="true">${src ? `<img src="${h(src)}" alt="" loading="lazy">` : cover(L)}</a><div class="tx"><a class="tt" href="#/market/item/${enc(L.id)}">${h(L.title)}</a>
-            <div class="mt">${piA(L.price, "pr")}<span class="pill ${dig ? "dig" : "phy"}">${icon(dig ? "bolt" : "box")}${dig ? "رقمي" : L.kind === "service" ? "خدمة" : "ملموس"}</span>${L.status !== "active" ? chip(LST, L.status) : ""}<span>${L.quantity != null && !dig ? (L.quantity ? `متبقٍ ${cnt(L.quantity)}` : "نفدت الكمية") : L.views != null ? `${cnt(L.views)} مشاهدة` : ""}</span><a href="#/market/edit/${enc(L.id)}" class="ed">تعديل</a></div></div>
+            <div class="mt">${piA(L.price, "pr")}<span class="pill ${dig ? "dig" : "phy"}">${icon(dig ? "bolt" : "box")}${dig ? "رقمي" : L.kind === "service" ? "خدمة" : "ملموس"}</span>${L.status !== "active" ? chip(LST, L.status) : ""}<span>${L.quantity != null && !dig ? (L.quantity ? `متبقٍ ${cnt(L.quantity)}` : "نفدت الكمية") : L.views != null ? `${cnt(L.views)} مشاهدة` : ""}</span><a href="#/market/edit/${enc(L.id)}" class="ed">تعديل</a>${dig ? "" : `<button type="button" class="ed mk6-dup" data-mk6-dup="${h(L.id)}">نسخ</button>`}</div></div>
             <button type="button" class="sd-tg" role="switch" aria-checked="${L.status === "active"}" aria-label="نشط: ${h(L.title)}" data-sd-tg="${h(L.id)}"${tog ? "" : " disabled"}></button></li>`; }).join("");
         p.querySelector("#sd-none").hidden = xs.length > 0;
         if (!rows.length) p.querySelector("#sd-none").innerHTML = `<span class="empty-t">ما عندك منتجات بعد</span><span class="empty-x">ابدأ بمنتج ملموس أو ملف رقمي، وتظهر هنا مع حالتها ومخزونها.</span><a class="btn" href="#/market/new">أضف أول منتج</a>`;
       };
       draw();
       window.MPMarketV4?.bulk(p, rows, draw); // v2.200: bulk pause / activate
+      U.v6((x) => x.bulk(p, rows, () => products())); // v2.202: bulk price / stock / delete + duplicate
       let t; p.querySelector("#sd-q").addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => { F.q = e.target.value; draw(); }, 150); });
       p.querySelector("#sd-sf").addEventListener("submit", (e) => e.preventDefault());
       p.querySelectorAll("[data-sd-k]").forEach((b) => b.addEventListener("click", () => { F.kind = b.dataset.sdK; p.querySelectorAll("[data-sd-k]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); draw(); }));
@@ -96,6 +99,7 @@
       p.querySelectorAll("[data-sd-sub]").forEach((b) => b.addEventListener("click", () => { history.replaceState(null, "", `#/market/sell?tab=orders&sub=${b.dataset.sdSub}`); orders(); }));
       const host = p.querySelector("#sd-host");
       if (sub === "offers") { view._mk = { h: location.hash }; return window.MPMarketPlus?.route("offers"); }
+      if (sub === "returns") return U.v6((x) => x.returnsList(host, () => live() && qp().get("sub") === "returns"));
       host.innerHTML = `<div class="skel"></div>`;
       if (sub === "digital") {
         let d; try { d = await api("GET", "/api/me/digital/sales"); } catch (e) { if (live()) host.innerHTML = errBox(e); return; }
@@ -114,7 +118,7 @@
         <div class="u-t-sm muted">${pi(o.total)}${o.qty > 1 ? ` · ${cnt(o.qty)} قطع` : ""}${o.buyer?.handle ? ` · <bdi dir="ltr">@${h(o.buyer.handle)}</bdi>` : ""}</div><div class="mk4-st">${L.kind === "digital" ? `<span class="pill dig">${icon("bolt")}رقمي</span>` : ""}${chip(OST, o.status)}<span class="u-t-xs muted">${h(day(o.createdAt))}</span></div></div></li>`; }).join("")}</ul>` : `<div class="empty mk-empty mk4-none"><span class="empty-t">لا مبيعات بعد</span><span class="empty-x">شارك متجرك في مجتمعاتك عشان يوصلك أول طلب.</span></div>`;
     }
     /* ---- متجري: the store builder ---- */
-    function store(t) { panel().innerHTML = `<div id="sd-host"></div>`; view._mk = { h: location.hash }; return window.MPStore?.editor(t); }
+    function store(t) { panel().innerHTML = `<div id="sd-host"></div><div id="mk6-sp"></div>`; view._mk = { h: location.hash }; U.v6((x) => x.storeProfile(panel().querySelector("#mk6-sp"))); return window.MPStore?.editor(t); } // v2.202: + story and short link
     /* ---- النمو ---- */
     async function growth() {
       const p = panel();

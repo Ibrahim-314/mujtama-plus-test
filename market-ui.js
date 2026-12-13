@@ -365,6 +365,7 @@
     } else bb?.addEventListener("click", () => { if (!can) return; const q = Math.max(1, Math.min(qmax || 1, parseInt(v.querySelector("#mk-qty")?.value || "1", 10) || 1)); const base = Number(L._vprice ?? L.price), cp = L._cpct ? Math.max(1e5, Math.round((Math.round(base * 1e7) * (100 - L._cpct)) / 100)) / 1e7 : L._cprice ? Number(L._cprice) : Infinity; buySheet({ ...L, _base: base, price: Math.min(base, L._offer && q === 1 ? Number(L._offer) : Infinity, cp) }, q); /* v2.198: a store coupon (L._cprice) — the server re-checks it; v2.201: the chosen variant's price (L._vprice) is the base */ });
     const plusDone = window.MPMarketPlus?.item(v, L, { mine, can, token, live: () => live(token) });
     window.MPMarketV5?.item(v, L, { mine, can, token, live: () => live(token), plusDone }); // v2.201: variants, cart, «نبّهني», viewers now, video, product reviews, also bought
+    v6((x) => x.item(v, L, { mine, live: () => live(token) })); // v2.202: «بائع موثق», policies + warranty, follow, report, visit source
   }
 
   /* ---------- buy flow: order → intent → MPPi.pay ---------- */
@@ -464,6 +465,7 @@
     drawImgs();
     wireAdvisor(v, $, imgs, id);
     window.MPMarketV5?.form(v, L, form, edit); // v2.201: options (size / colour / capacity, stock, price delta) + a short video
+    v6((x) => x.form(v, L, form, edit, imgs, () => drawImgs())); // v2.202: AI from a photo, price suggestion, draft, preview, scheduling
     $("#mk-files").addEventListener("change", async (e) => {
       const files = [...e.target.files].filter(f => /^image\//.test(f.type)), room = 8 - imgs.length; e.target.value = "";
       const err = $("#mk-e-images"); err.textContent = files.length > room ? `يمكن إضافة ${cnt(room)} صور فقط (الحد 8).` : "";
@@ -510,10 +512,12 @@
       if (Object.keys(errs).length) return setErr(errs);
       setErr({}); const btns = form.querySelectorAll("button[type=submit]"); btns.forEach(x => (x.disabled = true));
       const body = { ...b }; if (edit && L.status !== "draft" && status === "active" && L.status !== "active") delete body.status;
+      const sch = status === "active" ? window.MPMarketV6?.sched?.(form) : null; if (sch) body.status = "draft"; // v2.202: scheduled → saved as a draft, published by the server at its time
       try {
         const r = await api(edit ? "PATCH" : "POST", edit ? `/api/market/listings/${enc(id)}` : "/api/market/listings", body), nl = r?.listing || r;
         try { await window.MPMarketV5?.afterSave?.(nl?.id || id); } catch { /* reported by the module */ }
-        const msg = status === "draft" ? "حُفظت المسودة" : edit ? "حُفظت التغييرات" : "نُشر إعلانك في السوق"; toast(msg); say(msg);
+        let schErr = null; try { await window.MPMarketV6?.afterSave?.(form, nl?.id || id, sch); } catch (er) { schErr = er; }
+        const msg = sch && !schErr ? "جُدول نشر إعلانك، يبقى مسودة حتى وقته" : schErr ? `حُفظ كمسودة، والجدولة ما تمت: ${errText(schErr)}` : status === "draft" ? "حُفظت المسودة" : edit ? "حُفظت التغييرات" : "نُشر إعلانك في السوق"; toast(msg); say(msg);
         location.hash = `#/market/item/${enc(nl?.id || id)}`;
       } catch (er) {
         btns.forEach(x => (x.disabled = false));
@@ -615,6 +619,7 @@
     v.querySelector("#mk-disp")?.addEventListener("click", () => disputeSheet(id, reload));
     window.MPMarketPlus?.order(v, o, role, { reload, live: () => live(token) });
     window.MPMarketV5?.order(v, o, role); // v2.201: variant, shipping address, photos on the review
+    v6((x) => x.order(v, o, role, { reload, live: () => live(token) })); // v2.202: timeline, «بدأت التجهيز», chat, return, reorder, invoice
     const rf = v.querySelector("#mk-rf");
     rf?.addEventListener("submit", async (e) => {
       e.preventDefault(); const rating = Number(rf.querySelector("input[name=mk-rating]:checked")?.value || 0), text = rf.querySelector("#mk-rtext").value.trim(), err = rf.querySelector("#mk-rerr");
@@ -705,7 +710,7 @@
   async function adminDisputes() {
     if (!DB.isAdmin) return Views.notFound();
     const v = view, token = begin();
-    v.innerHTML = `<div class="wrap mk-page">${back("#/admin", "الإدارة")}<h2 id="mk-h" tabindex="-1"><svg class=ix aria-hidden=true><use href=#i-shield /></svg> نزاعات السوق</h2>${window.MPMarketV5 ? `<nav class="mk5-atabs"><a href="#/admin/market/disputes" aria-current="page">نزاعات السوق</a><a href="#/admin/market/banners">البانرات</a></nav>` : ""}<div id="mk-aq" aria-busy="true"><div class="skel"></div></div></div>`;
+    v.innerHTML = `<div class="wrap mk-page">${back("#/admin", "الإدارة")}<h2 id="mk-h" tabindex="-1"><svg class=ix aria-hidden=true><use href=#i-shield /></svg> نزاعات السوق</h2>${window.MPMarketV5 ? `<nav class="mk5-atabs"><a href="#/admin/market/disputes" aria-current="page">نزاعات السوق</a><a href="#/admin/market/banners">البانرات</a><a href="#/admin/market/returns">الاسترجاع</a></nav>` : ""}<div id="mk-aq" aria-busy="true"><div class="skel"></div></div></div>`;
     focusH();
     const load = async () => {
       const box = v.querySelector("#mk-aq"); if (!box) return;
@@ -949,11 +954,13 @@
   addEventListener("hashchange", () => { if (!/^#\/market\/?(\?|$)/.test(location.hash)) document.body.classList.remove("mk-wide"); if (!/^#\/market\/item\//.test(location.hash)) document.getElementById("mk-lb")?.remove(); });
   MPRoutes.extend((a, b) => ({ market: () => marketRoute(a, b) }));
   MPRoutes.add("admin", (a, b, next) => {
-        if (a === "market") return b === "banners" && window.MPMarketV5 ? window.MPMarketV5.adminBanners() : b === "disputes" || !b ? adminDisputes() : Views.notFound(); // v2.201: «بانرات السوق»
+        if (a === "market") return b === "returns" ? v6((x) => x.adminReturns()) : b === "banners" && window.MPMarketV5 ? window.MPMarketV5.adminBanners() : b === "disputes" || !b ? adminDisputes() : Views.notFound(); // v2.201: «بانرات السوق»
         next();
         if (!a && DB.isAdmin) queueMicrotask(() => { /* v2.149.5: before the next paint (a timer let the hub paint without this row first) */ if (location.hash === "#/admin" && !document.getElementById("mk-adm")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-dflex u-aic u-g12 u-ci u-tdn card" id="mk-adm" href="#/admin/market/disputes"><span aria-hidden="true" class="u-t-3xl"><svg class=ix aria-hidden=true><use href=#i-shield /></svg></span><span class="u-f1"><b>نزاعات السوق</b><span class="u-db muted">مراجعة النزاعات وحسمها: إعادة المبلغ أو تحريره أو تقسيمه</span></span><span class="fwd" aria-hidden="true">←</span></a><a class="u-dflex u-aic u-g12 u-ci u-tdn card" id="mk5-adm" href="#/admin/market/banners"><span aria-hidden="true" class="u-t-3xl"><svg class=ix aria-hidden=true><use href=#i-mega /></svg></span><span class="u-f1"><b>بانرات السوق</b><span class="u-db muted">عروض أعلى صفحة السوق: رمضان، اليوم الوطني ومواسم أخرى</span></span><span class="fwd" aria-hidden="true">←</span></a>`); });
       });
-  window.MPMarket = { _u: { hostOf, subnav, arN, piA, cover, list, SORT, h, enc, api, pi, piTxt, num, cnt, day, icon, card, stars, errText, back, avatar, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, LST, OST, meId, imgOf, safeUrl, say }, grid: gridView, item: itemView, form: formView, orders: ordersView, order: orderView, seller: sellerView, admin: adminDisputes, lightbox, filters: G, advisor: advisorView, version: "2.13.0" };
-  piCfg().catch(() => { }); mkCfg().catch(() => { });
+  /* v2.202 «السوق v6»: the sub-chunk "mk6" (market-v6-ui.js + market-v6.css) — loaded right after the market chunk; a hook waits for it */
+  const v6 = (fn) => Promise.resolve(window.MPChunks?.load?.("mk6")).catch(() => { }).then(() => window.MPMarketV6 && fn(window.MPMarketV6)).catch(() => { });
+  window.MPMarket = { _u: { v6, hostOf, subnav, arN, piA, cover, list, SORT, h, enc, api, pi, piTxt, num, cnt, day, icon, card, stars, errText, back, avatar, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, LST, OST, meId, imgOf, safeUrl, say }, grid: gridView, item: itemView, form: formView, orders: ordersView, order: orderView, seller: sellerView, admin: adminDisputes, lightbox, filters: G, advisor: advisorView, version: "2.13.0" };
+  piCfg().catch(() => { }); mkCfg().catch(() => { }); window.MPChunks?.load?.("mk6")?.catch?.(() => { }); // v2.202: warm «السوق v6» with the market chunk
   if (/^#\/(market|admin\/market)(\/|$|\?)/.test(location.hash) && typeof DB !== "undefined" && DB.onboarded) route();
 })();

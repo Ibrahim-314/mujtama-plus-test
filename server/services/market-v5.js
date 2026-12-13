@@ -565,5 +565,5 @@ module.exports = (ctx) => {
 
   const jobsOn = ctx.config?.marketOpts?.jobs !== undefined ? ctx.config.marketOpts.jobs : process.env.MARKET_JOBS !== "0";
   if (jobsOn && ctx.scheduler) ctx.scheduler.every("market.cart", 30 * MIN, () => sweepCarts());
-  return { sweepCarts, watchPrice, demoSeed, demoClear, activeBanners, internal: { variantRows } };
+  return { sweepCarts, watchPrice, demoSeed, demoClear, activeBanners, addToCart, internal: { variantRows } }; // v2.202: addToCart for «اطلب مرة ثانية»
 };

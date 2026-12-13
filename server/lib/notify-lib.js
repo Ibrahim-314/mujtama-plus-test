@@ -136,6 +136,11 @@ const KINDS = {
   mkt_watch_price: { tab: "system", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["نزل سعر منتج طلبت التنبيه عليه"], label: "تنبيهات نزول السعر" },
   mkt_watch_stock: { tab: "system", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["رجع متوفراً منتج طلبت التنبيه عليه"], label: "تنبيهات رجوع التوفر" },
   mkt_cart_reminder: { tab: "system", imp: 40, ch: { inapp: 1, push: 0, email: 0 }, v: ["منتجات في سلتك تنتظرك"], label: "تذكير السلة", system: 1 },
+  // v2.202 «السوق v6» (market_*: ref = order id; mkt_sched_live: ref = listing id)
+  market_order_preparing: { tab: "system", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["بدأ تجهيز طلبك من السوق"], label: "تجهيز طلبات السوق" },
+  market_return_new: { tab: "interactions", imp: 75, ch: { inapp: 1, push: 1, email: 0 }, v: ["طلب استرجاع منتج من طلبه"], label: "طلبات الاسترجاع" },
+  market_return_update: { tab: "system", imp: 65, ch: { inapp: 1, push: 1, email: 0 }, v: ["حدّث حالة طلب الاسترجاع"], label: "تحديثات الاسترجاع" },
+  mkt_sched_live: { tab: "system", imp: 50, ch: { inapp: 1, push: 1, email: 0 }, v: ["نُشر منتجك المجدول في السوق"], label: "نشر المنتجات المجدولة", system: 1 },
   // phase 40 — ethical ads (ref = campaign id)
   ad_approved: { tab: "system", imp: 65, ch: { inapp: 1, push: 1, email: 0 }, v: ["تمت الموافقة على حملتك الإعلانية"], label: "الموافقة على الحملات الإعلانية", system: 1 },
   ad_rejected: { tab: "system", imp: 70, ch: { inapp: 1, push: 1, email: 1 }, v: ["لم تُقبل حملتك الإعلانية؛ اطّلع على سبب المراجعة"], label: "رفض الحملات الإعلانية", system: 1 },
