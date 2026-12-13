@@ -73,7 +73,7 @@ module.exports = (ctx) => {
   /* ======================= design document ======================= */
   const defaults = (theme = "classic") => ({
     theme, sections: PRESET[theme].order.map((id) => ({ id, on: !(PRESET[theme].off || []).includes(id) })),
-    banner: null, logo: null, bannerText: "", announce: "", featured: [], collections: [], faq: [], policies: { shipping: "", returns: "", other: "" },
+    banner: null, logo: null, bannerText: "", announce: "", featured: [], collections: [], faq: [], policies: { shipping: "", returns: "", warranty: "", other: "" },
     hours: "", vacation: { on: false, note: "", until: "" }, coupons: []
   });
   const designRow = async (uid) => db.get("SELECT design FROM market_store_design WHERE user_id=$1", [uid]);
@@ -128,7 +128,7 @@ module.exports = (ctx) => {
       if (!Array.isArray(b.faq) || b.faq.length > 10) throw bad("الأسئلة الشائعة حتى 10");
       d.faq = b.faq.map((x) => ({ q: one(x?.q, 120), a: cut(x?.a, 500) })).filter((x) => x.q && x.a);
     }
-    if (b.policies !== undefined) { const p = b.policies && typeof b.policies === "object" ? b.policies : {}; d.policies = { shipping: cut(p.shipping, 600), returns: cut(p.returns, 600), other: cut(p.other, 600) }; }
+    if (b.policies !== undefined) { const p = b.policies && typeof b.policies === "object" ? b.policies : {}; d.policies = { shipping: cut(p.shipping, 600), returns: cut(p.returns, 600), warranty: cut(p.warranty, 600), other: cut(p.other, 600) }; } // v2.202: + warranty («الكفالة»)
     if (b.vacation !== undefined) { const v = b.vacation && typeof b.vacation === "object" ? b.vacation : {}; d.vacation = { on: v.on === true, note: one(v.note, 160), until: dateOk(v.until) }; }
     if (b.coupons !== undefined) {
       if (!Array.isArray(b.coupons) || b.coupons.length > 5) throw bad("الكوبونات حتى 5");

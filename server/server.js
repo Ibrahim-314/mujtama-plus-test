@@ -142,6 +142,7 @@ async function createApp(overrides = {}) {
   ctx.services.marketPlus = require("./services/market-plus")(ctx); // v2.197: «السوق بلس» buyer & seller extras (saves, offers, questions, stores, sales, tracking)
   ctx.services.marketStore = require("./services/market-store")(ctx); // v2.198: «متجري العالمي» storefront design, themes, sections, AI designer, score, coupons, vacation, stats
   ctx.services.marketV5 = require("./services/market-v5")(ctx); // v2.201: «السوق v5» banners, rails, variants, video, reviews with photos, «نبّهني», viewers now, cart, addresses
+  ctx.services.marketV6 = require("./services/market-v6")(ctx); // v2.202: «السوق v6» timeline, returns, invoice, seller tiers, reports, insights, bulk, AI from a photo, price suggestion, scheduling, store story + /s/<slug>
   ctx.services.a11y = require("./services/a11y")(ctx, config.a11yOpts);       // Phase 43: display settings (a11y.*), alt text, WebVTT captions, periodic audit (free)
   ctx.services.prefs = require("./services/prefs")(ctx, config.prefsOpts);    // Phase 44: server-stored preferences (themes, density, nav, icons) + cross-device sync (free)
   ctx.services.wellbeing = require("./services/wellbeing")(ctx, config.wellbeingOpts); // Phase 45: digital wellbeing (free; usage measured on device, opt-in weekly totals)
@@ -230,7 +231,7 @@ async function createApp(overrides = {}) {
         if (cgate === "deny") return send(404, { error: "غير موجود" });
         if (await ctx.services.media.serve(req, res, name, { private: gate === "private" || cgate === "private" })) return; return send(404, { error: "غير موجود" });
       }
-      if (req.method === "GET" && (await ctx.services.creation.ssr(req, res, url) || await ctx.services.cspace.ssr(req, res, url) || await ctx.services.eventsPlus.ics(req, res, url) || await ctx.services.cinsights.ics(req, res, url) || await ctx.services.compliance.ssr(req, res, url) || await ctx.services.devapi.ssr(req, res, url) || await ctx.services.observability.ssr(req, res, url) || await ctx.services.piActivation.ssr(req, res, url) || await ctx.services.finance.ssr(req, res, url) || await ctx.services.hijri.ssr(req, res, url) || await ctx.services.certs.ssr(req, res, url) || await ctx.services.mentors.ssr(req, res, url) || await ctx.services.proprofile.ssr(req, res, url))) return;
+      if (req.method === "GET" && (await ctx.services.creation.ssr(req, res, url) || await ctx.services.marketV6.ssr(req, res, url) || await ctx.services.cspace.ssr(req, res, url) || await ctx.services.eventsPlus.ics(req, res, url) || await ctx.services.cinsights.ics(req, res, url) || await ctx.services.compliance.ssr(req, res, url) || await ctx.services.devapi.ssr(req, res, url) || await ctx.services.observability.ssr(req, res, url) || await ctx.services.piActivation.ssr(req, res, url) || await ctx.services.finance.ssr(req, res, url) || await ctx.services.hijri.ssr(req, res, url) || await ctx.services.certs.ssr(req, res, url) || await ctx.services.mentors.ssr(req, res, url) || await ctx.services.proprofile.ssr(req, res, url))) return;
       if (!url.pathname.startsWith("/api/")) {
         if (req.method === "GET" && serveStatic(config.webRoot, req, res, url.pathname)) return;
         if (req.method === "GET" && serveStatic(config.webRoot, req, res, "/index.html")) return;

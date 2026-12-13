@@ -538,7 +538,7 @@
   async function adminBanners() {
     if (!DB.isAdmin) return Views.notFound();
     const v = view, token = begin();
-    v.innerHTML = `<div class="wrap mk-page mk3 mk5-adm">${back("#/admin", "الإدارة")}<h2 id="mk-h" tabindex="-1">${icon("mega")}بانرات السوق</h2><nav class="mk5-atabs"><a href="#/admin/market/disputes">نزاعات السوق</a><a href="#/admin/market/banners" aria-current="page">البانرات</a></nav>
+    v.innerHTML = `<div class="wrap mk-page mk3 mk5-adm">${back("#/admin", "الإدارة")}<h2 id="mk-h" tabindex="-1">${icon("mega")}بانرات السوق</h2><nav class="mk5-atabs"><a href="#/admin/market/disputes">نزاعات السوق</a><a href="#/admin/market/banners" aria-current="page">البانرات</a><a href="#/admin/market/returns">الاسترجاع</a></nav>
       <p class="mk-hint">تظهر أعلى صفحة السوق بالترتيب، وتتقلب كل ٥ ثوانٍ. حدّد مدة لعروض المواسم (رمضان، اليوم الوطني…) وتختفي وحدها بعد النهاية.</p><div id="mk5-bl"><div class="skel"></div></div>
       <button type="button" class="btn" id="mk5-bnew">${icon("plus")}بانر جديد</button></div>`;
     focusH();
