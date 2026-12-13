@@ -120,7 +120,7 @@
     if (qs.has("seg")) G.seg = ["physical", "digital"].includes(qs.get("seg")) ? qs.get("seg") : "";
     if (qs.has("cat")) G.category = qs.get("cat"); if (qs.has("q")) G.q = qs.get("q");
     G.kind = G.seg === "digital" ? "digital" : G.seg === "physical" ? "product" : "";
-    const top = `<header class="mk3-top"><h2 id="mk-h" tabindex="-1">السوق</h2><a class="btn ghost sm mk3-as" href="#/market/assist">${icon("sparkle")}مساعد الشراء</a></header>${subnav("market")}`;
+    const top = `<header class="mk3-top"><h2 id="mk-h" tabindex="-1">السوق</h2></header>${subnav("market")}`;
     if (!online()) { v.innerHTML = `<div class="wrap mk-page mk3">${top}<div class="empty mk-empty">السوق يحتاج الاتصال بالخادم.</div></div>`; return focusH(); }
     const fopen = !!(G.condition || G.min || G.max || G.city || G.sort !== "new");
     v.innerHTML = `<div class="wrap mk-page mk3">${top}
@@ -132,7 +132,7 @@
         <label class="mk-f"><span>أقل سعر (Pi)</span><input type="number" id="mk-min" min="0" step="any" inputmode="decimal" dir="ltr" value="${h(G.min)}"></label>
         <label class="mk-f"><span>أعلى سعر (Pi)</span><input type="number" id="mk-max" min="0" step="any" inputmode="decimal" dir="ltr" value="${h(G.max)}"></label>
         <label class="mk-f mk3-wide"><span>المدينة (قريب مني)</span><input type="text" id="mk-city" maxlength="40" placeholder="مثلاً: جدة" value="${h(G.city)}" autocomplete="address-level2"></label></div>
-        <p class="mk-ferr" id="mk-ferr" role="alert"></p><button type="button" class="btn ghost sm mk-savesearch" id="mk-ss">${icon("bell")}احفظ البحث ونبّهني بالجديد</button></div>
+        <p class="mk-ferr" id="mk-ferr" role="alert"></p><div class="mk3-fa"><button type="button" class="btn ghost sm mk-savesearch" id="mk-ss">${icon("bell")}احفظ البحث ونبّهني</button><a class="btn ghost sm" href="#/market/assist">${icon("sparkle")}مساعد الشراء</a></div></div>
       <ul class="mk3-cats" aria-label="الفئات">${CATS.map(([k, l]) => `<li><button type="button" class="mk3-cat c-${k}" data-mk-cat="${k}" aria-pressed="${G.category === k}"><span class="cb" aria-hidden="true">${icon(CIC[k] || "grid")}</span>${h({ digital: "رقمي", crafts: "حِرف" }[k] || l)}</button></li>`).join("")}</ul>
       <div id="mk-home"></div>
       <section class="mk3-sec" aria-labelledby="mk-rh"><div class="mk3-sh"><h3 id="mk-rh">جديد في السوق</h3><span class="mk-cntv" id="mk-cnt" role="status"></span></div><ul class="mk3-grid" id="mk-grid" aria-busy="true" aria-label="المنتجات"></ul><div class="mk-more" id="mk-more"></div></section>
