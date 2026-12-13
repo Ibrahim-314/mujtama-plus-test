@@ -142,7 +142,7 @@
       bar.querySelectorAll("button").forEach((x) => { x.disabled = true; });
       let ok = 0, fail = null;
       for (const id of ids) { try { const r = await api("PATCH", `/api/market/listings/${enc(id)}`, { status: to }); const L = rows.find((x) => x.id === id); if (L) L.status = (r?.listing || r)?.status || to; ok++; } catch (er) { fail = errText(er); } }
-      toast(fail ? `تم ${cnt(ok)} من ${cnt(ids.length)} · ${fail}` : to === "active" ? `فعّلت ${cnt(ok)} منتجات` : `أوقفت ${cnt(ok)} منتجات مؤقتاً`);
+      toast(fail ? `تم ${cnt(ok)} من ${cnt(ids.length)} · ${fail}` : `${to === "active" ? "فعّلت" : "أوقفت مؤقتاً"} ${cnt(ok)} ${ok === 1 ? "منتج" : ok === 2 ? "منتجين" : "منتجات"}`);
       sel.clear(); bar.querySelectorAll("button").forEach((x) => { x.disabled = false; }); redraw(); mark();
     }));
   }

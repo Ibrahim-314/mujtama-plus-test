@@ -276,9 +276,12 @@ module.exports = (ctx, opts = {}) => {
   async function searchIds(q) {
     const s = ctx.services.search;
     if (!q) return null;
-    if (s?.engineIds) { const r = await s.engineIds(q, ["listing"], {}); return r.ids.filter((x) => x.kind === "listing").map((x) => x.id); }
+    let eng = [];
+    if (s?.engineIds) { const r = await s.engineIds(q, ["listing"], {}).catch(() => null); eng = (r?.ids || []).filter((x) => x.kind === "listing").map((x) => x.id); }
+    // v2.200: the plain title/description match is merged in, so a listing the engine has not indexed yet (or a partial Arabic word) still shows — the suggestions use the same match
     const like = "%" + q.toLowerCase().replace(/[%_\\]/g, "") + "%";
-    return (await db.all("SELECT id FROM market_listings WHERE status='active' AND (LOWER(title) LIKE $1 OR LOWER(description) LIKE $1) LIMIT 200", [like])).map((x) => x.id);
+    const raw = (await db.all("SELECT id FROM market_listings WHERE status='active' AND (LOWER(title) LIKE $1 OR LOWER(description) LIKE $1) ORDER BY created_at DESC LIMIT 200", [like])).map((x) => x.id);
+    return [...new Set([...eng, ...raw])];
   }
 
   /* ======================= listings ======================= */

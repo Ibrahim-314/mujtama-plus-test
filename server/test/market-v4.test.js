@@ -75,3 +75,10 @@ test("item extras: seller response times (median reply / ship hours) + member si
   const svc = H.app.ctx.services["market-plus"] || H.app.ctx.services.marketPlus;
   if (svc?.sellerStats) assert.equal((await svc.sellerStats("nobody")).replyHours, null);
 });
+
+test("search: a partial word finds the listing (plain match merged with the engine), suggestions agree", async () => {
+  const r = ok(await omar.req("GET", "/api/market/listings?q=" + encodeURIComponent("لاسلكية بعزل")));
+  assert.ok(r.items.some((x) => x.id === L.a), "full phrase");
+  const t = ok(await omar.req("GET", "/api/market/plus/suggest?q=" + encodeURIComponent("مصبا"))).titles[0];
+  assert.ok(ok(await omar.req("GET", "/api/market/listings?q=" + encodeURIComponent(t))).items.some((x) => x.id === L.c), "suggested title searches back to its listing");
+});

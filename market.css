@@ -555,9 +555,9 @@ details.mk3-sample{display:block}details.mk3-sample p{color:var(--text);font-wei
 .sd-lg .ix{width:26px;height:26px}
 /* ===== v2.200 «السوق v4»: polish + suggestions, sort/filter chips, sticky categories, skeletons, rich empty states, recently viewed,
    share, rating breakdown, seller badges, order next-step, seller quick actions / alerts / bulk edit ===== */
-.mk3-sub{gap:0}.mk3-sub a{flex:1 1 0;min-width:0;padding:0 4px;position:relative}.mk3-sub a span{overflow:hidden;text-overflow:ellipsis}
+.mk3-sub{gap:0}.mk3-sub a{min-width:0;padding:0 5px}.mk3-sub a span{overflow:hidden;text-overflow:ellipsis}
 .mk3>.hp-strip+.mk3-sub{margin-top:var(--s5,20px)}
-.mk3-sn{position:absolute;top:2px;inset-inline-end:2px;min-width:16px;height:16px;padding:0 4px;border-radius:var(--r-pill);background:var(--like);color:var(--white);font-size:10px;font-weight:800;line-height:16px;text-align:center;box-sizing:border-box}
+.mk3-sn{flex:none;min-width:16px;height:16px;padding:0 4px;border-radius:var(--r-pill);background:var(--text);color:var(--bg);font-size:10px;font-weight:800;line-height:16px;text-align:center;box-sizing:border-box}
 .mk3-sub a[aria-current=page] .mk3-sn{background:var(--bg);color:var(--text)}
 /* product cards: equal heights, price on one baseline, placeholder icon while the image loads */
 .pc-a{display:flex;flex-direction:column;height:100%}.pc-body{flex:1;display:flex;flex-direction:column}.pc-body .price{margin-top:auto;padding-top:4px}
@@ -587,7 +587,6 @@ details.mk3-sample{display:block}details.mk3-sample p{color:var(--text);font-wei
 .mk4-sug li[aria-selected=true],.mk4-sug li:hover{background:var(--bg-2)}
 /* rich empty states */
 .mk4-none{display:grid;justify-items:center;text-align:center;gap:8px;padding:30px 18px}
-.mk4-eic{width:64px;height:64px;border-radius:22px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink);margin-bottom:4px}.mk4-eic .ix{width:30px;height:30px}
 .mk4-none .empty-t{font-size:var(--fs-lg);font-weight:800;color:var(--text)}.mk4-none .empty-x{font-size:var(--fs-sm);color:var(--muted);max-width:32ch;line-height:1.6}
 .mk4-none .mk-btns{justify-content:center;margin-top:6px}.mk4-none>.btn{margin-top:6px}
 .mk4-pop{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;list-style:none;margin:8px 0 0;padding:0}
@@ -608,7 +607,7 @@ details.mk3-sample{display:block}details.mk3-sample p{color:var(--text);font-wei
 .mk4-st{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}.mk4-st .mk-chip{margin:0}
 /* order page */
 .mk4-od h2{font-size:var(--fs-xl);line-height:1.35}
-.mk4-oh{padding:12px 14px;gap:12px}.mk4-oh .grow>a{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mk4-oh{padding:12px 14px;gap:12px;flex-wrap:wrap}.mk4-oh .mk-side{flex:1 1 100%;display:flex;margin:0}.mk4-oh .grow>a{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .mk4-next{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border-radius:var(--r-sm);background:var(--accent-soft);color:var(--accent-ink);font-size:var(--fs-sm);font-weight:600;line-height:1.55}.mk4-next .ix{width:17px;height:17px;flex:none;margin-top:2px}
 /* home: featured store tiles */
 .mk3-store .b>div,.mk3-store .nm{min-width:0}.mk3-store .nm{display:block}.mk3-scv .cv-t{-webkit-line-clamp:3}.mk3-scv{overflow:hidden}
@@ -619,6 +618,6 @@ details.mk3-sample{display:block}details.mk3-sample p{color:var(--text);font-wei
 .mk4-alerts{list-style:none;margin:0;padding:0}.mk4-alerts .sd-alert{margin-top:8px}
 .sd-alert .btn{flex:none}
 .mk4-bk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
-.mk4-bkb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1}.mk4-bkb[hidden]{display:none}.mk4-bkb span{font-size:var(--fs-sm);color:var(--muted);margin-inline-end:auto}
+.mk4-bkb{display:flex;align-items:center;gap:6px;flex:1 1 100%;padding:8px 10px;border-radius:var(--r-sm);background:var(--accent-soft)}.mk4-bkb[hidden]{display:none}.mk4-bkb span{font-size:var(--fs-sm);color:var(--muted);margin-inline-end:auto}
 .mk4-ck{display:grid;place-items:center;min-width:32px;min-height:44px;flex:none}.mk4-ck input{width:20px;height:20px;accent-color:var(--accent)}
 .sd-rows.is-bulk .sd-row{grid-template-columns:32px 56px minmax(0,1fr) auto;gap:10px}.sd-rows.is-bulk .sd-row.is-sel{background:var(--accent-soft)}

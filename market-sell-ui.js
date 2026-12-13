@@ -75,7 +75,7 @@
             <div class="mt">${piA(L.price, "pr")}<span class="pill ${dig ? "dig" : "phy"}">${icon(dig ? "bolt" : "box")}${dig ? "رقمي" : L.kind === "service" ? "خدمة" : "ملموس"}</span>${L.status !== "active" ? chip(LST, L.status) : ""}<span>${L.quantity != null && !dig ? (L.quantity ? `متبقٍ ${cnt(L.quantity)}` : "نفدت الكمية") : L.views != null ? `${cnt(L.views)} مشاهدة` : ""}</span><a href="#/market/edit/${enc(L.id)}" class="ed">تعديل</a></div></div>
             <button type="button" class="sd-tg" role="switch" aria-checked="${L.status === "active"}" aria-label="نشط: ${h(L.title)}" data-sd-tg="${h(L.id)}"${tog ? "" : " disabled"}></button></li>`; }).join("");
         p.querySelector("#sd-none").hidden = xs.length > 0;
-        if (!rows.length) p.querySelector("#sd-none").innerHTML = `<span class="mk4-eic" aria-hidden="true">${icon("box")}</span><span class="empty-t">ما عندك منتجات بعد</span><span class="empty-x">ابدأ بمنتج ملموس أو ملف رقمي، وتظهر هنا مع حالتها ومخزونها.</span><a class="btn" href="#/market/new">أضف أول منتج</a>`;
+        if (!rows.length) p.querySelector("#sd-none").innerHTML = `<span class="empty-t">ما عندك منتجات بعد</span><span class="empty-x">ابدأ بمنتج ملموس أو ملف رقمي، وتظهر هنا مع حالتها ومخزونها.</span><a class="btn" href="#/market/new">أضف أول منتج</a>`;
       };
       draw();
       window.MPMarketV4?.bulk(p, rows, draw); // v2.200: bulk pause / activate
@@ -111,7 +111,7 @@
       let rows; try { rows = list(await api("GET", "/api/me/market/orders?role=seller"), "items", "orders"); } catch (e) { if (live()) host.innerHTML = errBox(e); return; }
       if (!live()) return;
       host.innerHTML = rows.length ? `<ul class="card mk-list">${rows.map((o) => { const L = o.listing || {}, im = imgOf(L), src = safeUrl(im?.thumb || im?.url); return `<li class="mk-row" data-mk-o="${h(o.id)}">${src ? `<img class="mk-th" src="${h(src)}" alt="" loading="lazy">` : `<span class="mk-th" aria-hidden="true"></span>`}<div class="grow"><a href="#/market/orders/${enc(o.id)}">${h(L.title || o.title || "طلب")}</a>
-        <div class="u-t-sm muted">${pi(o.total)}${o.qty > 1 ? ` · ${cnt(o.qty)} قطع` : ""}${o.buyer?.handle ? ` · <bdi dir="ltr">@${h(o.buyer.handle)}</bdi>` : ""}</div><div class="mk4-st">${L.kind === "digital" ? `<span class="pill dig">${icon("bolt")}رقمي</span>` : ""}${chip(OST, o.status)}<span class="u-t-xs muted">${h(day(o.createdAt))}</span></div></div></li>`; }).join("")}</ul>` : `<div class="empty mk-empty mk4-none"><span class="mk4-eic" aria-hidden="true">${icon("tag")}</span><span class="empty-t">لا مبيعات بعد</span><span class="empty-x">شارك متجرك في مجتمعاتك عشان يوصلك أول طلب.</span></div>`;
+        <div class="u-t-sm muted">${pi(o.total)}${o.qty > 1 ? ` · ${cnt(o.qty)} قطع` : ""}${o.buyer?.handle ? ` · <bdi dir="ltr">@${h(o.buyer.handle)}</bdi>` : ""}</div><div class="mk4-st">${L.kind === "digital" ? `<span class="pill dig">${icon("bolt")}رقمي</span>` : ""}${chip(OST, o.status)}<span class="u-t-xs muted">${h(day(o.createdAt))}</span></div></div></li>`; }).join("")}</ul>` : `<div class="empty mk-empty mk4-none"><span class="empty-t">لا مبيعات بعد</span><span class="empty-x">شارك متجرك في مجتمعاتك عشان يوصلك أول طلب.</span></div>`;
     }
     /* ---- متجري: the store builder ---- */
     function store(t) { panel().innerHTML = `<div id="sd-host"></div>`; view._mk = { h: location.hash }; return window.MPStore?.editor(t); }
