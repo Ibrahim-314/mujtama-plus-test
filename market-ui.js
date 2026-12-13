@@ -51,7 +51,7 @@
   const CAT = Object.fromEntries(CATS.map(([k, l]) => [k, l]));
   const KIND = { product: "منتج", service: "خدمة" }, COND = { new: "جديد", used: "مستعمل", na: "لا ينطبق" };
   const DELIV = { pickup: "استلام شخصي", shipping: "شحن", digital: "تسليم رقمي", onsite: "في الموقع" };
-  const SORT = { new: "الأحدث", price_asc: "السعر: الأقل أولاً", price_desc: "السعر: الأعلى أولاً", rating: "الأعلى تقييماً" };
+  const SORT = { new: "الأحدث", best: "الأكثر مبيعاً", price_asc: "السعر: الأقل أولاً", price_desc: "السعر: الأعلى أولاً", rating: "الأعلى تقييماً" };
   const OST = { pending_payment: ["بانتظار الدفع", "wait"], paid_held: ["مدفوع · محجوز في الضمان", "info"], shipped: ["تم الشحن", "info"], delivered: ["تم التسليم", "info"], completed: ["مكتمل", "ok"], cancelled: ["ملغى", "mute"], refunded: ["مُسترد للمشتري", "mute"], disputed: ["نزاع مفتوح", "bad"] };
   const EST = { held: "المبلغ محجوز لدى المنصة (ضمان) حتى يؤكد المشتري الاستلام.", released: "حُرّر المبلغ للبائع.", refunded: "أُعيد المبلغ للمشتري.", split: "قُسّم المبلغ بين المشتري والبائع بقرار الإدارة." };
   const LST = { draft: ["مسودة", "mute"], active: ["نشط", "ok"], paused: ["متوقف مؤقتاً", "wait"], sold_out: ["نفدت الكمية", "mute"], removed: ["محذوف", "bad"] };
@@ -64,6 +64,28 @@
   const back = (href, label) => `<a href="${href}" class="muted">→ ${h(label)}</a>`;
   const errBox = (e) => `<div class="card mk-errbox" role="alert">${h(errText(e))} <button type="button" class="btn ghost" data-ui="route">إعادة المحاولة</button></div>`;
 
+  /* ---------- v2.199 «السوق v3»: one product card (.pc), sub-nav, digital covers, extra icons ---------- */
+  (function sprite() { const s = document.querySelector("svg[aria-hidden] symbol")?.parentNode; if (!s) return; const P = { bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>', key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>', shirt: '<path d="M20.4 3.5 16 2a4 4 0 0 1-8 0L3.6 3.5a2 2 0 0 0-1.3 2.2l.6 3.5a1 1 0 0 0 1 .8H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.1a1 1 0 0 0 1-.8l.6-3.5a2 2 0 0 0-1.3-2.2z"/>', headph: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>', sofa: '<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0z"/><path d="M4 18v2M20 18v2"/>', percent: '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>', chevL: '<path d="m15 18-6-6 6-6"/>', chevR: '<path d="m9 18 6-6-6-6"/>' }; s.insertAdjacentHTML("beforeend", Object.entries(P).filter(([k]) => !document.getElementById("i-" + k)).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${v}</symbol>`).join("")); })();
+  const arN = (n) => Number(n || 0).toLocaleString("ar-EG", { maximumFractionDigits: 7 });
+  const piA = (n, cls = "pc-p") => `<b class="${cls}">${h(arN(n))}<i>π</i></b>`;
+  const offPct = (now, was) => Math.max(1, Math.round((1 - Number(now) / Number(was)) * 100));
+  const hsh = (s) => [...String(s || "")].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const cover = (c, k) => `<div class="mk-cv cv${hsh(c.id) % 4}" aria-hidden="true">${k ? `<span class="cv-k">${h(k)}</span>` : ""}<span class="cv-t">${h(c.title)}</span></div>`;
+  const isNew = (c) => !!c.createdAt && Date.now() - new Date(c.createdAt).getTime() < 7 * 864e5;
+  /* v2.199: a seller page rendered inside the dashboard tab (#sd-panel) instead of the whole view */
+  const hostOf = () => { const p = document.getElementById("sd-panel"); return p && /^#\/market\/sell/.test(location.hash) ? p : view; };
+  let SAVED = null; // ids saved by the viewer (loaded by the home view; the card shows ♥ filled)
+  const subnav = (k) => `<nav class="mk3-sub" aria-label="أقسام السوق">${[["market", "#/market", "store", "السوق"], ["saved", "#/market/saved", "heart", "المحفوظات"], ["orders", "#/market/orders", "receipt", "طلباتي"], ["sell", "#/market/sell", "tag", "بع معنا"]].map(([id, href, ic, l]) => `<a href="${href}"${id === k ? ' aria-current="page"' : ""}>${icon(ic)}<span>${l}</span></a>`).join("")}</nav>`;
+  const saveBtn = (c) => { const on = !!SAVED?.has(c.id); return c.mine ? "" : `<button type="button" class="pc-save" data-mk-save="${h(c.id)}" aria-pressed="${on}" aria-label="${on ? "أزل من المحفوظات" : "احفظ"}: ${h(c.title)}">${icon(on ? "heartF" : "heart")}</button>`; };
+  /* save / unsave from any card (one delegated listener for the whole app) */
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest?.("[data-mk-save]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+    if (!meId()) return toast("سجّل الدخول لحفظ المنتجات");
+    b.disabled = true;
+    try { const r = await api("POST", `/api/market/plus/saves/${enc(b.dataset.mkSave)}`); SAVED ||= new Set(); SAVED[r.saved ? "add" : "delete"](b.dataset.mkSave); b.setAttribute("aria-pressed", String(!!r.saved)); b.innerHTML = icon(r.saved ? "heartF" : "heart"); toast(r.saved ? "حُفظ، ننبهك إذا نزل سعره" : "أُزيل من المحفوظات"); } catch (er) { toast(errText(er)); }
+    b.disabled = false;
+  });
+
   /* styles: market.css (lazy CSS chunk "market", v2.196) */
 
   /* ---------- Pi availability ---------- */
@@ -72,37 +94,76 @@
   async function mkCfg() { if (!mkc && online()) mkc = api("GET", "/api/market/config").catch(() => { mkc = null; return null; }); const c = mkc ? await mkc : null; if (Number(c?.maxPrice) > 0) maxPrice = Number(c.maxPrice); return c; }
   async function piOn() { return !!(await piCfg()).enabled; }
 
-  /* ---------- #/market grid ---------- */
-  const G = { q: "", category: "", kind: "", condition: "", min: "", max: "", sort: "new", city: (() => { try { return localStorage.getItem("mp.mk.city") || ""; } catch { return ""; } })() };
   const card = (c) => {
-    const im = imgOf(c), src = safeUrl(im?.thumb || im?.url), sel = c.seller || {}, r = sel.rating || {};
-    return `<li class="mk-item" data-mk-id="${h(c.id)}"><a class="mk-card f-card" href="#/market/item/${enc(c.id)}">
-      <div class="mk-ph">${src ? `<img src="${h(src)}" alt="${h(im.alt || c.title)}" loading="lazy" decoding="async"${im.w && im.h ? ` width="${Number(im.w) | 0}" height="${Number(im.h) | 0}"` : ""}>` : ""}<span class="mk-kind">${h(KIND[c.kind] || "")}</span>${c.wasPrice ? `<span class="mk-sale-b">خصم</span>` : ""}</div>
-      <div class="mk-cb"><span class="mk-pr">${pi(c.price)}${c.wasPrice ? ` <s class="mk-was" aria-label="بدل ${h(piTxt(c.wasPrice))}">${pi(c.wasPrice)}</s>` : ""}</span><b class="mk-t">${h(c.title)}</b>
-      <span class="mk-m">${r.count ? stars(r.avg, r.count) + " " : ""}${sel.handle ? `@${h(sel.handle)}` : ""}${sel.trusted ? ` <span class="mk-trust-b" title="بائع موثوق">${icon("shield")}<span class="mk-sr">بائع موثوق</span></span>` : ""}${c.condition && c.condition !== "na" ? ` · ${h(COND[c.condition] || "")}` : ""}${c.status === "sold_out" ? " · نفدت" : ""}</span></div></a></li>`;
+    const im = imgOf(c), src = safeUrl(im?.thumb || im?.url), sel = c.seller || {}, r = sel.rating || {}, dig = c.kind === "digital";
+    const badge = c.status === "sold_out" ? `<span class="pc-badge">نفدت</span>` : c.wasPrice ? `<span class="pc-badge deal">خصم ${h(arN(offPct(c.price, c.wasPrice)))}٪</span>` : dig ? `<span class="pc-badge dig">${icon("bolt")}رقمي</span>` : isNew(c) ? `<span class="pc-badge">جديد</span>` : "";
+    const hint = dig ? `<span class="pc-hint ok">${icon("bolt")}تسليم فوري</span>` : c.kind === "service" ? `<span class="pc-hint">${icon("wrench")}خدمة${c.location ? ` · ${h(c.location)}` : ""}</span>` : c.delivery === "shipping" ? `<span class="pc-hint">${icon("truck")}شحن${c.location ? ` من ${h(c.location)}` : ""}</span>` : `<span class="pc-hint">${icon("mapPin")}${c.location ? h(c.location) : "استلام شخصي"}</span>`;
+    return `<li class="mk-item pc" data-mk-id="${h(c.id)}"><a class="pc-a" href="#/market/item/${enc(c.id)}">
+      <div class="pc-media">${src ? `<img src="${h(src)}" alt="${h(im.alt || c.title)}" loading="lazy" decoding="async"${im.w && im.h ? ` width="${Number(im.w) | 0}" height="${Number(im.h) | 0}"` : ""}>` : cover(c)}${badge}</div>
+      <div class="pc-body"><b class="pc-t mk-t">${h(c.title)}</b>${r.count ? `<span class="pc-r">${icon("star")}<b>${h(arN(Math.round(r.avg * 10) / 10))}</b>(${cnt(r.count)})${sel.trusted ? `<span class="mk-trust-b" title="بائع موثوق">${icon("shield")}<span class="mk-sr">بائع موثوق</span></span>` : ""}</span>` : ""}
+      <span class="price mk-pr">${piA(c.price)}${c.wasPrice ? `<s aria-label="بدل ${h(piTxt(c.wasPrice))}">${h(arN(c.wasPrice))}</s>` : ""}</span>${hint}</div></a>${saveBtn(c)}</li>`;
   };
-  const query = (cursor) => { const p = new URLSearchParams(); for (const k of ["q", "category", "kind", "condition", "min", "max", "city"]) if (String(G[k]).trim()) p.set(k, String(G[k]).trim()); if (G.sort && G.sort !== "new") p.set("sort", G.sort); if (cursor) p.set("cursor", cursor); const s = p.toString(); return "/api/market/listings" + (s ? "?" + s : ""); };
+  /* ---------- #/market home (v2.199): search, الكل/ملموس/رقمي, icon categories, escrow banner, deals + countdown, stores, new, best ---------- */
+  const G = { q: "", category: "", kind: "", seg: "", condition: "", min: "", max: "", sort: "new", city: (() => { try { return localStorage.getItem("mp.mk.city") || ""; } catch { return ""; } })() };
+  const SEGS = [["", "الكل", ""], ["physical", "ملموس", "box"], ["digital", "رقمي", "bolt"]];
+  const CIC = { electronics: "headph", fashion: "shirt", home: "sofa", books: "book", digital: "bolt", services: "wrench", education: "cap", crafts: "palette", other: "grid" };
+  const query = (cursor, extra) => { const p = new URLSearchParams(); for (const k of ["q", "category", "kind", "condition", "min", "max", "city"]) if (String(G[k]).trim()) p.set(k, String(G[k]).trim()); if (G.sort && G.sort !== "new") p.set("sort", G.sort); if (cursor) p.set("cursor", cursor); for (const [k, x] of Object.entries(extra || {})) p.set(k, x); const s = p.toString(); return "/api/market/listings" + (s ? "?" + s : ""); };
+  const two = (n) => String(n).padStart(2, "0").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+  function storeCard(s) {
+    const sel = s.seller, r = sel.rating || {}, th = s.items.slice(0, 3).map((c) => { const im = imgOf(c), src = safeUrl(im?.thumb || im?.url); return src ? `<img src="${h(src)}" alt="" loading="lazy" decoding="async">` : cover(c); }).join("");
+    return `<li class="mk3-store"><a class="mk3-scv" href="#/market/seller/${enc(sel.handle)}" aria-label="متجر ${h(sel.name || sel.handle)}">${th}</a><div class="b">${avatar(sel)}<a class="nm" href="#/market/seller/${enc(sel.handle)}">${h(sel.name || sel.handle)}${sel.trusted ? icon("shield") : ""}</a>
+      <span class="mt">${r.count ? `${h(arN(Math.round(r.avg * 10) / 10))} ★ · ` : ""}${cnt(s.items.length)} منتج</span>${meId() && sel.id !== meId() ? `<button type="button" class="btn sm mk3-fw" data-mk-fw="${h(sel.id)}">تابع</button>` : ""}</div></li>`;
+  }
   async function gridView() {
     const v = view, token = begin();
-    if (!online()) { v.innerHTML = `<div class="wrap mk-page"><header class="page-head"><div class="ph-main"><div><h2 id="mk-h" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg>السوق</h2></div></div></header><div class="empty mk-empty">السوق يحتاج الاتصال بالخادم.</div></div>`; return focusH(); }
-    v.innerHTML = `<div class="wrap mk-page"><header class="page-head mk-hero"><div class="mk-hero-t"><span class="mk-hero-ic" aria-hidden="true">${icon("bag")}</span><div><h2 id="mk-h" tabindex="-1">السوق</h2><p class="mk-hero-s">اشترِ وبِع داخل المجتمع، والدفع بـ Pi محجوز بالضمان.</p></div></div>
-      <div class="mk-hero-acts"><a class="btn mk-hbtn" href="#/market/new">${icon("plus")}أضف إعلاناً</a><a class="btn ghost mk-hbtn2" href="#/market/orders">${icon("box")}طلباتي</a><a class="btn ghost mk-hbtn2" href="#/market/assist">${icon("sparkle")}مساعد الشراء</a><a class="btn ghost mk-hbtn2" href="#/market/saved">${icon("heart")}المفضلة</a></div>
-      <ul class="mk-trust" aria-label="مزايا السوق"><li>${icon("shield")}دفع بالضمان</li><li>${icon("star")}تقييمات المشترين</li><li>${icon("comment")}محادثة مع البائع</li></ul></header>
-      <form class="mk-search fx-host" role="search" id="mk-sf"><label class="mk-sr" for="mk-q">ابحث في السوق</label><input type="search" id="mk-q" placeholder="ابحث عن منتج أو خدمة…" value="${h(G.q)}" autocomplete="off" enterkeyhint="search"><button class="btn" type="submit">بحث</button></form>
-      <ul class="mk-cats f-chips" role="list" aria-label="الفئات"><li><button type="button" class="chip f mk-cat" data-mk-cat="" aria-pressed="${!G.category}">الكل</button></li>${CATS.map(([k, l, e]) => `<li><button type="button" class="chip f mk-cat" data-mk-cat="${k}" aria-pressed="${G.category === k}"> ${h(l)}</button></li>`).join("")}</ul>
-      <details class="mk-filters" id="mk-fd"${G.kind || G.condition || G.min || G.max || G.city || G.sort !== "new" ? " open" : ""}><summary>${icon("sliders")}<span>تصفية وترتيب</span></summary><div class="mk-fgrid f-form">
-        <label class="mk-f"><span>النوع</span><select id="mk-kind"><option value="">الكل</option>${Object.entries(KIND).map(([k, l]) => `<option value="${k}"${G.kind === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+    const qs = new URLSearchParams(location.hash.split("?")[1] || "");
+    if (qs.has("seg")) G.seg = ["physical", "digital"].includes(qs.get("seg")) ? qs.get("seg") : "";
+    if (qs.has("cat")) G.category = qs.get("cat"); if (qs.has("q")) G.q = qs.get("q");
+    G.kind = G.seg === "digital" ? "digital" : G.seg === "physical" ? "product" : "";
+    const top = `<header class="mk3-top"><h2 id="mk-h" tabindex="-1">السوق</h2><a class="mk3-ib" href="#/market/assist" aria-label="مساعد الشراء">${icon("sparkle")}</a></header>${subnav("market")}`;
+    if (!online()) { v.innerHTML = `<div class="wrap mk-page mk3">${top}<div class="empty mk-empty">السوق يحتاج الاتصال بالخادم.</div></div>`; return focusH(); }
+    const fopen = !!(G.condition || G.min || G.max || G.city || G.sort !== "new");
+    v.innerHTML = `<div class="wrap mk-page mk3">${top}
+      <form class="mk3-search" role="search" id="mk-sf">${icon("search")}<label class="mk-sr" for="mk-q">ابحث في السوق</label><input type="search" id="mk-q" placeholder="ابحث عن منتج، كتاب، قالب أو متجر" value="${h(G.q)}" autocomplete="off" enterkeyhint="search"><button type="button" class="mk3-sb" id="mk-fb" aria-label="تصفية وترتيب" aria-expanded="${fopen}" aria-controls="mk-fd">${icon("sliders")}</button></form>
+      <div class="mk3-seg" role="radiogroup" aria-label="نوع المنتجات">${SEGS.map(([k, l, ic]) => `<button type="button" role="radio" aria-checked="${G.seg === k}" data-mk-seg="${k}">${ic ? icon(ic) : ""}${l}</button>`).join("")}</div>
+      <div class="card mk3-fd" id="mk-fd"${fopen ? "" : " hidden"}><div class="mk-fgrid f-form">
         <label class="mk-f"><span>الحالة</span><select id="mk-cond"><option value="">الكل</option><option value="new"${G.condition === "new" ? " selected" : ""}>جديد</option><option value="used"${G.condition === "used" ? " selected" : ""}>مستعمل</option></select></label>
+        <label class="mk-f"><span>الترتيب</span><select id="mk-sort">${Object.entries(SORT).map(([k, l]) => `<option value="${k}"${G.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="mk-f"><span>أقل سعر (Pi)</span><input type="number" id="mk-min" min="0" step="any" inputmode="decimal" dir="ltr" value="${h(G.min)}"></label>
         <label class="mk-f"><span>أعلى سعر (Pi)</span><input type="number" id="mk-max" min="0" step="any" inputmode="decimal" dir="ltr" value="${h(G.max)}"></label>
-        <label class="mk-f"><span>المدينة (قريب مني)</span><input type="text" id="mk-city" maxlength="40" placeholder="مثلاً: جدة" value="${h(G.city)}" autocomplete="address-level2"></label>
-        <label class="mk-f"><span>الترتيب</span><select id="mk-sort">${Object.entries(SORT).map(([k, l]) => `<option value="${k}"${G.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select></label></div>
-        <p class="mk-ferr" id="mk-ferr" role="alert"></p></details>
-      <div class="mk-sec-h"><h3>أحدث الإعلانات</h3><p class="mk-cntv" id="mk-cnt" role="status"></p><button type="button" class="btn ghost mk-savesearch" id="mk-ss">${icon("bell")}احفظ البحث</button></div>
-      <ul class="mk-grid f-grid" id="mk-grid" aria-busy="true" aria-label="الإعلانات"></ul><div class="mk-more" id="mk-more"></div></div>`;
+        <label class="mk-f mk3-wide"><span>المدينة (قريب مني)</span><input type="text" id="mk-city" maxlength="40" placeholder="مثلاً: جدة" value="${h(G.city)}" autocomplete="address-level2"></label></div>
+        <p class="mk-ferr" id="mk-ferr" role="alert"></p><button type="button" class="btn ghost sm mk-savesearch" id="mk-ss">${icon("bell")}احفظ البحث ونبّهني بالجديد</button></div>
+      <ul class="mk3-cats" aria-label="الفئات">${CATS.map(([k, l]) => `<li><button type="button" class="mk3-cat c-${k}" data-mk-cat="${k}" aria-pressed="${G.category === k}"><span class="cb" aria-hidden="true">${icon(CIC[k] || "grid")}</span>${h(l)}</button></li>`).join("")}</ul>
+      <div id="mk-home"></div>
+      <section class="mk3-sec" aria-labelledby="mk-rh"><div class="mk3-sh"><h3 id="mk-rh">جديد في السوق</h3><span class="mk-cntv" id="mk-cnt" role="status"></span></div><ul class="mk3-grid" id="mk-grid" aria-busy="true" aria-label="المنتجات"></ul><div class="mk-more" id="mk-more"></div></section>
+      <div id="mk-foot"></div></div>`;
     focusH();
     const $ = (q) => v.querySelector(q), grid = $("#mk-grid"), more = $("#mk-more");
-    let next = null, busy = false, seq = 0, io = null, total = 0, want = false;
+    const browsing = () => !!(G.q.trim() || G.category || G.condition || G.min || G.max || G.city || G.sort !== "new");
+    let next = null, busy = false, seq = 0, io = null, total = 0, want = false, hseq = 0, tick = 0;
+    /* the home sections (hidden while searching / filtering) */
+    const home = async () => {
+      const my = ++hseq, box = $("#mk-home"), foot = $("#mk-foot"); clearInterval(tick);
+      $("#mk-rh").textContent = browsing() ? "النتائج" : G.seg === "digital" ? "جديد في الرقمي" : G.seg === "physical" ? "جديد في الملموس" : "جديد في السوق";
+      if (browsing()) { box.innerHTML = ""; foot.innerHTML = ""; return; }
+      foot.innerHTML = `<ul class="mk3-trust" aria-label="مزايا السوق"><li>${icon("shield")}<span>الدفع بالضمان حتى تستلم</span></li><li>${icon("bolt")}<span>الرقمي يصلك فوراً</span></li><li>${icon("refresh")}<span>نزاع عادل واسترداد</span></li></ul>
+        <div class="mk3-sell"><div><h3>عندك شي تبيعه؟</h3><p>منتج ملموس أو ملف رقمي، متجرك جاهز بدقائق</p></div><a class="btn sm" href="#/market/new">ابدأ البيع</a></div>`;
+      box.innerHTML = `<section class="mk3-hero" aria-label="دفع آمن بالضمان"><div class="in"><span class="k">${icon("shield")}دفع آمن بالضمان</span><h3>تسوّق من متاجر المجتمع وأنت مطمّن</h3><p>مبلغك محفوظ لدى المنصة حتى تستلم طلبك</p><button type="button" class="btn sm" id="mk-go">تسوّق الآن</button></div></section><div id="mk-hx"><div class="skel"></div></div>`;
+      $("#mk-go")?.addEventListener("click", () => $("#mk-rh")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      let all, best;
+      try { [all, best] = await Promise.all([api("GET", query(null, { limit: 48 })), api("GET", query(null, { sort: "best", limit: 4 })).catch(() => null)]); } catch { if (my === hseq && $("#mk-hx")) $("#mk-hx").innerHTML = ""; return; }
+      if (my !== hseq || !live(token)) return;
+      const items = list(all, "items", "listings"), deals = items.filter((c) => c.wasPrice), bests = list(best, "items", "listings").slice(0, 3);
+      const bySel = new Map(); for (const c of items) if (c.seller?.handle) { const x = bySel.get(c.seller.handle) || { seller: c.seller, items: [] }; x.items.push(c); bySel.set(c.seller.handle, x); }
+      const stores = [...bySel.values()].filter((s) => s.items.length >= 2).sort((a, b) => (b.seller.trusted ? 1 : 0) - (a.seller.trusted ? 1 : 0) || (b.seller.rating?.avg || 0) - (a.seller.rating?.avg || 0) || b.items.length - a.items.length).slice(0, 6);
+      const end = deals.map((c) => Date.parse(c.saleEndsAt)).filter((t) => t > Date.now()).sort((a, b) => a - b)[0] || new Date().setHours(23, 59, 59, 999);
+      $("#mk-hx").innerHTML = `${deals.length ? `<section class="mk3-deals" aria-labelledby="mk-dh"><div class="mk3-sh"><h3 id="mk-dh">عروض اليوم</h3><span class="mk3-tl">تنتهي بعد</span><span class="mk3-timer" id="mk-tm" role="timer" aria-label="الوقت المتبقي"></span></div><ul class="mk3-rail">${deals.slice(0, 10).map(card).join("")}</ul></section>` : ""}
+        ${stores.length ? `<section class="mk3-sec" aria-labelledby="mk-sth"><div class="mk3-sh"><h3 id="mk-sth">متاجر مميزة</h3></div><ul class="mk3-rail mk3-stores">${stores.map(storeCard).join("")}</ul></section>` : ""}
+        ${bests.length ? `<section class="mk3-sec" aria-labelledby="mk-bh"><div class="mk3-sh"><h3 id="mk-bh">الأكثر مبيعاً</h3></div><ol class="card mk3-best">${bests.map((c, i) => { const im = imgOf(c), src = safeUrl(im?.thumb || im?.url), r = c.seller?.rating || {}; return `<li><a href="#/market/item/${enc(c.id)}"><span class="n${i < 2 ? " top" : ""}" aria-hidden="true">${h(arN(i + 1))}</span><span class="th">${src ? `<img src="${h(src)}" alt="" loading="lazy">` : cover(c)}</span><span class="tx"><b class="tt">${h(c.title)}</b>${r.count ? `<span class="pc-r">${icon("star")}<b>${h(arN(Math.round(r.avg * 10) / 10))}</b>(${cnt(r.count)})</span>` : ""}<span class="price">${piA(c.price)}</span></span></a></li>`; }).join("")}</ol></section>` : ""}`;
+      const tm = $("#mk-tm"); const upd = () => { if (!live(token) || !tm?.isConnected) return clearInterval(tick); const s = Math.max(0, Math.floor((end - Date.now()) / 1000)); tm.innerHTML = `<span>${two(Math.floor(s / 3600))}</span><em>:</em><span>${two(Math.floor(s / 60) % 60)}</span><em>:</em><span>${two(s % 60)}</span>`; };
+      if (tm) { upd(); tick = setInterval(upd, 1000); }
+      v.querySelectorAll("[data-mk-fw]").forEach((b) => b.addEventListener("click", async () => { b.disabled = true; try { const x = await api("POST", `/api/market/plus/follow/${enc(b.dataset.mkFw)}`); b.textContent = x.following ? "تتابعه" : "تابع"; b.setAttribute("aria-pressed", String(!!x.following)); toast(x.following ? "تابعت المتجر، يوصلك كل جديد" : "ألغيت المتابعة"); } catch (er) { toast(errText(er)); } b.disabled = false; }));
+    };
     const load = async (reset) => {
       if (busy && !reset) { want = true; return; } const my = ++seq; busy = true; want = false;
       if (reset) { next = null; total = 0; grid.innerHTML = `<li class="skel"></li><li class="skel"></li>`; grid.setAttribute("aria-busy", "true"); }
@@ -113,26 +174,29 @@
       let items = list(r, "items", "listings"); if (G.condition) items = items.filter(x => !x.condition || x.condition === G.condition);
       next = r?.next || null; total += items.length;
       if (reset) grid.innerHTML = ""; grid.insertAdjacentHTML("beforeend", items.map(card).join(""));
-      if (!total && !next) { grid.innerHTML = ""; more.innerHTML = `<div class="empty mk-empty" id="mk-none" role="status"><span class="empty-t">لا توجد إعلانات مطابقة</span><span class="empty-x">جرّب كلمات أخرى أو أزل بعض عوامل التصفية.</span><a class="btn" href="#/market/new">أضف أول إعلان</a></div>`; }
+      if (!total && !next) { grid.innerHTML = ""; more.innerHTML = `<div class="empty mk-empty" id="mk-none" role="status"><span class="empty-t">لا توجد منتجات مطابقة</span><span class="empty-x">جرّب كلمات أخرى أو أزل بعض عوامل التصفية.</span><a class="btn" href="#/market/new">أضف أول منتج</a></div>`; }
       else more.innerHTML = next ? `<button type="button" class="btn ghost" id="mk-mb">عرض المزيد</button>` : total ? `<span class="muted">وصلت إلى نهاية النتائج</span>` : "";
-      $("#mk-cnt").textContent = reset ? (total ? `${cnt(total)} نتيجة${next ? " وأكثر" : ""}` : "لا نتائج") : `حُمّل ${cnt(items.length)} إعلاناً إضافياً`;
+      $("#mk-cnt").textContent = reset ? (total ? `${cnt(total)} نتيجة${next ? " وأكثر" : ""}` : "لا نتائج") : `حُمّل ${cnt(items.length)} منتجاً إضافياً`;
       $("#mk-mb")?.addEventListener("click", () => load(false));
-      // tall screens / a re-render that left the sentinel on screen: keep filling while it is near the viewport
       if (next && (want || items.length === 0 || more.getBoundingClientRect().top < innerHeight + 600)) setTimeout(() => { if (live(token) && next && !busy) load(false); }, 50);
     };
+    const all = () => { home(); load(true); };
     if ("IntersectionObserver" in window) { io = new IntersectionObserver((es) => { if (!live(token)) return io.disconnect(); if (es.some(e => e.isIntersecting) && next && !busy) load(false); }, { rootMargin: "600px 0px" }); io.observe(more); }
     const filt = () => {
       const mn = $("#mk-min").value, mx = $("#mk-max").value;
       if (mn && mx && Number(mn) > Number(mx)) { $("#mk-ferr").textContent = "أقل سعر يجب ألا يتجاوز أعلى سعر."; return; }
-      $("#mk-ferr").textContent = ""; Object.assign(G, { kind: $("#mk-kind").value, condition: $("#mk-cond").value, min: mn, max: mx, sort: $("#mk-sort").value, city: $("#mk-city").value.trim() }); try { localStorage.setItem("mp.mk.city", G.city); } catch { /* private mode */ } load(true);
+      $("#mk-ferr").textContent = ""; Object.assign(G, { condition: $("#mk-cond").value, min: mn, max: mx, sort: $("#mk-sort").value, city: $("#mk-city").value.trim() }); try { localStorage.setItem("mp.mk.city", G.city); } catch { /* private mode */ } all();
     };
-    ["#mk-kind", "#mk-cond", "#mk-sort", "#mk-min", "#mk-max", "#mk-city"].forEach(s => $(s).addEventListener("change", filt));
+    ["#mk-cond", "#mk-sort", "#mk-min", "#mk-max", "#mk-city"].forEach(s => $(s).addEventListener("change", filt));
+    $("#mk-fb").addEventListener("click", (e) => { const fd = $("#mk-fd"), open = fd.hidden; fd.hidden = !open; e.currentTarget.setAttribute("aria-expanded", String(open)); if (open) $("#mk-cond").focus(); });
     let t = 0;
-    $("#mk-q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { if (!live(token)) return; G.q = $("#mk-q").value; load(true); }, 350); });
-    $("#mk-sf").addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(t); G.q = $("#mk-q").value; load(true); });
+    $("#mk-q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { if (!live(token)) return; G.q = $("#mk-q").value; all(); }, 350); });
+    $("#mk-sf").addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(t); G.q = $("#mk-q").value; all(); });
     $("#mk-ss")?.addEventListener("click", () => window.MPMarketPlus?.saveSearch({ ...G }));
-    v.querySelectorAll("[data-mk-cat]").forEach(b => b.addEventListener("click", () => { G.category = b.dataset.mkCat; v.querySelectorAll("[data-mk-cat]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); load(true); }));
-    load(true);
+    v.querySelectorAll("[data-mk-seg]").forEach((b) => b.addEventListener("click", () => { G.seg = b.dataset.mkSeg; G.kind = G.seg === "digital" ? "digital" : G.seg === "physical" ? "product" : ""; v.querySelectorAll("[data-mk-seg]").forEach((x) => x.setAttribute("aria-checked", String(x === b))); history.replaceState(null, "", "#/market" + (G.seg ? "?seg=" + G.seg : "")); view._mk.h = location.hash; all(); }));
+    v.querySelectorAll("[data-mk-cat]").forEach(b => b.addEventListener("click", () => { G.category = G.category === b.dataset.mkCat ? "" : b.dataset.mkCat; v.querySelectorAll("[data-mk-cat]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.mkCat === G.category))); all(); }));
+    if (meId() && !SAVED) api("GET", "/api/market/plus/saves").then((r) => { SAVED = new Set(list(r, "items").map((x) => x.id)); if (!live(token)) return; v.querySelectorAll("[data-mk-save]").forEach((b) => { const on = SAVED.has(b.dataset.mkSave); b.setAttribute("aria-pressed", String(on)); b.innerHTML = icon(on ? "heartF" : "heart"); }); }).catch(() => { });
+    all();
   }
 
   /* ---------- gallery + lightbox ---------- */
@@ -197,41 +261,80 @@
     return lb;
   }
 
-  /* ---------- #/market/item/:id ---------- */
-  const reasonText = (r) => r === "sign_in" ? ERR.sign_in : r === "own_listing" ? "هذا إعلانك." : r === "minor_restricted" ? ERR.minor_restricted : r === "sold_out" ? ERR.sold_out : r === "not_configured" ? OFF : r ? errText({ code: r }) : "";
+  /* ---------- #/market/item/:id — one product page for physical and digital (v2.199) ----------
+   * Digital listings also read /api/digital/products/:id (files, licence, sample, refund policy) and keep the digital purchase
+   * flow exactly (market order → MPPi.pay → «مشترياتي»); physical keeps buySheet. The sticky bar proxies #mk-buy. */
+  const FEXT = { pdf: "f-pdf", xls: "f-xls", xlsx: "f-xls", csv: "f-xls", mp4: "f-vid", mov: "f-vid", zip: "f-zip", epub: "f-pdf" };
   async function itemView(id) {
     const v = view, token = begin();
-    v.innerHTML = `<div class="wrap mk-page">${back("#/market", "السوق")}<div class="skel"></div><div class="skel"></div></div>`;
-    let L, on;
-    try { [L, on] = await Promise.all([api("GET", `/api/market/listings/${enc(id)}`), piOn()]); L = L?.listing || L; if (L?.kind === "digital") return location.replace("#/digital/p/" + enc(id)); } catch (e) { if (live(token)) v.innerHTML = `<div class="wrap mk-page">${back("#/market", "السوق")}<h2 id="mk-h" tabindex="-1">الإعلان</h2>${e?.status === 404 ? `<div class="empty mk-empty">هذا الإعلان غير موجود أو أُزيل.</div>` : errBox(e)}</div>`; return focusH(); }
+    v.innerHTML = `<div class="wrap mk-page mk3">${back("#/market", "السوق")}<div class="skel"></div><div class="skel"></div></div>`;
+    let L, on, D = null;
+    try { [L, on] = await Promise.all([api("GET", `/api/market/listings/${enc(id)}`), piOn()]); L = L?.listing || L; if (L?.kind === "digital") { D = await api("GET", "/api/digital/products/" + enc(id)).catch(() => null); if (D?.listing) Object.assign(L, { canBuy: D.listing.canBuy, buyReason: D.listing.buyReason }); } } catch (e) { if (live(token)) v.innerHTML = `<div class="wrap mk-page mk3">${back("#/market", "السوق")}<h2 id="mk-h" tabindex="-1">المنتج</h2>${e?.status === 404 ? `<div class="empty mk-empty">هذا المنتج غير موجود أو أُزيل.</div>` : errBox(e)}</div>`; return focusH(); }
     if (!live(token)) return;
+    const dig = L.kind === "digital", P = D?.product || null, owned = !!D?.owned;
     const imgs = list(L.images).map(x => (typeof x === "string" ? { url: x } : x)).filter(x => safeUrl(x?.url)), sel = L.seller || {}, r = sel.rating || {};
     const mine = (sel.id && sel.id === meId()) || L.buyReason === "own_listing";
     const reason = !on ? "not_configured" : L.canBuy ? null : L.buyReason || "not_configured";
     const can = on && !!L.canBuy, qmax = L.quantity == null ? 99 : Math.max(0, Number(L.quantity) || 0);
     const off = !on || reason === "not_configured";
+    const why = { owned: "اشتريت هذا المنتج، تجده في «مشترياتي»" };
     document.title = `${L.title} · ${window.MPI18n?.t ? window.MPI18n.t("السوق") : "السوق"} · ${window.MPI18n?.t ? window.MPI18n.t("مجتمع بلس") : "مجتمع بلس"}`;
-    v.innerHTML = `<div class="wrap mk-page" data-mk-listing="${h(L.id)}">${back("#/market", "السوق")}
-      ${gallery(imgs, L.title)}
-      <h2 id="mk-h" tabindex="-1" class="u-mt12">${h(L.title)}</h2>
-      <div class="mk-price">${pi(L.price)}</div>
-      <div class="mk-tags">${L.status && L.status !== "active" ? chip(LST, L.status) : ""}<span class="mk-chip sbadge">${h(KIND[L.kind] || L.kind || "")}</span>${L.category ? `<a class="mk-chip sbadge role" href="#/market" data-mk-gocat="${h(L.category)}">${h(CAT[L.category] || L.category)}</a>` : ""}${L.condition && L.condition !== "na" ? `<span class="mk-chip sbadge">${h(COND[L.condition])}</span>` : ""}${L.delivery ? `<span class="mk-chip sbadge"><svg class=ix aria-hidden=true><use href=#i-truck /></svg> ${h(DELIV[L.delivery] || L.delivery)}</span>` : ""}${L.location ? `<span class="mk-chip sbadge"><svg class=ix aria-hidden=true><use href=#i-mapPin /></svg> ${h(L.location)}</span>` : ""}${L.quantity != null && L.kind === "product" ? `<span class="mk-chip sbadge">المتوفر: ${cnt(L.quantity)}</span>` : ""}</div>
-      <section class="mk-buy" aria-labelledby="mk-bt"><h3 id="mk-bt" class="mk-sr">الشراء</h3>
-        ${mine ? `<p class="u-m0 u-mb8">هذا إعلانك${L.views != null ? ` · ${cnt(L.views)} مشاهدة` : ""}.</p><div class="u-m0 mk-btns"><a class="btn" href="#/market/edit/${enc(L.id)}">تعديل الإعلان</a><a class="btn ghost" href="#/market/orders">مبيعاتي</a></div>`
-        : `<div class="row">${L.kind !== "service" && qmax > 1 && can ? `<label class="mk-f"><span>الكمية</span><input type="number" id="mk-qty" min="1" max="${Math.min(qmax, 99)}" value="1" inputmode="numeric" dir="ltr"></label>` : ""}
-          <button type="button" class="pi-btn" id="mk-buy" ${can ? "" : "disabled"} aria-describedby="mk-bn"><span class="pi-logo" aria-hidden="true">π</span>${L.kind === "service" ? "اطلب الخدمة" : "اشترِ الآن"} · ${h(piTxt(L.price))}</button></div>
-          ${can ? `<p class="u-t-sm u-m0 u-mt8 muted" id="mk-bn">دفع آمن بالضمان: يُحجز المبلغ لدى المنصة ولا يصل للبائع حتى تؤكد الاستلام.</p>` : `<p class="mk-off" id="mk-bn" role="note">${h(off ? OFF : reasonText(reason))}</p>${off ? `<p class="u-t-sm u-m0 u-mt6 muted">سيُتاح الشراء فور تفعيل مدفوعات Pi. يمكنك تصفح الإعلانات ومراسلة البائع الآن.</p>` : ""}`}`}
+    const row = (ic, cls, t, d) => `<li><span class="ib ${cls}" aria-hidden="true">${icon(ic)}</span><div><b>${t}</b>${d ? `<small>${d}</small>` : ""}</div></li>`;
+    const info = dig ? [row("bolt", "ok", "تسليم فوري", "يظهر في «مشترياتي» لحظة الدفع، جاهز للتنزيل"), P ? row("download", "acc", `حتى ${h(arN(P.downloadLimit))} مرات تنزيل`, "روابط تنزيل مؤقتة وآمنة لكل ملف") : "", P?.license ? row("key", "", "مفتاح ترخيص شخصي", "يصلك مع الطلب") : "", P?.refundPolicyText ? row("undo", "", "سياسة الاسترداد", h(P.refundPolicyText)) : ""].join("")
+      : [row(L.delivery === "shipping" ? "truck" : L.kind === "service" ? "wrench" : "mapPin", "", h(DELIV[L.delivery] || "التسليم"), L.location ? h(L.location) : L.delivery === "shipping" ? "يتفق معك البائع على الشحن بعد الطلب" : ""), row("shield", "ok", "دفع آمن بالضمان", "يُحجز المبلغ لدى المنصة ولا يصل للبائع حتى تؤكد الاستلام"), row("refresh", "", "نزاع عادل واسترداد", "إن لم يصلك الطلب أو كان مختلفاً عن الوصف"), L.condition && L.condition !== "na" ? row("tag", "", `الحالة: ${h(COND[L.condition] || "")}`, L.quantity != null && L.kind === "product" ? `المتوفر: ${cnt(L.quantity)}` : "") : ""].join("");
+    const files = dig && P?.files?.length ? `<section class="mk3-blk" aria-labelledby="mk-fh"><h3 id="mk-fh">ماذا ستحصل؟</h3><ul class="card mk3-files">${P.files.map((f) => { const ext = (String(f.name).split(".").pop() || "").toLowerCase().slice(0, 4); return `<li><span class="fi ${FEXT[ext] || ""}" aria-hidden="true">${h(ext.toUpperCase() || "FILE")}</span><div><b>${h(f.name)}</b><small dir="ltr">${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(f.size / 1024)) + " KB"}</small></div>${owned ? "" : `<span class="muted">${icon("lock")}<span class="mk-sr">يُفتح بعد الشراء</span></span>`}</li>`; }).join("")}</ul></section>
+      <section class="mk3-blk" aria-labelledby="mk-hw"><h3 id="mk-hw">كيف يوصلك؟</h3><ol class="mk3-steps"><li>تدفع بـ Pi من محفظتك</li><li>يظهر فوراً في «مشترياتي»</li><li>تنزّل وتبدأ مباشرة</li></ol></section>` : "";
+    const btnTxt = dig ? (owned ? "تملكه" : "اشترِ ونزّل الآن") : `${L.kind === "service" ? "اطلب الخدمة" : "اشترِ الآن"} · ${h(piTxt(L.price))}`;
+    v.innerHTML = `<div class="wrap mk-page mk3 mk3-pd${dig ? " is-dig" : ""}" data-mk-listing="${h(L.id)}">
+      <div class="mk3-gal">${imgs.length ? gallery(imgs, L.title) : `<div class="mk3-gcv">${cover(L, P?.typeLabel || "")}</div>`}<a class="mk3-fab" href="#/market" aria-label="رجوع إلى السوق">${icon("chevR")}</a></div>
+      <div class="mk3-pdh"><div class="mk3-pdst">${sel.handle ? `<a class="mk3-st" href="#/market/seller/${enc(sel.handle)}">${icon("store")}${h(sel.name || sel.handle)}</a>` : ""}<span class="pill ${dig ? "dig" : "phy"}">${icon(dig ? "bolt" : L.kind === "service" ? "wrench" : "box")}${dig ? h(P?.typeLabel || "منتج رقمي") : L.kind === "service" ? "خدمة" : "منتج ملموس"}</span>${L.status && L.status !== "active" ? chip(LST, L.status) : ""}</div>
+        <h2 id="mk-h" tabindex="-1">${h(L.title)}</h2>
+        <div class="mk3-meta">${r.count ? `${stars(r.avg, r.count)}<b>${h(arN(Math.round(r.avg * 10) / 10))}</b><span>(${cnt(r.count)})</span>` : "<span>لا تقييمات بعد</span>"}<span class="sep" aria-hidden="true"></span><span>${cnt(sel.sales)} عملية بيع</span>${L.category ? `<span class="sep" aria-hidden="true"></span><a href="#/market?cat=${enc(L.category)}">${h(CAT[L.category] || L.category)}</a>` : ""}</div>
+        <div class="mk-price mk3-price">${piA(L.price, "pp")}${dig ? `<span class="muted">دفعة واحدة · بدون اشتراك</span>` : ""}</div></div>
+      ${dig && P?.sampleText ? `<details class="mk3-sample"><summary>${icon("eye")}<span>جرّب عيّنة مجانية قبل الشراء</span></summary><p class="u-pre">${h(P.sampleText)}</p></details>` : ""}${dig && safeUrl(P?.preview) ? `<a class="mk3-sample" href="${h(safeUrl(P.preview))}" target="_blank" rel="noopener">${icon("eye")}<span>عرض المعاينة</span></a>` : ""}
+      <section class="mk-buy mk3-buy" aria-labelledby="mk-bt"><h3 id="mk-bt" class="mk-sr">الشراء</h3>
+        ${mine ? `<p class="u-m0 u-mb8">هذا ${dig ? "منتجك" : "إعلانك"}${L.views != null ? ` · ${cnt(L.views)} مشاهدة` : ""}.</p><div class="u-m0 mk-btns"><a class="btn" href="#/market/edit/${enc(L.id)}">تعديل</a><a class="btn ghost" href="#/market/sell?tab=orders">${dig ? "المبيعات" : "مبيعاتي"}</a></div>`
+        : `${!dig && L.kind !== "service" && qmax > 1 && can ? `<label class="mk-f mk3-qty"><span>الكمية</span><input type="number" id="mk-qty" min="1" max="${Math.min(qmax, 99)}" value="1" inputmode="numeric" dir="ltr"></label>` : ""}
+          <button type="button" class="pi-btn" id="mk-buy" ${can ? "" : "disabled"} aria-describedby="mk-bn"><span class="pi-logo" aria-hidden="true">π</span>${btnTxt}</button>
+          ${can ? `<p class="u-t-sm u-m0 muted" id="mk-bn">${dig ? "دفعة واحدة بـ Pi، والملفات تظهر في «مشترياتي» فوراً." : "دفع آمن بالضمان: يُحجز المبلغ لدى المنصة ولا يصل للبائع حتى تؤكد الاستلام."}</p>` : `<p class="mk-off" id="mk-bn" role="note">${h(owned ? why.owned : off ? OFF : reasonText(reason))}</p>${owned ? `<a class="btn ghost" href="#/purchases">افتح «مشترياتي»</a>` : off ? `<p class="u-t-sm u-m0 muted">سيُتاح الشراء فور تفعيل مدفوعات Pi. يمكنك التصفح ومراسلة البائع الآن.</p>` : ""}`}`}
       </section>
-      <section class="card"><h3 class="u-m0 u-mb8 u-t-lg">الوصف</h3><div class="mk-desc">${h(L.description || "—")}</div></section>
-      <section class="card mk-seller" aria-label="البائع">${avatar(sel)}<div class="grow"><b>${h(sel.name || sel.handle || "")}</b> ${sel.handle ? `<span class="muted">@${h(sel.handle)}</span>` : ""}
-        <div class="u-t-sm muted">${r.count ? `${stars(r.avg, r.count)} ${h(Number(r.avg || 0).toLocaleString("ar-EG", { maximumFractionDigits: 1 }))} (${cnt(r.count)} تقييم)` : "لا تقييمات بعد"} · ${cnt(sel.sales)} عملية بيع</div></div>
-        ${sel.handle ? `<a class="btn ghost" href="#/market/seller/${enc(sel.handle)}" aria-label="صفحة البائع ${h(sel.name || sel.handle)}">صفحة البائع</a>` : ""}</section>
-      <p class="u-t-xs muted">نُشر ${h(day(L.createdAt))}${L.updatedAt && L.updatedAt !== L.createdAt ? ` · حُدّث ${h(day(L.updatedAt))}` : ""}</p></div>`;
-    UI.vidtikStrip?.("product", L.id, v.querySelector(".mk-page")); // v2.76 «يظهر في فيديوتك» (nothing unless clips link this listing)
+      <ul class="card mk3-info">${info}</ul>
+      ${files}
+      <section class="card mk-seller mk3-seller" aria-label="البائع">${avatar(sel)}<div class="grow"><b>${h(sel.name || sel.handle || "")}</b> ${sel.handle ? `<span class="muted">@${h(sel.handle)}</span>` : ""}
+        <div class="u-t-sm muted">${r.count ? `${h(arN(Math.round(r.avg * 10) / 10))} ★ (${cnt(r.count)} تقييم)` : "لا تقييمات بعد"} · ${cnt(sel.sales)} عملية بيع</div></div>
+        ${sel.handle ? `<a class="btn ghost sm" href="#/market/seller/${enc(sel.handle)}" aria-label="متجر ${h(sel.name || sel.handle)}">المتجر</a>` : ""}</section>
+      <section class="mk3-blk"><h3>الوصف</h3><div class="mk-desc">${h(L.description || "—")}</div></section>
+      ${dig && !mine ? `<button type="button" class="btn ghost sm mk3-rep" id="dg-rep">${icon("flag")}إبلاغ عن المنتج</button>` : ""}
+      <p class="u-t-xs muted mk3-when">نُشر ${h(day(L.createdAt))}${L.updatedAt && L.updatedAt !== L.createdAt ? ` · حُدّث ${h(day(L.updatedAt))}` : ""}</p>
+      <div class="mk3-bar" id="mk-bar"><div class="pp">${piA(L.price)}<span>${dig ? "تسليم فوري" : "دفع بالضمان"}</span></div>${mine ? `<a class="btn" href="#/market/edit/${enc(L.id)}">${icon("pen")}تعديل</a>` : owned ? `<a class="btn" href="#/purchases">${icon("download")}افتح «مشترياتي»</a>` : `<button type="button" class="btn" id="mk-buy2"${can ? "" : " disabled"}>${icon(dig ? "bolt" : "bag")}<span>${dig ? "اشترِ ونزّل الآن" : L.kind === "service" ? "اطلب الخدمة" : "اشترِ الآن"}</span></button>`}</div></div>`;
+    UI.vidtikStrip?.("product", L.id, v.querySelector(".mk-page")); // v2.76 «يظهر في فيديوتك»
     focusH();
     bindGallery(v, imgs, L.title);
-    v.querySelector("[data-mk-gocat]")?.addEventListener("click", (e) => { G.category = e.currentTarget.dataset.mkGocat; });
-    v.querySelector("#mk-buy")?.addEventListener("click", () => { if (!can) return; const q = Math.max(1, Math.min(qmax || 1, parseInt(v.querySelector("#mk-qty")?.value || "1", 10) || 1)); buySheet({ ...L, price: Math.min(Number(L.price), L._offer && q === 1 ? Number(L._offer) : Infinity, L._cprice ? Number(L._cprice) : Infinity) }, q); /* v2.198: a store coupon (L._cprice) — the server re-checks it */ });
+    const bb = v.querySelector("#mk-buy"), b2 = v.querySelector("#mk-buy2");
+    if (bb && b2) { // the sticky bar mirrors the in-page button (a vacation notice disables it, a coupon relabels it)
+      const sync = () => { b2.disabled = bb.disabled; const t = bb.textContent.replace("π", "").trim(); if (/بالخصم|عرضك/.test(t)) b2.querySelector("span").textContent = t.split("·")[0].trim(); };
+      new MutationObserver(sync).observe(bb, { attributes: true, childList: true, subtree: true }); sync();
+      b2.addEventListener("click", () => bb.click());
+    }
+    if (dig) {
+      bb?.addEventListener("click", async (e) => { // unchanged digital purchase flow (v2.26 digital-ui)
+        const b = e.currentTarget; if (!can || b.disabled) return; b.disabled = true;
+        try {
+          if (!window.MPPi) await window.MPChunks?.load("pi").catch(() => { });
+          if (!window.MPPi) throw new Error("تعذّر تحميل مدفوعات Pi");
+          let order = null;
+          await window.MPPi.pay({ amount: L.price, memo: `السوق: ${L.title}`.slice(0, 120), purpose: "market", refId: L.id, intent: async () => { const r2 = await api("POST", `/api/market/listings/${enc(L.id)}/order`, {}); order = r2.order; return r2.intent; } });
+          toast("تم الدفع، المنتج في «مشترياتي» ✓"); location.hash = "#/purchases";
+          return order;
+        } catch (x) { toast(x.message); b.disabled = false; }
+      });
+      v.querySelector("#dg-rep")?.addEventListener("click", async () => {
+        const c = await api("GET", "/api/digital/config").catch(() => ({ reportReasons: [] }));
+        if (typeof sheet !== "function") return;
+        sheet(`<form id="dg-rf" class="mk-sheet"><h3 class="u-mt0">إبلاغ عن «${h(L.title)}»</h3><label class="mk-f"><span>السبب</span><select name="r">${(c.reportReasons || []).map((x) => `<option value="${h(x.key)}">${h(x.label)}</option>`).join("")}</select></label><label class="mk-f"><span>تفاصيل (لبلاغات حقوق النشر: رابط عملك الأصلي)</span><textarea name="d" maxlength="2000"></textarea></label><button class="btn u-w100">إرسال البلاغ</button></form>`);
+        document.getElementById("dg-rf").addEventListener("submit", async (e) => { e.preventDefault(); try { const x = await api("POST", `/api/digital/products/${enc(L.id)}/report`, { reason: e.target.r.value, details: e.target.d.value || null }); closeSheet?.(); toast(x.note); } catch (x) { toast(x.message); } });
+      });
+    } else bb?.addEventListener("click", () => { if (!can) return; const q = Math.max(1, Math.min(qmax || 1, parseInt(v.querySelector("#mk-qty")?.value || "1", 10) || 1)); buySheet({ ...L, price: Math.min(Number(L.price), L._offer && q === 1 ? Number(L._offer) : Infinity, L._cprice ? Number(L._cprice) : Infinity) }, q); /* v2.198: a store coupon (L._cprice) — the server re-checks it */ });
     window.MPMarketPlus?.item(v, L, { mine, can, token, live: () => live(token) });
   }
 
@@ -404,10 +507,10 @@
   const TABS = [["buyer", "مشترياتي"], ["seller", "مبيعاتي"], ["listings", "إعلاناتي"]];
   async function ordersView() {
     const v = view, token = begin();
-    v.innerHTML = `<div class="wrap mk-page">${back("#/market", "السوق")}<h2 id="mk-h" tabindex="-1"><svg class=ix aria-hidden=true><use href=#i-box /></svg> طلباتي في السوق</h2>
-      <nav class="mk-quick" aria-label="أدوات السوق"><a href="#/market/offers">${icon("tag")}العروض</a><a href="#/market/saved">${icon("heart")}المفضلة</a><a href="#/market/store">${icon("bag")}متجري</a><a href="#/market/assist">${icon("sparkle")}مساعد الشراء</a></nav>
+    v.innerHTML = `<div class="wrap mk-page mk3">${subnav("orders")}<h2 id="mk-h" tabindex="-1"><svg class=ix aria-hidden=true><use href=#i-box /></svg> طلباتي في السوق</h2>
+      <nav class="mk-quick" aria-label="أدوات السوق"><a href="#/market/sell?tab=orders&amp;sub=offers">${icon("tag")}العروض</a><a href="#/market/saved">${icon("heart")}المفضلة</a><a href="#/market/sell?tab=store">${icon("bag")}متجري</a><a href="#/market/assist">${icon("sparkle")}مساعد الشراء</a></nav>
       ${typeof DB !== "undefined" && DB.isAdmin ? `<div class="card mk-demo" id="mk-demo"><b>بيانات تجريبية</b><small class="muted">للمشرف: يعبّي السوق بإعلانات وطلبات تجريبية باسمك، أو يحذفها.</small><div class="mk-btns"><button type="button" class="btn ghost" data-mk-demo="seed">عبّئ السوق</button><button type="button" class="btn ghost" data-mk-demo="clear">احذف التجريبية</button></div></div>` : ""}
-      <a class="mk-adv-entry" href="#/market/advisor"><span class="mk-adv-ic" aria-hidden="true">${icon("sparkle")}</span><span><b>مستشار المتجر</b><small>لخّص تقييماتك، اكتب ردودك، واعرف وش ينباع ووش يحتاج تحسين</small></span></a>
+      <a class="mk-adv-entry" href="#/market/sell?tab=growth"><span class="mk-adv-ic" aria-hidden="true">${icon("sparkle")}</span><span><b>مستشار المتجر</b><small>لخّص تقييماتك، اكتب ردودك، واعرف وش ينباع ووش يحتاج تحسين</small></span></a>
       <div class="mk-tabs seg" role="tablist" aria-label="أقسام الطلبات">${TABS.map(([k, l]) => `<button type="button" role="tab" id="mk-tab-${k}" aria-controls="mk-panel" aria-selected="${O.tab === k}" tabindex="${O.tab === k ? 0 : -1}" data-mk-tab="${k}">${l}</button>`).join("")}</div>
       <div id="mk-panel" role="tabpanel" aria-labelledby="mk-tab-${O.tab}" tabindex="0"></div></div>`;
     focusH();
@@ -694,8 +797,8 @@
   const AV = { tab: "customers" };
   const FLAG = { seen_not_sold: ["يُشاف وما ينباع", "warn"], few_images: ["صور قليلة", "warn"], short_desc: ["وصف قصير", "warn"], star: ["الأكثر مبيعاً", "star"] };
   async function advisorView() {
-    const v = view, token = begin();
-    v.innerHTML = `<div class="wrap mk-page">${back("#/market/orders", "طلباتي")}<h2 id="mk-h" tabindex="-1">${icon("sparkle")} مستشار المتجر</h2>
+    const v = hostOf(), emb = v !== view, token = begin();
+    v.innerHTML = `<div class="wrap mk-page">${emb ? "" : `${back("#/market/orders", "طلباتي")}<h2 id="mk-h" tabindex="-1">${icon("sparkle")} مستشار المتجر</h2>`}
       <p class="muted u-mt0">يشتغل على مزوّد الذكاء اللي ربطته في مركز الذكاء. ما ينشر ولا يرد ولا يغيّر شيء بدون ما تضغط أنت.</p>
       <div class="mk-tabs seg" role="tablist" aria-label="أقسام المستشار">${[["customers", "العملاء"], ["growth", "النمو"]].map(([k, l]) => `<button type="button" role="tab" id="mk-at-${k}" aria-controls="mk-ap" aria-selected="${AV.tab === k}" tabindex="${AV.tab === k ? 0 : -1}" data-at="${k}">${l}</button>`).join("")}</div>
       <div id="mk-ap" role="tabpanel" aria-labelledby="mk-at-${AV.tab}" tabindex="0"></div>
@@ -766,6 +869,28 @@
     pick(AV.tab);
   }
 
+  /* ---------- #/market/new step 1 (v2.199): «ملموس ولا رقمي؟», then the physical form or the digital one ---------- */
+  function newChoice() {
+    const v = view; begin();
+    let k = "physical";
+    v.innerHTML = `<div class="wrap mk-page mk3 mk3-new">${back("#/market/sell", "لوحة البائع")}<div class="mk3-prog" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+      <div class="mk3-q"><span class="st">الخطوة ١ من ٤</span><h2 id="mk-h" tabindex="-1">ملموس ولا رقمي؟</h2><p>نجهّز لك الخطوات المناسبة حسب نوع منتجك.</p></div>
+      <div class="mk3-choices" role="radiogroup" aria-labelledby="mk-h">
+        <label class="mk3-ch"><input type="radio" name="mk-k" value="physical" checked><span class="tx"><span class="hd"><span class="ib" aria-hidden="true">${icon("box")}</span><b>منتج ملموس</b></span><span class="d">يُشحن للمشتري أو يُسلَّم يداً بيد. تحدّد الكمية والشحن.</span><span class="ex"><span>عطور</span><span>ملابس</span><span>أجهزة</span></span></span><span class="art phy" aria-hidden="true">${icon("bag")}</span></label>
+        <label class="mk3-ch"><input type="radio" name="mk-k" value="digital"><span class="tx"><span class="hd"><span class="ib" aria-hidden="true">${icon("bolt")}</span><b>منتج رقمي</b></span><span class="d">ملف يصل المشتري فوراً بعد الدفع، بلا شحن ولا مخزون.</span><span class="ex"><span>كتب</span><span>قوالب</span><span>دورات</span></span></span><span class="art dig" aria-hidden="true"><span class="f">${icon("download")}</span></span></label></div>
+      <div class="mk3-adv"><span class="ib" aria-hidden="true">${icon("sparkle")}</span><div><b>ابدأ بصورة، والمستشار يكمّل</b><small>يقترح العنوان والوصف والفئة والسعر، وأنت تراجع.</small></div></div>
+      <div class="mk3-foot"><button type="button" class="btn" id="mk-next">متابعة ${icon("chevL")}</button><p>تقدر تغيّر النوع لاحقاً قبل النشر</p></div></div>`;
+    focusH();
+    v.querySelectorAll("input[name=mk-k]").forEach((x) => x.addEventListener("change", () => { k = x.value; }));
+    v.querySelector("#mk-next").addEventListener("click", () => { location.hash = `#/market/new?kind=${k}`; });
+  }
+  async function digitalForm(id) {
+    if (!window.MPDigital) await window.MPChunks?.load("digital").catch(() => { });
+    if (!window.MPDigital) return (view.innerHTML = `<div class="wrap mk-page">${errBox({ message: "تعذّر تحميل نموذج المنتج الرقمي، أعد المحاولة." })}</div>`);
+    await window.MPDigital.formView(id || null);
+    view.querySelector(".dg-page")?.classList.add("mk3-dgf");
+  }
+
   /* ---------- wiring ---------- */
   function marketRoute(a, b) {
     a = String(a || "").split("?")[0];
@@ -773,25 +898,25 @@
     const id = decodeURIComponent((b || "").split("?")[0]);
     if (!a) return gridView();
     if (a === "item" && id) return itemView(id);
-    if (a === "new") return formView(null);
-    if (a === "edit" && id) return formView(id);
+    const qk = (/[?&]kind=(\w+)/.exec(location.hash) || [])[1];
+    if (a === "new") return qk === "digital" ? digitalForm(null) : qk || /[?&]from=/.test(location.hash) ? formView(null) : newChoice(); // v2.199: step 1 «ملموس ولا رقمي؟»
+    if (a === "edit" && id) return api("GET", `/api/market/listings/${enc(id)}`).then((r) => ((r?.listing || r)?.kind === "digital" ? digitalForm(id) : formView(id)), () => formView(id));
+    if (a === "sell") return window.MPSell ? window.MPSell.view() : Views.notFound(); // v2.199: the one seller dashboard
+    const to = { store: "store", advisor: "growth", offers: "orders&sub=offers" }[a]; // v2.199: the old seller pages live inside the dashboard now
+    if (to && window.MPSell) return location.replace("#/market/sell?tab=" + to);
     if (a === "orders") return id ? orderView(id) : ordersView();
     if (a === "seller" && id) return window.MPStore && !/[?&]all=reviews/.test(location.hash) ? window.MPStore.front(id) : sellerView(id); // v2.198: the storefront; «كل التقييمات» keeps the full reviews page
-    if (a === "advisor") return advisorView();
     if (["offers", "saved", "store", "assist"].includes(a) && window.MPMarketPlus) return window.MPMarketPlus.route(a, id);
     return Views.notFound();
   }
   addEventListener("hashchange", () => { if (!/^#\/market\/?(\?|$)/.test(location.hash)) document.body.classList.remove("mk-wide"); if (!/^#\/market\/item\//.test(location.hash)) document.getElementById("mk-lb")?.remove(); });
-  MPRoutes.extend((a, b, prev) => {
-    return { market: () => { if (a === "edit" && b) { api("GET", `/api/market/listings/${enc(b)}`).then((r) => { if ((r?.listing || r)?.kind === "digital") location.replace("#/digital/edit/" + enc(b)); }).catch(() => { }); }
-        const r = marketRoute(a, b); if (!a) Promise.resolve(r).then(() => { const t = document.getElementById("mk-h"); if (t && !document.getElementById("mk-dg")) (t.closest(".page-head") || t).insertAdjacentHTML("afterend", `<a id="mk-dg" class="list li" href="#/digital"><span class="ico"><svg class="ic sm" aria-hidden="true"><use href="#i-download"/></svg></span><span class="t"><b>المنتجات الرقمية</b><small>كتب وقوالب ودورات بتسليم فوري</small></span><span class="chev" aria-hidden="true">←</span></a>`); }); return r; } };
-  });
+  MPRoutes.extend((a, b) => ({ market: () => marketRoute(a, b) }));
   MPRoutes.add("admin", (a, b, next) => {
         if (a === "market") return b === "disputes" || !b ? adminDisputes() : Views.notFound();
         next();
         if (!a && DB.isAdmin) queueMicrotask(() => { /* v2.149.5: before the next paint (a timer let the hub paint without this row first) */ if (location.hash === "#/admin" && !document.getElementById("mk-adm")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-dflex u-aic u-g12 u-ci u-tdn card" id="mk-adm" href="#/admin/market/disputes"><span aria-hidden="true" class="u-t-3xl"><svg class=ix aria-hidden=true><use href=#i-shield /></svg></span><span class="u-f1"><b>نزاعات السوق</b><span class="u-db muted">مراجعة النزاعات وحسمها: إعادة المبلغ أو تحريره أو تقسيمه</span></span><span class="fwd" aria-hidden="true">←</span></a>`); });
       });
-  window.MPMarket = { _u: { h, enc, api, pi, piTxt, num, cnt, day, icon, card, stars, errText, back, avatar, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, LST, OST, meId, imgOf, safeUrl, say }, grid: gridView, item: itemView, form: formView, orders: ordersView, order: orderView, seller: sellerView, admin: adminDisputes, lightbox, filters: G, advisor: advisorView, version: "2.13.0" };
+  window.MPMarket = { _u: { hostOf, subnav, arN, piA, cover, list, SORT, h, enc, api, pi, piTxt, num, cnt, day, icon, card, stars, errText, back, avatar, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, LST, OST, meId, imgOf, safeUrl, say }, grid: gridView, item: itemView, form: formView, orders: ordersView, order: orderView, seller: sellerView, admin: adminDisputes, lightbox, filters: G, advisor: advisorView, version: "2.13.0" };
   piCfg().catch(() => { }); mkCfg().catch(() => { });
   if (/^#\/(market|admin\/market)(\/|$|\?)/.test(location.hash) && typeof DB !== "undefined" && DB.onboarded) route();
 })();

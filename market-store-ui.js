@@ -2,7 +2,7 @@
  * مجتمع بلس — v2.198 «متجري العالمي» UI (lazy "market" chunk, after market-plus-ui.js; REST: /api/market/store/*).
  * #/market/seller/:handle  the storefront: cover + logo + trust strip + badges, announcement bar, vacation notice, sections in the
  *   seller's order (featured, offers + store coupons with countdown, collections, all products with in-store search + category
- *   filter, reviews, FAQ, policies, about), follow / share (QR card) / «اسأل المتجر» (visitor assistant). 6 themes that change
+ *   filter, reviews, FAQ, policies, about), follow / share (QR card) / «اسأل المتجر» (visitor assistant). 3 templates (v2.199) that change
  *   the layout, cards and cover, not only the colour: أنيق · جريء · هادئ · تقني · تراثي · بسيط (styles: market.css «st-»).
  * #/market/store  the store builder: score /100 + fixes, visits, tabs (التصميم / الأقسام / المحتوى / الردود الجاهزة), theme picker
  *   with swatches, live phone preview, AI designer (3 proposals, edit by a short command, content), share card with QR.
@@ -13,7 +13,10 @@
   const U = window.MPMarket._u;
   const { h, enc, api, pi, piTxt, cnt, day, icon, card, stars, errText, back, begin, live, focusH, errBox, CAT, safeUrl, meId, say } = U;
   const ST = "/api/market/store";
-  const TH = [["elegant", "أنيق", "واسع وفاخر بخط أنيق"], ["bold", "جريء", "شبكة كبيرة وحضور قوي"], ["calm", "هادئ", "ألوان ناعمة ولمسة يدوية"], ["tech", "تقني", "داكن بخطوط حادة"], ["heritage", "تراثي", "زخرفة عربية خفيفة"], ["minimal", "بسيط", "المنتجات فقط"]];
+  /* v2.199: 3 professional templates on one shared base (store styles «st-» in market.css); the 6 v2.198 themes map to the nearest one */
+  const TH = [["classic", "كلاسيك", "غلاف كبير، أقسام وتصنيفات، متجر متكامل"], ["gallery", "معرض", "الصور أولاً بلمسة دافئة ويدوية"], ["boutique", "بوتيك", "فخامة هادئة ومساحات واسعة"]];
+  const LEG = { elegant: "boutique", minimal: "boutique", heritage: "gallery", calm: "gallery", bold: "classic", tech: "classic" };
+  const tpl = (t) => (TH.some(([k]) => k === t) ? t : LEG[t] || "classic");
   const THN = Object.fromEntries(TH.map(([k, l]) => [k, l]));
   const ACC = [["violet", "بنفسجي"], ["teal", "فيروزي"], ["amber", "كهرماني"], ["rose", "وردي"], ["blue", "أزرق"], ["green", "أخضر"]];
   const SEC = { featured: "المنتجات المميزة", offers: "العروض", collections: "المجموعات", products: "كل المنتجات", reviews: "التقييمات", faq: "الأسئلة الشائعة", policies: "السياسات", about: "عن المتجر" };
@@ -59,7 +62,7 @@
   function shareSheet(S) {
     const link = S.link && /^https?:/.test(S.link) ? S.link : storeLink(S.seller.handle), q = qr(link);
     const s = sheet(`<div class="mk-sheet" role="dialog" aria-modal="true" aria-labelledby="st-shh"><h3 id="st-shh" tabindex="-1" class="u-m0 u-mt4 u-mb8">${icon("share")} شارك المتجر</h3>
-      <div class="st-qrcard a-${h(S.accent)} th-${h(S.theme)}">${q || ""}<b>${h(S.seller.name || S.seller.handle)}</b><span>@${h(S.seller.handle)}</span>${S.tagline ? `<small>${h(S.tagline)}</small>` : ""}<small>${q ? "امسح الرمز وادخل المتجر" : ""}</small></div>
+      <div class="st-qrcard a-${h(S.accent)} th-${tpl(S.theme)}">${q || ""}<b>${h(S.seller.name || S.seller.handle)}</b><span>@${h(S.seller.handle)}</span>${S.tagline ? `<small>${h(S.tagline)}</small>` : ""}<small>${q ? "امسح الرمز وادخل المتجر" : ""}</small></div>
       ${field("st-lnk", "رابط المتجر", `<input type="text" id="st-lnk" readonly dir="ltr" value="${h(link)}">`)}
       <div class="mk-btns"><button type="button" class="btn" id="st-cpl">${icon("copy")}انسخ الرابط</button>${navigator.share ? `<button type="button" class="btn ghost" id="st-nsh">${icon("share")}مشاركة</button>` : ""}<button type="button" class="btn ghost" id="st-shx">إغلاق</button></div></div>`);
     s.querySelector("#st-shh").focus();
@@ -79,7 +82,7 @@
       <div class="st-id">${logo}<div class="st-nm"><h2${I("mk-h")} tabindex="-1">${h(sel.name || sel.handle || "")}</h2><span class="st-hd">@${h(sel.handle || "")}</span>${S.tagline ? `<p class="st-tag">${h(S.tagline)}</p>` : ""}</div></div>
       <ul class="st-trust" aria-label="ثقة المتجر"><li>${icon("star")}${r.count ? `<b>${h(Number(r.avg).toLocaleString("ar-EG", { maximumFractionDigits: 1 }))}</b><span>(${cnt(r.count)} تقييم)</span>` : "<span>متجر جديد</span>"}</li><li>${icon("bag")}<b>${cnt(S.sales)}</b><span>عملية بيع</span></li>${S.shipDays ? `<li>${icon("clock")}<span>يشحن خلال ${S.shipDays === 1 ? "يوم" : S.shipDays === 2 ? "يومين" : `${cnt(S.shipDays)} أيام`}</span></li>` : ""}<li>${icon("users")}<b class="st-fc">${cnt(S.followers)}</b><span>متابع</span></li></ul>
       ${(S.badges || []).length ? `<ul class="st-badges" aria-label="شارات المتجر">${S.badges.map((b) => `<li class="st-badge b-${h(b.id)}">${icon(BADGE_IC[b.id] || "award")}${h(b.label)}</li>`).join("")}</ul>` : ""}
-      ${pv ? "" : `<div class="st-acts">${S.mine ? `<a class="btn st-btn" href="#/market/store">${icon("palette")}صمّم متجرك</a>` : meId() ? `<button type="button" class="btn st-btn" id="st-fw" aria-pressed="${!!S.following}">${S.following ? "تتابع المتجر" : "تابع المتجر"}</button>` : ""}<button type="button" class="btn ghost" id="st-sh">${icon("share")}شارك</button><button type="button" class="btn ghost" id="st-ask">${icon("sparkle")}اسأل المتجر</button></div>`}</header>`;
+      ${pv ? "" : `<div class="st-acts">${S.mine ? `<a class="btn st-btn" href="#/market/sell?tab=store">${icon("palette")}صمّم متجرك</a>` : meId() ? `<button type="button" class="btn st-btn" id="st-fw" aria-pressed="${!!S.following}">${S.following ? "تتابع المتجر" : "تابع المتجر"}</button>` : ""}<button type="button" class="btn ghost" id="st-sh">${icon("share")}شارك</button><button type="button" class="btn ghost" id="st-ask">${icon("sparkle")}اسأل المتجر</button></div>`}</header>`;
     const sh = (k, extra = "") => `<div class="st-sh"><h3${I("st-h-" + k)}>${SEC[k]}</h3>${extra}</div>`;
     const lab = (k) => (pv ? "" : ` aria-labelledby="st-h-${k}"`);
     const secs = {
@@ -103,7 +106,7 @@
     const body = (S.sections || []).filter((x) => x.on && secs[x.id]).map((x) => secs[x.id]()).join("");
     return head + body;
   }
-  const rootCls = (S) => `st-f th-${h(S.theme || "elegant")} a-${h(S.accent || "violet")}`;
+  const rootCls = (S) => `st-f th-${tpl(S.theme)} a-${h(S.accent || "violet")}`;
 
   /* ---------- #/market/seller/:handle ---------- */
   async function front(handle) {
@@ -112,7 +115,7 @@
     let d; try { d = await api("GET", `${ST}/front/${enc(handle)}`); } catch (e) { if (live(token)) { v.innerHTML = `<div class="wrap mk-page">${back("#/market", "السوق")}<h2 id="mk-h" tabindex="-1">@${h(handle)}</h2>${e?.status === 404 ? `<div class="empty mk-empty">لا يوجد متجر بهذا الاسم.</div>` : errBox(e)}</div>`; focusH(); } return; }
     if (!live(token)) return;
     const S = d.store, L = d.listings || [];
-    v.innerHTML = `<div class="wrap mk-page ${rootCls(S)}">${back("#/market", "السوق")}${S.mine ? `<p class="st-own">${icon("eye")}<span>هذا متجرك كما يشوفه الزوار.</span><a href="#/market/store">عدّل التصميم</a></p>` : ""}${frontHtml(S, L, false)}</div>`;
+    v.innerHTML = `<div class="wrap mk-page ${rootCls(S)}">${back("#/market", "السوق")}${S.mine ? `<p class="st-own">${icon("eye")}<span>هذا متجرك كما يشوفه الزوار.</span><a href="#/market/sell?tab=store">عدّل التصميم</a></p>` : ""}${frontHtml(S, L, false)}</div>`;
     focusH();
     const $ = (q) => v.querySelector(q);
     $("#st-sh")?.addEventListener("click", () => shareSheet(S));
@@ -173,14 +176,14 @@
   /* ---------- #/market/store — the builder ---------- */
   const E = { tab: "design" };
   async function editor() {
-    const v = view, token = begin();
+    const v = U.hostOf(), emb = v !== view, token = begin();
     document.body.classList.remove("mk-wide");
-    v.innerHTML = `<div class="wrap mk-page">${back("#/market/orders", "طلباتي")}<h2 id="mk-h" tabindex="-1">${icon("store")} متجري</h2><div class="skel"></div></div>`;
+    v.innerHTML = `<div class="wrap mk-page">${emb ? "" : `${back("#/market/orders", "طلباتي")}<h2 id="mk-h" tabindex="-1">${icon("store")} متجري</h2>`}<div class="skel"></div></div>`;
     let r; try { r = await api("GET", `${ST}/design`); } catch (e) { if (live(token)) { v.querySelector(".skel").outerHTML = errBox(e); focusH(); } return; }
     if (!live(token)) return;
     E.store = r.store; E.design = r.design; E.listings = r.listings || []; E.dirty = false; E.pending = null;
     E.replies = (r.store.replies || []).length ? r.store.replies.join("\n") : "أهلاً وسهلاً، المنتج متوفر.\nالشحن خلال يومين عمل.\nأقدر أوفر لك الاستلام الشخصي.";
-    v.innerHTML = `<div class="wrap mk-page st-ed">${back("#/market/orders", "طلباتي")}<h2 id="mk-h" tabindex="-1">${icon("store")} متجري</h2>
+    v.innerHTML = `<div class="wrap mk-page st-ed">${emb ? "" : `${back("#/market/orders", "طلباتي")}<h2 id="mk-h" tabindex="-1">${icon("store")} متجري</h2>`}
       <div class="st-top"><a class="btn ghost sm" href="#/market/seller/${enc(E.store.handle)}">${icon("eye")}شوف متجري</a><button type="button" class="btn ghost sm" id="st-shr">${icon("share")}رابط وQR</button></div>
       <section class="card st-score" id="st-score" aria-labelledby="st-sch"><h3 id="st-sch" class="u-m0 u-t-lg">نقاط متجرك</h3><div class="skel sm"></div></section>
       <div class="mk-tabs seg st-tabs" role="tablist" aria-label="أقسام المحرر">${[["design", "التصميم"], ["sections", "الأقسام"], ["content", "المحتوى"], ["replies", "الردود الجاهزة"]].map(([k, l]) => `<button type="button" role="tab" id="st-t-${k}" aria-controls="st-panel" aria-selected="${E.tab === k}" data-st-tab="${k}">${l}</button>`).join("")}</div>
@@ -222,7 +225,7 @@
       <form id="st-aif" novalidate class="u-mt8">${field("st-aiw", "وش تبيع؟", `<input type="text" id="st-aiw" maxlength="300" placeholder="مثلاً: عطور وعود فاخرة" value="${h(E.aiWhat || "")}">`)}${field("st-aia", "لمن؟ (اختياري)", `<input type="text" id="st-aia" maxlength="160" placeholder="مثلاً: هدايا للرجال" value="${h(E.aiWho || "")}">`)}
       <p class="mk-ferr" id="st-aie" role="alert"></p><button type="submit" class="btn st-btn">${icon("sparkle")}صمّم لي</button></form><div id="st-aio" aria-live="polite"></div>
       <form id="st-cmf" novalidate class="st-cmd u-mt12"><label class="mk-f" for="st-cmc"><span>عدّل بكلمة</span><span class="st-cmrow"><input type="text" id="st-cmc" maxlength="200" placeholder="خلّ المتجر أفخم · قدّم العروض · أخفِ الأسئلة"><button type="submit" class="btn sm">نفّذ</button></span></label><p class="mk-ferr" id="st-cme" role="alert"></p></form><div id="st-cmo" aria-live="polite"></div></section>
-      <fieldset class="st-fs"><legend>الثيم</legend><div class="st-themes">${TH.map(([k, l, ds]) => `<label class="st-th th-${k} a-${h(s.accent)}"><input type="radio" name="st-theme" value="${k}"${d.theme === k ? " checked" : ""}><span class="st-sw" aria-hidden="true"><i></i><i></i><i></i></span><b>${l}</b><small>${ds}</small></label>`).join("")}</div></fieldset>
+      <fieldset class="st-fs"><legend>القالب</legend><div class="st-themes">${TH.map(([k, l, ds]) => `<label class="st-th th-${k} a-${h(s.accent)}"><input type="radio" name="st-theme" value="${k}"${tpl(d.theme) === k ? " checked" : ""}><span class="st-sw" aria-hidden="true"><i></i><i></i><i></i></span><b>${l}</b><small>${ds}</small></label>`).join("")}</div></fieldset>
       <fieldset class="st-fs"><legend>لون المتجر</legend><div class="mk-accs">${ACC.map(([k, l]) => `<label class="mk-acc a-${k}"><input type="radio" name="st-acc" value="${k}"${s.accent === k ? " checked" : ""}><span>${l}</span></label>`).join("")}</div></fieldset>
       <section class="st-fs"><h4 class="st-l">الغلاف والشعار</h4><div class="st-imgs">
         <div class="st-imgb"><span class="st-imgp st-imgc">${safeUrl(d.bannerUrl) ? `<img src="${h(d.bannerUrl)}" alt="صورة الغلاف">` : icon("camera")}</span><div class="mk-btns"><label class="mk-add btn ghost sm">${icon("camera")}${d.banner ? "غيّر الغلاف" : "صورة الغلاف"}<input type="file" accept="image/*" data-st-up="banner"></label>${d.banner ? `<button type="button" class="btn ghost sm" data-st-rm="banner">إزالة</button>` : ""}</div></div>
@@ -243,7 +246,7 @@
     p.querySelector("#st-aif").addEventListener("submit", async (e) => { e.preventDefault(); const out = p.querySelector("#st-aio"), err = p.querySelector("#st-aie"), b = e.currentTarget.querySelector("button");
       E.aiWhat = p.querySelector("#st-aiw").value; E.aiWho = p.querySelector("#st-aia").value; err.textContent = ""; b.disabled = true; out.innerHTML = `<div class="skel"></div>`;
       try { const r = await api("POST", `${ST}/ai/design`, { what: E.aiWhat, audience: E.aiWho }); E.props = r.proposals;
-        out.innerHTML = `<ul class="st-props">${r.proposals.map((x, i) => `<li class="st-prop th-${h(x.theme)} a-${h(x.accent)}"><span class="st-sw" aria-hidden="true"><i></i><i></i><i></i></span><div class="grow"><b>${h(x.name)}</b> <span class="st-tchip">${h(THN[x.theme] || x.theme)}</span><p class="u-m0 u-t-sm">${h(x.tagline)}</p><p class="u-m0 u-t-xs muted">الغلاف: «${h(x.bannerText)}»</p></div><button type="button" class="btn sm st-btn" data-st-apply="${i}">طبّق</button></li>`).join("")}</ul>${r.ai ? "" : `<p class="u-t-xs muted u-m0">اقتراحات تلقائية من فئات منتجاتك. اربط مزوّد ذكاء من <a href="#/aihub">مركز الذكاء</a> لتصاميم أدق.</p>`}`;
+        out.innerHTML = `<ul class="st-props">${r.proposals.map((x, i) => `<li class="st-prop th-${tpl(x.theme)} a-${h(x.accent)}"><span class="st-sw" aria-hidden="true"><i></i><i></i><i></i></span><div class="grow"><b>${h(x.name)}</b> <span class="st-tchip">${h(THN[x.theme] || x.theme)}</span><p class="u-m0 u-t-sm">${h(x.tagline)}</p><p class="u-m0 u-t-xs muted">الغلاف: «${h(x.bannerText)}»</p></div><button type="button" class="btn sm st-btn" data-st-apply="${i}">طبّق</button></li>`).join("")}</ul>${r.ai ? "" : `<p class="u-t-xs muted u-m0">اقتراحات تلقائية من فئات منتجاتك. اربط مزوّد ذكاء من <a href="#/aihub">مركز الذكاء</a> لتصاميم أدق.</p>`}`;
         out.querySelectorAll("[data-st-apply]").forEach((ab) => ab.addEventListener("click", async () => { const x = E.props[Number(ab.dataset.stApply)]; Object.assign(E.design, { theme: x.theme, sections: x.sections, bannerText: x.bannerText, announce: x.announce }); Object.assign(E.store, { accent: x.accent, tagline: x.tagline, about: x.about }); ab.disabled = true; await save(`طُبّق تصميم «${x.name}» وحُفظ ✓`); tab("design"); }));
       } catch (er) { out.innerHTML = `<p role="alert">${h(errText(er))}</p>`; } b.disabled = false; });
     p.querySelector("#st-cmf").addEventListener("submit", async (e) => { e.preventDefault(); const c = p.querySelector("#st-cmc").value.trim(), out = p.querySelector("#st-cmo"), err = p.querySelector("#st-cme"), b = e.currentTarget.querySelector("button");
@@ -355,6 +358,6 @@
     box.querySelectorAll("[data-st-go]").forEach((b) => b.addEventListener("click", () => { tab(b.dataset.stGo, true); view.querySelector("#st-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
   }
 
-  window.MPStore = { front, editor, item, qr, frontHtml };
+  window.MPStore = { front, editor, item, qr, frontHtml, shareSheet, tpl, TH };
   if (typeof DB !== "undefined" && DB.onboarded) { const m = /^#\/market\/(seller|store)(?:\/([^/?]+))?/.exec(location.hash); if (m) { if (m[1] === "store") editor(); else if (m[2] && !/[?&]all=reviews/.test(location.hash)) front(decodeURIComponent(m[2])); } }
 })();

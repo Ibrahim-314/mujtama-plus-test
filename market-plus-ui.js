@@ -10,7 +10,7 @@
 (function MarketPlusUI() {
   if (window.MPMarketPlus || !window.MPMarket?._u) return;
   const U = window.MPMarket._u;
-  const { h, enc, api, pi, piTxt, cnt, day, icon, card, stars, errText, back, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, meId, say } = U;
+  const { h, enc, api, pi, piTxt, cnt, day, icon, card, stars, errText, back, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, meId, say, hostOf, subnav } = U;
   const PLUS = "/api/market/plus";
   const left = (iso) => { const ms = new Date(iso) - Date.now(); if (!(ms > 0)) return "انتهى"; const hr = Math.floor(ms / 36e5); return hr >= 24 ? `${cnt(Math.floor(hr / 24))} يوم و${cnt(hr % 24)} ساعة` : hr >= 1 ? `${cnt(hr)} ساعة` : `${cnt(Math.max(1, Math.round(ms / 6e4)))} دقيقة`; };
   const OFS = { pending: ["بانتظار رد البائع", "warn"], countered: ["البائع ردّ بسعر", "info"], accepted: ["مقبول", "ok"], declined: ["مرفوض", ""], withdrawn: ["مسحوب", ""], used: ["تم الشراء به", "ok"], expired: ["انتهت مهلته", ""] };
@@ -52,7 +52,7 @@
     // offer (buyer) / tools (seller)
     if (buy) {
       if (o.mine) {
-        buy.querySelector(".mk-btns")?.insertAdjacentHTML("beforeend", `<a class="btn ghost" href="#/market/new?from=${enc(L.id)}">${icon("copy")}انسخ الإعلان</a><button type="button" class="btn ghost" id="mp-sale">${icon("tag")}${x.sale ? "عدّل الخصم" : "خصم لفترة"}</button>${x.pendingOffers ? `<a class="btn ghost" href="#/market/offers">${icon("tag")}${cnt(x.pendingOffers)} عرض سعر</a>` : ""}`);
+        buy.querySelector(".mk-btns")?.insertAdjacentHTML("beforeend", `<a class="btn ghost" href="#/market/new?from=${enc(L.id)}">${icon("copy")}انسخ الإعلان</a><button type="button" class="btn ghost" id="mp-sale">${icon("tag")}${x.sale ? "عدّل الخصم" : "خصم لفترة"}</button>${x.pendingOffers ? `<a class="btn ghost" href="#/market/sell?tab=orders&amp;sub=offers">${icon("tag")}${cnt(x.pendingOffers)} عرض سعر</a>` : ""}`);
         v.querySelector("#mp-sale")?.addEventListener("click", () => saleSheet(L.id, () => window.MPMarket.item(L.id), !!x.sale));
       } else if (L.status === "active") {
         const of = x.offer;
@@ -117,8 +117,8 @@
   /* ---------- #/market/offers ---------- */
   const OF = { tab: "seller" };
   async function offersView() {
-    const v = view, token = begin();
-    v.innerHTML = page(`${icon("tag")} عروض الأسعار`, `<div class="mk-tabs seg" role="tablist" aria-label="العروض">${[["seller", "الواردة لي"], ["buyer", "اللي أرسلتها"]].map(([k, l]) => `<button type="button" role="tab" aria-selected="${OF.tab === k}" data-oft="${k}">${l}</button>`).join("")}</div><div id="mp-ofp" aria-live="polite"><div class="skel"></div></div>`);
+    const v = hostOf(), emb = v !== view, token = begin();
+    v.innerHTML = (emb ? (t, b) => `<div class="wrap mk-page">${b}</div>` : page)(`${icon("tag")} عروض الأسعار`, `<div class="mk-tabs seg" role="tablist" aria-label="العروض">${[["seller", "الواردة لي"], ["buyer", "اللي أرسلتها"]].map(([k, l]) => `<button type="button" role="tab" aria-selected="${OF.tab === k}" data-oft="${k}">${l}</button>`).join("")}</div><div id="mp-ofp" aria-live="polite"><div class="skel"></div></div>`);
     focusH();
     v.querySelectorAll("[data-oft]").forEach((b) => b.addEventListener("click", () => { OF.tab = b.dataset.oft; offersView(); }));
     let r; try { r = await api("GET", `${PLUS}/offers?role=${OF.tab}`); } catch (e) { if (live(token)) v.querySelector("#mp-ofp").innerHTML = errBox(e); return; }
@@ -142,13 +142,13 @@
   /* ---------- #/market/saved ---------- */
   async function savedView() {
     const v = view, token = begin();
-    v.innerHTML = page(`${icon("heartF")} المفضلة`, `<div id="mp-svl"><div class="skel"></div></div><h3 class="u-t-lg">${icon("bell")} عمليات البحث المحفوظة</h3><div id="mp-sss"><div class="skel sm"></div></div>`, ["#/market", "السوق"]);
+    v.innerHTML = `<div class="wrap mk-page mk3">${subnav("saved")}<h2 id="mk-h" tabindex="-1">${icon("heartF")} المحفوظات</h2><div id="mp-svl"><div class="skel"></div></div><h3 class="u-t-lg">${icon("bell")} عمليات البحث المحفوظة</h3><div id="mp-sss"><div class="skel sm"></div></div></div>`;
     focusH();
     let a, b; try { [a, b] = await Promise.all([api("GET", `${PLUS}/saves`), api("GET", `${PLUS}/searches`)]); } catch (e) { if (live(token)) v.querySelector("#mp-svl").innerHTML = errBox(e); return; }
     if (!live(token)) return;
     const items = a.items || [];
-    v.querySelector("#mp-svl").innerHTML = items.length ? `<ul class="mk-grid f-grid">${items.map((c) => card(c).replace('<span class="mk-m">', c.dropped ? `<span class="mk-drop">${icon("trendUp")} نزل من ${h(piTxt(c.savedPrice))}</span><span class="mk-m">` : '<span class="mk-m">')).join("")}</ul>`
-      : `<div class="empty mk-empty">المفضلة فاضية. اضغط ♥ على أي إعلان ونبهك إذا نزل سعره.<br><br><a class="btn" href="#/market">تصفّح السوق</a></div>`;
+    v.querySelector("#mp-svl").innerHTML = items.length ? `<ul class="mk3-grid">${items.map((c) => card(c).replace('<span class="price mk-pr">', c.dropped ? `<span class="mk-drop">${icon("trendUp")} نزل من ${h(piTxt(c.savedPrice))}</span><span class="price mk-pr">` : '<span class="price mk-pr">').replace('aria-pressed="false"', 'aria-pressed="true"').replace(/<use href="#i-heart"\/>/, '<use href="#i-heartF"/>')).join("")}</ul>`
+      : `<div class="empty mk-empty">المحفوظات فاضية. اضغط القلب على أي منتج ونبهك إذا نزل سعره.<br><br><a class="btn" href="#/market">تصفّح السوق</a></div>`;
     const ss = b.items || [];
     const sss = v.querySelector("#mp-sss");
     sss.innerHTML = ss.length ? `<ul class="card mk-list">${ss.map((s) => `<li class="mk-row" data-ss="${h(s.id)}"><div class="grow"><b>${h([s.q, s.category ? CAT[s.category] : "", s.city, s.max ? `حتى ${piTxt(s.max)}` : ""].filter(Boolean).join(" · "))}</b>${s.lastHitAt ? `<div class="u-t-xs muted">آخر تطابق ${h(day(s.lastHitAt))}</div>` : ""}</div><button type="button" class="btn ghost sm" data-ssd aria-label="احذف البحث">حذف</button></li>`).join("")}</ul>`
@@ -214,7 +214,7 @@
       html += `<section class="card"><h3 class="u-m0 u-mb6 u-t-lg">المشتري</h3><p class="u-m0 u-t-sm">${br.count ? `${stars(br.avg, br.count)} ${h(Number(br.avg).toLocaleString("ar-EG"))} من ${cnt(br.count)} بائع` : "ما عنده تقييمات من بائعين بعد"} · ${cnt(br.completed)} طلب مكتمل</p>
         ${x.canRateBuyer ? `<form id="mp-rbf" class="u-mt8" novalidate><fieldset class="mk-rate"><legend>قيّم المشتري</legend>${[5, 4, 3, 2, 1].map((n) => `<label><input type="radio" name="rb" value="${n}"${n === 5 ? " checked" : ""}> ${cnt(n)}★</label>`).join("")}</fieldset>${field("mp-rbt", "ملاحظة (اختياري)", `<input type="text" id="mp-rbt" maxlength="300">`)}<button class="btn sm" type="submit">أرسل التقييم</button></form>`
         : x.myBuyerReview ? `<p class="u-m0 u-mt6 u-t-sm">تقييمك له: ${stars(x.myBuyerReview.rating)}${x.myBuyerReview.text ? ` · ${h(x.myBuyerReview.text)}` : ""}</p>` : ""}</section>`;
-      if ((x.replies || []).length && x.conversationId) html += `<section class="card"><h3 class="u-m0 u-mb6 u-t-lg">${icon("comment")} ردود جاهزة</h3><div class="mk-chips">${x.replies.map((r, i) => `<button type="button" class="chip f" data-qr="${i}">${h(r.length > 40 ? r.slice(0, 40) + "…" : r)}</button>`).join("")}</div><p class="u-t-xs muted u-m0 u-mt6">تنسخ الرد، وبعدها الصقه في <a href="#/chat/${enc(x.conversationId)}">محادثة الطلب</a>. <a href="#/market/store">عدّل الردود</a></p></section>`;
+      if ((x.replies || []).length && x.conversationId) html += `<section class="card"><h3 class="u-m0 u-mb6 u-t-lg">${icon("comment")} ردود جاهزة</h3><div class="mk-chips">${x.replies.map((r, i) => `<button type="button" class="chip f" data-qr="${i}">${h(r.length > 40 ? r.slice(0, 40) + "…" : r)}</button>`).join("")}</div><p class="u-t-xs muted u-m0 u-mt6">تنسخ الرد، وبعدها الصقه في <a href="#/chat/${enc(x.conversationId)}">محادثة الطلب</a>. <a href="#/market/sell?tab=store">عدّل الردود</a></p></section>`;
     }
     if (!html) return;
     acts.insertAdjacentHTML("afterend", html);
@@ -235,7 +235,7 @@
     head.classList.add("mk-store", "a-" + r.accent);
     head.querySelector(".mk-seller .grow")?.insertAdjacentHTML("beforeend", `${r.trusted ? `<span class="mk-trust-b lbl">${icon("shield")}بائع موثوق</span>` : ""}${r.tagline ? `<div class="mk-tagline">${h(r.tagline)}</div>` : ""}`);
     head.insertAdjacentHTML("beforeend", `${r.about ? `<p class="u-mt10 u-mb0" dir="auto">${h(r.about)}</p>` : ""}<div class="mk-btns u-mt10"><span class="u-t-sm muted">${cnt(r.followers)} متابع</span>
-      ${mine ? `<a class="btn ghost sm" href="#/market/store">${icon("pen")}عدّل متجرك</a>` : meId() ? `<button type="button" class="btn sm" id="mp-sfw" aria-pressed="${r.following}">${r.following ? "تتابع المتجر" : "تابع المتجر"}</button>` : ""}
+      ${mine ? `<a class="btn ghost sm" href="#/market/sell?tab=store">${icon("pen")}عدّل متجرك</a>` : meId() ? `<button type="button" class="btn sm" id="mp-sfw" aria-pressed="${r.following}">${r.following ? "تتابع المتجر" : "تابع المتجر"}</button>` : ""}
       <button type="button" class="btn ghost sm" id="mp-ssh">${icon("share")}انسخ رابط المتجر</button></div>`);
     v.querySelector("#mp-ssh").addEventListener("click", () => copy(r.link.startsWith("http") ? r.link : `${location.origin}/#/market/seller/${encodeURIComponent(sel.handle)}`));
     v.querySelector("#mp-sfw")?.addEventListener("click", async (e) => { const b = e.currentTarget; b.disabled = true; try { const x = await api("POST", `${PLUS}/follow/${enc(r.sellerId)}`); b.setAttribute("aria-pressed", String(x.following)); b.textContent = x.following ? "تتابع المتجر" : "تابع المتجر"; b.parentElement.querySelector(".muted").textContent = `${cnt(x.followers)} متابع`; } catch (er) { toast(errText(er)); } b.disabled = false; });
@@ -252,7 +252,7 @@
       ${w.top?.length ? `<p class="u-m0 u-mt8 u-t-sm"><b>الأكثر طلباً:</b> ${w.top.map((x) => `<a href="#/market/item/${enc(x.id)}">${h(x.title)}</a> (${cnt(x.orders)})`).join("، ")}</p>` : ""}
       ${w.lowStock?.length ? `<p class="u-m0 u-mt6 u-t-sm mk-low">${icon("alert")} قارب ينفد: ${w.lowStock.map((x) => `<a href="#/market/edit/${enc(x.id)}">${h(x.title)}</a> (${cnt(x.quantity)})`).join("، ")}</p>` : ""}
       <ul class="mk-wtips">${(w.tips || []).map((t) => `<li>${icon("bulb")} ${h(t)}</li>`).join("")}</ul>
-      <div class="mk-btns">${w.pendingOffers ? `<a class="btn sm" href="#/market/offers">ردّ على العروض</a>` : ""}${w.toShip ? `<a class="btn ghost sm" href="#/market/orders">اشحن الطلبات</a>` : ""}<a class="btn ghost sm" href="#/market/store">${icon("store")}متجري</a></div></section>`;
+      <div class="mk-btns">${w.pendingOffers ? `<a class="btn sm" href="#/market/sell?tab=orders&amp;sub=offers">ردّ على العروض</a>` : ""}${w.toShip ? `<a class="btn ghost sm" href="#/market/orders">اشحن الطلبات</a>` : ""}<a class="btn ghost sm" href="#/market/sell?tab=store">${icon("store")}متجري</a></div></section>`;
   }
 
   function route(a) { if (a === "offers") return offersView(); if (a === "saved") return savedView(); if (a === "store") return window.MPStore ? window.MPStore.editor() : storeView(); if (a === "assist") return assistView(); return Views.notFound(); }

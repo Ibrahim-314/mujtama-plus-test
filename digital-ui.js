@@ -39,18 +39,18 @@
   const Q = { type: "", q: "" };
   async function storeView() {
     page("المنتجات الرقمية", `<form id="dg-s" class="fx-host" role="search"><input type="search" name="q" value="${h(Q.q)}" placeholder="ابحث عن كتاب أو قالب أو دورة" aria-label="بحث"><button class="btn">بحث</button></form><div class="f-chips" id="dg-ch"></div><div id="dg-list"><div class="skel"></div></div>`, ["#/market", "السوق"], "bag",
-      `<a class="btn" href="#/digital/new">${UI.icon("plus", "sm")} بيع منتج رقمي</a><a class="btn outline" href="#/purchases">مشترياتي</a><a class="btn outline" href="#/digital/sales">${UI.icon("chart", "sm")} مبيعاتي</a>`);
+      `<a class="btn" href="#/market/new?kind=digital">${UI.icon("plus", "sm")} بيع منتج رقمي</a><a class="btn outline" href="#/purchases">مشترياتي</a><a class="btn outline" href="#/market/sell?tab=orders&amp;sub=digital">${UI.icon("chart", "sm")} مبيعاتي</a>`);
     $("#dg-s").addEventListener("submit", (e) => { e.preventDefault(); Q.q = e.target.q.value.trim(); storeView(); });
     let d; try { d = await api("GET", `/api/digital/store?type=${enc(Q.type)}&q=${enc(Q.q)}`); } catch (e) { if ($("#dg-list")) $("#dg-list").innerHTML = errBox(e); return; }
     if (!$("#dg-ch") || !$("#dg-list")) return; // left the store while loading (or a newer render replaced it)
     $("#dg-ch").innerHTML = [{ key: "", label: "الكل" }, ...d.types].map((t) => `<a href="#/digital" class="chip f" data-t="${h(t.key)}"${Q.type === t.key ? ' aria-current="true"' : ""}>${ico(t.key)}${h(t.label)}</a>`).join("");
     view.querySelectorAll("[data-t]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); Q.type = a.dataset.t; storeView(); }));
-    $("#dg-list").innerHTML = (d.enabled ? "" : `<div class="notice dg-note" role="status">${UI.icon("wallet")}<div>${h(d.note)}</div></div>`) + (d.items.length ? `<div class="dg-grid f-grid">${d.items.map((x) => `<a class="dg-card f-card" href="#/digital/p/${enc(x.id)}"><div class="im" style="background-image:url('${h(safe(x.cover?.thumb || x.cover?.url))}')"></div><div class="b"><div class="t">${h(x.title)}</div><div class="p">${amt(x.price)}</div><div class="muted dg-sm">${ico(x.type)}${h(x.typeLabel)} · @${h(x.seller?.handle || "")}</div></div></a>`).join("")}</div>` : UI.empty({ title: `لا منتجات بعد${Q.q || Q.type ? " بهذا البحث" : ""}`, text: Q.q || Q.type ? "جرّب كلمة أخرى أو اختر «الكل»." : "كن أول من يبيع كتاباً أو قالباً أو دورة." }));
+    $("#dg-list").innerHTML = (d.enabled ? "" : `<div class="notice dg-note" role="status">${UI.icon("wallet")}<div>${h(d.note)}</div></div>`) + (d.items.length ? `<div class="dg-grid f-grid">${d.items.map((x) => `<a class="dg-card f-card" href="#/market/item/${enc(x.id)}"><div class="im" style="background-image:url('${h(safe(x.cover?.thumb || x.cover?.url))}')"></div><div class="b"><div class="t">${h(x.title)}</div><div class="p">${amt(x.price)}</div><div class="muted dg-sm">${ico(x.type)}${h(x.typeLabel)} · @${h(x.seller?.handle || "")}</div></div></a>`).join("")}</div>` : UI.empty({ title: `لا منتجات بعد${Q.q || Q.type ? " بهذا البحث" : ""}`, text: Q.q || Q.type ? "جرّب كلمة أخرى أو اختر «الكل»." : "كن أول من يبيع كتاباً أو قالباً أو دورة." }));
   }
 
   /* ---------- #/digital/p/:id ---------- */
   async function productView(lid) {
-    page("المنتج", `<div class="skel"></div><div class="skel"></div>`, ["#/digital", "المنتجات الرقمية"]);
+    page("المنتج", `<div class="skel"></div><div class="skel"></div>`, ["#/market?seg=digital", "المنتجات الرقمية"]);
     let d; try { d = await api("GET", "/api/digital/products/" + enc(lid)); } catch (e) { view.querySelectorAll(".skel").forEach((x) => x.remove()); $(".wrap").insertAdjacentHTML("beforeend", errBox(e)); return; }
     view.querySelectorAll(".skel").forEach((x) => x.remove());
     const L = d.listing, P = d.product, mine = L.mine;
@@ -65,7 +65,7 @@
       ${P.preview ? `<p><a class="btn ghost" href="${h(safe(P.preview))}" target="_blank" rel="noopener">عرض المعاينة</a></p>` : ""}
       ${P.sampleText ? `<details class="dg-note"><summary>عيّنة مجانية</summary><p class="u-pre">${h(P.sampleText)}</p></details>` : ""}
       <div class="dg-note">︎ ${h(P.refundPolicyText)}<br>${UI.icon("download","sm")} حتى ${P.downloadLimit} مرات تنزيل${P.license ? "<br>يأتي مع مفتاح ترخيص" : ""}</div>
-      ${mine ? `<div class="dg-bar"><a class="btn" href="#/digital/edit/${enc(L.id)}">تعديل</a><a class="btn ghost" href="#/digital/sales">المبيعات</a></div>` : `<button type="button" class="btn ghost" id="dg-rep">إبلاغ عن المنتج</button>`}`);
+      ${mine ? `<div class="dg-bar"><a class="btn" href="#/market/edit/${enc(L.id)}">تعديل</a><a class="btn ghost" href="#/market/sell?tab=orders&amp;sub=digital">المبيعات</a></div>` : `<button type="button" class="btn ghost" id="dg-rep">إبلاغ عن المنتج</button>`}`);
     $("#dg-buy")?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true;
       try {
@@ -87,7 +87,7 @@
 
   /* ---------- #/digital/new, #/digital/edit/:id ---------- */
   async function formView(lid) {
-    page(lid ? "تعديل المنتج الرقمي" : "بيع منتج رقمي", `<div class="skel"></div>`, ["#/digital", "المنتجات الرقمية"]);
+    page(lid ? "تعديل المنتج الرقمي" : "بيع منتج رقمي", `<div class="skel"></div>`, ["#/market?seg=digital", "المنتجات الرقمية"]);
     const W0 = $(".wrap"); let c, cur = null, mine;
     try { [c, mine] = await Promise.all([cfg(), api("GET", "/api/me/digital/files")]); if (lid) cur = await api("GET", "/api/digital/products/" + enc(lid)); } catch (e) { if (W0?.isConnected) $(".skel").outerHTML = errBox(e); return; }
     if (!W0?.isConnected) return; // a newer render replaced this view while we waited
@@ -125,7 +125,7 @@
       e.preventDefault(); err(); const f = e.target;
       const body = { title: f.title.value.trim(), description: f.description.value, price: Number(f.price.value), type: f.type.value, files: st.files, previewFile: st.preview, sampleText: f.sample.value || null, license: f.license.checked, downloadLimit: Number(f.dl.value), refundPolicy: f.policy.value };
       if (!lid || st.images.length) body.images = st.images;
-      try { const r = await api(lid ? "PATCH" : "POST", lid ? "/api/digital/products/" + enc(lid) : "/api/digital/products", body); say("حُفظ ✓"); location.hash = "#/digital/p/" + enc(r.listing.id); } catch (x) { err(x.message); }
+      try { const r = await api(lid ? "PATCH" : "POST", lid ? "/api/digital/products/" + enc(lid) : "/api/digital/products", body); say("حُفظ ✓"); location.hash = "#/market/item/" + enc(r.listing.id); } catch (x) { err(x.message); }
     });
   }
 
@@ -155,7 +155,7 @@
     if (view._pu !== tok || !host.isConnected) return;
     host.removeAttribute("aria-busy");
     const ST = { active: "", refunded: "مسترد", revoked: "أُوقف بقرار من الإشراف", unavailable: "غير متاح" };
-    host.innerHTML = d.items.map((it) => `<section class="card dg-it" aria-label="${h(it.title)}"><div class="dg-bar dg-sp"><b><a href="#/digital/p/${enc(it.listingId)}">${h(it.title)}</a></b><span class="muted">${day(it.grantedAt)}${ST[it.status] ? " · " + ST[it.status] : ""}</span></div>
+    host.innerHTML = d.items.map((it) => `<section class="card dg-it" aria-label="${h(it.title)}"><div class="dg-bar dg-sp"><b><a href="#/market/item/${enc(it.listingId)}">${h(it.title)}</a></b><span class="muted">${day(it.grantedAt)}${ST[it.status] ? " · " + ST[it.status] : ""}</span></div>
       ${it.product ? `<ul class="dg-files">${it.product.files.map((f) => `<li><span class="g">${h(f.name)} <small class="muted" dir="ltr">${size(f.size)}</small></span><button type="button" class="btn sm" data-dl="${h(it.id)}" data-f="${h(f.id)}"${it.downloadsLeft ? "" : " disabled"}>تنزيل</button></li>`).join("")}</ul><div class="muted dg-sm">متبقٍ ${UI.num(it.downloadsLeft)} من ${UI.num(it.downloadLimit)} مرات تنزيل · رابط التنزيل صالح ${UI.num(it.product.linkTtlMin)} دقيقة</div>` : ""}
       ${it.licenseKey ? `<p>مفتاح الترخيص: <span class="dg-key">${h(it.licenseKey)}</span></p>` : ""}
       ${it.refund?.allowed ? `<button type="button" class="btn ghost sm" data-rf="${h(it.id)}">طلب استرداد (حتى ${day(it.refund.until)})</button>` : ""}
@@ -171,14 +171,14 @@
 
   /* ---------- #/digital/sales ---------- */
   async function salesView() {
-    page("مبيعاتي الرقمية", `<div class="dg-bar"><a class="btn" href="#/digital/new">منتج جديد</a></div><div class="skel"></div>`, ["#/digital", "المنتجات الرقمية"]);
+    page("مبيعاتي الرقمية", `<div class="dg-bar"><a class="btn" href="#/market/new?kind=digital">منتج جديد</a></div><div class="skel"></div>`, ["#/market?seg=digital", "المنتجات الرقمية"]);
     let d; try { d = await api("GET", "/api/me/digital/sales"); } catch (e) { $(".skel").outerHTML = errBox(e); return; }
     $(".skel").remove();
     const max = Math.max(1, ...d.series.map((s) => s.sales));
     $(".wrap").insertAdjacentHTML("beforeend", `<div class="dg-bar"><div class="u-f1 dg-note"><b>${d.totals.sales}</b> مبيعات</div><div class="u-f1 dg-note"><b>${amt(d.totals.net)}</b> صافي</div><div class="u-f1 dg-note"><b>${d.totals.downloads}</b> تنزيلات</div><div class="u-f1 dg-note"><b>${d.totals.refunds}</b> استرداد</div></div>
       <div role="img" aria-label="المبيعات خلال ٣٠ يوماً" style="display:flex;align-items:flex-end;gap:2px;height:80px">${d.series.map((s) => `<span title="${h(s.day)}: ${s.sales}" style="flex:1;height:${Math.max(3, Math.round((s.sales / max) * 100))}%;background:var(--brand,#5b2bd6);border-radius:3px 3px 0 0;opacity:${s.sales ? 1 : 0.25}"></span>`).join("")}</div>
       <p class="u-t-sm muted">${h(d.note)}</p>
-      <div style="overflow-x:auto"><table class="dg-t"><thead><tr><th>المنتج</th><th>المبيعات</th><th>الصافي</th><th>التنزيلات</th><th>استرداد</th><th></th></tr></thead><tbody>${d.items.map((x) => `<tr><td><a href="#/digital/p/${enc(x.listingId)}">${h(x.title)}</a>${x.status === "blocked" ? " <small>(موقوف)</small>" : ""}</td><td>${x.sales}</td><td>${amt(x.net)}</td><td>${x.downloads}</td><td>${x.refunds}</td><td><button type="button" class="btn ghost" data-lic="${h(x.listingId)}">التراخيص</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا منتجات بعد</td></tr>`}</tbody></table></div><div id="dg-lic"></div>
+      <div style="overflow-x:auto"><table class="dg-t"><thead><tr><th>المنتج</th><th>المبيعات</th><th>الصافي</th><th>التنزيلات</th><th>استرداد</th><th></th></tr></thead><tbody>${d.items.map((x) => `<tr><td><a href="#/market/item/${enc(x.listingId)}">${h(x.title)}</a>${x.status === "blocked" ? " <small>(موقوف)</small>" : ""}</td><td>${x.sales}</td><td>${amt(x.net)}</td><td>${x.downloads}</td><td>${x.refunds}</td><td><button type="button" class="btn ghost" data-lic="${h(x.listingId)}">التراخيص</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">لا منتجات بعد</td></tr>`}</tbody></table></div><div id="dg-lic"></div>
       <form id="dg-vk" class="dg-bar"><input name="k" dir="ltr" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" aria-label="تحقق من مفتاح ترخيص" class="u-f1 u-mh44"><button class="btn ghost">تحقق</button></form>`);
     view.querySelectorAll("[data-lic]").forEach((b) => b.addEventListener("click", async () => { try { const r = await api("GET", "/api/me/digital/licenses?listingId=" + enc(b.dataset.lic)); $("#dg-lic").innerHTML = `<ul class="dg-files">${r.items.map((x) => `<li><span class="dg-key">${h(x.key)}</span><span class="g">@${h(x.buyer)} · ${day(x.grantedAt)}</span><span class="muted">${h(x.status)}</span></li>`).join("") || `<li class="muted">لا مفاتيح (المنتج بلا ترخيص أو لم يُبع بعد)</li>`}</ul>`; } catch (x) { say(x.message); } }));
     $("#dg-vk").addEventListener("submit", async (e) => { e.preventDefault(); try { const r = await api("GET", "/api/me/digital/licenses?key=" + enc(e.target.k.value.trim())); say(r.valid ? `✓ مفتاح صالح — ${r.title}` : "✗ المفتاح غير صالح أو ليس لمنتجاتك"); } catch (x) { say(x.message); } });
@@ -191,13 +191,15 @@
     let d; try { d = await api("GET", "/api/admin/digital/reports"); } catch (e) { if (view._dgAdm === tok && $(".skel")) $(".skel").outerHTML = errBox(e); return; }
     if (view._dgAdm !== tok || !$(".wrap")) return;
     $(".skel")?.remove();
-    $(".wrap").insertAdjacentHTML("beforeend", d.items.map((r) => `<section class="u-p12 u-mb10 card"><b>${h(r.reasonLabel)}</b> — <a href="#/digital/p/${enc(r.listingId)}">${h(r.title)}</a><div class="muted">من @${h(r.reporter || "")} · ${day(r.createdAt)}</div>${r.details ? `<p class="u-pre">${h(r.details)}</p>` : ""}
+    $(".wrap").insertAdjacentHTML("beforeend", d.items.map((r) => `<section class="u-p12 u-mb10 card"><b>${h(r.reasonLabel)}</b> — <a href="#/market/item/${enc(r.listingId)}">${h(r.title)}</a><div class="muted">من @${h(r.reporter || "")} · ${day(r.createdAt)}</div>${r.details ? `<p class="u-pre">${h(r.details)}</p>` : ""}
       <div class="dg-bar"><button type="button" class="btn" data-a="takedown" data-id="${h(r.id)}">إزالة المنتج</button><button type="button" class="btn" data-a="takedown" data-rv="1" data-id="${h(r.id)}" style="background:var(--danger,#b91c1c)">إزالة + إيقاف التنزيل للمشترين</button><button type="button" class="btn ghost" data-a="dismiss" data-id="${h(r.id)}">رفض البلاغ</button></div></section>`).join("") || `<div class="empty">لا بلاغات مفتوحة ✓</div>`);
     view.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", async () => { if (b.dataset.a === "takedown" && !confirm("إزالة المنتج ومنع رفع ملفاته مرة أخرى؟")) return; try { await api("POST", `/api/admin/digital/reports/${enc(b.dataset.id)}/resolve`, { action: b.dataset.a, revoke: !!b.dataset.rv }); adminView(); } catch (x) { say(x.message); } }));
   }
 
   MPRoutes.extend((a, b, prev) => {
-    return { digital: () => (a === "p" && b ? productView(b) : a === "new" ? formView(null) : a === "edit" && b ? formView(b) : a === "sales" ? salesView() : storeView()),
+    /* v2.199: digital products live in the market — the old screens redirect to their market equivalents (data unchanged) */
+    const go = (h) => location.replace(h);
+    return { digital: () => go(a === "p" && b ? "#/market/item/" + b : a === "new" ? "#/market/new?kind=digital" : a === "edit" && b ? "#/market/edit/" + b : a === "sales" ? "#/market/sell?tab=orders&sub=digital" : "#/market?seg=digital"),
       purchases: () => libraryView() };
   });
   MPRoutes.add("admin", (a, b, next) => (a === "digital" ? adminView() : next()));
