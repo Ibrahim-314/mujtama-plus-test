@@ -1,5 +1,5 @@
 /* =====================================================================
- * مجتمع بلس — v2.202 «السوق v6 · المرحلتان ٢ و٣» (lazy sub-chunk "mk6" of the market chunk; styles: market-v6.css, same sub-chunk).
+ * مجتمع بلس — v2.202 «السوق v6 · المرحلتان ٢ و٣» (lazy sub-chunk "mk6" of the market chunk; styles: market-kit.css, sub-chunk "mk5", since v2.203).
  * Loaded by market-ui.js (U.v6) right after the market chunk lands, so it costs the core bundle and the market chunk nothing.
  * Order page: timeline مدفوع ← تجهيز ← شُحن ← وصل (+ «بدأت التجهيز» for the seller, the carrier link) · the order chat inline (the SAME
  *   order conversation through /api/chat, canned replies for the seller) · return request (reason, details, up to 4 photos, steps) ·
@@ -100,9 +100,9 @@
     let x; try { x = await api("GET", `${V6}/orders/${enc(o.id)}`); } catch { return; }
     if (!opt.live() || v.querySelector(".mk6-tl")) return;
     const steps = v.querySelector(".mk-steps"), acts = v.querySelector("#mk-acts");
-    const T_IC = { paid: "lock", preparing: "box", shipped: "truck", arrived: "check" };
+    const T_IC = { paid: "lock", preparing: "box", shipped: "truck", arrived: document.getElementById("i-home") ? "home" : "check" };
     if (!x.ended && x.timeline?.length) {
-      const html = `<ol class="mk6-tl${x.timeline.length === 2 ? " two" : ""}" aria-label="مراحل الطلب">${x.timeline.map((s) => `<li class="${s.done ? "done" : ""}${s.current ? " cur" : ""}"${s.current ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${ic(T_IC[s.key] || "check")}</span><b>${h(s.label)}</b><small${s.at ? ` title="${h(day(s.at))}"` : ""}>${s.at ? h(dShort(s.at)) : s.done ? "تم" : s.current ? "الآن" : ""}</small></li>`).join("")}</ol>`
+      const html = `<ol class="mk6-tl${x.timeline.length === 2 ? " two" : ""}" aria-label="مراحل الطلب">${x.timeline.map((s) => `<li class="${s.done ? "done" : ""}${s.current ? " cur" : ""}"${s.current ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${ic(s.done && !s.current && s.key === "arrived" ? "check" : T_IC[s.key] || "check")}</span><b>${h(s.label)}</b><small${s.at ? ` title="${h(day(s.at))}"` : ""}>${s.at ? h(dShort(s.at)) : s.done ? "تم" : s.current ? "التالي" : ""}</small></li>`).join("")}</ol>`
         + (x.tracking?.url || x.canPrepare ? `<div class="mk6-tla">${x.tracking?.url ? `<a class="btn sm" href="${h(x.tracking.url)}" target="_blank" rel="noopener noreferrer">${ic("truck")}تتبّع مع ${h(x.tracking.carrierName || "شركة الشحن")}</a>` : ""}${x.canPrepare ? `<button type="button" class="btn sm" id="mk6-prep">${ic("box")}بدأت التجهيز</button>` : ""}</div>` : "");
       if (steps) steps.outerHTML = html; else acts?.insertAdjacentHTML("beforebegin", html);
     }

@@ -1,5 +1,5 @@
 /* =====================================================================
- * مجتمع بلس — v2.201 «السوق v5 · المرحلة ١» (lazy "market" chunk, after market-v4-ui.js; styles: market-v5.css = sub-chunk "mk5").
+ * مجتمع بلس — v2.201 «السوق v5 · المرحلة ١» (lazy "market" chunk, after market-v4-ui.js; styles: market-kit.css = sub-chunk "mk5", the one market stylesheet since v2.203).
  * Home: admin promo banners (carousel, swipe, auto-advance, pauses on touch / focus / reduced motion) · «عروض اليوم» with a countdown
  *   per deal · «مختار لك» · «وصل حديثاً» · «متاجر من مجتمعاتك» · «الأكثر مبيعاً هذا الأسبوع».
  * Product: variants picker (stock + price delta per option) · add to cart · «نبّهني» · «N يشاهدونه الآن» · product video · pinch / double-tap

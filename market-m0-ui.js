@@ -1,4 +1,4 @@
-/* مجتمع بلس — v2.203 «السوق M0: نظام تصميم موحد» (sub-chunk "mk0" of "market": this file + mk-kit.css + market-m0.css).
+/* مجتمع بلس — v2.203 «السوق M0: نظام تصميم موحد» (sub-chunk "mk0" of "market"; styles: market-kit.css, sub-chunk "mk5").
  * Lays the product, order and store screens out on the mk-kit (see DESIGN.md «mk-kit»). It never redraws data and never calls
  * payment, escrow or order APIs: it moves the nodes the market layers already drew (their listeners and ids stay) into kit
  * sections, and a MutationObserver slots nodes that a later layer adds (reviews, Q&A, tracking, returns…) into their place.
@@ -6,7 +6,9 @@
  *   order    #/market/orders/:id  status card + horizontal stepper + collapsible history · shipment · payment · address ·
  *                                  sticky bar with ONE primary action + ⋯ sheet (chat in a sheet, dispute in red)
  *   store    #/market/seller/:h   140px cover · overlapping logo · 4 stats · متابعة/مشاركة/⋯ · tabs · chips + sort
- * body.mk0-deep (product + order) hides the app bottom nav; body.mk0-on (also the store) hides the floating assistant. */
+ *   kit      MPMarketM0.kit       the unified parts as HTML: card · price · stars · badge · btn · steps · skel · ph (DESIGN.md «mk-kit»)
+ * body.mk0-deep (product, cart, checkout, addresses, order) hides the app bottom nav and the floating buttons; body.mk0-on (also
+ * the store) hides the floating assistant. */
 (function MarketM0() {
   const U = window.MPMarket?._u; if (!U) return;
   const { h, icon, cnt, arN, piA, day, piOn } = U;
@@ -17,7 +19,7 @@
   const num = (s) => { const x = parseFloat(String(s || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g, ".").replace(/[٬,]/g, "")); return Number.isFinite(x) ? x : NaN; };
 
   /* ---------- route classes ---------- */
-  const DEEP = /^#\/market\/(item\/|orders\/[^/?#])/, ON = /^#\/market\/(item\/|orders\/[^/?#]|seller\/)/;
+  const DEEP = /^#\/market\/(item\/|orders\/[^/?#]|cart(?:$|[/?])|checkout(?:$|[/?])|addresses(?:$|[/?]))/, ON = /^#\/market\/(item\/|orders\/[^/?#]|seller\/|cart(?:$|[/?])|checkout(?:$|[/?])|addresses(?:$|[/?]))/;
   const route = () => { const s = location.hash; document.body.classList.toggle("mk0-deep", DEEP.test(s)); document.body.classList.toggle("mk0-on", ON.test(s)); };
   addEventListener("hashchange", route); route();
 
@@ -55,6 +57,17 @@
     $(s, "#mk0-sht").focus();
     return s;
   }
+  /* .mk-page is a size container (market.css: container-type, for its @container rules), and a container is the containing block of
+   * its position:fixed descendants — so a sticky bar inside it scrolled away with the page and sat on top of the app nav. The bar is
+   * moved next to the page (still inside #view: later layers find it with view.querySelector, and it goes when the view is redrawn). */
+  // .mk-page is a size container (container-type), which traps position:fixed children: the sticky bar moves next to the page,
+  // in a display:contents wrapper that carries the page's data-mk-listing / data-mk-order, so scoped selectors still find it
+  const lift = (pg, bar) => {
+    if (!bar || !pg.parentNode || bar.parentElement?.classList.contains("mk0-barw")) return;
+    const w = document.createElement("div"); w.className = "mk0-barw";
+    for (const a of ["data-mk-listing", "data-mk-order"]) if (pg.hasAttribute(a)) w.setAttribute(a, pg.getAttribute(a));
+    pg.after(w); w.append(bar);
+  };
   const holdClose = () => { const s = document.getElementById("sheet"); if (s && !s.classList.contains("hidden") && s.querySelector(".mkk-sheet") && typeof closeSheet === "function") closeSheet(); };
 
   /* =====================================================================
@@ -134,6 +147,11 @@
           const ob = el(`<button type="button" class="mk0-buy" id="mk0-buy">اشترِ الآن</button>`); bar.append(ob); ob.addEventListener("click", () => piSheet(pg));
         }
       }
+      lift(pg, bar);
+      // the bar repeats the price only once the page's own price has scrolled away (the price shows once on screen)
+      const mp = $(pg, ".mk0-info .mk3-price");
+      if (mp && "IntersectionObserver" in window) { const io = new IntersectionObserver(([e]) => bar.classList.toggle("mk0-pin", !e.isIntersecting && e.boundingClientRect.top < 0)); io.observe(mp); pg._m0io = io; }
+      else bar.classList.add("mk0-pin");
     }
     // late layers
     const sync = () => {
@@ -210,6 +228,7 @@
     // 3. sticky bar: one primary state action + ⋯
     const bar = el(`<div class="mk3-bar mkk-bar mk0-obar" id="mk0-obar"><div class="mk0-pri"></div><button type="button" class="mkk-ibtn tonal mk0-more" id="mk0-more" aria-haspopup="dialog" aria-label="المزيد: المحادثة، الفاتورة، الاسترجاع، النزاع">${icon("more")}</button></div>`);
     if (acts) acts.before(bar); else pg.append(bar);
+    lift(pg, bar);
     const pri = $(bar, ".mk0-pri");
     const pickPrimary = () => {
       if (pri.firstElementChild?.isConnected && pri.contains(pri.firstElementChild)) return;
@@ -229,7 +248,7 @@
     });
     // chat opens in a sheet when the inline order chat is there
     const chatHome = S("mk0-chat-home"); chatHome.hidden = true; metaRow.after(chatHome);
-    pg.addEventListener("click", (e) => { const a = e.target.closest("#mk-chat"); if (!a) return; const c = $(pg, ".mk6-chat") || $(chatHome, ".mk6-chat"); if (!c) return; e.preventDefault(); setTimeout(() => chatSheet(c, chatHome), 0); });
+    v.addEventListener("click", (e) => { if (!pg.isConnected) return; const a = e.target.closest("#mk-chat"); if (!a || a.closest("#sheet")) return; const c = $(pg, ".mk6-chat") || $(chatHome, ".mk6-chat"); if (!c) return; e.preventDefault(); setTimeout(() => chatSheet(c, chatHome), 0); });
     document.addEventListener("click", function onDoc(e) { if (!pg.isConnected) return document.removeEventListener("click", onDoc, true); const a = e.target.closest("#sheet #mk-chat"); if (!a) return; const c = $(chatHome, ".mk6-chat"); if (!c) return; e.preventDefault(); setTimeout(() => chatSheet(c, chatHome), 0); }, true);
     const sync = () => {
       pickPrimary();
@@ -254,7 +273,7 @@
     const p = $(trk, "p.u-m0:not(.muted)"); if (!p) return;
     const nb = $(p, "bdi"), cp = $(p, "#mp-trc"), go = $(p, "a.btn"), first = p.firstChild?.nodeType === 3 ? p.firstChild.textContent : "";
     const name = first.replace(/·/g, "").trim();
-    const row = el(`<div class="mk0-car"><span class="lg" aria-hidden="true">${h((name || "؟").replace(/\s+/g, "").slice(0, 4).toUpperCase())}</span><div class="info"><b>${h(name || "شركة الشحن")}</b><span class="trk"></span></div></div>`);
+    const row = el(`<div class="mk0-car"><span class="lg" aria-hidden="true">${icon("truck")}</span><div class="info"><b>${h(name || "شركة الشحن")}</b><span class="trk"></span></div></div>`);
     if (nb) $(row, ".trk").append(nb);
     if (cp) { cp.className = "mkk-ibtn mk0-cp"; cp.setAttribute("aria-label", "انسخ رقم الشحنة"); cp.innerHTML = icon("copy"); $(row, ".trk").append(cp); }
     if (go) { go.className = "mkk-btn sec sm mk0-go"; go.innerHTML = `${icon("link")}تتبّع`; row.append(go); }
@@ -277,7 +296,7 @@
     if (!hero) return;
     // cover: image, or a calm pattern (never an empty block)
     if (cover && !$(cover, "img")) cover.classList.add("mk0-pat");
-    const ct = $(pg, ".st-cover-t"); if (ct) ct.classList.add("mk0-cvt");
+    const ct = $(pg, ".st-cover-t"); if (ct) { ct.classList.add("mk0-cvt"); const tg = $(idb, ".st-tag, p"); if (tg && txt(tg) === txt(ct)) ct.hidden = true; } // the tagline shows once (cover line = bio line → keep the bio)
     // name + one badge (verified when the store carries any trust badge)
     const nm = $(idb, "h2"); if (nm && (S.badges || []).length) nm.insertAdjacentHTML("beforeend", `<span class="mk0-vf" role="img" aria-label="متجر موثّق">${icon("verified")}</span>`);
     // 4-stat row
@@ -322,5 +341,23 @@
     void liveF;
   }
 
-  window.MPMarketM0 = { item, order, store, version: "2.203.0" };
+  /* =====================================================================
+   * KIT — the unified market parts as HTML strings (classes in market-kit.css «mk-kit»). Every later phase draws with these:
+   * one product card, one price, one star row, ONE badge per card, three button weights, one stepper, one skeleton, one placeholder.
+   * ===================================================================== */
+  const kit = {
+    ph: (ic = "box") => `<span class="mkk-ph" aria-hidden="true">${icon(ic)}</span>`,
+    price: (now, was) => { const n = Number(now), w = Number(was); const off = w > n && n >= 0 ? Math.max(1, Math.round((1 - n / w) * 100)) : 0; return `<span class="mkk-price"><span class="now">${piA(n, "pp")}</span>${off ? `<s class="was" aria-label="بدل ${h(arN(w))} Pi">${h(arN(w))}</s><span class="mkk-off">−${h(arN(off))}٪</span>` : ""}</span>`; },
+    stars: (avg, count) => { const a = Math.max(0, Math.min(5, Number(avg) || 0)), c = Number(count) || 0; if (!c) return `<span class="mkk-stars">لا تقييمات بعد</span>`; const v = arN(Math.round(a * 10) / 10); return `<span class="mkk-stars" role="img" aria-label="التقييم ${h(v)} من ٥ (${cnt(c)} تقييم)"><span class="s" aria-hidden="true">★★★★★<i style="width:${(a / 5) * 100}%">★★★★★</i></span><b aria-hidden="true">${h(v)}</b><span aria-hidden="true">(${cnt(c)})</span></span>`; },
+    badge: (text, tone = "", ic = "") => (text ? `<span class="mkk-badge${tone ? " " + tone : ""}">${ic ? icon(ic) : ""}${h(text)}</span>` : ""),
+    btn: (label, { tone = "pri", id = "", ic = "", href = "", sm = false, attrs = "" } = {}) => { const c = `mkk-btn ${tone}${sm ? " sm" : ""}`, inner = `${ic ? icon(ic) : ""}${h(label)}`; return href ? `<a class="${c}" href="${h(href)}"${id ? ` id="${h(id)}"` : ""} ${attrs}>${inner}</a>` : `<button type="button" class="${c}"${id ? ` id="${h(id)}"` : ""} ${attrs}>${inner}</button>`; },
+    steps: (list, at, label = "مراحل الطلب") => `<ol class="mkk-steps" aria-label="${h(label)}">${list.map(([k, t, ic], i) => `<li class="${i < at ? "done" : ""}"${i === at ? ' aria-current="step"' : ""} data-k="${h(k)}"><span class="d" aria-hidden="true">${icon(i < at ? "check" : ic || "box")}</span><span>${h(t)}</span></li>`).join("")}</ol>`,
+    /* one badge only, by priority: sold out › discount › digital › new */
+    card: (c) => { const im = U.imgOf?.(c), src = U.safeUrl?.(im?.thumb || im?.url) || "", r = c.seller?.rating || {}, w = Number(c.wasPrice), n = Number(c.price);
+      const b = c.status === "sold_out" ? kit.badge("نفدت") : w > n ? kit.badge(`خصم ${arN(Math.max(1, Math.round((1 - n / w) * 100)))}٪`) : c.kind === "digital" ? kit.badge("رقمي", "", "bolt") : "";
+      return `<li class="mkk-pc" data-mk-id="${h(c.id)}"><a href="#/market/item/${U.enc ? U.enc(c.id) : encodeURIComponent(c.id)}"><div class="m">${src ? `<img src="${h(src)}" alt="${h(im?.alt || c.title)}" loading="lazy" decoding="async">` : kit.ph(c.kind === "digital" ? "bolt" : "box")}${b}</div><div class="b"><b class="t">${h(c.title)}</b>${r.count ? kit.stars(r.avg, r.count) : ""}${kit.price(c.price, c.wasPrice)}</div></a></li>`; },
+    skel: (n = 4) => Array.from({ length: n }, () => `<li class="mkk-pc sk" aria-hidden="true"><div class="m mkk-sk"></div><div class="b"><span class="mkk-sk sk-a"></span><span class="mkk-sk sk-a s"></span></div></li>`).join("")
+  };
+
+  window.MPMarketM0 = { item, order, store, kit, version: "2.203.0" };
 })();

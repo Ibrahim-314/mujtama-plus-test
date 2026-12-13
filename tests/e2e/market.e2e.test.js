@@ -413,7 +413,8 @@ test("order page (buyer): stepper, escrow, chat link, confirm receipt; review; d
 
 test("order page (seller): ship / deliver / cancel actions; dispute panel messages", async () => {
   await go("#/market/orders/mo_sell"); await P.waitForSelector("[data-mk-order=mo_sell]");
-  assert.deepEqual(await P.$$eval("[data-mk-act]", n => n.map(b => b.dataset.mkAct)), ["ship", "deliver", "cancel"]);
+  assert.deepEqual(await P.$$eval("[data-mk-act]", n => n.map(b => b.dataset.mkAct).sort()), ["cancel", "deliver", "ship"]); // v2.203 M0: the primary action moves to the sticky bar
+  assert.equal(await P.$eval("#mk0-obar [data-mk-act]", (b) => b.dataset.mkAct), "ship", "ship is the one primary action");
   assert.equal(await P.$("#mk-disp"), null); assert.equal(await P.$("[data-mk-act=confirm]"), null);
   await P.click("[data-mk-act=ship]"); await P.click("#mk-cgo");
   await until(() => document.querySelectorAll("[data-mk-act]").length === 1 && !!document.querySelector("[data-mk-act=deliver]"));
