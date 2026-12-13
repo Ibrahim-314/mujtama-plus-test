@@ -16,31 +16,32 @@ const { pi } = require("../lib/ledger");
 const L = require("../lib/assistant-lib");
 
 const DAY = 864e5;
-const THEMES = ["elegant", "bold", "calm", "tech", "heritage", "minimal"];
+/* v2.199: 3 professional templates on one shared base (كلاسيك · معرض · بوتيك). Stores saved with the 6 v2.198 themes are
+ * read as the nearest template (LEGACY) and old clients may still send those names. */
+const THEMES = ["classic", "gallery", "boutique"];
+const LEGACY = { elegant: "boutique", minimal: "boutique", heritage: "gallery", calm: "gallery", bold: "classic", tech: "classic" };
+const themeOf = (t) => (THEMES.includes(t) ? t : LEGACY[t] || null);
 const SECTIONS = ["featured", "offers", "collections", "products", "reviews", "faq", "policies", "about"];
 const ACCENTS = ["violet", "teal", "amber", "rose", "blue", "green"];
 const CATS = { electronics: "إلكترونيات", fashion: "أزياء", home: "المنزل", books: "كتب", digital: "منتجات رقمية", services: "خدمات", education: "تعليم", crafts: "حِرف يدوية", other: "أخرى" };
 const SEC_AR = { featured: "المنتجات المميزة", offers: "العروض", collections: "المجموعات", products: "كل المنتجات", reviews: "التقييمات", faq: "الأسئلة الشائعة", policies: "السياسات", about: "عن المتجر" };
-const TH_AR = { elegant: "أنيق", bold: "جريء", calm: "هادئ", tech: "تقني", heritage: "تراثي", minimal: "بسيط" };
-/* each theme's own layout: default accent and the order sections are drawn in (minimal hides most of them) */
+const TH_AR = { classic: "كلاسيك", gallery: "معرض", boutique: "بوتيك" };
+/* each template's default accent and the order sections are drawn in */
 const PRESET = {
-  elegant: { accent: "violet", name: "الفخامة الهادئة", order: ["featured", "collections", "products", "offers", "about", "reviews", "faq", "policies"], tag: "بلمسة فاخرة" },
-  bold: { accent: "rose", name: "حضور لافت", order: ["offers", "featured", "products", "collections", "reviews", "faq", "about", "policies"], tag: "بعروض تلفت النظر" },
-  calm: { accent: "green", name: "دفء يدوي", order: ["about", "featured", "products", "collections", "reviews", "faq", "policies", "offers"], tag: "مصنوعة بحب وعناية" },
-  tech: { accent: "blue", name: "دقّة تقنية", order: ["featured", "products", "offers", "reviews", "faq", "policies", "about", "collections"], tag: "أصلية ومفحوصة بضمان" },
-  heritage: { accent: "amber", name: "روح تراثية", order: ["featured", "collections", "products", "about", "reviews", "offers", "faq", "policies"], tag: "أصالة تُهدى" },
-  minimal: { accent: "teal", name: "المنتج أولاً", order: ["products", "about", "reviews", "faq", "policies", "featured", "offers", "collections"], off: ["featured", "offers", "collections", "faq", "policies"], tag: "بدون تعقيد" }
+  classic: { accent: "blue", name: "متجر متكامل", order: ["featured", "offers", "products", "collections", "reviews", "faq", "policies", "about"], tag: "بجودة تستاهل ثقتك" },
+  gallery: { accent: "amber", name: "معرض دافئ", order: ["featured", "collections", "products", "about", "reviews", "offers", "faq", "policies"], tag: "مصنوعة بحب وعناية" },
+  boutique: { accent: "violet", name: "فخامة هادئة", order: ["featured", "products", "collections", "about", "reviews", "faq", "policies", "offers"], tag: "لمن يقدّر التفاصيل" }
 };
-const CAT_THEMES = { electronics: ["tech", "bold", "minimal"], digital: ["tech", "minimal", "bold"], fashion: ["elegant", "bold", "minimal"], crafts: ["heritage", "calm", "elegant"],
-  home: ["calm", "heritage", "elegant"], books: ["calm", "minimal", "elegant"], education: ["calm", "tech", "minimal"], services: ["bold", "minimal", "tech"], other: ["elegant", "bold", "calm"] };
+const CAT_THEMES = { electronics: ["classic", "boutique"], digital: ["classic", "boutique"], fashion: ["boutique", "classic"], crafts: ["gallery", "boutique"],
+  home: ["gallery", "boutique"], books: ["gallery", "classic"], education: ["classic", "gallery"], services: ["classic", "boutique"], other: ["classic", "gallery"] };
 const KW_THEMES = [
-  [/عطر|عود|بخور|مجوهر|ذهب|ساعات|فاخر|الماس|حقائب/, ["elegant", "heritage"]],
-  [/جوال|الكترون|لابتوب|سماع|برمج|تقني|العاب فيديو|كمبيوتر|شاحن/, ["tech", "minimal"]],
-  [/يدوي|حرف|صابون|شموع|كروشيه|خياطه|رسم|فخار/, ["calm", "heritage"]],
-  [/تراث|سدو|نحاس|دله|قهوه|تمر|بخور|شعبي/, ["heritage", "elegant"]],
-  [/ملابس|ازياء|عباي|فاشن|احذيه|شنط/, ["elegant", "bold"]],
-  [/شباب|رياضه|العاب|ستريت|طلاب/, ["bold", "tech"]],
-  [/كتب|قرطاسيه|دورات|تعليم/, ["calm", "minimal"]]
+  [/عطر|عود|بخور|مجوهر|ذهب|ساعات|فاخر|الماس|حقائب/, ["boutique", "gallery"]],
+  [/جوال|الكترون|لابتوب|سماع|برمج|تقني|العاب فيديو|كمبيوتر|شاحن/, ["classic", "boutique"]],
+  [/يدوي|حرف|صابون|شموع|كروشيه|خياطه|رسم|فخار/, ["gallery", "boutique"]],
+  [/تراث|سدو|نحاس|دله|قهوه|تمر|بخور|شعبي/, ["gallery", "boutique"]],
+  [/ملابس|ازياء|عباي|فاشن|احذيه|شنط/, ["boutique", "classic"]],
+  [/شباب|رياضه|العاب|ستريت|طلاب/, ["classic", "gallery"]],
+  [/كتب|قرطاسيه|دورات|تعليم/, ["gallery", "classic"]]
 ];
 const SEASON = {
   ramadan: { bannerText: "رمضان كريم، عروض الشهر الفضيل", announce: "خصومات رمضان على منتجات مختارة، اطلب مبكراً يوصلك قبل العيد" },
@@ -70,15 +71,15 @@ module.exports = (ctx) => {
   const dateOk = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : "");
 
   /* ======================= design document ======================= */
-  const defaults = (theme = "elegant") => ({
+  const defaults = (theme = "classic") => ({
     theme, sections: PRESET[theme].order.map((id) => ({ id, on: !(PRESET[theme].off || []).includes(id) })),
     banner: null, logo: null, bannerText: "", announce: "", featured: [], collections: [], faq: [], policies: { shipping: "", returns: "", other: "" },
     hours: "", vacation: { on: false, note: "", until: "" }, coupons: []
   });
   const designRow = async (uid) => db.get("SELECT design FROM market_store_design WHERE user_id=$1", [uid]);
   async function designOf(uid) {
-    const r = await designRow(uid), d = parseObj(r?.design), base = defaults(THEMES.includes(d.theme) ? d.theme : "elegant");
-    return { ...base, ...d, policies: { ...base.policies, ...(d.policies || {}) }, vacation: { ...base.vacation, ...(d.vacation || {}) } };
+    const r = await designRow(uid), d = parseObj(r?.design), base = defaults(themeOf(d.theme) || "classic");
+    return { ...base, ...d, theme: base.theme, policies: { ...base.policies, ...(d.policies || {}) }, vacation: { ...base.vacation, ...(d.vacation || {}) } };
   }
   const vacationNow = (d) => !!(d.vacation?.on && (!d.vacation.until || d.vacation.until >= today()));
   const sectionsOf = (v) => {
@@ -111,7 +112,7 @@ module.exports = (ctx) => {
     const d = { ...prev };
     const own = new Set((await db.all("SELECT id FROM market_listings WHERE seller_id=$1 AND status IN ('active','sold_out','paused')", [user.id])).map((x) => x.id));
     const ids = (v, n) => (Array.isArray(v) ? [...new Set(v.map((x) => str(x)).filter((x) => own.has(x)))].slice(0, n) : []);
-    if (b.theme !== undefined) { if (!THEMES.includes(b.theme)) throw bad("ثيم غير معروف"); d.theme = b.theme; }
+    if (b.theme !== undefined) { if (!themeOf(b.theme)) throw bad("قالب غير معروف"); d.theme = themeOf(b.theme); }
     if (b.sections !== undefined) d.sections = sectionsOf(b.sections);
     if (b.banner !== undefined) d.banner = await ownMedia(user, b.banner);
     if (b.logo !== undefined) d.logo = await ownMedia(user, b.logo);
@@ -288,23 +289,23 @@ module.exports = (ctx) => {
       return j && typeof j === "object" ? j : null;
     } catch (e) { if (e?.status === 429) throw e; return null; }
   }
-  const sectionsFor = (theme, order) => { const o = (Array.isArray(order) && order.length ? order : PRESET[theme].order).filter((x) => SECTIONS.includes(x)); const all = [...new Set([...o, ...SECTIONS])]; return all.map((id) => ({ id, on: o.includes(id) && !(theme === "minimal" && !Array.isArray(order) && (PRESET.minimal.off || []).includes(id)) })); };
+  const sectionsFor = (theme, order) => { const o = (Array.isArray(order) && order.length ? order : PRESET[theme].order).filter((x) => SECTIONS.includes(x)); const all = [...new Set([...o, ...SECTIONS])]; return all.map((id) => ({ id, on: o.includes(id) })); };
   async function listingCats(uid) { return (await db.all("SELECT category, COUNT(*) AS n FROM market_listings WHERE seller_id=$1 AND status='active' GROUP BY category ORDER BY n DESC", [uid])).map((x) => x.category); }
   function ruleProposals(what, audience, cats) {
     const n = norm(what + " " + audience), picked = [];
     for (const [re, ths] of KW_THEMES) if (re.test(n)) picked.push(...ths);
     for (const c of cats) picked.push(...(CAT_THEMES[c] || []));
-    picked.push("elegant", "bold", "calm", "tech", "heritage", "minimal");
+    picked.push(...THEMES);
     const themes = [...new Set(picked)].slice(0, 3), subject = one(what, 40) || (cats[0] ? CATS[cats[0]] : "منتجات مختارة"), who = one(audience, 40);
     return themes.map((th) => ({ name: PRESET[th].name, theme: th, accent: PRESET[th].accent, sections: sectionsFor(th),
       tagline: one(`${subject} ${PRESET[th].tag}`, 80),
       about: cut(`متجر ${subject}${who ? ` لـ${who}` : ""}. نختار كل منتج بعناية ونوصف بصدق، والدفع آمن بالضمان داخل مجتمع بلس، ونرد على أسئلتك بسرعة.`, 600),
-      bannerText: one({ elegant: `${subject}، لمن يقدّر التفاصيل`, bold: `${subject} بأقوى العروض`, calm: `${subject} بلمسة دافئة`, tech: `${subject} أصلية بضمان`, heritage: `${subject} بروح أصيلة`, minimal: subject }[th], 80),
-      announce: th === "bold" ? "عروض لفترة محدودة، لا تفوّتها" : "دفع آمن بالضمان وشحن لكل المدن" }));
+      bannerText: one({ classic: `${subject} بأقوى العروض`, gallery: `${subject} بلمسة دافئة`, boutique: `${subject}، لمن يقدّر التفاصيل` }[th], 80),
+      announce: th === "classic" ? "عروض لفترة محدودة، لا تفوّتها" : "دفع آمن بالضمان وشحن لكل المدن" }));
   }
   const cleanProposal = (p, fb) => {
     if (!p || typeof p !== "object") return fb;
-    const th = THEMES.includes(p.theme) ? p.theme : fb.theme;
+    const th = themeOf(p.theme) || fb.theme;
     const order = Array.isArray(p.sections) ? p.sections.map((x) => (typeof x === "string" ? x : x?.id)).filter((x) => SECTIONS.includes(x)) : null;
     return { name: one(p.name, 30) || PRESET[th].name, theme: th, accent: ACCENTS.includes(p.accent) ? p.accent : PRESET[th].accent, sections: order && order.length >= 2 ? sectionsFor(th, order) : sectionsFor(th),
       tagline: one(p.tagline, 80) || fb.tagline, about: cut(p.about, 600) || fb.about, bannerText: one(p.bannerText, 80) || fb.bannerText, announce: one(p.announce, 120) || fb.announce };
@@ -315,8 +316,8 @@ module.exports = (ctx) => {
     if (what.length < 2 && !cats.length) throw fail(400, "too_short", "اكتب وش تبيع عشان أصمم لك");
     const fb = ruleProposals(what, audience, cats);
     const j = await ai(user, `البائع يبيع: ${what || "—"}\nجمهوره: ${audience || "—"}\nفئات منتجاته: ${cats.map((c) => CATS[c]).join("، ") || "—"}\n\n` +
-      `الثيمات المتاحة: ${THEMES.map((t) => `${t} (${TH_AR[t]})`).join("، ")}. الألوان: ${ACCENTS.join(", ")}. الأقسام: ${SECTIONS.join(", ")}.\n` +
-      `اقترح 3 تصاميم مختلفة فعلاً (ثيم مختلف لكل واحد). أعد JSON: {"proposals": [{"name": "اسم قصير", "theme": "", "accent": "", "sections": ["ترتيب الأقسام الظاهرة"], "tagline": "حتى 70 حرفاً", "about": "نبذة 2-3 جمل", "bannerText": "عنوان الغلاف حتى 60 حرفاً", "announce": "شريط إعلان حتى 100 حرف"}]}`, 1400);
+      `القوالب المتاحة: ${THEMES.map((t) => `${t} (${TH_AR[t]})`).join("، ")}. الألوان: ${ACCENTS.join(", ")}. الأقسام: ${SECTIONS.join(", ")}.\n` +
+      `اقترح 3 تصاميم مختلفة فعلاً (قالب مختلف لكل واحد). أعد JSON: {"proposals": [{"name": "اسم قصير", "theme": "", "accent": "", "sections": ["ترتيب الأقسام الظاهرة"], "tagline": "حتى 70 حرفاً", "about": "نبذة 2-3 جمل", "bannerText": "عنوان الغلاف حتى 60 حرفاً", "announce": "شريط إعلان حتى 100 حرف"}]}`, 1400);
     if (j && Array.isArray(j.proposals) && j.proposals.length) {
       const out = j.proposals.slice(0, 3).map((p, i) => cleanProposal(p, fb[i] || fb[0]));
       if (out.length) return { proposals: out, ai: true };
@@ -325,10 +326,10 @@ module.exports = (ctx) => {
   }
   const SEC_RE = [[/عروض|خصوم|تخفيض/, "offers"], [/مميز/, "featured"], [/مجموع|تشكيل/, "collections"], [/كل المنتجات|المنتجات|منتجات/, "products"], [/تقييم|اراء|مراجع/, "reviews"], [/اسئله|سؤال/, "faq"], [/سياس|شحن|استرجاع|ارجاع/, "policies"], [/عن المتجر|نبذه|من نحن/, "about"]];
   const COL_RE = [[/بنفسج/, "violet"], [/فيروز|تركواز|تيل/, "teal"], [/كهرمان|برتقال|ذهبي/, "amber"], [/وردي|احمر|زهري/, "rose"], [/ازرق|كحلي/, "blue"], [/اخضر|زيتي/, "green"]];
-  const TH_RE = [[/افخم|فخم|راقي|ارقي|فخامه|انيق|اناقه/, "elegant"], [/جري|اجرا|لافت|ملفت|حيوي|اقوي/, "bold"], [/هادي|اهدا|ناعم|انعم|دافي|ادفا/, "calm"], [/تقني|عصري|حديث|داكن|مظلم|ليلي/, "tech"], [/تراث|اصيل|شعبي|عربي/, "heritage"], [/بسيط|ابسط|نظيف|مينيمال|خفيف/, "minimal"]];
+  const TH_RE = [[/كلاسيك|متكامل/, "classic"], [/معرض|جاليري/, "gallery"], [/بوتيك/, "boutique"], [/افخم|فخم|راقي|ارقي|فخامه|انيق|اناقه|بسيط|ابسط|نظيف|مينيمال|خفيف/, "boutique"], [/جري|اجرا|لافت|ملفت|حيوي|اقوي|تقني|عصري|حديث|داكن|مظلم|ليلي/, "classic"], [/هادي|اهدا|ناعم|انعم|دافي|ادفا|تراث|اصيل|شعبي|عربي/, "gallery"]];
   function ruleEdit(cmd, d) {
     const n = norm(cmd), patch = {}, summary = [];
-    for (const [re, th] of TH_RE) if (re.test(n)) { patch.theme = th; patch.accent = PRESET[th].accent; summary.push(`الثيم ← ${TH_AR[th]}`); break; }
+    for (const [re, th] of TH_RE) if (re.test(n)) { patch.theme = th; patch.accent = PRESET[th].accent; summary.push(`القالب ← ${TH_AR[th]}`); break; }
     for (const [re, c] of COL_RE) if (re.test(n)) { patch.accent = c; summary.push("لون المتجر تغيّر"); break; }
     const secs = (d.sections || []).map((x) => ({ ...x }));
     const hits = SEC_RE.filter(([re]) => re.test(n)).map(([, sid]) => sid).filter((x, i, a) => a.indexOf(x) === i);
@@ -353,7 +354,7 @@ module.exports = (ctx) => {
     let out = null;
     if (j && j.patch && typeof j.patch === "object") {
       const p = {}, src = j.patch;
-      if (THEMES.includes(src.theme)) p.theme = src.theme;
+      if (themeOf(src.theme)) p.theme = themeOf(src.theme);
       if (ACCENTS.includes(src.accent)) p.accent = src.accent;
       if (Array.isArray(src.sections)) { try { p.sections = sectionsOf(src.sections); } catch { /* ignore an invalid AI section list */ } }
       for (const [k, nn] of [["bannerText", 80], ["announce", 120], ["tagline", 80]]) if (typeof src[k] === "string") p[k] = one(src[k], nn);
@@ -479,5 +480,5 @@ module.exports = (ctx) => {
   R.get("/api/market/store/front/:handle", async (req) => front(req.user || null, req.params.handle));
   R.post("/api/market/store/ask/:handle", async (req) => visitorAsk(req.user || null, req.params.handle, body(req), req.ip || req.socket?.remoteAddress));
 
-  return { designOf, validate, front, score, stats, ruleProposals, ruleEdit, couponFor, THEMES, SECTIONS };
+  return { designOf, validate, front, score, stats, ruleProposals, ruleEdit, couponFor, THEMES, SECTIONS, themeOf };
 };
