@@ -325,9 +325,9 @@
 /* top + sub-nav */
 .mk3-top{display:flex;align-items:center;gap:6px;margin:0 0 4px}.mk3-top h2{flex:1;margin:0;font-size:var(--fs-3xl);font-weight:800}
 .mk3-ib{width:var(--h-md);height:var(--h-md);display:grid;place-items:center;border-radius:50%;color:var(--text)}.mk3-ib .ix{width:22px;height:22px}
-.mk3-sub{display:flex;gap:4px;margin:0 0 12px;overflow-x:auto;scrollbar-width:none}
-.mk3-sub a{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 12px;border-radius:var(--r-pill);font-size:13.5px;font-weight:600;color:var(--text-2);text-decoration:none;white-space:nowrap}
-.mk3-sub a[aria-current=page]{background:var(--text);color:var(--bg)}.mk3-sub .ix{width:17px;height:17px}
+.mk3-sub{display:flex;gap:2px;margin:0 0 12px;overflow-x:auto;scrollbar-width:none}
+.mk3-sub a{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:0 9px;border-radius:var(--r-pill);font-size:13.5px;font-weight:600;color:var(--text-2);text-decoration:none;white-space:nowrap}
+.mk3-sub a[aria-current=page]{background:var(--text);color:var(--bg)}.mk3-sub .ix{width:16px;height:16px;flex:none}
 /* search + segment + filters */
 .mk3-search{display:flex;align-items:center;gap:10px;height:54px;padding-inline:16px 6px;border-radius:18px;background:var(--card);box-shadow:var(--sh-1),inset 0 0 0 1px var(--line);color:var(--muted)}
 .mk3-search input{flex:1;min-width:0;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;min-height:44px;font-size:var(--fs-md);color:var(--text)}
@@ -525,7 +525,7 @@ details.mk3-sample{display:block}details.mk3-sample p{color:var(--text);font-wei
 /* معرض — Etsy-like gallery: round logo over the cover, centred identity, large soft image cards */
 .th-gallery{--st-r:22px}
 .th-gallery .st-ann{border-radius:var(--r-sm);justify-content:center;background:var(--st-soft);color:var(--text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 25%,transparent)}.th-gallery .st-ann .ix{color:var(--st-ink)}
-.th-gallery .st-cover{aspect-ratio:2.1/1}.th-gallery .st-cover-t{font-size:var(--fs-lg);padding:12px 16px 14px}
+.th-gallery .st-cover{aspect-ratio:2.1/1;align-items:flex-start}.th-gallery .st-cover-t{font-size:var(--fs-lg);text-align:center;padding:14px 16px 56px;background:linear-gradient(rgba(0,0,0,.5),transparent)}
 .th-gallery .st-id{flex-direction:column;align-items:center;text-align:center;padding:0}.th-gallery .st-logo{width:96px;height:96px;margin-top:-48px;border-radius:50%;border:5px solid var(--bg);background:var(--st);font-size:var(--fs-3xl)}
 .th-gallery .st-nm{padding-top:6px}.th-gallery .st-nm h2{font-size:var(--fs-3xl)}
 .th-gallery .st-trust,.th-gallery .st-badges{justify-content:center}.th-gallery .st-trust li{background:none;padding:2px 8px}.th-gallery .st-trust li+li{border-inline-start:1px solid var(--line)}
@@ -550,3 +550,6 @@ details.mk3-sample{display:block}details.mk3-sample p{color:var(--text);font-wei
 /* template swatches in the builder + AI proposals */
 .th-gallery .st-sw{border-radius:14px}.th-gallery .st-sw i{border-radius:10px}.th-gallery .st-sw i:first-child{background:color-mix(in srgb,var(--acc) 30%,var(--card))}
 .th-boutique .st-sw i{border-radius:1px}.th-boutique .st-sw i:first-child{background:var(--card);box-shadow:inset 0 -2px 0 var(--text)}.th-boutique .st-sw i:not(:first-child){background:linear-gradient(var(--bg-2) 0 72%,var(--card) 72%)}
+.mk3-as{text-decoration:none;flex:none}
+.sd-k.wait .l{color:var(--text-2)}
+.sd-lg .ix{width:26px;height:26px}

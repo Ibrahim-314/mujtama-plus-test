@@ -25,7 +25,7 @@
     document.body.classList.remove("mk-wide");
     if (!meId()) { v.innerHTML = `<div class="wrap mk-page mk3">${U.subnav("sell")}<h2 id="mk-h" tabindex="-1">بع معنا</h2><div class="empty mk-empty">سجّل الدخول عشان تفتح متجرك وتبدأ البيع.</div></div>`; return U.focusH(); }
     v.innerHTML = `<div class="wrap mk-page mk3 sd">${U.subnav("sell")}
-      <header class="sd-head" id="sd-head"><span class="sd-lg" aria-hidden="true">${h((U.meHandle?.() || "م").charAt(0))}</span><div class="grow"><h2 id="mk-h" tabindex="-1">لوحة البائع</h2><span class="sd-open" id="sd-open"></span></div><a class="btn ghost sm" id="sd-view" href="#/market/sell" hidden>${icon("eye")}شوف متجري</a></header>
+      <header class="sd-head" id="sd-head"><span class="sd-lg" aria-hidden="true">${icon("store")}</span><div class="grow"><h2 id="mk-h" tabindex="-1">لوحة البائع</h2><span class="sd-open" id="sd-open"></span></div><a class="btn ghost sm" id="sd-view" href="#/market/sell" hidden>${icon("eye")}شوف متجري</a></header>
       <div class="sd-kpis" id="sd-kpis"><div class="skel"></div></div><div id="sd-alert"></div>
       <div class="sd-tabs" role="tablist" aria-label="أقسام لوحة البائع">${TABS.map(([k, l]) => `<button type="button" role="tab" id="sd-t-${k}" aria-controls="sd-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-sd-tab="${k}">${l}<span class="n" data-sd-n="${k}" hidden></span></button>`).join("")}</div>
       <div id="sd-panel" role="tabpanel" aria-labelledby="sd-t-${tab}" tabindex="-1"></div></div>`;
@@ -48,7 +48,7 @@
       let total = 0, prev = 0;
       for (const o of items) { if (DONE.includes(o.status)) continue; const age = Math.floor((now - Date.parse(o.createdAt)) / 864e5); if (age < 30) { total += Number(o.total) || 0; days[29 - age] += Number(o.total) || 0; } else if (age < 60) prev += Number(o.total) || 0; }
       const wait = items.filter((o) => o.status === "paid_held"), s = Number(sc?.score) || 0, st = ds?.store, away = ds?.design?.vacation?.on;
-      if (st?.handle) { const a = v.querySelector("#sd-view"); a.href = `#/market/seller/${enc(st.handle)}`; a.hidden = false; v.querySelector(".sd-lg").textContent = (st.name || st.handle).trim().charAt(0); v.querySelector("#mk-h").textContent = st.name || "لوحة البائع"; }
+      if (st?.handle) { const a = v.querySelector("#sd-view"); a.href = `#/market/seller/${enc(st.handle)}`; a.hidden = false; v.querySelector("#mk-h").textContent = st.name || "لوحة البائع"; }
       const op = v.querySelector("#sd-open"); op.textContent = away ? "المتجر في إجازة" : "المتجر مفتوح"; op.classList.toggle("off", !!away);
       const trend = prev ? Math.round(((total - prev) / prev) * 100) : null;
       v.querySelector("#sd-kpis").innerHTML = `<div class="sd-k sales"><span class="l">مبيعات ٣٠ يوماً</span><span class="v">${h(arN(Math.round(total * 100) / 100))}<i>π</i></span><span class="d">${trend == null ? `${cnt(items.filter((o) => !DONE.includes(o.status)).length)} طلب` : `${trend >= 0 ? "▲" : "▼"} ${h(arN(Math.abs(trend)))}٪ عن الشهر الماضي`}</span>${spark(days)}</div>
