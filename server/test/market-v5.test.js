@@ -155,7 +155,7 @@ test("reviews: photos, verified buyer, filters; co-purchase rail", async () => {
   assert.equal((await lina.req("POST", "/api/market/v5/reviews/mr_t1/photos", { media: [ph.id] })).status, 404, "not her review");
   assert.equal((await omar.req("POST", "/api/market/v5/reviews/mr_t1/photos", { media: [(await upload(lina)).id] })).status, 400, "not his photo");
   assert.equal(ok(await omar.req("POST", "/api/market/v5/reviews/mr_t1/photos", { media: [ph.id] })).photos.length, 1);
-  let r = ok(await new H.Client().req("GET", `/api/market/v5/listing/${L.a}/reviews`));
+  const r = ok(await new H.Client().req("GET", `/api/market/v5/listing/${L.a}/reviews`));
   assert.equal(r.scope, "listing"); assert.equal(r.total, 2); assert.equal(r.withPhotos, 1); assert.equal(r.byStar[5], 1);
   assert.ok(r.items.every((x) => x.verified));
   assert.equal(ok(await omar.req("GET", `/api/market/v5/listing/${L.a}/reviews?photos=1`)).items.length, 1);

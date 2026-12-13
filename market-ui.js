@@ -171,6 +171,7 @@
       const tm = $("#mk-tm"); const upd = () => { if (!live(token) || !tm?.isConnected) return clearInterval(tick); const s = Math.max(0, Math.floor((end - Date.now()) / 1000)); tm.innerHTML = `<span>${two(Math.floor(s / 3600))}</span><em>:</em><span>${two(Math.floor(s / 60) % 60)}</span><em>:</em><span>${two(s % 60)}</span>`; };
       if (tm) { upd(); tick = setInterval(upd, 1000); }
       v.querySelectorAll("[data-mk-fw]").forEach((b) => b.addEventListener("click", async () => { b.disabled = true; try { const x = await api("POST", `/api/market/plus/follow/${enc(b.dataset.mkFw)}`); b.textContent = x.following ? "تتابعه" : "تابع"; b.setAttribute("aria-pressed", String(!!x.following)); toast(x.following ? "تابعت المتجر، يوصلك كل جديد" : "ألغيت المتابعة"); } catch (er) { toast(errText(er)); } b.disabled = false; }));
+      window.MPMarketV5?.home(v, { live: () => live(token) && my === hseq }); // v2.201: banners, today's deals, for you, new, stores from my communities, best this week
     };
     const load = async (reset) => {
       if (busy && !reset) { want = true; return; } const my = ++seq; busy = true; want = false;
@@ -280,7 +281,8 @@
     lb.querySelector("#mk-lbx").addEventListener("click", close);
     lb.querySelector("#mk-lbp")?.addEventListener("click", () => show(i - 1)); lb.querySelector("#mk-lbn")?.addEventListener("click", () => show(i + 1));
     lb.addEventListener("click", (e) => { if (e.target === lb) close(); });
-    let x0 = null; lb.addEventListener("pointerdown", (e) => { x0 = e.clientX; }); lb.addEventListener("pointerup", (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) show(i + ((dx > 0) === rtl ? 1 : -1)); });
+    window.MPMarketV5?.zoom(lb, img); // v2.201: pinch / double-tap / button zoom (a zoomed image pans instead of swiping)
+    let x0 = null; lb.addEventListener("pointerdown", (e) => { x0 = lb.dataset.zoom ? null : e.clientX; }); lb.addEventListener("pointerup", (e) => { if (x0 == null || lb.dataset.zoom) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) show(i + ((dx > 0) === rtl ? 1 : -1)); });
     show(start); lb.querySelector("#mk-lbx").focus();
     return lb;
   }
@@ -360,8 +362,9 @@
         sheet(`<form id="dg-rf" class="mk-sheet"><h3 class="u-mt0">إبلاغ عن «${h(L.title)}»</h3><label class="mk-f"><span>السبب</span><select name="r">${(c.reportReasons || []).map((x) => `<option value="${h(x.key)}">${h(x.label)}</option>`).join("")}</select></label><label class="mk-f"><span>تفاصيل (لبلاغات حقوق النشر: رابط عملك الأصلي)</span><textarea name="d" maxlength="2000"></textarea></label><button class="btn u-w100">إرسال البلاغ</button></form>`);
         document.getElementById("dg-rf").addEventListener("submit", async (e) => { e.preventDefault(); try { const x = await api("POST", `/api/digital/products/${enc(L.id)}/report`, { reason: e.target.r.value, details: e.target.d.value || null }); closeSheet?.(); toast(x.note); } catch (x) { toast(x.message); } });
       });
-    } else bb?.addEventListener("click", () => { if (!can) return; const q = Math.max(1, Math.min(qmax || 1, parseInt(v.querySelector("#mk-qty")?.value || "1", 10) || 1)); buySheet({ ...L, price: Math.min(Number(L.price), L._offer && q === 1 ? Number(L._offer) : Infinity, L._cprice ? Number(L._cprice) : Infinity) }, q); /* v2.198: a store coupon (L._cprice) — the server re-checks it */ });
-    window.MPMarketPlus?.item(v, L, { mine, can, token, live: () => live(token) });
+    } else bb?.addEventListener("click", () => { if (!can) return; const q = Math.max(1, Math.min(qmax || 1, parseInt(v.querySelector("#mk-qty")?.value || "1", 10) || 1)); const base = Number(L._vprice ?? L.price), cp = L._cpct ? Math.max(1e5, Math.round((Math.round(base * 1e7) * (100 - L._cpct)) / 100)) / 1e7 : L._cprice ? Number(L._cprice) : Infinity; buySheet({ ...L, _base: base, price: Math.min(base, L._offer && q === 1 ? Number(L._offer) : Infinity, cp) }, q); /* v2.198: a store coupon (L._cprice) — the server re-checks it; v2.201: the chosen variant's price (L._vprice) is the base */ });
+    const plusDone = window.MPMarketPlus?.item(v, L, { mine, can, token, live: () => live(token) });
+    window.MPMarketV5?.item(v, L, { mine, can, token, live: () => live(token), plusDone }); // v2.201: variants, cart, «نبّهني», viewers now, video, product reviews, also bought
   }
 
   /* ---------- buy flow: order → intent → MPPi.pay ---------- */
@@ -376,6 +379,7 @@
       <button type="button" class="pi-btn" id="mk-go" aria-describedby="mk-snote" disabled><span class="pi-logo" aria-hidden="true">π</span><span class="mk-lbl">ادفع ${h(piTxt(total))}</span></button>
       <p class="pi-note" id="mk-snote" role="status">جارٍ التحقق من Pi…</p></div>
       <div class="mk-btns"><button type="button" class="btn ghost" id="mk-sx">إغلاق</button></div></div>`);
+    window.MPMarketV5?.buy(s, L, qty); // v2.201: order summary (item, variant, price, coupon, shipping, total) + shipping address quick pick
     const $s = (q) => s.querySelector(q), go = $s("#mk-go"), err = $s("#mk-serr"), note = $s("#mk-snote");
     $s("#mk-sx").addEventListener("click", () => closeSheet());
     let av = { ok: false };
@@ -387,7 +391,7 @@
       if (!av.ok) { err.textContent = av.reason || OFF; return; }
       err.textContent = ""; go.disabled = true; go.setAttribute("aria-busy", "true"); $s(".mk-lbl").textContent = "جارٍ الدفع…"; note.textContent = "أكمل التأكيد في نافذة Pi…";
       try {
-        await window.MPPi.pay({ amount: total, memo: `السوق: ${L.title}`.slice(0, 120), purpose: "market", refId: L.id, intent: async () => { const r = await api("POST", `/api/market/listings/${enc(L.id)}/order`, { qty, ...(L._coupon ? { coupon: L._coupon } : {}) }); order = r.order; return r.intent; } });
+        await window.MPPi.pay({ amount: total, memo: `السوق: ${L.title}`.slice(0, 120), purpose: "market", refId: L.id, intent: async () => { const r = await api("POST", `/api/market/listings/${enc(L.id)}/order`, { qty, ...(L._coupon ? { coupon: L._coupon } : {}), ...(L._variant ? { variant: L._variant.id } : {}), ...(L._addr ? { addressId: L._addr } : {}) }); /* v2.201: chosen variant + saved address ride the same order call */ order = r.order; return r.intent; } });
         closeSheet(); toast("تم الدفع، المبلغ محجوز في الضمان ✓"); say("تم الدفع وأُنشئ الطلب");
         location.hash = `#/market/orders/${enc(order?.id || "")}`;
       } catch (e) {
@@ -459,6 +463,7 @@
     };
     drawImgs();
     wireAdvisor(v, $, imgs, id);
+    window.MPMarketV5?.form(v, L, form, edit); // v2.201: options (size / colour / capacity, stock, price delta) + a short video
     $("#mk-files").addEventListener("change", async (e) => {
       const files = [...e.target.files].filter(f => /^image\//.test(f.type)), room = 8 - imgs.length; e.target.value = "";
       const err = $("#mk-e-images"); err.textContent = files.length > room ? `يمكن إضافة ${cnt(room)} صور فقط (الحد 8).` : "";
@@ -507,6 +512,7 @@
       const body = { ...b }; if (edit && L.status !== "draft" && status === "active" && L.status !== "active") delete body.status;
       try {
         const r = await api(edit ? "PATCH" : "POST", edit ? `/api/market/listings/${enc(id)}` : "/api/market/listings", body), nl = r?.listing || r;
+        try { await window.MPMarketV5?.afterSave?.(nl?.id || id); } catch { /* reported by the module */ }
         const msg = status === "draft" ? "حُفظت المسودة" : edit ? "حُفظت التغييرات" : "نُشر إعلانك في السوق"; toast(msg); say(msg);
         location.hash = `#/market/item/${enc(nl?.id || id)}`;
       } catch (er) {
@@ -608,13 +614,14 @@
     v.querySelectorAll("[data-mk-act]").forEach(b => b.addEventListener("click", () => { const a = b.dataset.mkAct, [label, t, d] = ACT[a]; confirmSheet(t, d, label, async () => { await api("POST", `/api/market/orders/${enc(id)}/${a}`); const m = { ship: "سُجّل الشحن", deliver: "سُجّل التسليم", confirm: "تم تأكيد الاستلام وحُرّر المبلغ للبائع", cancel: "أُلغي الطلب" }[a]; toast(m); say(m); setTimeout(reload, 0); }); }));
     v.querySelector("#mk-disp")?.addEventListener("click", () => disputeSheet(id, reload));
     window.MPMarketPlus?.order(v, o, role, { reload, live: () => live(token) });
+    window.MPMarketV5?.order(v, o, role); // v2.201: variant, shipping address, photos on the review
     const rf = v.querySelector("#mk-rf");
     rf?.addEventListener("submit", async (e) => {
       e.preventDefault(); const rating = Number(rf.querySelector("input[name=mk-rating]:checked")?.value || 0), text = rf.querySelector("#mk-rtext").value.trim(), err = rf.querySelector("#mk-rerr");
       if (!rating) { err.textContent = "اختر عدد النجوم من 1 إلى 5."; return rf.querySelector("input[name=mk-rating]").focus(); }
       if (text.length > 1000) { err.textContent = "التقييم أطول من 1000 حرف."; return; }
       const b = rf.querySelector("button[type=submit]"); b.disabled = true;
-      try { await api("POST", `/api/market/orders/${enc(id)}/review`, { rating, text }); toast("شكراً، نُشر تقييمك"); say("نُشر تقييمك"); reload(); } catch (er) { b.disabled = false; err.textContent = errText(er); }
+      try { const rr = await api("POST", `/api/market/orders/${enc(id)}/review`, { rating, text }); await window.MPMarketV5?.reviewPhotos(rf, rr); toast("شكراً، نُشر تقييمك"); say("نُشر تقييمك"); reload(); } catch (er) { b.disabled = false; err.textContent = errText(er); }
     });
     const did = o.dispute?.id || o.disputeId; if (did) disputePanel(v.querySelector("#mk-dsp"), did, role, token);
   }
@@ -698,7 +705,7 @@
   async function adminDisputes() {
     if (!DB.isAdmin) return Views.notFound();
     const v = view, token = begin();
-    v.innerHTML = `<div class="wrap mk-page">${back("#/admin", "الإدارة")}<h2 id="mk-h" tabindex="-1"><svg class=ix aria-hidden=true><use href=#i-shield /></svg> نزاعات السوق</h2><div id="mk-aq" aria-busy="true"><div class="skel"></div></div></div>`;
+    v.innerHTML = `<div class="wrap mk-page">${back("#/admin", "الإدارة")}<h2 id="mk-h" tabindex="-1"><svg class=ix aria-hidden=true><use href=#i-shield /></svg> نزاعات السوق</h2>${window.MPMarketV5 ? `<nav class="mk5-atabs"><a href="#/admin/market/disputes" aria-current="page">نزاعات السوق</a><a href="#/admin/market/banners">البانرات</a></nav>` : ""}<div id="mk-aq" aria-busy="true"><div class="skel"></div></div></div>`;
     focusH();
     const load = async () => {
       const box = v.querySelector("#mk-aq"); if (!box) return;
@@ -936,14 +943,15 @@
     if (a === "orders") return id ? orderView(id) : ordersView();
     if (a === "seller" && id) return window.MPStore && !/[?&]all=reviews/.test(location.hash) ? window.MPStore.front(id) : sellerView(id); // v2.198: the storefront; «كل التقييمات» keeps the full reviews page
     if (["offers", "saved", "store", "assist"].includes(a) && window.MPMarketPlus) return window.MPMarketPlus.route(a, id);
+    if (["cart", "addresses"].includes(a) && window.MPMarketV5) return window.MPMarketV5.route(a); // v2.201
     return Views.notFound();
   }
   addEventListener("hashchange", () => { if (!/^#\/market\/?(\?|$)/.test(location.hash)) document.body.classList.remove("mk-wide"); if (!/^#\/market\/item\//.test(location.hash)) document.getElementById("mk-lb")?.remove(); });
   MPRoutes.extend((a, b) => ({ market: () => marketRoute(a, b) }));
   MPRoutes.add("admin", (a, b, next) => {
-        if (a === "market") return b === "disputes" || !b ? adminDisputes() : Views.notFound();
+        if (a === "market") return b === "banners" && window.MPMarketV5 ? window.MPMarketV5.adminBanners() : b === "disputes" || !b ? adminDisputes() : Views.notFound(); // v2.201: «بانرات السوق»
         next();
-        if (!a && DB.isAdmin) queueMicrotask(() => { /* v2.149.5: before the next paint (a timer let the hub paint without this row first) */ if (location.hash === "#/admin" && !document.getElementById("mk-adm")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-dflex u-aic u-g12 u-ci u-tdn card" id="mk-adm" href="#/admin/market/disputes"><span aria-hidden="true" class="u-t-3xl"><svg class=ix aria-hidden=true><use href=#i-shield /></svg></span><span class="u-f1"><b>نزاعات السوق</b><span class="u-db muted">مراجعة النزاعات وحسمها: إعادة المبلغ أو تحريره أو تقسيمه</span></span><span class="fwd" aria-hidden="true">←</span></a>`); });
+        if (!a && DB.isAdmin) queueMicrotask(() => { /* v2.149.5: before the next paint (a timer let the hub paint without this row first) */ if (location.hash === "#/admin" && !document.getElementById("mk-adm")) view.querySelector(".wrap h2")?.insertAdjacentHTML("afterend", `<a class="u-dflex u-aic u-g12 u-ci u-tdn card" id="mk-adm" href="#/admin/market/disputes"><span aria-hidden="true" class="u-t-3xl"><svg class=ix aria-hidden=true><use href=#i-shield /></svg></span><span class="u-f1"><b>نزاعات السوق</b><span class="u-db muted">مراجعة النزاعات وحسمها: إعادة المبلغ أو تحريره أو تقسيمه</span></span><span class="fwd" aria-hidden="true">←</span></a><a class="u-dflex u-aic u-g12 u-ci u-tdn card" id="mk5-adm" href="#/admin/market/banners"><span aria-hidden="true" class="u-t-3xl"><svg class=ix aria-hidden=true><use href=#i-mega /></svg></span><span class="u-f1"><b>بانرات السوق</b><span class="u-db muted">عروض أعلى صفحة السوق: رمضان، اليوم الوطني ومواسم أخرى</span></span><span class="fwd" aria-hidden="true">←</span></a>`); });
       });
   window.MPMarket = { _u: { hostOf, subnav, arN, piA, cover, list, SORT, h, enc, api, pi, piTxt, num, cnt, day, icon, card, stars, errText, back, avatar, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, LST, OST, meId, imgOf, safeUrl, say }, grid: gridView, item: itemView, form: formView, orders: ordersView, order: orderView, seller: sellerView, admin: adminDisputes, lightbox, filters: G, advisor: advisorView, version: "2.13.0" };
   piCfg().catch(() => { }); mkCfg().catch(() => { });

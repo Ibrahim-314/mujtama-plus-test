@@ -167,7 +167,7 @@
     buy.insertAdjacentHTML("beforeend", `<details class="st-cpf"><summary>${icon("ticket")}عندك كود خصم من المتجر؟</summary><form id="st-cpf" class="mk-ansf" novalidate><label class="mk-sr" for="st-cpc">كود الخصم</label><input type="text" id="st-cpc" maxlength="16" dir="ltr" autocapitalize="characters" placeholder="WELCOME10"><button class="btn sm" type="submit">طبّق</button></form><p class="mk-ferr" id="st-cpe" role="alert"></p></details>`);
     v.querySelector("#st-cpf").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.currentTarget, code = f.querySelector("input").value.trim(), err = v.querySelector("#st-cpe"); if (!code) return;
       f.querySelector("button").disabled = true; err.textContent = "";
-      try { const r = await api("POST", `${ST}/coupon`, { listingId: L.id, code }); L._coupon = r.code; L._cprice = Number(r.price);
+      try { const r = await api("POST", `${ST}/coupon`, { listingId: L.id, code }); L._coupon = r.code; L._cprice = Number(r.price); L._cpct = Number(r.percent); /* v2.201: re-applied to a chosen variant price */
         f.outerHTML = `<p class="mk-offer-ok" role="status">${icon("check")} طُبّق الكود ${h(r.code)}: خصم ${cnt(r.percent)}٪، السعر ${pi(r.price)} بدل ${pi(r.wasPrice)}.</p>`;
         bb.innerHTML = `<span class="pi-logo" aria-hidden="true">π</span>اشترِ بالخصم · ${h(piTxt(r.price))}`; say("طُبّق كود الخصم"); }
       catch (er) { f.querySelector("button").disabled = false; err.textContent = errText(er); } });

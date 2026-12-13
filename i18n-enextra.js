@@ -4379,4 +4379,13 @@ Object.assign(window.MPI18N.en, {
 "اسمك وبريدك ورقمك وموقعك وأي بيانات من حسابك": "Your name, email, number, location or any data from your account",
 "لا نخزّن ما ترسله ولا ردود المساعد؛ نحفظ فقط عدد الأحرف لاحتساب حدّك الشهري. فهرس البحث بالمعنى يضم المحتوى العام فقط، بلا معرّفات مستخدمين.": "We don't store what you send or the assistant's replies; we only keep a character count for your monthly limit. The semantic search index holds public content only, with no user ids.",
 "المساعد لا ينشر شيئاً بنفسه: أنت تختار استخدام المقترح أو تجاهله.": "The assistant never posts anything itself: you choose to use a suggestion or ignore it.",
+/* v2.201 «السوق v5»: notification kinds + the admin hub row */
+"نزل سعر منتج طلبت التنبيه عليه": "dropped the price of an item you asked to be alerted about",
+"رجع متوفراً منتج طلبت التنبيه عليه": "has an item you asked about back in stock",
+"منتجات في سلتك تنتظرك": "Items in your cart are waiting for you",
+"تنبيهات نزول السعر": "Price-drop alerts",
+"تنبيهات رجوع التوفر": "Back-in-stock alerts",
+"تذكير السلة": "Cart reminder",
+"بانرات السوق": "Marketplace banners",
+"عروض أعلى صفحة السوق: رمضان، اليوم الوطني ومواسم أخرى": "Promos at the top of the marketplace: Ramadan, National Day and other seasons",
 });
