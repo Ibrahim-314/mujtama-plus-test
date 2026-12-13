@@ -175,7 +175,8 @@
 
   /* ---------- #/market/store — the builder ---------- */
   const E = { tab: "design" };
-  async function editor() {
+  async function editor(t) {
+    if (t) E.tab = t;
     const v = U.hostOf(), emb = v !== view, token = begin();
     document.body.classList.remove("mk-wide");
     v.innerHTML = `<div class="wrap mk-page">${emb ? "" : `${back("#/market/orders", "طلباتي")}<h2 id="mk-h" tabindex="-1">${icon("store")} متجري</h2>`}<div class="skel"></div></div>`;

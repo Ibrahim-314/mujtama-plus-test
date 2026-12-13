@@ -1,0 +1,138 @@
+/* =====================================================================
+ * مجتمع بلس — v2.199 «لوحة البائع» (lazy "market" chunk, after market-store-ui.js). ONE seller dashboard at #/market/sell:
+ *   summary (30-day sales + sparkline, orders waiting, store score ring), an action alert, and tabs
+ *   منتجاتي (physical + digital together: search, filters, active switch, «منتج جديد») · الطلبات والعروض (sales incl. digital,
+ *   price offers, digital sales + licence keys) · متجري (the v2.198 store builder: templates, AI designer, sections, coupons,
+ *   vacation, FAQ/policies, replies, QR) · النمو (advisor, weekly report, sale sheets, visits, tools).
+ * The old pages (#/market/store, /offers, /advisor, #/digital/sales) redirect here; their renderers draw into #sd-host.
+ * REST only reads/writes what those pages already used. Arabic-only like the other market modules.
+ * ===================================================================== */
+(function MarketSellUI() {
+  if (window.MPSell || !window.MPMarket?._u) return;
+  const U = window.MPMarket._u;
+  const { h, enc, api, cnt, day, icon, errText, errBox, chip, OST, LST, imgOf, safeUrl, cover, arN, piA, pi, list, meId } = U;
+  const TABS = [["products", "منتجاتي"], ["orders", "الطلبات والعروض"], ["store", "متجري"], ["growth", "النمو"]];
+  const SUBS = [["sales", "المبيعات"], ["offers", "عروض الأسعار"], ["digital", "المبيعات الرقمية"]];
+  const F = { kind: "", q: "" };
+  const qp = () => new URLSearchParams(location.hash.split("?")[1] || "");
+  const DONE = ["pending_payment", "cancelled", "refunded"];
+  const spark = (vals) => { const mx = Math.max(1, ...vals), n = vals.length - 1, pts = vals.map((x, i) => `${((i / n) * 160).toFixed(1)} ${(50 - (x / mx) * 42).toFixed(1)}`); return `<svg class="sd-sp" viewBox="0 0 160 56" preserveAspectRatio="none" aria-hidden="true"><path d="M${pts.join(" L")} L160 56 L0 56Z" class="a"/><path d="M${pts.join(" L")}" class="l"/></svg>`; };
+  const ring = (s) => { const C = 2 * Math.PI * 15; return `<svg class="sd-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="b"/><circle cx="18" cy="18" r="15" class="f${s >= 80 ? "" : s >= 50 ? " mid" : " low"}" stroke-dasharray="${((s / 100) * C).toFixed(1)} ${C.toFixed(1)}"/></svg>`; };
+
+  async function view_() {
+    const v = view, tok = (v._sd = {});
+    const tab = TABS.some(([k]) => k === qp().get("tab")) ? qp().get("tab") : "products";
+    document.body.classList.remove("mk-wide");
+    if (!meId()) { v.innerHTML = `<div class="wrap mk-page mk3">${U.subnav("sell")}<h2 id="mk-h" tabindex="-1">بع معنا</h2><div class="empty mk-empty">سجّل الدخول عشان تفتح متجرك وتبدأ البيع.</div></div>`; return U.focusH(); }
+    v.innerHTML = `<div class="wrap mk-page mk3 sd">${U.subnav("sell")}
+      <header class="sd-head" id="sd-head"><span class="sd-lg" aria-hidden="true">${h((U.meHandle?.() || "م").charAt(0))}</span><div class="grow"><h2 id="mk-h" tabindex="-1">لوحة البائع</h2><span class="sd-open" id="sd-open"></span></div><a class="btn ghost sm" id="sd-view" href="#/market/sell" hidden>${icon("eye")}شوف متجري</a></header>
+      <div class="sd-kpis" id="sd-kpis"><div class="skel"></div></div><div id="sd-alert"></div>
+      <div class="sd-tabs" role="tablist" aria-label="أقسام لوحة البائع">${TABS.map(([k, l]) => `<button type="button" role="tab" id="sd-t-${k}" aria-controls="sd-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-sd-tab="${k}">${l}<span class="n" data-sd-n="${k}" hidden></span></button>`).join("")}</div>
+      <div id="sd-panel" role="tabpanel" aria-labelledby="sd-t-${tab}" tabindex="-1"></div></div>`;
+    U.focusH();
+    const live = () => v._sd === tok && /^#\/market\/sell/.test(location.hash);
+    const tabs = [...v.querySelectorAll("[data-sd-tab]")];
+    const pick = (k, focus) => {
+      history.replaceState(null, "", "#/market/sell?tab=" + k + (k === "orders" && qp().get("sub") ? "&sub=" + qp().get("sub") : ""));
+      tabs.forEach((t) => { const on = t.dataset.sdTab === k; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
+      v.querySelector("#sd-panel").setAttribute("aria-labelledby", "sd-t-" + k);
+      ({ products, orders, store, growth })[k]();
+    };
+    tabs.forEach((t, i) => { t.addEventListener("click", () => pick(t.dataset.sdTab)); t.addEventListener("keydown", (e) => { const d = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0; if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length].dataset.sdTab, true); } }); });
+    const panel = () => v.querySelector("#sd-panel");
+    /* ---- summary ---- */
+    (async () => {
+      const [os, sc, ds] = await Promise.all([api("GET", "/api/me/market/orders?role=seller").catch(() => null), api("GET", "/api/market/store/score").catch(() => null), api("GET", "/api/market/store/design").catch(() => null)]);
+      if (!live()) return;
+      const items = list(os, "items", "orders"), now = Date.now(), days = Array(30).fill(0);
+      let total = 0, prev = 0;
+      for (const o of items) { if (DONE.includes(o.status)) continue; const age = Math.floor((now - Date.parse(o.createdAt)) / 864e5); if (age < 30) { total += Number(o.total) || 0; days[29 - age] += Number(o.total) || 0; } else if (age < 60) prev += Number(o.total) || 0; }
+      const wait = items.filter((o) => o.status === "paid_held"), s = Number(sc?.score) || 0, st = ds?.store, away = ds?.design?.vacation?.on;
+      if (st?.handle) { const a = v.querySelector("#sd-view"); a.href = `#/market/seller/${enc(st.handle)}`; a.hidden = false; v.querySelector(".sd-lg").textContent = (st.name || st.handle).trim().charAt(0); v.querySelector("#mk-h").textContent = st.name || "لوحة البائع"; }
+      const op = v.querySelector("#sd-open"); op.textContent = away ? "المتجر في إجازة" : "المتجر مفتوح"; op.classList.toggle("off", !!away);
+      const trend = prev ? Math.round(((total - prev) / prev) * 100) : null;
+      v.querySelector("#sd-kpis").innerHTML = `<div class="sd-k sales"><span class="l">مبيعات ٣٠ يوماً</span><span class="v">${h(arN(Math.round(total * 100) / 100))}<i>π</i></span><span class="d">${trend == null ? `${cnt(items.filter((o) => !DONE.includes(o.status)).length)} طلب` : `${trend >= 0 ? "▲" : "▼"} ${h(arN(Math.abs(trend)))}٪ عن الشهر الماضي`}</span>${spark(days)}</div>
+        <a class="sd-k wait" href="#/market/sell?tab=orders"><span class="l">طلبات بانتظارك</span><span class="v">${cnt(wait.length)}</span><span class="d">${wait.length ? "اشحنها اليوم" : "ما فيه شي متأخر"}</span></a>
+        <div class="sd-k"><span class="l">ثقة المتجر</span><span class="sd-rw"><span class="v">${cnt(s)}</span>${ring(s)}</span></div>`;
+      const n = v.querySelector('[data-sd-n="orders"]'); if (wait.length) { n.textContent = cnt(wait.length); n.hidden = false; }
+      const o = wait[0]; v.querySelector("#sd-alert").innerHTML = o ? `<div class="sd-alert" role="status"><span class="ib" aria-hidden="true">${icon("box")}</span><div class="grow"><b>طلب بانتظار الشحن</b><small>${h(o.listing?.title || o.title)} · ${h(day(o.createdAt))}</small></div><a class="btn sm" href="#/market/orders/${enc(o.id)}">اشحن</a></div>` : "";
+    })();
+    /* ---- منتجاتي ---- */
+    async function products() {
+      const p = panel(); p.innerHTML = `<div class="skel"></div>`;
+      let rows; try { rows = list(await api("GET", "/api/me/market/listings"), "items", "listings"); } catch (e) { if (live()) p.innerHTML = errBox(e); return; }
+      if (!live() || qp().get("tab") !== "products" && qp().get("tab")) return;
+      const by = { "": rows, physical: rows.filter((x) => x.kind !== "digital"), digital: rows.filter((x) => x.kind === "digital"), paused: rows.filter((x) => x.status !== "active") };
+      p.innerHTML = `<form class="sd-tools" role="search" id="sd-sf">${icon("search")}<label class="mk-sr" for="sd-q">ابحث في منتجاتك</label><input type="search" id="sd-q" placeholder="ابحث في منتجاتك" value="${h(F.q)}" autocomplete="off"></form>
+        <ul class="sd-chips" aria-label="تصفية المنتجات">${[["", "الكل", ""], ["physical", "ملموس", "box"], ["digital", "رقمي", "bolt"], ["paused", "موقوف", ""]].map(([k, l, ic]) => `<li><button type="button" class="chip f" data-sd-k="${k}" aria-pressed="${F.kind === k}">${ic ? icon(ic) : ""}${l} · ${cnt(by[k].length)}</button></li>`).join("")}</ul>
+        <ul class="card sd-rows" id="sd-rows"></ul><p class="empty mk-empty" id="sd-none" hidden>ما فيه منتجات هنا.</p>
+        <div class="sd-fab"><a class="btn" href="#/market/new">${icon("plus")}منتج جديد</a></div>`;
+      const draw = () => {
+        const q = F.q.trim().toLowerCase(), xs = by[F.kind].filter((x) => !q || x.title.toLowerCase().includes(q));
+        p.querySelector("#sd-rows").innerHTML = xs.map((L) => { const im = imgOf(L), src = safeUrl(im?.thumb || im?.url), dig = L.kind === "digital", tog = ["active", "paused"].includes(L.status);
+          return `<li class="sd-row" data-sd-l="${h(L.id)}"><a class="th" href="#/market/item/${enc(L.id)}" tabindex="-1" aria-hidden="true">${src ? `<img src="${h(src)}" alt="" loading="lazy">` : cover(L)}</a><div class="tx"><a class="tt" href="#/market/item/${enc(L.id)}">${h(L.title)}</a>
+            <div class="mt">${piA(L.price, "pr")}<span class="pill ${dig ? "dig" : "phy"}">${icon(dig ? "bolt" : "box")}${dig ? "رقمي" : L.kind === "service" ? "خدمة" : "ملموس"}</span>${L.status !== "active" ? chip(LST, L.status) : ""}<span>${L.quantity != null && !dig ? (L.quantity ? `متبقٍ ${cnt(L.quantity)}` : "نفدت الكمية") : L.views != null ? `${cnt(L.views)} مشاهدة` : ""}</span><a href="#/market/edit/${enc(L.id)}" class="ed">تعديل</a></div></div>
+            <button type="button" class="sd-tg" role="switch" aria-checked="${L.status === "active"}" aria-label="نشط: ${h(L.title)}" data-sd-tg="${h(L.id)}"${tog ? "" : " disabled"}></button></li>`; }).join("");
+        p.querySelector("#sd-none").hidden = xs.length > 0;
+        if (!rows.length) p.querySelector("#sd-none").innerHTML = `ما عندك منتجات بعد.<br><br><a class="btn" href="#/market/new">أضف أول منتج</a>`;
+      };
+      draw();
+      let t; p.querySelector("#sd-q").addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => { F.q = e.target.value; draw(); }, 150); });
+      p.querySelector("#sd-sf").addEventListener("submit", (e) => e.preventDefault());
+      p.querySelectorAll("[data-sd-k]").forEach((b) => b.addEventListener("click", () => { F.kind = b.dataset.sdK; p.querySelectorAll("[data-sd-k]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); draw(); }));
+      p.addEventListener("click", async (e) => {
+        const b = e.target.closest("[data-sd-tg]"); if (!b || b.disabled) return;
+        const L = rows.find((x) => x.id === b.dataset.sdTg), to = L.status === "active" ? "paused" : "active"; b.disabled = true;
+        try { const r = await api("PATCH", `/api/market/listings/${enc(L.id)}`, { status: to }); L.status = (r?.listing || r)?.status || to; b.setAttribute("aria-checked", String(L.status === "active")); toast(L.status === "active" ? "المنتج نشط ويظهر في السوق" : "أوقفت المنتج مؤقتاً"); } catch (er) { toast(errText(er)); }
+        b.disabled = false;
+      });
+    }
+    /* ---- الطلبات والعروض ---- */
+    async function orders() {
+      const sub = SUBS.some(([k]) => k === qp().get("sub")) ? qp().get("sub") : "sales", p = panel();
+      p.innerHTML = `<div class="mk3-seg sd-sub" role="radiogroup" aria-label="الطلبات والعروض">${SUBS.map(([k, l]) => `<button type="button" role="radio" aria-checked="${k === sub}" data-sd-sub="${k}">${l}</button>`).join("")}</div><div id="sd-host"></div>`;
+      p.querySelectorAll("[data-sd-sub]").forEach((b) => b.addEventListener("click", () => { history.replaceState(null, "", `#/market/sell?tab=orders&sub=${b.dataset.sdSub}`); orders(); }));
+      const host = p.querySelector("#sd-host");
+      if (sub === "offers") { view._mk = { h: location.hash }; return window.MPMarketPlus?.route("offers"); }
+      host.innerHTML = `<div class="skel"></div>`;
+      if (sub === "digital") {
+        let d; try { d = await api("GET", "/api/me/digital/sales"); } catch (e) { if (live()) host.innerHTML = errBox(e); return; }
+        if (!live()) return;
+        host.innerHTML = `<div class="mk-kpis"><div><b>${cnt(d.totals.sales)}</b><small>مبيعات</small></div><div><b>${pi(d.totals.net)}</b><small>صافي</small></div><div><b>${cnt(d.totals.downloads)}</b><small>تنزيلات</small></div><div><b>${cnt(d.totals.refunds)}</b><small>استرداد</small></div></div>
+          ${d.note ? `<p class="u-t-sm muted">${h(d.note)}</p>` : ""}
+          <ul class="card mk-list">${(d.items || []).map((x) => `<li class="mk-row"><div class="grow"><a href="#/market/item/${enc(x.listingId)}">${h(x.title)}</a>${x.status === "blocked" ? " <small>(موقوف)</small>" : ""}<div class="u-t-sm muted">${cnt(x.sales)} مبيعات · ${pi(x.net)} · ${cnt(x.downloads)} تنزيل · ${cnt(x.refunds)} استرداد</div><div data-lic-o></div></div><div class="mk-side"><button type="button" class="btn ghost sm" data-lic="${h(x.listingId)}">التراخيص</button></div></li>`).join("") || `<li class="mk-row muted">ما عندك منتجات رقمية بعد. <a href="#/market/new?kind=digital">أضف منتجاً رقمياً</a></li>`}</ul>
+          <form id="sd-vk" class="sd-vk"><label class="mk-sr" for="sd-k">تحقق من مفتاح ترخيص</label><input id="sd-k" dir="ltr" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"><button class="btn ghost sm">تحقق</button></form>`;
+        host.querySelectorAll("[data-lic]").forEach((b) => b.addEventListener("click", async () => { const o = b.closest(".mk-row").querySelector("[data-lic-o]"); try { const r = await api("GET", "/api/me/digital/licenses?listingId=" + enc(b.dataset.lic)); o.innerHTML = (r.items || []).map((x) => `<div class="u-t-sm"><bdi class="sd-key">${h(x.key)}</bdi> @${h(x.buyer)} · ${h(day(x.grantedAt))} · ${h(x.status)}</div>`).join("") || `<div class="u-t-sm muted">لا مفاتيح (المنتج بلا ترخيص أو لم يُبع بعد)</div>`; } catch (er) { toast(errText(er)); } }));
+        host.querySelector("#sd-vk").addEventListener("submit", async (e) => { e.preventDefault(); const k = host.querySelector("#sd-k").value.trim(); if (!k) return; try { const r = await api("GET", "/api/me/digital/licenses?key=" + enc(k)); toast(r.valid ? `مفتاح صالح: ${r.title}` : "المفتاح غير صالح أو ليس لمنتجاتك"); } catch (er) { toast(errText(er)); } });
+        return;
+      }
+      let rows; try { rows = list(await api("GET", "/api/me/market/orders?role=seller"), "items", "orders"); } catch (e) { if (live()) host.innerHTML = errBox(e); return; }
+      if (!live()) return;
+      host.innerHTML = rows.length ? `<ul class="card mk-list">${rows.map((o) => { const L = o.listing || {}, im = imgOf(L), src = safeUrl(im?.thumb || im?.url); return `<li class="mk-row" data-mk-o="${h(o.id)}">${src ? `<img class="mk-th" src="${h(src)}" alt="" loading="lazy">` : `<span class="mk-th" aria-hidden="true"></span>`}<div class="grow"><a href="#/market/orders/${enc(o.id)}">${h(L.title || o.title || "طلب")}</a>
+        <div class="u-t-sm muted">${pi(o.total)}${o.qty > 1 ? ` · ${cnt(o.qty)} قطع` : ""}${o.buyer?.handle ? ` · @${h(o.buyer.handle)}` : ""} · ${h(day(o.createdAt))}</div></div><div class="mk-side">${L.kind === "digital" ? `<span class="pill dig">${icon("bolt")}رقمي</span>` : ""}${chip(OST, o.status)}</div></li>`; }).join("")}</ul>` : `<div class="empty mk-empty">لا مبيعات بعد. شارك متجرك في مجتمعاتك عشان يوصلك أول طلب.</div>`;
+    }
+    /* ---- متجري: the store builder ---- */
+    function store(t) { panel().innerHTML = `<div id="sd-host"></div>`; view._mk = { h: location.hash }; return window.MPStore?.editor(t); }
+    /* ---- النمو ---- */
+    async function growth() {
+      const p = panel();
+      p.innerHTML = `<section class="sd-ghero"><span class="k">${icon("sparkle")}المستشار</span><h3>ارفع مبيعاتك هذا الأسبوع</h3><p>نصائح من زيارات متجرك وتقييماتك، وأدوات تشتغل بضغطة.</p></section>
+        <ul class="sd-gg">${[["store:design", "palette", "المصمم الذكي", "قالب وألوان وغلاف لمتجرك بضغطة", "g1"], ["store:content", "ticket", "الكوبونات والإجازة", "أكواد خصم لمتابعينك، ووضع الإجازة", "g2"], ["store:sections", "layers", "المجموعات والأقسام", "رتّب متجرك واعرض مجموعاتك", "g3"], ["share", "share", "شارك متجرك", "رابط ورمز QR للمجتمعات", "g4"]].map(([go, ic, t, d, c]) => `<li><button type="button" class="sd-gt ${c}" data-sd-go="${go}"><span class="ib" aria-hidden="true">${icon(ic)}</span><b>${t}</b><small>${d}</small></button></li>`).join("")}</ul>
+        <section class="card sd-chart" id="sd-vis" aria-label="زيارات المتجر"><div class="skel sm"></div></section><div id="sd-host"></div>`;
+      p.querySelectorAll("[data-sd-go]").forEach((b) => b.addEventListener("click", async () => {
+        const g = b.dataset.sdGo;
+        if (g === "share") { const d = await api("GET", "/api/market/store/design").catch(() => null); if (d?.store) window.MPStore?.shareSheet({ seller: { handle: d.store.handle, name: d.store.name }, accent: d.store.accent, theme: d.design?.theme, tagline: d.store.tagline }); return; }
+        history.replaceState(null, "", "#/market/sell?tab=store"); tabs.forEach((x) => { const on = x.dataset.sdTab === "store"; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; }); store(g.split(":")[1]);
+      }));
+      view._mk = { h: location.hash }; window.MPMarket.advisor();
+      const st = await api("GET", "/api/market/store/stats").catch(() => null), box = p.querySelector("#sd-vis");
+      if (!box?.isConnected) return;
+      if (!st) { box.remove(); return; }
+      const wk = st.daily.slice(-7), mx = Math.max(1, ...wk.map((x) => x.views)), W = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+      box.innerHTML = `<div class="hd"><b>الزيارات</b><span>آخر ٧ أيام · ${cnt(st.views.week)} زيارة · ${cnt(st.followers)} متابع</span></div><ol class="sd-bars">${wk.map((x) => `<li><i class="${x.views === mx && x.views ? "hi" : ""}" data-h="${Math.round((x.views / mx) * 10)}"></i><span>${W[new Date(x.day + "T12:00:00").getDay()]}</span><span class="mk-sr">${cnt(x.views)} زيارة</span></li>`).join("")}</ol>`;
+    }
+    pick(tab);
+  }
+  window.MPSell = { view: view_ };
+  if (/^#\/market\/sell/.test(location.hash) && typeof DB !== "undefined" && DB.onboarded) route();
+})();

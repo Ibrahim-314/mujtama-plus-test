@@ -73,7 +73,7 @@
   const cover = (c, k) => `<div class="mk-cv cv${hsh(c.id) % 4}" aria-hidden="true">${k ? `<span class="cv-k">${h(k)}</span>` : ""}<span class="cv-t">${h(c.title)}</span></div>`;
   const isNew = (c) => !!c.createdAt && Date.now() - new Date(c.createdAt).getTime() < 7 * 864e5;
   /* v2.199: a seller page rendered inside the dashboard tab (#sd-panel) instead of the whole view */
-  const hostOf = () => { const p = document.getElementById("sd-panel"); return p && /^#\/market\/sell/.test(location.hash) ? p : view; };
+  const hostOf = () => { const p = document.getElementById("sd-host"); return p && /^#\/market\/sell/.test(location.hash) ? p : view; };
   let SAVED = null; // ids saved by the viewer (loaded by the home view; the card shows ♥ filled)
   const subnav = (k) => `<nav class="mk3-sub" aria-label="أقسام السوق">${[["market", "#/market", "store", "السوق"], ["saved", "#/market/saved", "heart", "المحفوظات"], ["orders", "#/market/orders", "receipt", "طلباتي"], ["sell", "#/market/sell", "tag", "بع معنا"]].map(([id, href, ic, l]) => `<a href="${href}"${id === k ? ' aria-current="page"' : ""}>${icon(ic)}<span>${l}</span></a>`).join("")}</nav>`;
   const saveBtn = (c) => { const on = !!SAVED?.has(c.id); return c.mine ? "" : `<button type="button" class="pc-save" data-mk-save="${h(c.id)}" aria-pressed="${on}" aria-label="${on ? "أزل من المحفوظات" : "احفظ"}: ${h(c.title)}">${icon(on ? "heartF" : "heart")}</button>`; };
