@@ -518,7 +518,7 @@ module.exports = (ctx) => {
     // variants: the abaya (sizes), the headphones (colours, white +0.5 π), the oud (capacity, 50 ml −8 π)
     const V = [[1, [["52", { size: "52" }, 2, 0], ["54", { size: "54" }, 1, 0], ["56", { size: "56" }, 0, 0], ["58", { size: "58" }, 2, 0]]],
       [0, [["أسود", { color: "أسود" }, 2, 0], ["أبيض", { color: "أبيض" }, 1, 0.5]]],
-      [5, [["50 مل", { capacity: "50 مل" }, 3, -8], ["100 مل", { capacity: "100 مل" }, 3, 0]]]];
+      [5, [["100 مل", { capacity: "100 مل" }, 3, 0], ["50 مل", { capacity: "50 مل" }, 3, -8]]]];
     for (const [li, vs] of V) {
       for (const [p, [label, attrs, stock, d]] of vs.entries()) await ins("INSERT INTO market_variants(id,listing_id,label,attrs,stock,price_delta,position,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8)", [`mv_dm${li}${p}x${sfx}`, lid[li], label, JSON.stringify(attrs), stock, Math.round(d * 1e7), p, at(1)]);
       await ins("UPDATE market_listings SET quantity=$1 WHERE id=$2", [vs.reduce((s, x) => s + x[2], 0), lid[li]]);
@@ -528,7 +528,7 @@ module.exports = (ctx) => {
     for (const [i, [li, asker, seller, q, a, d]] of Q.entries()) await ins("INSERT INTO market_questions(id,listing_id,asker_id,seller_id,text,answer,answered_at,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$7)", [`mq_dm_v${i}x${sfx}`, lid[li], asker, seller, q, a, at(d)]);
     // review photos on the headphones reviews (demo product photos)
     const rv = await db.all("SELECT id FROM market_reviews WHERE id LIKE $1 AND listing_id=$2 ORDER BY created_at ASC LIMIT 3", [`mr_dm_%x${sfx}`, lid[0]]);
-    for (const [i, r] of rv.slice(0, 2).entries()) await ins("INSERT INTO market_review_photos(review_id,media_id,position) VALUES($1,$2,0)", [r.id, i ? "md_dm4xx" : "md_dm1xx"]);
+    if (rv[0]) await ins("INSERT INTO market_review_photos(review_id,media_id,position) VALUES($1,'md_dm1xx',0)", [rv[0].id]);
     // a second deal ending in a few hours (countdown) on the headphones
     const hp = await db.get("SELECT price FROM market_listings WHERE id=$1", [lid[0]]);
     if (hp) { await ins("INSERT INTO market_sales(listing_id,old_price,ends_at,created_at) VALUES($1,$2,$3,$4)", [lid[0], hp.price, nowIso(now + 5 * 3600e3), at(0.2)]); await ins("UPDATE market_listings SET price=$1 WHERE id=$2", [Math.round(Number(hp.price) * 0.85), lid[0]]); }

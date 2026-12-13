@@ -1,9 +1,9 @@
 /* v2.201 «السوق v5 · المرحلة ١» — lazy sub-chunk "mk5" of the market chunk (market-v5-ui.js). Tokens only (--fs-*, --r*, --sh-*, colour tokens). */
 
 /* ---------- header cart button + count ---------- */
-.mk5-cartb{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r);background:var(--card);box-shadow:var(--sh-1);color:var(--text);text-decoration:none}
+.mk5-cartb{position:relative;margin-inline-end:28px;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r);background:var(--card);box-shadow:var(--sh-1);color:var(--text);text-decoration:none}
 .mk5-cartb .ix{width:22px;height:22px}
-.mk5-cn{position:absolute;inset-block-start:-4px;inset-inline-end:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font-size:var(--fs-xs);font-weight:700;display:grid;place-items:center;line-height:1;box-sizing:border-box}
+.mk5-cn{position:absolute;inset-block-start:-4px;inset-inline-end:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:var(--r-pill);background:var(--chip-on-bg);color:var(--chip-on-fg);font-size:var(--fs-xs);font-weight:700;display:grid;place-items:center;line-height:1;box-sizing:border-box}
 .mk5-cn[hidden]{display:none}
 .mk5-cart .mk3-top h2 .ix,.mk5-adm h2 .ix,.mk5-adr h2 .ix{width:24px;height:24px;margin-inline-end:6px;vertical-align:-4px}
 
@@ -11,9 +11,9 @@
 .mk5-ban{position:relative;margin:18px 0 0}
 .mk5-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;list-style:none;margin:0;padding:0;border-radius:var(--r-lg);gap:0}
 .mk5-track::-webkit-scrollbar{display:none}
-.mk5-sl{flex:0 0 100%;scroll-snap-align:start;min-width:0}
+.mk5-sl{flex:0 0 100%;scroll-snap-align:start;min-width:0;display:flex}.mk5-sl>*{flex:1;min-width:0}
 .mk5-sl.is-hero .mk3-hero{margin:0;height:100%;box-sizing:border-box}
-.mk5-sla{position:relative;display:block;aspect-ratio:16/8;min-height:170px;border-radius:var(--r-lg);overflow:hidden;color:var(--white);text-decoration:none;background:linear-gradient(135deg,color-mix(in srgb,var(--brand-1) 75%,black),color-mix(in srgb,var(--brand-1) 35%,black))}
+.mk5-sla{position:relative;display:block;min-height:180px;border-radius:var(--r-lg);overflow:hidden;color:var(--white);text-decoration:none;background:linear-gradient(135deg,color-mix(in srgb,var(--brand-1) 75%,black),color-mix(in srgb,var(--brand-1) 35%,black))}
 .mk5-sla.s-national{background:linear-gradient(135deg,color-mix(in srgb,var(--ok) 60%,black),color-mix(in srgb,var(--ok) 25%,black))}
 .mk5-sla img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .mk5-sla::after{content:"";position:absolute;inset:0;background:linear-gradient(270deg,color-mix(in srgb,black 72%,transparent) 0,color-mix(in srgb,black 45%,transparent) 50%,transparent 85%)}
@@ -88,10 +88,10 @@ body.mk5-hasbar .pl-fab{display:none}
 
 /* ---------- add / edit product: options + video ---------- */
 .mk5-vrows{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
-.mk5-vr{display:flex;gap:8px;align-items:flex-end;padding:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-sunken)}
-.mk5-vf{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mk5-vr{display:flex;gap:8px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-sunken)}
+.mk5-vf{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px}
 .mk5-vf label{display:grid;gap:3px;font-size:var(--fs-xs);color:var(--muted);min-width:0}
-.mk5-vf input{width:100%;min-width:0;box-sizing:border-box;min-height:40px}
+.mk5-vf input{width:100%;min-width:0;box-sizing:border-box;min-height:38px;padding-block:6px;padding-inline:10px}
 .mk5-vx{flex:none;width:40px;height:40px;border:0;border-radius:var(--r-sm);background:var(--danger-soft);color:var(--danger-ink);display:grid;place-items:center;cursor:pointer}.mk5-vx .ix{width:18px;height:18px}
 .mk5-vadd{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .mk5-vsrc{display:grid;gap:10px}.mk5-vp{display:grid;gap:8px;margin-bottom:10px}.mk5-vp video{width:100%;max-height:220px;border-radius:var(--r);background:black}
