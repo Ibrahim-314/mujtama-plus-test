@@ -22,7 +22,7 @@ const THEMES = ["classic", "gallery", "boutique"];
 const LEGACY = { elegant: "boutique", minimal: "boutique", heritage: "gallery", calm: "gallery", bold: "classic", tech: "classic" };
 const themeOf = (t) => (THEMES.includes(t) ? t : LEGACY[t] || null);
 const SECTIONS = ["featured", "offers", "collections", "products", "reviews", "faq", "policies", "about"];
-const { ACCENTS, normAccent, readAccent } = require("../lib/store-accent"); // v2.208 M5-1: named accents + «#rrggbb», one definition
+const { ACCENTS, normAccent, readAccent, ACCENT_ERR } = require("../lib/store-accent"); // v2.208 M5-1: named accents + «#rrggbb», one definition
 const CATS = { electronics: "إلكترونيات", fashion: "أزياء", home: "المنزل", books: "كتب", digital: "منتجات رقمية", services: "خدمات", education: "تعليم", crafts: "حِرف يدوية", other: "أخرى" };
 const SEC_AR = { featured: "المنتجات المميزة", offers: "العروض", collections: "المجموعات", products: "كل المنتجات", reviews: "التقييمات", faq: "الأسئلة الشائعة", policies: "السياسات", about: "عن المتجر" };
 const TH_AR = { classic: "كلاسيك", gallery: "معرض", boutique: "بوتيك" };
@@ -152,7 +152,7 @@ module.exports = (ctx) => {
     if (b.tagline !== undefined || b.about !== undefined || b.accent !== undefined) {
       const s = await db.get("SELECT * FROM market_stores WHERE user_id=$1", [user.id]);
       const v = { tagline: b.tagline !== undefined ? one(b.tagline, 80) : s?.tagline || "", about: b.about !== undefined ? cut(b.about, 600) : s?.about || "",
-        accent: b.accent !== undefined ? normAccent(b.accent) || (() => { throw fail(400, "accent_invalid", "لون المتجر غير صالح: اختر لوناً من الألوان الستة أو اكتب كود HEX بالصيغة ‎#RRGGBB"); })() : s?.accent || "violet" };
+        accent: b.accent !== undefined ? normAccent(b.accent) || (() => { throw fail(400, "accent_invalid", ACCENT_ERR); })() : s?.accent || "violet" };
       if (s) await db.run("UPDATE market_stores SET tagline=$1, about=$2, accent=$3, updated_at=$4 WHERE user_id=$5", [v.tagline, v.about, v.accent, at, user.id]);
       else await db.run("INSERT INTO market_stores(user_id,tagline,about,accent,replies,updated_at) VALUES($1,$2,$3,$4,'[]',$5)", [user.id, v.tagline, v.about, v.accent, at]);
     }

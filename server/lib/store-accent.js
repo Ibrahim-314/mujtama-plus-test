@@ -28,4 +28,7 @@ const contrast = (a, b) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
-module.exports = { ACCENTS, HEX, isAccent, normAccent, readAccent, contrast, lum };
+/** the one 400 message both store endpoints send for an invalid accent (code «accent_invalid») */
+const ACCENT_ERR = "لون المتجر غير صالح: اختر لوناً من الألوان الستة أو اكتب كود HEX بالصيغة ‎#RRGGBB";
+
+module.exports = { ACCENTS, HEX, ACCENT_ERR, isAccent, normAccent, readAccent, contrast, lum };

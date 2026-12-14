@@ -23,7 +23,7 @@ const CARRIERS = {
   dhl: ["DHL", (n) => `https://www.dhl.com/sa-en/home/tracking.html?tracking-id=${encodeURIComponent(n)}`],
   other: ["شركة أخرى", null]
 };
-const { normAccent, readAccent } = require("../lib/store-accent"); // v2.208 M5-1: named accents + «#rrggbb», one definition
+const { normAccent, readAccent, ACCENT_ERR } = require("../lib/store-accent"); // v2.208 M5-1: named accents + «#rrggbb», one definition
 
 module.exports = (ctx) => {
   const { db, bus, rl } = ctx;
@@ -260,7 +260,7 @@ module.exports = (ctx) => {
     const v = {
       tagline: b.tagline !== undefined ? one(b.tagline, 80) : s?.tagline || "",
       about: b.about !== undefined ? cut(b.about, 600) : s?.about || "",
-      accent: b.accent !== undefined ? normAccent(b.accent) || (() => { throw fail(400, "accent_invalid", "لون المتجر غير صالح: اختر لوناً من الألوان الستة أو اكتب كود HEX بالصيغة ‎#RRGGBB"); })() : s?.accent || "violet",
+      accent: b.accent !== undefined ? normAccent(b.accent) || (() => { throw fail(400, "accent_invalid", ACCENT_ERR); })() : s?.accent || "violet",
       replies: b.replies !== undefined ? JSON.stringify((Array.isArray(b.replies) ? b.replies : []).map((x) => cut(x, 300)).filter(Boolean).slice(0, 12)) : s?.replies || "[]"
     };
     if (s) await db.run("UPDATE market_stores SET tagline=$1, about=$2, accent=$3, replies=$4, updated_at=$5 WHERE user_id=$6", [v.tagline, v.about, v.accent, v.replies, at, user.id]);

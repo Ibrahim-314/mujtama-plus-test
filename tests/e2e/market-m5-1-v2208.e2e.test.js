@@ -252,6 +252,113 @@ test("legacy «teal» store: a class, no inline style; unavailable and vacation 
   await design({ design: { vacation: { on: false } } });
 });
 
+/* v2.208 review: a store with no products — the owner gets «أضف أول منتج» and the owner strip; a visitor gets the follow prompt and
+ * no management control (no add-product link, no «عدّل التصميم», no link into the seller tools); Arabic + English, light + dark */
+test("empty store: owner vs visitor, no management controls for the visitor, ar + en, light + dark, no h-scroll", async () => {
+  const ctx2 = await S.browser.newContext(MOBILE),
+    O = await ctx2.newPage(),
+    errs2 = [];
+  O.on("pageerror", e => errs2.push(String(e)));
+  try {
+    await onboard(O, S.base, "m51_empty", "متجر بلا منتجات");
+    const nList = await O.evaluate(async () => {
+      const x = await (await fetch("/api/market/store/front/m51_empty")).json();
+      return (x.listings || []).length;
+    });
+    assert.equal(nList, 0, "the new store has no listings");
+    const look = pg =>
+      pg.evaluate(() => {
+        const st = document.querySelector(".st-s-products .m5-state"),
+          root = document.querySelector(".m5-st");
+        return {
+          state: !!st,
+          art: st ? getComputedStyle(st, "::before").display : "",
+          title: st?.querySelector("h3")?.textContent.trim(),
+          text: st?.querySelector("p")?.textContent.trim(),
+          add: !!root.querySelector('a[href="#/market/new"]'),
+          own: !!root.querySelector(".st-own"),
+          manage: [...root.querySelectorAll('a[href^="#/market/sell"], a[href="#/market/store"]')].filter(
+            a => a.getBoundingClientRect().width > 0 || a.closest(".mk0-hold")
+          ).length,
+          follow: !!root.querySelector("#st-fw"),
+          dir: document.documentElement.dir,
+          hs: document.documentElement.scrollWidth <= window.innerWidth + 1
+        };
+      });
+    const visit = async (pg, hash) => {
+      await pg.evaluate(() => {
+        location.hash = "#/home";
+      });
+      await pg.waitForTimeout(250);
+      await pg.evaluate(h => {
+        location.hash = h;
+      }, hash);
+      await pg.waitForFunction(() => !!document.querySelector(".m5-st .st-s-products .m5-state"), null, { timeout: 15000 });
+      await pg.waitForTimeout(500);
+    };
+    const lang = async (pg, l) => {
+      await pg.evaluate(
+        async ([H, l]) => {
+          await fetch("/api/me/lang", { method: "PUT", headers: H, body: JSON.stringify({ lang: l }) });
+          DB.settings.lang = l;
+          save();
+        },
+        [H, l]
+      );
+      await pg.reload();
+      await pg.waitForTimeout(2000);
+    };
+    const T = {
+      ar: { title: "لا توجد منتجات بعد", owner: "أضف أول منتج ليظهر هنا لزوار متجرك.", visitor: "تابع المتجر ليصلك إشعار عند إضافة أول منتج.", dir: "rtl" },
+      en: {
+        title: "No products yet",
+        owner: "Add your first product so your visitors see it here.",
+        visitor: "Follow the store to get notified when the first product is added.",
+        dir: "ltr"
+      }
+    };
+    for (const l of ["ar", "en"]) {
+      if (l === "en") {
+        await lang(O, "en");
+        await lang(P, "en");
+      }
+      for (const mode of ["light", "dark"]) {
+        await O.emulateMedia({ colorScheme: mode });
+        await P.emulateMedia({ colorScheme: mode });
+        await visit(O, "#/market/seller/m51_empty");
+        const o = await look(O);
+        assert.equal(o.state, true);
+        assert.equal(o.art, "none", "one illustration only");
+        assert.equal(o.title, T[l].title);
+        assert.equal(o.text, T[l].owner);
+        assert.equal(o.dir, T[l].dir);
+        assert.equal(o.add, true, "owner: «أضف أول منتج»");
+        assert.equal(o.own, true, "owner: «هذا متجرك…» strip");
+        assert.equal(o.hs, true);
+        if (SHOTS) await O.screenshot({ path: path.join(SHOTS, `m51-empty-owner-${l}-${mode}.png`) });
+        await visit(P, "#/market/seller/m51_empty");
+        const v = await look(P);
+        assert.equal(v.state, true);
+        assert.equal(v.art, "none");
+        assert.equal(v.title, T[l].title);
+        assert.equal(v.text, T[l].visitor);
+        assert.equal(v.dir, T[l].dir);
+        assert.equal(v.add, false, "visitor: no add-product link");
+        assert.equal(v.own, false, "visitor: no owner strip");
+        assert.equal(v.manage, 0, "visitor: no link into the seller tools");
+        assert.equal(v.follow, true, "visitor: follow");
+        assert.equal(v.hs, true);
+        if (SHOTS) await P.screenshot({ path: path.join(SHOTS, `m51-empty-visitor-${l}-${mode}.png`) });
+      }
+    }
+    await lang(O, "ar");
+    await lang(P, "ar");
+    assert.deepEqual(errs2, []);
+  } finally {
+    await ctx2.close();
+  }
+});
+
 test("English (LTR): store, states, escrow card and picker are translated; no horizontal scroll", async () => {
   await setLang("en");
   await P.reload();
