@@ -35,7 +35,10 @@ test("one market stylesheet: market-kit.css (sub-chunk mk5) after market.css; no
   await go("#/market", () => !!document.querySelector(".mk-page"));
   await until(() => !!window.MPMarketM0);
   const css = await P.evaluate(() => [...document.styleSheets].map((s) => s.href || "").filter((h) => /chunk-(market|mk\d)/.test(h)).map((h) => h.split("/").pop().replace(/-[\w-]{8}\.css$/, "")));
-  assert.deepEqual([...new Set(css)].sort(), ["chunk-market", "chunk-mk2", "chunk-mk5"], "the base + the kit sheet + (v2.205) the M2 product sheet, which the full kit sheet could not take: " + css);
+  const got = [...new Set(css)];
+  assert.ok(got.includes("chunk-market") && got.includes("chunk-mk5"), "the base + the kit sheet: " + css);
+  // v2.205+: the kit sheet sits at its 16 KB br ceiling, so each later phase (M2 product, M3 cart, M4 orders, M5 store) brings one sheet of its own
+  assert.ok(got.every((n) => ["chunk-market", "chunk-mk5", "chunk-mk2", "chunk-mk3", "chunk-mk4", "chunk-mkst"].includes(n)), "no per-version market CSS beyond the phase sheets: " + css);
   const dist = fs.readdirSync(path.join(__dirname, "..", "..", "dist", "assets"));
   assert.ok(!dist.some((f) => /^chunk-mk[06]-.*\.css$/.test(f)), "mk0 / mk6 carry no stylesheet of their own");
   for (const f of ["market-v5.css", "market-v6.css", "mk-kit.css", "market-m0.css"]) assert.ok(!fs.existsSync(path.join(__dirname, "..", "..", f)), f + " merged into market-kit.css");

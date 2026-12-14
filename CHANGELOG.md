@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.206.0 — 2026-12-14 («السوق M3 — السلة والدفع»)
+- No change to Pi, escrow (الضمان), prices, coupons or memberships: M3 re-lays out what the cart already draws; the cart, coupon, address, Pi and order calls are the same ones with the same parameters (the new bar presses the page's own pay button, so the checkout sheet runs unchanged).
+- Cart header: back arrow · «السلة» + «٣ قطع من متجرين» (counted nouns) · «المزيد» (عناويني · أفرغ السلة); the section tab strip is gone from the cart.
+- Store groups: name · «منتجان» · chevron; lines with a 76px photo, two-line title, option chip (Arabic digits), price, a pill stepper and a quiet remove; one footer row «عندك كود خصم؟» + the store total.
+- «التوصيل إلى»: saved addresses as full-width radio rows; «عنوان جديد» below. Summary in Arabic digits (٤٧٫١٢٥π) with the escrow note; the page's own pay / clear buttons hide.
+- Bar: the total + ONE primary «إتمام الشراء». Checkout sheet: numbered rows with status chips, thin progress bar, a solid «ابدأ الدفع» (no gradient, no Pi coin), «إغلاق» as text, Arabic digits.
+- Empty cart: icon · «سلتك فاضية» · one «تصفّح السوق». Addresses page: quiet actions, «حذف» in red, one full-width solid «احفظ العنوان».
+- Files: market-m3-ui.js + market-m3.css = new sub-chunk mk3 (1.8 KB + 1.9 KB br), loaded after mk2.
+- Tests: tests/e2e/market-m3-v2206.e2e.test.js — phone 390x844, light + dark (7/7).
+
 ## 2.205.0 — 2026-12-14 («السوق M2 — صفحة المنتج» on the approved mockup)
 - No change to Pi, escrow (الضمان), prices, offers or memberships: M2 re-lays out and re-labels the nodes the product page already draws; no payment, escrow, offer or order API is called by the new code.
 - Gallery: counter pill «١ من ٣» (bottom start), zoom button in the photo (bottom end), share · save · «المزيد» on top, 56px thumbnails, no dots. The full-screen viewer gains a thumbnail strip, a «٢ من ٣» counter and a one-time «قرّب بإصبعين أو انقر مرتين» hint; pinch / double-tap zoom, keyboard and swipe stay the existing ones (Embla / PhotoSwipe not added: the gallery already does all of it and keeping it adds 0 KB and keeps the gallery tests green).
