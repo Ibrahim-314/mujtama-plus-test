@@ -540,14 +540,16 @@ module.exports = (ctx) => {
     await clear();
     const now = Date.now(), at = (d) => new Date(now - d * DAY).toISOString();
     for (const [uid, handle, name, color] of DEMO) await db.run("INSERT INTO users(id,handle,name,bio,color,badge,role,prefs,created_at) VALUES($1,$2,$3,$4,$5,NULL,'user',$6,$7) ON CONFLICT DO NOTHING", [uid, handle, name, "حساب تجريبي لعرض السوق", color, { onboarded: true, demo: true }, at(90)]);
-    for (let i = 1; i <= 8; i++) await db.run("INSERT INTO media(id,owner,kind,mime,size,storage_key,status,variants,created_at) VALUES($1,$2,'image','image/webp',1,$3,'ready',$4,$5) ON CONFLICT DO NOTHING", [`md_dm${i}xx`, user.id, `demo/market/d${i}.webp`, { original: `/demo/market/d${i}.webp`, width: 640, height: 640 }, at(30)]);
+    // v2.205 «M2»: the headphones and the abaya also get two detail shots each (d1b/d1c, d2b/d2c) so the gallery shows thumbnails
+    for (const k of ["1", "2", "3", "4", "5", "6", "7", "8", "1b", "1c", "2b", "2c"]) await db.run("INSERT INTO media(id,owner,kind,mime,size,storage_key,status,variants,created_at) VALUES($1,$2,'image','image/webp',1,$3,'ready',$4,$5) ON CONFLICT DO NOTHING", [`md_dm${k}xx`, user.id, `demo/market/d${k}.webp`, { original: `/demo/market/d${k}.webp`, width: 640, height: 640 }, at(30)]);
+    const EXTRA = { 1: [["1b", "وسادة الأذن عن قرب"], ["1c", "طوق الرأس القابل للتعديل"]], 2: [["2b", "الياقة والقصّة"], ["2c", "تطريز الأكمام"]] };
     await db.run("INSERT INTO market_stores(user_id,tagline,about,accent,replies,updated_at) VALUES($1,$2,$3,'violet','[]',$4) ON CONFLICT DO NOTHING", ["dm_s_yousef", "إلكترونيات أصلية بضمان", "نبيع إلكترونيات أصلية مفحوصة، والشحن لكل المدن خلال يومين.", at(1)]);
     const lid = [];
     for (let i = 0; i < ITEMS.length; i++) {
       const [img, s, title, desc, price, cat, cond, qty, loc, kind] = ITEMS[i], seller = s === "me" ? user.id : DEMO[s][0], id_ = `ml_dm_${i + 1}x${user.id.slice(-4)}`;
       lid.push(id_);
       await db.run(`INSERT INTO market_listings(id,seller_id,kind,title,description,price,currency,category,item_condition,quantity,images,location,delivery,status,views,created_at,updated_at)
-        VALUES($1,$2,$3,$4,$5,$6,'PI',$7,$8,$9,$10,$11,$12,'active',$13,$14,$14)`, [id_, seller, kind, title, desc, Math.round(price * 1e7), cat, cond, qty, JSON.stringify([{ id: `md_dm${img}xx`, alt: title }]), loc, kind === "service" ? "onsite" : "shipping", 12 + i * 7, at(20 - i)]);
+        VALUES($1,$2,$3,$4,$5,$6,'PI',$7,$8,$9,$10,$11,$12,'active',$13,$14,$14)`, [id_, seller, kind, title, desc, Math.round(price * 1e7), cat, cond, qty, JSON.stringify([{ id: `md_dm${img}xx`, alt: title }, ...(i < 2 ? EXTRA[img] || [] : []).map(([k, a]) => ({ id: `md_dm${k}xx`, alt: `${title}: ${a}` }))]), loc, kind === "service" ? "onsite" : "shipping", 12 + i * 7, at(20 - i)]);
       await ctx.services.market.reindex(id_).catch(() => {});
     }
     // v2.198: the trusted demo seller's storefront design (theme, featured, a collection, FAQ, policies)

@@ -12,7 +12,9 @@
   const U = window.MPMarket._u;
   const { h, enc, api, pi, piTxt, cnt, day, icon, card, stars, errText, back, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, meId, say, hostOf, subnav } = U;
   const PLUS = "/api/market/plus";
-  const left = (iso) => { const ms = new Date(iso) - Date.now(); if (!(ms > 0)) return "انتهى"; const hr = Math.floor(ms / 36e5); return hr >= 24 ? `${cnt(Math.floor(hr / 24))} يوم و${cnt(hr % 24)} ساعة` : hr >= 1 ? `${cnt(hr)} ساعة` : `${cnt(Math.max(1, Math.round(ms / 6e4)))} دقيقة`; };
+  // v2.205: Arabic counted nouns (١ ساعة · ساعتين · ٣ ساعات · ١١ ساعة), not «٤ ساعة»
+  const ar = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${cnt(n)} ${few}` : `${cnt(n)} ${many}`);
+  const left = (iso) => { const ms = new Date(iso) - Date.now(); if (!(ms > 0)) return "انتهى"; const hr = Math.floor(ms / 36e5); const H = (n) => ar(n, "ساعة", "ساعتين", "ساعات", "ساعة"); return hr >= 24 ? `${ar(Math.floor(hr / 24), "يوم", "يومين", "أيام", "يوماً")}${hr % 24 ? ` و${H(hr % 24)}` : ""}` : hr >= 1 ? H(hr) : ar(Math.max(1, Math.round(ms / 6e4)), "دقيقة", "دقيقتين", "دقائق", "دقيقة"); };
   const OFS = { pending: ["بانتظار رد البائع", "warn"], countered: ["البائع ردّ بسعر", "info"], accepted: ["مقبول", "ok"], declined: ["مرفوض", ""], withdrawn: ["مسحوب", ""], used: ["تم الشراء به", "ok"], expired: ["انتهت مهلته", ""] };
   const ofChip = (s) => { const [t, c] = OFS[s] || [s, ""]; return `<span class="mk-chip sbadge ${c}">${h(t)}</span>`; };
   const field = (id, label, input, hint = "") => `<label class="mk-f" for="${id}"><span>${label}</span>${input}${hint ? `<p class="mk-hint">${hint}</p>` : ""}</label>`;

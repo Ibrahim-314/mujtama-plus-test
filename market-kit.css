@@ -1009,6 +1009,7 @@ html.mk1-lock { overflow: hidden; }
 
 /* search (sticky) + back arrow in results */
 .m1 .mk1-sw { position: sticky; top: var(--top-h, 0); z-index: 6; display: flex; align-items: center; gap: 4px; margin: 0 calc(var(--mk-4) * -1); padding: var(--mk-1) var(--mk-4) var(--mk-3); background: var(--mk-bg); }
+@media (max-width: 759px) { body.bars-off .m1 .mk1-sw { top: 0; } } /* v2.205: the app bar slides away while reading down */
 .m1 .mk1-bk { display: none; width: 44px; height: 44px; flex: none; border: 0; padding: 0; border-radius: 50%; background: none; color: var(--mk-text); place-items: center; cursor: pointer; }
 .m1 .mk1-bk .ix { width: 22px; height: 22px; }
 [dir=ltr] .m1 .mk1-bk .ix { transform: scaleX(-1); }

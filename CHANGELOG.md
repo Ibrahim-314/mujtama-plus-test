@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.205.0 — 2026-12-14 («السوق M2 — صفحة المنتج» on the approved mockup)
+- No change to Pi, escrow (الضمان), prices, offers or memberships: M2 re-lays out and re-labels the nodes the product page already draws; no payment, escrow, offer or order API is called by the new code.
+- Gallery: counter pill «١ من ٣» (bottom start), zoom button in the photo (bottom end), share · save · «المزيد» on top, 56px thumbnails, no dots. The full-screen viewer gains a thumbnail strip, a «٢ من ٣» counter and a one-time «قرّب بإصبعين أو انقر مرتين» hint; pinch / double-tap zoom, keyboard and swipe stay the existing ones (Embla / PhotoSwipe not added: the gallery already does all of it and keeping it adds 0 KB and keeps the gallery tests green).
+- Info: ★ + «N تقييمات» (Arabic counted nouns) + condition chip; «وفّر N٪» beside the price; the sale countdown says «٤ ساعات» (left() in market-plus-ui uses counted nouns); «N يشاهدونه الآن» removed.
+- Options: colours as 44px swatches with the name under each, sizes as chips (sold-out struck, sizes in Arabic digits); the first option in stock is picked (V5's picker keeps price, stock and the «اختر أولاً» guard).
+- One assurance box of three rows (delivery · escrow · disputes/returns → store policies). «قدّم عرضاً», «نبّهني إذا نزل السعر», ask the seller, the shopping assistant, copy link and report move into an «المزيد» sheet (an offer with a status and «نبّهني أول ما يتوفر» stay on the page).
+- Details: M0's tabs become a sticky section nav over stacked sections (الوصف · المواصفات · التقييمات · الأسئلة) with scroll-spy; it follows the app bar as it slides away. Seller card after the details: one verified mark, tagline, three facts (rating · reviews · sales), «زيارة المتجر» + «تابع المتجر».
+- Bar: ONE solid «اشترِ الآن» + the cart as a 48px icon; the price (and «وفّر») joins the bar once the page price scrolls away.
+- Demo seed: the headphones and the abaya get two detail shots each (public/demo/market/d1b, d1c, d2b, d2c) so the gallery shows thumbnails.
+- Files: market-m2-ui.js + market-m2.css = new sub-chunk mk2 (4.5 KB + 2.6 KB br), loaded right after mk0 — market-kit.css is at its 16 KB br ceiling. The M0 stylesheet test now allows chunk-mk2. Also: the sticky market search (M1) follows the app bar on phones.
+- Tests: tests/e2e/market-m2-v2205.e2e.test.js — phone 390x844, light + dark, real server + demo seed (9/9). market-m0 11/11, market-m1 7/7.
+
 ## 2.204.0 — 2026-12-14 («السوق M1 — الاكتشاف»: market home, results and the filter sheet on the approved mockup)
 - No change to Pi, escrow (الضمان), prices or memberships: M1 only re-lays out the market home and its search; the same listing / home / saves APIs are called with the same parameters.
 - Header: one row (title · طلباتي · المحفوظات with count · السلة with count) replaces the tab strip on the market home. Search is sticky; the filter button opens a bottom sheet (dialog: focus in, Esc / dim / ✕ close, focus back, background locked) holding النوع (الكل/ملموس/رقمي, folded in from the page), الحالة, السعر, المدينة and the shopping assistant; filters apply live and the primary button reads «اعرض N منتجات».

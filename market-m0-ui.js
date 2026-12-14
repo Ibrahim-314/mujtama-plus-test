@@ -177,6 +177,7 @@
       ["#mk5-also", ".mk0-after"], ["#mk4-more", ".mk0-after"], ["#mk4-rv", ".mk0-after"],
       [".mk3-rep", ".mk0-end"]
     ], sync);
+    window.MPMarketM2?.item(pg, L, o); // v2.205 «M2»: gallery tools, options, one assurance box, «المزيد», section nav, seller facts, one primary
   }
   function piSheet(pg) {
     const addc = $(pg, "#mk5-addc");
@@ -359,5 +360,5 @@
     skel: (n = 4) => Array.from({ length: n }, () => `<li class="mkk-pc sk" aria-hidden="true"><div class="m mkk-sk"></div><div class="b"><span class="mkk-sk sk-a"></span><span class="mkk-sk sk-a s"></span></div></li>`).join("")
   };
 
-  window.MPMarketM0 = { item, order, store, kit, version: "2.204.0" };
+  window.MPMarketM0 = { item, order, store, kit, version: "2.205.0" };
 })();

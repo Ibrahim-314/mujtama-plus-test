@@ -991,9 +991,9 @@
       });
   /* v2.202 «السوق v6»: the sub-chunk "mk6" (market-v6-ui.js; its styles live in market-kit.css since v2.203) — loaded right after the market chunk; a hook waits for it */
   const v6 = (fn) => Promise.resolve(window.MPChunks?.load?.("mk6")).catch(() => { }).then(() => window.MPMarketV6 && fn(window.MPMarketV6)).catch(() => { });
-  /* v2.203 «السوق M0»: the sub-chunk "mk0" (market-m0-ui.js) after mk6, and the ONE market stylesheet market-kit.css (sub-chunk "mk5");
+  /* v2.203 «السوق M0»: the sub-chunk "mk0" (market-m0-ui.js) after mk6 (v2.205: then «M2», sub-chunk "mk2" with its own sheet), and the ONE market stylesheet market-kit.css (sub-chunk "mk5");
    * product, order, store and cart wait for both (max 2.5 s) so they paint once, already styled */
-  let m0L = null; const m0w = () => (m0L ||= Promise.all([Promise.resolve(window.MPChunks?.load?.("mk5")).catch(() => { }), Promise.resolve(window.MPChunks?.load?.("mk6")).catch(() => { }).then(() => window.MPChunks?.load?.("mk0")).catch(() => { })]), Promise.race([m0L, new Promise((r) => setTimeout(r, 2500))]));
+  let m0L = null; const m0w = () => (m0L ||= Promise.all([Promise.resolve(window.MPChunks?.load?.("mk5")).catch(() => { }), Promise.resolve(window.MPChunks?.load?.("mk6")).catch(() => { }).then(() => window.MPChunks?.load?.("mk0")).catch(() => { }).then(() => window.MPChunks?.load?.("mk2")).catch(() => { })]), Promise.race([m0L, new Promise((r) => setTimeout(r, 2500))]));
   window.MPMarket = { _u: { v6, m0w, piOn, hostOf, subnav, arN, piA, cover, list, SORT, h, enc, api, pi, piTxt, num, cnt, day, icon, card, stars, errText, back, avatar, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, LST, OST, meId, imgOf, safeUrl, say }, grid: gridView, item: itemView, form: formView, orders: ordersView, order: orderView, seller: sellerView, admin: adminDisputes, lightbox, filters: G, advisor: advisorView, version: "2.13.0" };
   piCfg().catch(() => { }); mkCfg().catch(() => { }); m0w(); // v2.202: warm «السوق v6» with the market chunk; v2.203: then «السوق M0»
   if (/^#\/(market|admin\/market)(\/|$|\?)/.test(location.hash) && typeof DB !== "undefined" && DB.onboarded) route();
