@@ -360,5 +360,5 @@
     skel: (n = 4) => Array.from({ length: n }, () => `<li class="mkk-pc sk" aria-hidden="true"><div class="m mkk-sk"></div><div class="b"><span class="mkk-sk sk-a"></span><span class="mkk-sk sk-a s"></span></div></li>`).join("")
   };
 
-  window.MPMarketM0 = { item, order, store, kit, version: "2.206.0" };
+  window.MPMarketM0 = { item, order, store, kit, version: "2.207.0" };
 })();

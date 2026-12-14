@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.207.0 — 2026-12-14 («السوق M4 — الطلبات والتتبع»)
+- No change to Pi, escrow (الضمان), prices, shipping, disputes or memberships: M4 re-lays out the orders list and the order page; no order / escrow / shipping API is called by the new code.
+- Orders list: back arrow · «طلباتي» · «المزيد» (العروض · المفضلة · متجري · مساعد الشراء · مستشار المتجر, plus the admin demo tools for admins); the section tab strip, quick-link tiles and promo cards are gone from the list. Segmented مشترياتي / مبيعاتي / إعلاناتي.
+- Orders as cards split into «جارية» and «سابقة»: photo · title · who · short date (no time) · a short status chip with its icon (بانتظار الشحن · في الطريق · مكتمل …) · price in Arabic digits; the whole card opens the order. Floating assistant hidden on the orders screens.
+- Order page: one date format («١٢ ديسمبر ٢٠٢٦» on the page, «١٢ ديسمبر» in the stepper, time only inside the detailed log); amounts in Arabic digits.
+- Files: market-m4-ui.js + market-m4.css = sub-chunk mk4. M5 (store + seller dashboard) dropped from this release at the owner's request.
+- Tests: tests/e2e/market-m4-v2207.e2e.test.js — phone 390x844, light + dark (5/5).
+
 ## 2.206.0 — 2026-12-14 («السوق M3 — السلة والدفع»)
 - No change to Pi, escrow (الضمان), prices, coupons or memberships: M3 re-lays out what the cart already draws; the cart, coupon, address, Pi and order calls are the same ones with the same parameters (the new bar presses the page's own pay button, so the checkout sheet runs unchanged).
 - Cart header: back arrow · «السلة» + «٣ قطع من متجرين» (counted nouns) · «المزيد» (عناويني · أفرغ السلة); the section tab strip is gone from the cart.
