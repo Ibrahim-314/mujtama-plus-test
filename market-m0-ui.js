@@ -20,7 +20,7 @@
 
   /* ---------- route classes ---------- */
   const DEEP = /^#\/market\/(item\/|orders\/[^/?#]|cart(?:$|[/?])|checkout(?:$|[/?])|addresses(?:$|[/?]))/, ON = /^#\/market\/(item\/|orders\/[^/?#]|seller\/|cart(?:$|[/?])|checkout(?:$|[/?])|addresses(?:$|[/?]))/;
-  const route = () => { const s = location.hash; document.body.classList.toggle("mk0-deep", DEEP.test(s)); document.body.classList.toggle("mk0-on", ON.test(s)); };
+  const route = () => { const s = location.hash; document.body.classList.toggle("mk0-deep", DEEP.test(s)); document.body.classList.toggle("mk0-on", ON.test(s)); document.body.classList.toggle("mk1-home", /^#\/market\/?(?:\?|$)/.test(s)); };
   addEventListener("hashchange", route); route();
 
   /* ---------- slotting: rules [selector | fn(root) → node, target] re-run on every DOM change of the page ---------- */
@@ -359,5 +359,5 @@
     skel: (n = 4) => Array.from({ length: n }, () => `<li class="mkk-pc sk" aria-hidden="true"><div class="m mkk-sk"></div><div class="b"><span class="mkk-sk sk-a"></span><span class="mkk-sk sk-a s"></span></div></li>`).join("")
   };
 
-  window.MPMarketM0 = { item, order, store, kit, version: "2.203.0" };
+  window.MPMarketM0 = { item, order, store, kit, version: "2.204.0" };
 })();

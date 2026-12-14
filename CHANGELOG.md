@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.204.0 — 2026-12-14 («السوق M1 — الاكتشاف»: market home, results and the filter sheet on the approved mockup)
+- No change to Pi, escrow (الضمان), prices or memberships: M1 only re-lays out the market home and its search; the same listing / home / saves APIs are called with the same parameters.
+- Header: one row (title · طلباتي · المحفوظات with count · السلة with count) replaces the tab strip on the market home. Search is sticky; the filter button opens a bottom sheet (dialog: focus in, Esc / dim / ✕ close, focus back, background locked) holding النوع (الكل/ملموس/رقمي, folded in from the page), الحالة, السعر, المدينة and the shopping assistant; filters apply live and the primary button reads «اعرض N منتجات».
+- Categories start with «الكل». Banner is swipe + dots only (auto-advance and its pause button removed). «عروض اليوم» has ONE countdown in its header (no chip per card). Order: عروض اليوم → مختار لك → متاجر مميزة → كل المنتجات; «وصل حديثاً» and «الأكثر مبيعاً» rails removed — they are the الأحدث / الأكثر مبيعاً sorts.
+- Product card (market-ui card): borderless, 1:1 photo, two-line title, price then «وفّر X٪» once, one meta line (store rating, else shipping / pickup city / instant for digital), ONE badge only: نفدت › آخر قطعة › مستعمل. Floating assistant hidden on the market home (it lives in the filter sheet).
+- Results: back arrow, then filter chip (active count), sort picker and removable chips, sticky under the search; count reads «٤ منتجات في المنزل».
+- Styles: new «M1» section at the end of market-kit.css (same sub-chunk, no new file). Icons sliders / grid / truck / box / sort / arrow added to the market sprite when missing.
+- Tests: tests/e2e/market-m1-v2204.e2e.test.js — phone 390x844 only, light + dark, real server + admin demo seed (7/7). market-m0 11/11. market.e2e: the same 8 pre-existing failures as main, no new ones.
+
 ## 2.203.0 — 2026-12-14 («السوق M0 — الأساس»: one market design system, one stylesheet, no overlap)
 - No change to Pi, escrow (الضمان), prices or memberships: M0 only re-lays out nodes the market layers already draw; no payment, escrow or order API is called by the new code.
 - One market stylesheet after the base: market-kit.css (sub-chunk mk5, fetched with the market chunk, 13.4 KB br / 16) replaces market-v5.css, market-v6.css, mk-kit.css and market-m0.css (merged in that order, so the cascade is unchanged). market.css stays the market chunk's own base sheet (13.2 KB br) — one file for all of it would pass the 16 KB CSS budget. mk6 and mk0 are now JS-only sub-chunks; product, order, store and cart wait for mk5 + mk0 (max 2.5 s) so they paint once, styled.
