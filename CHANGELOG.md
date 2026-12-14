@@ -1,5 +1,52 @@
 # Changelog
 
+## 2.207.0 — 2026-12-14 («السوق M4 — الطلبات والتتبع»)
+- No change to Pi, escrow (الضمان), prices, shipping, disputes or memberships: M4 re-lays out the orders list and the order page; no order / escrow / shipping API is called by the new code.
+- Orders list: back arrow · «طلباتي» · «المزيد» (العروض · المفضلة · متجري · مساعد الشراء · مستشار المتجر, plus the admin demo tools for admins); the section tab strip, quick-link tiles and promo cards are gone from the list. Segmented مشترياتي / مبيعاتي / إعلاناتي.
+- Orders as cards split into «جارية» and «سابقة»: photo · title · who · short date (no time) · a short status chip with its icon (بانتظار الشحن · في الطريق · مكتمل …) · price in Arabic digits; the whole card opens the order. Floating assistant hidden on the orders screens.
+- Order page: one date format («١٢ ديسمبر ٢٠٢٦» on the page, «١٢ ديسمبر» in the stepper, time only inside the detailed log); amounts in Arabic digits.
+- Files: market-m4-ui.js + market-m4.css = sub-chunk mk4. M5 (store + seller dashboard) dropped from this release at the owner's request.
+- Tests: tests/e2e/market-m4-v2207.e2e.test.js — phone 390x844, light + dark (5/5).
+
+## 2.206.0 — 2026-12-14 («السوق M3 — السلة والدفع»)
+- No change to Pi, escrow (الضمان), prices, coupons or memberships: M3 re-lays out what the cart already draws; the cart, coupon, address, Pi and order calls are the same ones with the same parameters (the new bar presses the page's own pay button, so the checkout sheet runs unchanged).
+- Cart header: back arrow · «السلة» + «٣ قطع من متجرين» (counted nouns) · «المزيد» (عناويني · أفرغ السلة); the section tab strip is gone from the cart.
+- Store groups: name · «منتجان» · chevron; lines with a 76px photo, two-line title, option chip (Arabic digits), price, a pill stepper and a quiet remove; one footer row «عندك كود خصم؟» + the store total.
+- «التوصيل إلى»: saved addresses as full-width radio rows; «عنوان جديد» below. Summary in Arabic digits (٤٧٫١٢٥π) with the escrow note; the page's own pay / clear buttons hide.
+- Bar: the total + ONE primary «إتمام الشراء». Checkout sheet: numbered rows with status chips, thin progress bar, a solid «ابدأ الدفع» (no gradient, no Pi coin), «إغلاق» as text, Arabic digits.
+- Empty cart: icon · «سلتك فاضية» · one «تصفّح السوق». Addresses page: quiet actions, «حذف» in red, one full-width solid «احفظ العنوان».
+- Files: market-m3-ui.js + market-m3.css = new sub-chunk mk3 (1.8 KB + 1.9 KB br), loaded after mk2.
+- Tests: tests/e2e/market-m3-v2206.e2e.test.js — phone 390x844, light + dark (7/7).
+
+## 2.205.0 — 2026-12-14 («السوق M2 — صفحة المنتج» on the approved mockup)
+- No change to Pi, escrow (الضمان), prices, offers or memberships: M2 re-lays out and re-labels the nodes the product page already draws; no payment, escrow, offer or order API is called by the new code.
+- Gallery: counter pill «١ من ٣» (bottom start), zoom button in the photo (bottom end), share · save · «المزيد» on top, 56px thumbnails, no dots. The full-screen viewer gains a thumbnail strip, a «٢ من ٣» counter and a one-time «قرّب بإصبعين أو انقر مرتين» hint; pinch / double-tap zoom, keyboard and swipe stay the existing ones (Embla / PhotoSwipe not added: the gallery already does all of it and keeping it adds 0 KB and keeps the gallery tests green).
+- Info: ★ + «N تقييمات» (Arabic counted nouns) + condition chip; «وفّر N٪» beside the price; the sale countdown says «٤ ساعات» (left() in market-plus-ui uses counted nouns); «N يشاهدونه الآن» removed.
+- Options: colours as 44px swatches with the name under each, sizes as chips (sold-out struck, sizes in Arabic digits); the first option in stock is picked (V5's picker keeps price, stock and the «اختر أولاً» guard).
+- One assurance box of three rows (delivery · escrow · disputes/returns → store policies). «قدّم عرضاً», «نبّهني إذا نزل السعر», ask the seller, the shopping assistant, copy link and report move into an «المزيد» sheet (an offer with a status and «نبّهني أول ما يتوفر» stay on the page).
+- Details: M0's tabs become a sticky section nav over stacked sections (الوصف · المواصفات · التقييمات · الأسئلة) with scroll-spy; it follows the app bar as it slides away. Seller card after the details: one verified mark, tagline, three facts (rating · reviews · sales), «زيارة المتجر» + «تابع المتجر».
+- Bar: ONE solid «اشترِ الآن» + the cart as a 48px icon; the price (and «وفّر») joins the bar once the page price scrolls away.
+- Demo seed: the headphones and the abaya get two detail shots each (public/demo/market/d1b, d1c, d2b, d2c) so the gallery shows thumbnails.
+- Files: market-m2-ui.js + market-m2.css = new sub-chunk mk2 (4.5 KB + 2.6 KB br), loaded right after mk0 — market-kit.css is at its 16 KB br ceiling. The M0 stylesheet test now allows chunk-mk2. Also: the sticky market search (M1) follows the app bar on phones.
+- Tests: tests/e2e/market-m2-v2205.e2e.test.js — phone 390x844, light + dark, real server + demo seed (9/9). market-m0 11/11, market-m1 7/7.
+
+## 2.204.0 — 2026-12-14 («السوق M1 — الاكتشاف»: market home, results and the filter sheet on the approved mockup)
+- No change to Pi, escrow (الضمان), prices or memberships: M1 only re-lays out the market home and its search; the same listing / home / saves APIs are called with the same parameters.
+- Header: one row (title · طلباتي · المحفوظات with count · السلة with count) replaces the tab strip on the market home. Search is sticky; the filter button opens a bottom sheet (dialog: focus in, Esc / dim / ✕ close, focus back, background locked) holding النوع (الكل/ملموس/رقمي, folded in from the page), الحالة, السعر, المدينة and the shopping assistant; filters apply live and the primary button reads «اعرض N منتجات».
+- Categories start with «الكل». Banner is swipe + dots only (auto-advance and its pause button removed). «عروض اليوم» has ONE countdown in its header (no chip per card). Order: عروض اليوم → مختار لك → متاجر مميزة → كل المنتجات; «وصل حديثاً» and «الأكثر مبيعاً» rails removed — they are the الأحدث / الأكثر مبيعاً sorts.
+- Product card (market-ui card): borderless, 1:1 photo, two-line title, price then «وفّر X٪» once, one meta line (store rating, else shipping / pickup city / instant for digital), ONE badge only: نفدت › آخر قطعة › مستعمل. Floating assistant hidden on the market home (it lives in the filter sheet).
+- Results: back arrow, then filter chip (active count), sort picker and removable chips, sticky under the search; count reads «٤ منتجات في المنزل».
+- Styles: new «M1» section at the end of market-kit.css (same sub-chunk, no new file). Icons sliders / grid / truck / box / sort / arrow added to the market sprite when missing.
+- Tests: tests/e2e/market-m1-v2204.e2e.test.js — phone 390x844 only, light + dark, real server + admin demo seed (7/7). market-m0 11/11. market.e2e: the same 8 pre-existing failures as main, no new ones.
+
+## 2.203.0 — 2026-12-14 («السوق M0 — الأساس»: one market design system, one stylesheet, no overlap)
+- No change to Pi, escrow (الضمان), prices or memberships: M0 only re-lays out nodes the market layers already draw; no payment, escrow or order API is called by the new code.
+- One market stylesheet after the base: market-kit.css (sub-chunk mk5, fetched with the market chunk, 13.4 KB br / 16) replaces market-v5.css, market-v6.css, mk-kit.css and market-m0.css (merged in that order, so the cascade is unchanged). market.css stays the market chunk's own base sheet (13.2 KB br) — one file for all of it would pass the 16 KB CSS budget. mk6 and mk0 are now JS-only sub-chunks; product, order, store and cart wait for mk5 + mk0 (max 2.5 s) so they paint once, styled.
+- mk-kit (DESIGN.md «mk-kit»): tokens --mk-* (spacing 4/8/12/16/24, radius 12/16, 2 shadows, type 12/14/16/20/24, brand #6d3cf4) and the unified parts — product card (1:1 media, ONE badge, calm placeholder), price + discount, amber stars, badge, buttons primary / secondary tonal / text, icon button, bottom sheet + ⋯ menu, status stepper, skeleton, tabs, segmented, qty, assurance row, Pi notice, key/value, sticky bar. MPMarketM0.kit renders them as HTML for the next phases.
+- Overlap fix: body.mk0-deep on product, cart, checkout, addresses and order hides the app bottom nav and the floating buttons; the store hides the floating assistant. Root cause of the buy bar riding on the nav: .mk-page is a size container (container-type, for its @container rules), which is the containing block of position:fixed children — the sticky bar scrolled with the page. The bar now sits next to the page (still in #view).
+- Product / order / store on the kit (from the M0 work in progress): price once in one buy block, gallery dots + counter + zoom, tabs الوصف · المواصفات · التقييمات · الأسئلة, compact seller card; order status card + one stepper + collapsible history, one shipment card, ONE primary action + «المزيد» sheet; store 4-stat row, متابعة / مشاركة / ⋯, tabs, sort. One Arabic date format on every market screen.
+- Tests: tests/e2e/market-m0-v2203.e2e.test.js — phone 390x844 only, light + dark, real server + admin demo seed (one stylesheet, kit parts, no nav on deep screens, bar at the bottom edge, one primary action, no horizontal scroll, no page errors).
+
 ## 2.202.0 — 2026-12-13 («السوق v6 · المرحلتان ٢ و٣»: trust & after-sale + seller power)
 - No change to Pi, escrow (الضمان), prices, Plus Pro, MJT or memberships: returns are request RECORDS only (a refund is still the dispute → escrow path of market.js); every v2.197–v2.201 feature stays.
 - Migration 107_market_v6 (additive, reversible): market_order_progress, market_returns, market_visits, market_schedule, market_store_profile.

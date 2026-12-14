@@ -1,5 +1,5 @@
 /* =====================================================================
- * مجتمع بلس — v2.201 «السوق v5 · المرحلة ١» (lazy "market" chunk, after market-v4-ui.js; styles: market-v5.css = sub-chunk "mk5").
+ * مجتمع بلس — v2.201 «السوق v5 · المرحلة ١» (lazy "market" chunk, after market-v4-ui.js; styles: market-kit.css = sub-chunk "mk5", the one market stylesheet since v2.203).
  * Home: admin promo banners (carousel, swipe, auto-advance, pauses on touch / focus / reduced motion) · «عروض اليوم» with a countdown
  *   per deal · «مختار لك» · «وصل حديثاً» · «متاجر من مجتمعاتك» · «الأكثر مبيعاً هذا الأسبوع».
  * Product: variants picker (stock + price delta per option) · add to cart · «نبّهني» · «N يشاهدونه الآن» · product video · pinch / double-tap
@@ -27,7 +27,6 @@
   const lsIds = (k) => { try { const x = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(x) ? x.filter((y) => typeof y === "string") : []; } catch { return []; } };
   const units = (n) => Math.round(Number(n) * 1e7);
   const fromUnits = (u) => Math.round(u) / 1e7;
-  const left = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
   const DELIV_SUM = { shipping: "يتفق عليه البائع معك بعد الطلب", pickup: "استلام شخصي", digital: "تسليم فوري", onsite: "في الموقع" };
 
   /* ---------- cart count (header button + bar) ---------- */
@@ -57,39 +56,29 @@
         ${img ? `<img src="${h(img)}" alt="" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" width="960" height="420">` : ""}<span class="mk5-sx">${b.seasonLabel ? `<span class="k">${h(b.seasonLabel)}</span>` : ""}<b>${h(b.title)}</b>${b.subtitle ? `<span class="s">${h(b.subtitle)}</span>` : ""}<span class="go">تسوّق الآن${icon("chevL")}</span></span></a></li>`;
     };
     box.innerHTML = `<section class="mk5-ban" aria-roledescription="عرض شرائح" aria-label="عروض السوق"><ul class="mk5-track" id="mk5-track">${banners.map(slide).join("")}${hero ? `<li class="mk5-sl is-hero" data-i="${banners.length}" role="group" aria-roledescription="شريحة" aria-label="${cnt(n)} من ${cnt(n)}"></li>` : ""}</ul>
-      ${n > 1 ? `<div class="mk5-dots" role="group" aria-label="اختر الشريحة">${Array.from({ length: n }, (_, i) => `<button type="button" data-d="${i}" aria-label="الشريحة ${cnt(i + 1)} من ${cnt(n)}" aria-current="${!i}"></button>`).join("")}<button type="button" class="mk5-pp" id="mk5-pp" aria-label="أوقف التقليب التلقائي" aria-pressed="false">${icon("pause")}</button></div>` : ""}</section>`;
-    const track = box.querySelector("#mk5-track"), sec = box.querySelector(".mk5-ban");
+      ${n > 1 ? `<div class="mk5-dots" role="group" aria-label="اختر الشريحة">${Array.from({ length: n }, (_, i) => `<button type="button" data-d="${i}" aria-label="الشريحة ${cnt(i + 1)} من ${cnt(n)}" aria-current="${!i}"></button>`).join("")}</div>` : ""}</section>`;
+    const track = box.querySelector("#mk5-track");
     if (hero) { box.querySelector(".is-hero").append(hero); hero.hidden = false; }
-    let at = 0, timer = 0, paused = reduce(), seen = true, held = false;
+    /* v2.204 «M1»: no auto-advance — the shopper swipes or taps a dot (calmer, and nothing moves on its own) */
     const dots = [...box.querySelectorAll("[data-d]")];
-    const mark = (i) => { at = i; dots.forEach((d, j) => d.setAttribute("aria-current", String(j === i))); };
+    const mark = (i) => { dots.forEach((d, j) => d.setAttribute("aria-current", String(j === i))); };
     const go = (i, smooth = true) => { const t = track.children[(i + n) % n]; if (!t) return; const a = t.getBoundingClientRect(), r = track.getBoundingClientRect(); track.scrollBy({ left: rtl() ? a.right - r.right : a.left - r.left, behavior: smooth && !reduce() ? "smooth" : "auto" }); mark((i + n) % n); };
     if ("IntersectionObserver" in window) {
       const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting && e.intersectionRatio > 0.6) mark(Number(e.target.dataset.i)); }, { root: track, threshold: [0.6] });
       [...track.children].forEach((c) => io.observe(c));
-      new IntersectionObserver((es) => { seen = es.some((e) => e.isIntersecting); }).observe(sec);
     }
-    const tick = () => { clearTimeout(timer); if (!sec.isConnected) return; timer = setTimeout(() => { if (sec.isConnected && !paused && !held && seen && !document.hidden && n > 1) go(at + 1); tick(); }, 5000); };
     dots.forEach((d) => d.addEventListener("click", () => { go(Number(d.dataset.d)); }));
-    const pp = box.querySelector("#mk5-pp");
-    const setP = (p) => { paused = p; if (pp) { pp.setAttribute("aria-pressed", String(p)); pp.setAttribute("aria-label", p ? "شغّل التقليب التلقائي" : "أوقف التقليب التلقائي"); pp.innerHTML = icon(p ? "play" : "pause"); } };
-    pp?.addEventListener("click", () => setP(!paused)); setP(paused);
-    ["pointerdown", "focusin", "mouseenter"].forEach((ev) => sec.addEventListener(ev, () => { held = true; }));
-    ["pointerup", "focusout", "mouseleave"].forEach((ev) => sec.addEventListener(ev, () => { held = false; }));
-    if (n > 1) tick();
   }
   function dealsSection(items, endAt, o) {
     const end = Date.parse(endAt) || 0;
-    return `<section class="mk3-deals mk5-deals" aria-labelledby="mk-dh"><div class="mk3-sh"><h3 id="mk-dh">عروض اليوم</h3>${end ? `<span class="mk3-tl">أقربها ينتهي بعد</span><span class="mk3-timer" id="mk5-tm" role="timer" aria-label="الوقت المتبقي على أقرب عرض"></span>` : ""}</div><ul class="mk3-rail">${items.map(card).join("")}</ul></section>`;
+    return `<section class="mk3-deals mk5-deals" aria-labelledby="mk-dh"><div class="mk3-sh"><h3 id="mk-dh">عروض اليوم</h3>${end ? `<span class="mk1-tmr">${icon("clock")}<span class="mk3-tl">ينتهي خلال</span><span class="mk3-timer" id="mk5-tm" role="timer" dir="ltr" aria-label="الوقت المتبقي على أقرب عرض"></span></span>` : ""}</div><ul class="mk3-rail">${items.map(card).join("")}</ul></section>`;
   }
   function wireDeals(root, items, endAt, o) {
-    // a countdown chip on every deal card (each sale has its own end)
-    for (const c of items) { const m = root.querySelector(`.mk5-deals [data-mk-id="${CSS.escape(c.id)}"] .pc-media`); if (m && c.saleEndsAt) m.insertAdjacentHTML("beforeend", `<span class="mk5-dl" data-end="${h(c.saleEndsAt)}" aria-label="ينتهي العرض بعد"></span>`); }
+    // v2.204 «M1»: one countdown for the section (the soonest end), not a chip on every card
     const tm = root.querySelector("#mk5-tm"), end = Date.parse(endAt) || 0;
     const upd = () => {
       if (!o.live() || !root.isConnected) return clearInterval(t);
       if (tm) { const s = Math.max(0, Math.floor((end - Date.now()) / 1000)); tm.innerHTML = `<span>${two(Math.floor(s / 3600) % 100)}</span><em>:</em><span>${two(Math.floor(s / 60) % 60)}</span><em>:</em><span>${two(s % 60)}</span>`; }
-      root.querySelectorAll(".mk5-dl").forEach((x) => { const ms = Date.parse(x.dataset.end) - Date.now(); x.textContent = ms > 864e5 ? `${cnt(Math.floor(ms / 864e5))} يوم` : left(ms); });
     };
     const t = setInterval(upd, 1000); upd();
   }
@@ -102,28 +91,21 @@
   async function home(v, o) {
     const box = v.querySelector("#mk-home"); if (!box) return;
     // the cart button in the market header
-    const top = v.querySelector(".mk3-top"); if (top && !top.querySelector(".mk5-cartb") && meId()) { top.insertAdjacentHTML("beforeend", cartBtn()); loadCount(true); }
+    const top = v.querySelector(".mk1-ic") || v.querySelector(".mk3-top"); if (top && !top.querySelector(".mk5-cartb") && meId()) { top.insertAdjacentHTML("beforeend", cartBtn()); loadCount(true); }
     let r; try { r = await api("GET", `${V5}/home?rv=${enc(lsIds("mp.mk.rv").slice(0, 12).join(","))}`); } catch { return; }
     if (!o.live() || !box.isConnected) return;
     const hero = box.querySelector(".mk3-hero"), hx = box.querySelector("#mk-hx"); if (!hx) return;
     if (r.banners?.length && hero) { const b = document.createElement("div"); b.id = "mk5-bw"; hero.before(b); carousel(b, r.banners, hero); }
-    // «مختار لك» after recently viewed
-    const fy = r.forYou?.items || [];
-    if (fy.length) box.querySelector("#mk-rv")?.insertAdjacentHTML("afterend", rail("mk5-fyh", `${icon("sparkle")}مختار لك`, fy, "", h(r.forYou.why || "")));
-    // «عروض اليوم»: every running timed discount, soonest end first, a countdown on each card
+    // «عروض اليوم»: every running timed discount, soonest end first, ONE countdown in the section header
     const old = hx.querySelector(".mk3-deals");
     if (r.deals?.length) { const html = dealsSection(r.deals, r.dealsEndAt, o); if (old) old.outerHTML = html; else hx.insertAdjacentHTML("afterbegin", html); wireDeals(hx, r.deals, r.dealsEndAt, o); }
-    const after = hx.querySelector(".mk5-deals") || null;
-    const fresh = (r.fresh || []).length >= 3 ? rail("mk5-nh", "وصل حديثاً", r.fresh, `<button type="button" class="btn ghost sm" id="mk5-nall">الكل</button>`) : "";
-    const cs = (r.communityStores || []).length ? `<section class="mk3-sec mk5-sec" aria-labelledby="mk5-csh"><div class="mk3-sh"><h3 id="mk5-csh">${icon("community")}متاجر من مجتمعاتك</h3></div><p class="mk5-why">أعضاء يشاركونك مجتمعاً واحداً على الأقل</p><ul class="mk3-rail mk3-stores">${r.communityStores.map(commStore).join("")}</ul></section>` : "";
-    if (after) after.insertAdjacentHTML("afterend", fresh + cs); else hx.insertAdjacentHTML("afterbegin", fresh + cs);
-    hx.querySelector("#mk5-nall")?.addEventListener("click", () => v.querySelector("#mk-rh")?.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "start" }));
-    // «الأكثر مبيعاً هذا الأسبوع»: replaces the all-time list when there were sales this week
-    const bw = r.bestWeek || [], best = hx.querySelector(".mk3-best")?.closest("section");
-    if (bw.length) {
-      const html = `<section class="mk3-sec mk5-best" aria-labelledby="mk-bh"><div class="mk3-sh"><h3 id="mk-bh">الأكثر مبيعاً هذا الأسبوع</h3></div><ol class="card mk3-best">${bw.slice(0, 5).map((c, i) => { const im = imgOf(c), src = safeUrl(im?.thumb || im?.url), rt = c.seller?.rating || {}; return `<li><a href="#/market/item/${enc(c.id)}"><span class="n${i < 2 ? " top" : ""}" aria-hidden="true">${h(arN(i + 1))}</span><span class="th">${src ? `<img src="${h(src)}" alt="" loading="lazy">` : cover(c)}</span><span class="tx"><b class="tt">${h(c.title)}</b><span class="pc-r">${rt.count ? `${icon("star")}<b>${h(arN(Math.round(rt.avg * 10) / 10))}</b> · ` : ""}${cnt(c.sold)} ${c.sold === 1 ? "طلب" : "طلبات"} هذا الأسبوع</span><span class="price">${piA(c.price)}</span></span></a></li>`; }).join("")}</ol></section>`;
-      if (best) best.outerHTML = html; else hx.insertAdjacentHTML("beforeend", html);
-    }
+    const after = hx.querySelector(".mk3-deals");
+    // «مختار لك» right after the deals; v2.204 «M1»: «وصل حديثاً» and «الأكثر مبيعاً» are the sorts of «كل المنتجات» (no repeated rails)
+    const fy = r.forYou?.items || [];
+    const fyH = fy.length ? rail("mk5-fyh", "مختار لك", fy, "", h(r.forYou.why || "")) : "";
+    const cs = (r.communityStores || []).length ? `<section class="mk3-sec mk5-sec" aria-labelledby="mk5-csh"><div class="mk3-sh"><h3 id="mk5-csh">متاجر من مجتمعاتك</h3></div><p class="mk5-why">أعضاء يشاركونك مجتمعاً واحداً على الأقل</p><ul class="mk3-rail mk3-stores">${r.communityStores.map(commStore).join("")}</ul></section>` : "";
+    if (after) after.insertAdjacentHTML("afterend", fyH); else hx.insertAdjacentHTML("afterbegin", fyH);
+    if (cs) hx.insertAdjacentHTML("beforeend", cs);
     hx.querySelectorAll("[data-mk5-fw]").forEach((b) => b.addEventListener("click", async () => { b.disabled = true; try { const x = await api("POST", `/api/market/plus/follow/${enc(b.dataset.mk5Fw)}`); b.textContent = x.following ? "تتابعه" : "تابع"; b.setAttribute("aria-pressed", String(!!x.following)); toast(x.following ? "تابعت المتجر، يوصلك كل جديد" : "ألغيت المتابعة"); } catch (er) { toast(errText(er)); } b.disabled = false; }));
   }
 
