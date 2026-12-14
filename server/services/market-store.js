@@ -22,7 +22,7 @@ const THEMES = ["classic", "gallery", "boutique"];
 const LEGACY = { elegant: "boutique", minimal: "boutique", heritage: "gallery", calm: "gallery", bold: "classic", tech: "classic" };
 const themeOf = (t) => (THEMES.includes(t) ? t : LEGACY[t] || null);
 const SECTIONS = ["featured", "offers", "collections", "products", "reviews", "faq", "policies", "about"];
-const ACCENTS = ["violet", "teal", "amber", "rose", "blue", "green"];
+const { ACCENTS, normAccent, readAccent, ACCENT_ERR } = require("../lib/store-accent"); // v2.208 M5-1: named accents + «#rrggbb», one definition
 const CATS = { electronics: "إلكترونيات", fashion: "أزياء", home: "المنزل", books: "كتب", digital: "منتجات رقمية", services: "خدمات", education: "تعليم", crafts: "حِرف يدوية", other: "أخرى" };
 const SEC_AR = { featured: "المنتجات المميزة", offers: "العروض", collections: "المجموعات", products: "كل المنتجات", reviews: "التقييمات", faq: "الأسئلة الشائعة", policies: "السياسات", about: "عن المتجر" };
 const TH_AR = { classic: "كلاسيك", gallery: "معرض", boutique: "بوتيك" };
@@ -152,7 +152,7 @@ module.exports = (ctx) => {
     if (b.tagline !== undefined || b.about !== undefined || b.accent !== undefined) {
       const s = await db.get("SELECT * FROM market_stores WHERE user_id=$1", [user.id]);
       const v = { tagline: b.tagline !== undefined ? one(b.tagline, 80) : s?.tagline || "", about: b.about !== undefined ? cut(b.about, 600) : s?.about || "",
-        accent: b.accent !== undefined ? (ACCENTS.includes(b.accent) ? b.accent : (() => { throw bad("لون غير معروف"); })()) : s?.accent || "violet" };
+        accent: b.accent !== undefined ? normAccent(b.accent) || (() => { throw fail(400, "accent_invalid", ACCENT_ERR); })() : s?.accent || "violet" };
       if (s) await db.run("UPDATE market_stores SET tagline=$1, about=$2, accent=$3, updated_at=$4 WHERE user_id=$5", [v.tagline, v.about, v.accent, at, user.id]);
       else await db.run("INSERT INTO market_stores(user_id,tagline,about,accent,replies,updated_at) VALUES($1,$2,$3,$4,'[]',$5)", [user.id, v.tagline, v.about, v.accent, at]);
     }
@@ -163,7 +163,7 @@ module.exports = (ctx) => {
       db.all("SELECT * FROM market_listings WHERE seller_id=$1 AND status IN ('active','sold_out','paused') ORDER BY created_at DESC LIMIT 100", [user.id]),
       db.get("SELECT id, handle, name, avatar FROM users WHERE id=$1", [user.id])]);
     const urls = await mediaUrls([d.banner, d.logo]), cards = await M().cards(ls, user);
-    return { store: { handle: u.handle, name: u.name, avatar: u.avatar || null, tagline: s?.tagline || "", about: s?.about || "", accent: ACCENTS.includes(s?.accent) ? s.accent : "violet", replies: parseArr(s?.replies) },
+    return { store: { handle: u.handle, name: u.name, avatar: u.avatar || null, tagline: s?.tagline || "", about: s?.about || "", accent: readAccent(s?.accent), replies: parseArr(s?.replies) },
       design: { ...d, bannerUrl: urls.get(d.banner) || null, logoUrl: urls.get(d.logo) || null, vacationNow: vacationNow(d) },
       listings: cards.map((c) => ({ id: c.id, title: c.title, category: c.category, price: c.price, cover: c.cover, status: c.status })), themes: THEMES, sections: SECTIONS };
   }
@@ -214,7 +214,7 @@ module.exports = (ctx) => {
     const away = vacationNow(d);
     return { store: {
       seller: { id: u.id, handle: u.handle, name: u.name, avatar: u.avatar || null }, mine, following: !!following, followers: Number(f?.n || 0), since: u.created_at,
-      tagline: s?.tagline || "", about: s?.about || "", accent: ACCENTS.includes(s?.accent) ? s.accent : PRESET[d.theme].accent,
+      tagline: s?.tagline || "", about: s?.about || "", accent: readAccent(s?.accent, PRESET[d.theme].accent),
       theme: d.theme, sections: d.sections, bannerUrl: urls.get(d.banner) || null, logoUrl: urls.get(d.logo) || null, bannerText: d.bannerText, announce: d.announce,
       featured: keep(d.featured), collections: d.collections.map((c) => ({ title: c.title, ids: keep(c.ids) })).filter((c) => c.ids.length),
       faq: d.faq, policies: d.policies, hours: d.hours, vacation: away ? { on: true, note: d.vacation.note, until: d.vacation.until } : { on: false },

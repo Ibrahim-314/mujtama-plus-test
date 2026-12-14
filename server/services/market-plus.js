@@ -23,7 +23,7 @@ const CARRIERS = {
   dhl: ["DHL", (n) => `https://www.dhl.com/sa-en/home/tracking.html?tracking-id=${encodeURIComponent(n)}`],
   other: ["شركة أخرى", null]
 };
-const ACCENTS = ["violet", "teal", "amber", "rose", "blue", "green"];
+const { normAccent, readAccent, ACCENT_ERR } = require("../lib/store-accent"); // v2.208 M5-1: named accents + «#rrggbb», one definition
 
 module.exports = (ctx) => {
   const { db, bus, rl } = ctx;
@@ -248,19 +248,19 @@ module.exports = (ctx) => {
     const s = await storeRow(u.id), f = await db.get("SELECT COUNT(*) AS n FROM market_follows WHERE seller_id=$1", [u.id]);
     const following = viewer ? !!(await db.get("SELECT 1 AS x FROM market_follows WHERE user_id=$1 AND seller_id=$2", [viewer.id, u.id])) : false;
     const origin = String(process.env.PUBLIC_ORIGIN || "").replace(/\/+$/, "");
-    return { store: { sellerId: u.id, tagline: s?.tagline || "", about: s?.about || "", accent: ACCENTS.includes(s?.accent) ? s.accent : "violet", followers: Number(f?.n || 0), following,
+    return { store: { sellerId: u.id, tagline: s?.tagline || "", about: s?.about || "", accent: readAccent(s?.accent), followers: Number(f?.n || 0), following,
       trusted: (await trustedSet([u.id])).has(u.id), link: `${origin}/#/market/seller/${encodeURIComponent(u.handle)}`, mine: !!viewer && viewer.id === u.id } };
   }
   async function myStore(user) {
     const s = await storeRow(user.id);
-    return { store: { tagline: s?.tagline || "", about: s?.about || "", accent: ACCENTS.includes(s?.accent) ? s.accent : "violet", replies: parse(s?.replies), handle: user.handle } };
+    return { store: { tagline: s?.tagline || "", about: s?.about || "", accent: readAccent(s?.accent), replies: parse(s?.replies), handle: user.handle } };
   }
   async function saveStore(user, b) {
     const s = await storeRow(user.id), at = nowIso();
     const v = {
       tagline: b.tagline !== undefined ? one(b.tagline, 80) : s?.tagline || "",
       about: b.about !== undefined ? cut(b.about, 600) : s?.about || "",
-      accent: b.accent !== undefined ? (ACCENTS.includes(b.accent) ? b.accent : "violet") : s?.accent || "violet",
+      accent: b.accent !== undefined ? normAccent(b.accent) || (() => { throw fail(400, "accent_invalid", ACCENT_ERR); })() : s?.accent || "violet",
       replies: b.replies !== undefined ? JSON.stringify((Array.isArray(b.replies) ? b.replies : []).map((x) => cut(x, 300)).filter(Boolean).slice(0, 12)) : s?.replies || "[]"
     };
     if (s) await db.run("UPDATE market_stores SET tagline=$1, about=$2, accent=$3, replies=$4, updated_at=$5 WHERE user_id=$6", [v.tagline, v.about, v.accent, v.replies, at, user.id]);

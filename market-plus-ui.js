@@ -7,6 +7,94 @@
  * #/market/assist (shopping assistant), order page (tracking with carrier link, quick replies, rate the buyer), seller page
  * (store header: tagline, about, follow, share link), advisor weekly report, sale sheet, «احفظ البحث». Arabic-only like market-ui.
  * ===================================================================== */
+/* v2.208 «السوق M5-1» — store accent, ONE client definition (server twin: server/lib/store-accent.js).
+ * An accent is one of the six named colours (unchanged: class a-<name>, market.css) or «#rrggbb». A hex accent gets class a-x and
+ * inline custom properties computed here for WCAG 2.x AA (4.5:1): --acc, the button fill --st/--acc-bg with its text --st-on, and the
+ * link/icon ink for light (--sti-l, vs #f5f4fa) and dark (--sti-d, vs #17151f). Only store-owned parts read them (cover, logo,
+ * follow, store links, tab marker); buy / cart / pay / escrow / nav / status colours keep the Mujtama+ tokens. A value is only ever
+ * written into style= after the strict pattern test, so nothing else can reach CSS. */
+(function StoreAccent() {
+  if (window.MPAcc) return;
+  const NAMED = { violet: "#7c3aed", teal: "#0d9488", amber: "#d97706", rose: "#e11d48", blue: "#2563eb", green: "#16a34a" };
+  const AR = { violet: "بنفسجي", teal: "فيروزي", amber: "كهرماني", rose: "وردي", blue: "أزرق", green: "أخضر" };
+  const HEX = /^#[0-9a-fA-F]{6}$/, DARK_TXT = "#15121f", BG_L = "#f5f4fa", BG_D = "#17151f", MIN = 4.5;
+  const named = (v) => typeof v === "string" && Object.prototype.hasOwnProperty.call(NAMED, v);
+  const isHex = (v) => typeof v === "string" && HEX.test(v);
+  const ok = (v) => named(v) || isHex(v);
+  const rgb = (x) => { const n = parseInt(x.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const hex = (c) => "#" + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+  const lum = (x) => { const c = rgb(x).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return hex(A.map((v, i) => v + (B[i] - v) * t)); };
+  /* walk c toward `to` in 2% steps until it reaches MIN against bg */
+  const reach = (c, to, bg) => { for (let i = 0; i <= 50; i++) { const x = mix(c, to, i / 50); if (ratio(x, bg) >= MIN) return { c: x, adjusted: i > 0, r: ratio(x, bg) }; } return { c: to, adjusted: true, r: ratio(to, bg) }; };
+  /* the tokens of a hex accent (lower case) */
+  function tokens(v) {
+    const c = v.toLowerCase();
+    let btn = reach(c, "#000000", "#ffffff"), on = "#ffffff";
+    if (btn.adjusted && ratio(c, DARK_TXT) >= MIN && ratio(c, "#ffffff") < 3) btn = { c, adjusted: false, r: ratio(c, DARK_TXT) }, on = DARK_TXT; // a light colour keeps its own fill with dark text
+    const l = reach(c, "#000000", BG_L), d = reach(c, "#ffffff", BG_D);
+    return { acc: c, btn: btn.c, on, btnR: btn.r, btnAdj: btn.adjusted, inkL: l.c, inkLR: l.r, inkLAdj: l.adjusted, inkD: d.c, inkDR: d.r, inkDAdj: d.adjusted };
+  }
+  /* class + style for an element that carries a store accent; invalid → violet (what the API reads back for an unknown value) */
+  function attr(v) {
+    if (named(v)) return { cls: "a-" + v, style: "" };
+    if (!isHex(v)) return { cls: "a-violet", style: "" };
+    const t = tokens(v);
+    return { cls: "a-x", style: `--acc:${t.acc};--acc-bg:${t.btn};--st:${t.btn};--st-on:${t.on};--sti-l:${t.inkL};--sti-d:${t.inkD}` };
+  }
+  /* `class="base a-…" style="…"` for a template string */
+  const attrs = (base, v) => { const a = attr(v); return `class="${base} ${a.cls}"${a.style ? ` style="${a.style}"` : ""}`; };
+  const PROPS = ["--acc", "--acc-bg", "--st", "--st-on", "--sti-l", "--sti-d"];
+  /* (re)paint a live element: drop any a-* class and old properties first */
+  function apply(el, v) {
+    if (!el) return; const a = attr(v);
+    [...el.classList].filter((k) => /^a-[a-z]+$/.test(k)).forEach((k) => el.classList.remove(k)); el.classList.add(a.cls);
+    PROPS.forEach((p) => el.style.removeProperty(p));
+    if (a.style) a.style.split(";").forEach((d) => { const i = d.indexOf(":"); el.style.setProperty(d.slice(0, i), d.slice(i + 1)); });
+  }
+  const swatch = (v) => (named(v) ? NAMED[v] : isHex(v) ? v.toLowerCase() : NAMED.violet);
+  const en = () => document.documentElement.lang === "en";
+  const n1 = (r) => { const L = en() ? "en-US" : "ar-EG", f = (x) => x.toLocaleString(L, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); return `${f(Math.floor(r * 10) / 10)}:${(1).toLocaleString(L)}`; };
+
+  /* ---------- the picker: six colours + «مخصص» (native colour input + HEX field) + contrast in both modes + live sample ----------
+   * Nothing is saved here: onChange(value) only fires with a valid value; the page's own save button sends it. */
+  function picker(id, cur) {
+    const c = ok(cur) ? cur : "violet", custom = isHex(c), hx = swatch(c).toUpperCase();
+    return `<fieldset class="m5-acc" id="${id}" data-acc="${c}"><legend>لون المتجر</legend><p class="m5-acc-d">يظهر في غلاف متجرك وشعاره وأزراره داخل متجرك فقط.</p>
+      <div class="m5-sws" role="radiogroup" aria-label="الألوان الكلاسيكية">${Object.keys(NAMED).map((k) => `<label class="m5-sw" style="--sw:${NAMED[k]}"><input type="radio" name="${id}-r" value="${k}"${c === k ? " checked" : ""}><span class="mk-sr">${AR[k]}</span></label>`).join("")}<label class="m5-sw cus"><input type="radio" name="${id}-r" value="custom"${custom ? " checked" : ""}><span class="mk-sr">لون مخصص</span></label></div>
+      <label class="m5-hexl" for="${id}-hx">كود اللون HEX</label>
+      <div class="m5-hexr"><span class="m5-chip" aria-hidden="true" style="--sw:${hx}"></span><input type="text" id="${id}-hx" dir="ltr" maxlength="7" spellcheck="false" autocomplete="off" inputmode="text" value="${hx}" aria-describedby="${id}-er ${id}-sg" data-noi18n><label class="m5-pick"><span class="mk-sr">اختر لوناً</span><input type="color" id="${id}-cp" value="${hx.toLowerCase()}"></label></div>
+      <p class="m5-err" id="${id}-er" role="alert"></p><p class="m5-sg" id="${id}-sg"></p>
+      <div class="m5-ck" aria-label="فحص التباين"><h5>فحص التباين</h5><div class="m5-ckg"><div class="m5-cki lt"><b>الوضع الفاتح</b><span class="m5-cb"></span><span class="m5-cl">الروابط والأيقونات</span><span class="m5-cr"></span></div><div class="m5-cki dk"><b>الوضع الداكن</b><span class="m5-cb"></span><span class="m5-cl">الروابط والأيقونات</span><span class="m5-cr"></span></div></div></div>
+      <p class="m5-note">ألوان الحالات والتنبيهات وأزرار الشراء والدفع والضمان تبقى بهوية مجتمع بلس.</p></fieldset>`;
+  }
+  function bindPicker(root, onChange) {
+    const fs = root.matches?.(".m5-acc") ? root : root.querySelector(".m5-acc"); if (!fs) return;
+    const id = fs.id, hx = fs.querySelector(`#${id}-hx`), cp = fs.querySelector(`#${id}-cp`), er = fs.querySelector(`#${id}-er`), sg = fs.querySelector(`#${id}-sg`), chip = fs.querySelector(".m5-chip");
+    const paint = (v) => {
+      const s = swatch(v), t = tokens(s), lt = fs.querySelector(".m5-cki.lt"), dk = fs.querySelector(".m5-cki.dk");
+      chip.style.setProperty("--sw", s); fs.dataset.acc = v;
+      const lnkL = named(v) ? s : t.inkL, lnkD = named(v) ? s : t.inkD;
+      for (const [box, ink, r, adj] of [[lt, lnkL, ratio(lnkL, BG_L), t.inkLAdj], [dk, lnkD, ratio(lnkD, BG_D), t.inkDAdj]]) {
+        const b = box.querySelector(".m5-cb"); b.style.background = t.btn; b.style.color = t.on; b.innerHTML = `<span>زر</span> <bdi dir="ltr">${n1(t.btnR)}</bdi>`;
+        box.querySelector(".m5-cl").style.color = ink;
+        box.querySelector(".m5-cr").innerHTML = `<bdi dir="ltr">${n1(r)}</bdi> · <span>${named(v) ? "لون كلاسيكي" : adj ? "عُدّل تلقائياً" : "ناجح"}</span>`;
+      }
+      sg.innerHTML = isHex(v) ? `<span>النص المقترح فوق اللون:</span> <b>${t.on === "#ffffff" ? "أبيض" : "داكن"}</b>${t.btnAdj ? ` · <span>درجة الزر</span> <bdi dir="ltr">${t.btn.toUpperCase()}</bdi>` : ""}` : "";
+    };
+    const set = (v, from) => { er.textContent = ""; hx.removeAttribute("aria-invalid"); if (from !== "hx") hx.value = swatch(v).toUpperCase(); if (from !== "cp") cp.value = swatch(v); paint(v); onChange(v); };
+    fs.querySelectorAll(`input[name=${id}-r]`).forEach((r) => r.addEventListener("change", () => { if (r.value === "custom") { set(swatch(fs.dataset.acc).toLowerCase(), "r"); hx.focus(); hx.select(); } else set(r.value, "r"); }));
+    const custom = () => { const c = fs.querySelector(`input[value=custom]`); if (c) c.checked = true; };
+    hx.addEventListener("input", () => { let v = hx.value.trim(); if (v && v[0] !== "#") v = "#" + v; if (isHex(v)) { custom(); set(v.toLowerCase(), "hx"); } else if (v.length >= 7) { er.textContent = "اكتب الكود بالصيغة ‎#RRGGBB، مثل ‎#0F8B6D"; hx.setAttribute("aria-invalid", "true"); } else er.textContent = ""; });
+    hx.addEventListener("blur", () => { if (!isHex(hx.value.trim().replace(/^([^#])/, "#$1"))) { hx.value = swatch(fs.dataset.acc).toUpperCase(); er.textContent = ""; hx.removeAttribute("aria-invalid"); } });
+    cp.addEventListener("input", () => { custom(); set(cp.value.toLowerCase(), "cp"); });
+    fs.querySelector(".m5-sw.cus").style.background = `conic-gradient(${[...Object.values(NAMED), NAMED.violet].join(", ")})`;
+    Object.assign(fs.querySelector(".m5-cki.lt").style, { background: BG_L, color: DARK_TXT }); Object.assign(fs.querySelector(".m5-cki.dk").style, { background: BG_D, color: "#f4f2fa" });
+    paint(fs.dataset.acc);
+  }
+  window.MPAcc = { NAMED, AR, ok, isHex, named, ratio, tokens, attr, attrs, apply, swatch, picker, bindPicker, MIN };
+})();
 (function MarketPlusUI() {
   if (window.MPMarketPlus || !window.MPMarket?._u) return;
   const U = window.MPMarket._u;
@@ -160,7 +248,6 @@
   }
 
   /* ---------- #/market/store ---------- */
-  const ACC = [["violet", "بنفسجي"], ["teal", "فيروزي"], ["amber", "كهرماني"], ["rose", "وردي"], ["blue", "أزرق"], ["green", "أخضر"]];
   async function storeView() {
     const v = view, token = begin();
     v.innerHTML = page(`${icon("store")} متجري`, `<div class="skel"></div>`);
@@ -171,15 +258,16 @@
       <section class="mk-sec"><h3>${icon("pen")}واجهة المتجر</h3>
       ${field("mp-tg", "شعار قصير", `<input type="text" id="mp-tg" maxlength="80" value="${h(s.tagline)}" placeholder="مثلاً: إلكترونيات أصلية بضمان">`)}
       ${field("mp-ab", "نبذة عن المتجر", `<textarea id="mp-ab" maxlength="600">${h(s.about)}</textarea>`)}
-      <fieldset class="mk-seg-f"><legend>لون المتجر</legend><div class="mk-accs">${ACC.map(([k, l]) => `<label class="mk-acc a-${k}"><input type="radio" name="acc" value="${k}"${s.accent === k ? " checked" : ""}><span>${l}</span></label>`).join("")}</div></fieldset></section>
+      ${window.MPAcc.picker("mp-acc", s.accent)}</section>
       <section class="mk-sec"><h3>${icon("comment")}ردود جاهزة</h3><p class="mk-hint">تظهر لك في صفحة الطلب، تنسخها بضغطة وتلصقها في المحادثة. سطر لكل رد (حتى 12).</p>
       ${field("mp-rp", "الردود", `<textarea id="mp-rp" maxlength="3600" rows="6">${h(replies.join("\n"))}</textarea>`)}</section>
       <p class="mk-ferr" id="mp-ste" role="alert"></p>
       <div class="mk-btns"><button class="btn" type="submit">احفظ</button>${s.handle ? `<a class="btn ghost" href="#/market/seller/${enc(s.handle)}">شوف متجري</a><button type="button" class="btn ghost" id="mp-stl">${icon("share")}انسخ رابط المتجر</button>` : ""}</div></form>`);
     focusH();
+    let acc = window.MPAcc.ok(s.accent) ? s.accent : "violet"; window.MPAcc.bindPicker(v, (x) => { acc = x; });
     v.querySelector("#mp-stl")?.addEventListener("click", () => copy(`${location.origin}/#/market/seller/${encodeURIComponent(s.handle)}`));
     v.querySelector("#mp-stf").addEventListener("submit", async (e) => { e.preventDefault(); const b = e.currentTarget.querySelector("button[type=submit]"); b.disabled = true;
-      try { await api("PUT", `${PLUS}/store`, { tagline: v.querySelector("#mp-tg").value, about: v.querySelector("#mp-ab").value, accent: v.querySelector("input[name=acc]:checked")?.value || "violet", replies: v.querySelector("#mp-rp").value.split("\n").map((x) => x.trim()).filter(Boolean) }); toast("حُفظ متجرك ✓"); say("حُفظ"); }
+      try { await api("PUT", `${PLUS}/store`, { tagline: v.querySelector("#mp-tg").value, about: v.querySelector("#mp-ab").value, accent: acc, replies: v.querySelector("#mp-rp").value.split("\n").map((x) => x.trim()).filter(Boolean) }); toast("حُفظ متجرك ✓"); say("حُفظ"); }
       catch (er) { v.querySelector("#mp-ste").textContent = errText(er); } b.disabled = false; });
   }
 
@@ -235,7 +323,7 @@
     if (!opt.live() || !r) return;
     const head = v.querySelector(".mk-seller")?.closest("section");
     if (!head) return;
-    head.classList.add("mk-store", "a-" + r.accent);
+    head.classList.add("mk-store"); window.MPAcc.apply(head, r.accent);
     head.querySelector(".mk-seller .grow")?.insertAdjacentHTML("beforeend", `${r.trusted ? `<span class="mk-trust-b lbl">${icon("shield")}بائع موثوق</span>` : ""}${r.tagline ? `<div class="mk-tagline">${h(r.tagline)}</div>` : ""}`);
     head.insertAdjacentHTML("beforeend", `${r.about ? `<p class="u-mt10 u-mb0" dir="auto">${h(r.about)}</p>` : ""}<div class="mk-btns u-mt10"><span class="u-t-sm muted">${cnt(r.followers)} متابع</span>
       ${mine ? `<a class="btn ghost sm" href="#/market/sell?tab=store">${icon("pen")}عدّل متجرك</a>` : meId() ? `<button type="button" class="btn sm" id="mp-sfw" aria-pressed="${r.following}">${r.following ? "تتابع المتجر" : "تابع المتجر"}</button>` : ""}
