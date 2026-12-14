@@ -96,7 +96,7 @@ for (const s of ["light", "dark"]) {
     assert.deepEqual(r.rows, ["الشحن من جدة", "دفع آمن بالضمان", "النزاع والاسترجاع"]); assert.ok(r.polBtn, "the returns row opens the store policies");
     assert.equal(r.roles, 0, "a section nav, not tabs"); assert.equal(r.secs, 4); assert.equal(r.hidden, 0, "every section stays on the page");
     assert.deepEqual(r.heads, ["المواصفات", "التقييمات", "الأسئلة"]);
-    assert.deepEqual(r.facts, ["التقييم", "التقييمات", "عمليات البيع"]); assert.deepEqual(r.acts, ["زيارة المتجر", "تابع المتجر"]);
+    assert.deepEqual(r.facts, ["التقييم", "التقييمات"]); // v2.208 M5-1: the sales count is hidden until M5-6 assert.deepEqual(r.acts, ["زيارة المتجر", "تابع المتجر"]);
     assert.equal(r.badges, 0, "no badge pile on the seller card"); assert.ok(r.selAfter, "seller card follows the details");
     // the nav jumps to a section and marks it; it stays at the top while reading
     await P.click(".mk2-nav button[aria-controls$='-r']"); await P.waitForTimeout(1100);

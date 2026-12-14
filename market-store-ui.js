@@ -18,7 +18,7 @@
   const LEG = { elegant: "boutique", minimal: "boutique", heritage: "gallery", calm: "gallery", bold: "classic", tech: "classic" };
   const tpl = (t) => (TH.some(([k]) => k === t) ? t : LEG[t] || "classic");
   const THN = Object.fromEntries(TH.map(([k, l]) => [k, l]));
-  const ACC = [["violet", "بنفسجي"], ["teal", "فيروزي"], ["amber", "كهرماني"], ["rose", "وردي"], ["blue", "أزرق"], ["green", "أخضر"]];
+  const A = window.MPAcc; // v2.208 M5-1: named accents + «#rrggbb» (market-plus-ui.js)
   const SEC = { featured: "المنتجات المميزة", offers: "العروض", collections: "المجموعات", products: "كل المنتجات", reviews: "التقييمات", faq: "الأسئلة الشائعة", policies: "السياسات", about: "عن المتجر" };
   const BADGE_IC = { trusted: "shield", fastReply: "comment", fastShip: "clock" };
   const left = (iso) => { const ms = new Date(iso) - Date.now(); if (!(ms > 0)) return "انتهى"; const hr = Math.floor(ms / 36e5); return hr >= 24 ? `${cnt(Math.floor(hr / 24))} يوم و${cnt(hr % 24)} ساعة` : hr >= 1 ? `${cnt(hr)} ساعة و${cnt(Math.floor((ms % 36e5) / 6e4))} دقيقة` : `${cnt(Math.max(1, Math.round(ms / 6e4)))} دقيقة`; };
@@ -62,7 +62,7 @@
   function shareSheet(S) {
     const link = S.link && /^https?:/.test(S.link) ? S.link : storeLink(S.seller.handle), q = qr(link);
     const s = sheet(`<div class="mk-sheet" role="dialog" aria-modal="true" aria-labelledby="st-shh"><h3 id="st-shh" tabindex="-1" class="u-m0 u-mt4 u-mb8">${icon("share")} شارك المتجر</h3>
-      <div class="st-qrcard a-${h(S.accent)} th-${tpl(S.theme)}">${q || ""}<b>${h(S.seller.name || S.seller.handle)}</b><span>@${h(S.seller.handle)}</span>${S.tagline ? `<small>${h(S.tagline)}</small>` : ""}<small>${q ? "امسح الرمز وادخل المتجر" : ""}</small></div>
+      <div ${A.attrs(`st-qrcard th-${tpl(S.theme)}`, S.accent)}>${q || ""}<b>${h(S.seller.name || S.seller.handle)}</b><span>@${h(S.seller.handle)}</span>${S.tagline ? `<small>${h(S.tagline)}</small>` : ""}<small>${q ? "امسح الرمز وادخل المتجر" : ""}</small></div>
       ${field("st-lnk", "رابط المتجر", `<input type="text" id="st-lnk" readonly dir="ltr" value="${h(link)}">`)}
       <div class="mk-btns"><button type="button" class="btn" id="st-cpl">${icon("copy")}انسخ الرابط</button>${navigator.share ? `<button type="button" class="btn ghost" id="st-nsh">${icon("share")}مشاركة</button>` : ""}<button type="button" class="btn ghost" id="st-shx">إغلاق</button></div></div>`);
     s.querySelector("#st-shh").focus();
@@ -80,7 +80,7 @@
       ${S.vacation?.on ? `<p class="st-away" role="status">${icon("moon")}<span><b>المتجر في إجازة${S.vacation.until ? ` حتى ${h(S.vacation.until)}` : ""}</b>${S.vacation.note ? ` · ${h(S.vacation.note)}` : ""}. تقدر تتصفح وتحفظ المنتجات، والطلبات الجديدة متوقفة مؤقتاً.</span></p>` : ""}
       <header class="st-hero"><div class="st-cover">${safeUrl(S.bannerUrl) ? `<img src="${h(S.bannerUrl)}" alt="" loading="lazy">` : ""}${S.bannerText ? `<p class="st-cover-t">${h(S.bannerText)}</p>` : ""}</div>
       <div class="st-id">${logo}<div class="st-nm"><h2${I("mk-h")} tabindex="-1">${h(sel.name || sel.handle || "")}</h2><span class="st-hd">@${h(sel.handle || "")}</span>${S.tagline ? `<p class="st-tag">${h(S.tagline)}</p>` : ""}</div></div>
-      <ul class="st-trust" aria-label="ثقة المتجر"><li>${icon("star")}${r.count ? `<b>${h(Number(r.avg).toLocaleString("ar-EG", { maximumFractionDigits: 1 }))}</b><span>(${cnt(r.count)} تقييم)</span>` : "<span>متجر جديد</span>"}</li><li>${icon("bag")}<b>${cnt(S.sales)}</b><span>عملية بيع</span></li>${S.shipDays ? `<li>${icon("clock")}<span>يشحن خلال ${S.shipDays === 1 ? "يوم" : S.shipDays === 2 ? "يومين" : `${cnt(S.shipDays)} أيام`}</span></li>` : ""}<li>${icon("users")}<b class="st-fc">${cnt(S.followers)}</b><span>متابع</span></li></ul>
+      <ul class="st-trust" aria-label="ثقة المتجر"><li>${icon("star")}${r.count ? `<b>${h(Number(r.avg).toLocaleString("ar-EG", { maximumFractionDigits: 1 }))}</b><span>(${cnt(r.count)} تقييم)</span>` : "<span>متجر جديد</span>"}</li>${S.shipDays ? `<li>${icon("clock")}<span>يشحن خلال ${S.shipDays === 1 ? "يوم" : S.shipDays === 2 ? "يومين" : `${cnt(S.shipDays)} أيام`}</span></li>` : ""}<li>${icon("users")}<b class="st-fc">${cnt(S.followers)}</b><span>متابع</span></li></ul>
       ${(S.badges || []).length ? `<ul class="st-badges" aria-label="شارات المتجر">${S.badges.map((b) => `<li class="st-badge b-${h(b.id)}">${icon(BADGE_IC[b.id] || "award")}${h(b.label)}</li>`).join("")}</ul>` : ""}
       ${pv ? "" : `<div class="st-acts">${S.mine ? `<a class="btn st-btn" href="#/market/sell?tab=store">${icon("palette")}صمّم متجرك</a>` : meId() ? `<button type="button" class="btn st-btn" id="st-fw" aria-pressed="${!!S.following}">${S.following ? "تتابع المتجر" : "تابع المتجر"}</button>` : ""}<button type="button" class="btn ghost" id="st-sh">${icon("share")}شارك</button><button type="button" class="btn ghost" id="st-ask">${icon("sparkle")}اسأل المتجر</button></div>`}</header>`;
     const sh = (k, extra = "") => `<div class="st-sh"><h3${I("st-h-" + k)}>${SEC[k]}</h3>${extra}</div>`;
@@ -106,7 +106,7 @@
     const body = (S.sections || []).filter((x) => x.on && secs[x.id]).map((x) => secs[x.id]()).join("");
     return head + body;
   }
-  const rootCls = (S) => `st-f th-${tpl(S.theme)} a-${h(S.accent || "violet")}`;
+  const rootAttrs = (S, more = "") => A.attrs(`${more ? more + " " : ""}st-f th-${tpl(S.theme)}`, S.accent || "violet");
 
   /* ---------- #/market/seller/:handle ---------- */
   async function front(handle) {
@@ -115,7 +115,7 @@
     let d; try { d = await api("GET", `${ST}/front/${enc(handle)}`); await m0p; } catch (e) { if (live(token)) { v.innerHTML = `<div class="wrap mk-page">${back("#/market", "السوق")}<h2 id="mk-h" tabindex="-1">@${h(handle)}</h2>${e?.status === 404 ? `<div class="empty mk-empty">لا يوجد متجر بهذا الاسم.</div>` : errBox(e)}</div>`; focusH(); } return; }
     if (!live(token)) return;
     const S = d.store, L = d.listings || [];
-    v.innerHTML = `<div class="wrap mk-page ${rootCls(S)}">${back("#/market", "السوق")}${S.mine ? `<p class="st-own">${icon("eye")}<span>هذا متجرك كما يشوفه الزوار.</span><a href="#/market/sell?tab=store">عدّل التصميم</a></p>` : ""}${frontHtml(S, L, false)}</div>`;
+    v.innerHTML = `<div ${rootAttrs(S, "wrap mk-page")}>${back("#/market", "السوق")}${S.mine ? `<p class="st-own">${icon("eye")}<span>هذا متجرك كما يشوفه الزوار.</span><a href="#/market/sell?tab=store">عدّل التصميم</a></p>` : ""}${frontHtml(S, L, false)}</div>`;
     focusH();
     const $ = (q) => v.querySelector(q);
     $("#st-sh")?.addEventListener("click", () => shareSheet(S));
@@ -211,7 +211,7 @@
       vacation: { on: !!d.vacation?.on, note: d.vacation?.note, until: d.vacation?.until }, coupons: d.coupons, rating: { avg: 0, count: 0 }, sales: 0, followers: 0, badges: [], reviews: [],
       categories: Object.entries(cats).map(([id, n]) => ({ id, n })), mine: false };
   }
-  function preview() { const scr = view.querySelector("#st-scr"); if (!scr) return; const S = state(); scr.innerHTML = `<div class="${rootCls(S)} st-pv">${frontHtml(S, E.listings.filter((c) => c.status === "active"), true)}</div>`; }
+  function preview() { const scr = view.querySelector("#st-scr"); if (!scr) return; const S = state(); scr.innerHTML = `<div ${rootAttrs(S, "st-pv")}>${frontHtml(S, E.listings.filter((c) => c.status === "active"), true)}</div>`; }
   function tab(k, focus) {
     E.tab = k; const v = view, p = v.querySelector("#st-panel"); if (!p) return;
     v.querySelectorAll("[data-st-tab]").forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.stTab === k)); b.tabIndex = b.dataset.stTab === k ? 0 : -1; });
@@ -228,8 +228,8 @@
       <form id="st-aif" novalidate class="u-mt8">${field("st-aiw", "وش تبيع؟", `<input type="text" id="st-aiw" maxlength="300" placeholder="مثلاً: عطور وعود فاخرة" value="${h(E.aiWhat || "")}">`)}${field("st-aia", "لمن؟ (اختياري)", `<input type="text" id="st-aia" maxlength="160" placeholder="مثلاً: هدايا للرجال" value="${h(E.aiWho || "")}">`)}
       <p class="mk-ferr" id="st-aie" role="alert"></p><button type="submit" class="btn st-btn">${icon("sparkle")}صمّم لي</button></form><div id="st-aio" aria-live="polite"></div>
       <form id="st-cmf" novalidate class="st-cmd u-mt12"><label class="mk-f" for="st-cmc"><span>عدّل بكلمة</span><span class="st-cmrow"><input type="text" id="st-cmc" maxlength="200" placeholder="خلّ المتجر أفخم · قدّم العروض · أخفِ الأسئلة"><button type="submit" class="btn sm">نفّذ</button></span></label><p class="mk-ferr" id="st-cme" role="alert"></p></form><div id="st-cmo" aria-live="polite"></div></section>
-      <fieldset class="st-fs"><legend>القالب</legend><div class="st-themes">${TH.map(([k, l, ds]) => `<label class="st-th th-${k} a-${h(s.accent)}"><input type="radio" name="st-theme" value="${k}"${tpl(d.theme) === k ? " checked" : ""}><span class="st-sw" aria-hidden="true"><i></i><i></i><i></i></span><b>${l}</b><small>${ds}</small></label>`).join("")}</div></fieldset>
-      <fieldset class="st-fs"><legend>لون المتجر</legend><div class="mk-accs">${ACC.map(([k, l]) => `<label class="mk-acc a-${k}"><input type="radio" name="st-acc" value="${k}"${s.accent === k ? " checked" : ""}><span>${l}</span></label>`).join("")}</div></fieldset>
+      <fieldset class="st-fs"><legend>القالب</legend><div class="st-themes">${TH.map(([k, l, ds]) => `<label ${A.attrs(`st-th th-${k}`, s.accent)}><input type="radio" name="st-theme" value="${k}"${tpl(d.theme) === k ? " checked" : ""}><span class="st-sw" aria-hidden="true"><i></i><i></i><i></i></span><b>${l}</b><small>${ds}</small></label>`).join("")}</div></fieldset>
+      ${A.picker("st-acc", s.accent)}
       <section class="st-fs"><h4 class="st-l">الغلاف والشعار</h4><div class="st-imgs">
         <div class="st-imgb"><span class="st-imgp st-imgc">${safeUrl(d.bannerUrl) ? `<img src="${h(d.bannerUrl)}" alt="صورة الغلاف">` : icon("camera")}</span><div class="mk-btns"><label class="mk-add btn ghost sm">${icon("camera")}${d.banner ? "غيّر الغلاف" : "صورة الغلاف"}<input type="file" accept="image/*" data-st-up="banner"></label>${d.banner ? `<button type="button" class="btn ghost sm" data-st-rm="banner">إزالة</button>` : ""}</div></div>
         <div class="st-imgb"><span class="st-imgp st-imgl">${safeUrl(d.logoUrl) ? `<img src="${h(d.logoUrl)}" alt="الشعار">` : icon("store")}</span><div class="mk-btns"><label class="mk-add btn ghost sm">${icon("camera")}${d.logo ? "غيّر الشعار" : "الشعار"}<input type="file" accept="image/*" data-st-up="logo"></label>${d.logo ? `<button type="button" class="btn ghost sm" data-st-rm="logo">إزالة</button>` : ""}</div></div></div>
@@ -240,7 +240,7 @@
   }
   function bindDesign(p) {
     p.querySelectorAll("input[name=st-theme]").forEach((x) => x.addEventListener("change", () => { E.design.theme = x.value; dirty(); }));
-    p.querySelectorAll("input[name=st-acc]").forEach((x) => x.addEventListener("change", () => { E.store.accent = x.value; p.querySelectorAll(".st-th").forEach((t) => (t.className = t.className.replace(/a-\w+/, "a-" + x.value))); dirty(); }));
+    A.bindPicker(p, (x) => { E.store.accent = x; p.querySelectorAll(".st-th").forEach((t) => A.apply(t, x)); dirty(); }); // live preview only; saved by «احفظ التغييرات»
     p.querySelectorAll("[data-dk]").forEach((x) => x.addEventListener("input", () => { E.design[x.dataset.dk] = x.value; dirty(); }));
     p.querySelectorAll("[data-st-up]").forEach((inp) => inp.addEventListener("change", async () => { const f = inp.files?.[0], k = inp.dataset.stUp, err = p.querySelector("#st-upe"); if (!f) return; err.textContent = "جارٍ الرفع…";
       try { const m = (await api("POST", "/api/media", null, f)).media; E.design[k] = m.id; E.design[k + "Url"] = m.url || m.thumb; err.textContent = ""; dirty(); tab("design"); toast("رُفعت الصورة، احفظ التغييرات"); } catch (er) { err.textContent = errText(er); } }));
@@ -249,7 +249,7 @@
     p.querySelector("#st-aif").addEventListener("submit", async (e) => { e.preventDefault(); const out = p.querySelector("#st-aio"), err = p.querySelector("#st-aie"), b = e.currentTarget.querySelector("button");
       E.aiWhat = p.querySelector("#st-aiw").value; E.aiWho = p.querySelector("#st-aia").value; err.textContent = ""; b.disabled = true; out.innerHTML = `<div class="skel"></div>`;
       try { const r = await api("POST", `${ST}/ai/design`, { what: E.aiWhat, audience: E.aiWho }); E.props = r.proposals;
-        out.innerHTML = `<ul class="st-props">${r.proposals.map((x, i) => `<li class="st-prop th-${tpl(x.theme)} a-${h(x.accent)}"><span class="st-sw" aria-hidden="true"><i></i><i></i><i></i></span><div class="grow"><b>${h(x.name)}</b> <span class="st-tchip">${h(THN[x.theme] || x.theme)}</span><p class="u-m0 u-t-sm">${h(x.tagline)}</p><p class="u-m0 u-t-xs muted">الغلاف: «${h(x.bannerText)}»</p></div><button type="button" class="btn sm st-btn" data-st-apply="${i}">طبّق</button></li>`).join("")}</ul>${r.ai ? "" : `<p class="u-t-xs muted u-m0">اقتراحات تلقائية من فئات منتجاتك. اربط مزوّد ذكاء من <a href="#/aihub">مركز الذكاء</a> لتصاميم أدق.</p>`}`;
+        out.innerHTML = `<ul class="st-props">${r.proposals.map((x, i) => `<li ${A.attrs(`st-prop th-${tpl(x.theme)}`, x.accent)}><span class="st-sw" aria-hidden="true"><i></i><i></i><i></i></span><div class="grow"><b>${h(x.name)}</b> <span class="st-tchip">${h(THN[x.theme] || x.theme)}</span><p class="u-m0 u-t-sm">${h(x.tagline)}</p><p class="u-m0 u-t-xs muted">الغلاف: «${h(x.bannerText)}»</p></div><button type="button" class="btn sm st-btn" data-st-apply="${i}">طبّق</button></li>`).join("")}</ul>${r.ai ? "" : `<p class="u-t-xs muted u-m0">اقتراحات تلقائية من فئات منتجاتك. اربط مزوّد ذكاء من <a href="#/aihub">مركز الذكاء</a> لتصاميم أدق.</p>`}`;
         out.querySelectorAll("[data-st-apply]").forEach((ab) => ab.addEventListener("click", async () => { const x = E.props[Number(ab.dataset.stApply)]; Object.assign(E.design, { theme: x.theme, sections: x.sections, bannerText: x.bannerText, announce: x.announce }); Object.assign(E.store, { accent: x.accent, tagline: x.tagline, about: x.about }); ab.disabled = true; await save(`طُبّق تصميم «${x.name}» وحُفظ ✓`); tab("design"); }));
       } catch (er) { out.innerHTML = `<p role="alert">${h(errText(er))}</p>`; } b.disabled = false; });
     p.querySelector("#st-cmf").addEventListener("submit", async (e) => { e.preventDefault(); const c = p.querySelector("#st-cmc").value.trim(), out = p.querySelector("#st-cmo"), err = p.querySelector("#st-cme"), b = e.currentTarget.querySelector("button");

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.208.0 — 2026-12-14 («السوق M5-1 — هوية المتجر وتجربة العميل» on the approved mockup)
+- No change to Pi, escrow (الضمان), prices, payments, orders or memberships: no payment / escrow / order API is called by the new code; no migration, no new table, no new dependency.
+- Store accent: the six named colours (violet · teal · amber · rose · blue · green) stay exactly as they were (class a-<name>); a custom «#rrggbb» is accepted and stored lower-case in market_stores.accent (TEXT, migration 104 — unchanged). One server definition: server/lib/store-accent.js, used by PUT /api/market/store/design and PUT /api/market/plus/store.
+- Behaviour change (owner decision): an invalid accent on PUT /api/market/plus/store is now refused with 400 «accent_invalid» like /store/design (it used to be turned into violet silently). Same routes, same fields. A stored value that is not valid any more still reads back as the default.
+- Contrast (WCAG 2.x AA, 4.5:1): a hex accent gets a button shade + its text colour and a link ink for light (#f5f4fa) and dark (#17151f), computed in the browser (MPAcc in market-plus-ui.js); only those hex values ever reach style=.
+- Colour picker (store builder + store settings): six swatches + «مخصص» (native colour input + HEX field), error under the field, contrast panel for both modes, live preview; saved only by the page's save button. The store-settings page no longer resets a hex store to violet.
+- Isolation: the store colour paints only store-owned parts (cover, logo, follow, tab marker, category chips, store links, announcement wash); buy / cart / pay / escrow / nav / status / alerts keep the Mujtama+ tokens.
+- Templates: classic (header card over the cover), gallery (rounded cover, 96px round centred logo, 4:5 photos), boutique (serif text cover on a soft wash, quiet dark logo, square buttons) — all three kept on top of the M0 storefront.
+- States: unavailable store («المتجر غير متاح» + back to the market), no products (visitor / owner), vacation card; «دفع آمن بالضمان» heads the policies tab.
+- Sales count hidden from the store stats and the product page's store card until M5-6 (qualifying orders only); the stats are rating · followers · shipping time (or product count).
+- English: the new strings plus 17 storefront / builder strings that were still Arabic in English (كل المنتجات, آخر قطعة, احفظ التغييرات …) are in i18n-enextra.js; the store tab counts read «(4)» in LTR (were «)4(»). Missing-translation count 660 → 644.
+- Files: market-m5-ui.js + market-m5.css = new sub-chunk mk51, loaded after mk4.
+- Tests: server/test/market-m5-1.test.js (5/5), tests/unit/store-accent-v2208.test.js (5/5, 4,913 colours checked for AA), tests/e2e/market-m5-1-v2208.e2e.test.js — phone 390x844, light + dark, Arabic + English, axe on the new parts (8/8). market-m2 e2e: the seller-facts expectation drops «عمليات البيع» (9/9). market-m0 11/11 · m1 7/7 · m3 7/7 · m4 5/5; market*.test.js 52/52; test:api 1166/1166. Unchanged from main: test:unit 8 pre-existing failures (aihub ×6, i18n-coverage, i18n-dupes), market.e2e the same 9 pre-existing failures, typecheck the pre-existing «pg» module error, prettier the pre-existing 289 files.
+
 ## 2.207.0 — 2026-12-14 («السوق M4 — الطلبات والتتبع»)
 - No change to Pi, escrow (الضمان), prices, shipping, disputes or memberships: M4 re-lays out the orders list and the order page; no order / escrow / shipping API is called by the new code.
 - Orders list: back arrow · «طلباتي» · «المزيد» (العروض · المفضلة · متجري · مساعد الشراء · مستشار المتجر, plus the admin demo tools for admins); the section tab strip, quick-link tiles and promo cards are gone from the list. Segmented مشترياتي / مبيعاتي / إعلاناتي.
