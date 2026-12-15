@@ -24,12 +24,27 @@ const PNG = Buffer.from(
 );
 async function upload(c) {
   H.app.ctx.rl.w.clear();
-  const r = await fetch(H.base + "/api/media", { method: "POST", headers: { "X-Requested-With": "mujtama", "Content-Type": "image/png", Cookie: c.cookie }, body: PNG });
+  const r = await fetch(H.base + "/api/media", {
+    method: "POST",
+    headers: { "X-Requested-With": "mujtama", "Content-Type": "image/png", Cookie: c.cookie },
+    body: PNG
+  });
   const j = await r.json();
   assert.equal(r.status, 200, j.error);
   return j.media;
 }
-const base = (imgs, extra = {}) => ({ kind: "product", title: "عطر دهن العود الملكي", description: "دهن عود معتق", price: 4.5, category: "crafts", condition: "new", quantity: 5, images: imgs, delivery: "shipping", ...extra });
+const base = (imgs, extra = {}) => ({
+  kind: "product",
+  title: "عطر دهن العود الملكي",
+  description: "دهن عود معتق",
+  price: 4.5,
+  category: "crafts",
+  condition: "new",
+  quantity: 5,
+  images: imgs,
+  delivery: "shipping",
+  ...extra
+});
 const ok = (r, m) => {
   assert.equal(r.status, 200, (m || "") + " " + r.status + " " + r.error);
   return r;
@@ -59,7 +74,9 @@ test.before(async () => {
   omar = await mk("m52_omar");
   const im = await upload(sara);
   L.a = ok(await sara.req("POST", "/api/market/listings", base([{ id: im.id, alt: "زجاجة عود على قماش" }]))).listing.id;
-  L.b = ok(await sara.req("POST", "/api/market/listings", base([(await upload(sara)).id], { title: "مسك الطهارة الأبيض", price: 1.2, status: "draft" }))).listing.id;
+  L.b = ok(
+    await sara.req("POST", "/api/market/listings", base([(await upload(sara)).id], { title: "مسك الطهارة الأبيض", price: 1.2, status: "draft" }))
+  ).listing.id;
   L.c = ok(await sara.req("POST", "/api/market/listings", base([(await upload(sara)).id], { title: "بخور كمبودي فاخر", price: 2.8 }))).listing.id;
   L.o = ok(await omar.req("POST", "/api/market/listings", base([(await upload(omar)).id], { title: "منتج عمر الخاص" }))).listing.id;
 });
@@ -67,11 +84,20 @@ test.after(() => H.app.close());
 test.beforeEach(() => H.app.ctx.rl.w.clear());
 
 test("seller cards carry scheduledAt + variantCount; other viewers do not", async () => {
-  ok(await sara.req("PUT", `/api/market/v5/listing/${L.a}/variants`, { variants: [{ attrs: { size: "12 ml" }, stock: 2 }, { attrs: { size: "24 ml" }, stock: 3, priceDelta: 3 }] }));
+  ok(
+    await sara.req("PUT", `/api/market/v5/listing/${L.a}/variants`, {
+      variants: [
+        { attrs: { size: "12 ml" }, stock: 2 },
+        { attrs: { size: "24 ml" }, stock: 3, priceDelta: 3 }
+      ]
+    })
+  );
   const at = new Date(Date.now() + 2 * DAY).toISOString();
   ok(await sara.req("POST", `/api/market/v6/listings/${L.b}/schedule`, { at }));
   const mine = ok(await sara.req("GET", "/api/me/market/listings")).items;
-  const a = mine.find(x => x.id === L.a), b = mine.find(x => x.id === L.b), c = mine.find(x => x.id === L.c);
+  const a = mine.find(x => x.id === L.a),
+    b = mine.find(x => x.id === L.b),
+    c = mine.find(x => x.id === L.c);
   assert.equal(a.variantCount, 2);
   assert.equal(a.scheduledAt, null);
   assert.equal(b.variantCount, 0);
@@ -103,7 +129,7 @@ test("two batched queries for the whole list (no N+1)", async () => {
 });
 
 test("PATCH with only the changed fields keeps the rest; images keep their alt", async () => {
-  const before = (await db().get("SELECT * FROM market_listings WHERE id=$1", [L.c]));
+  const before = await db().get("SELECT * FROM market_listings WHERE id=$1", [L.c]);
   ok(await sara.req("PATCH", `/api/market/listings/${L.c}`, { description: "بخور فاخر، رائحة تدوم" }));
   const after = await db().get("SELECT * FROM market_listings WHERE id=$1", [L.c]);
   assert.equal(after.description, "بخور فاخر، رائحة تدوم");
@@ -111,9 +137,19 @@ test("PATCH with only the changed fields keeps the rest; images keep their alt",
   const imgs = JSON.parse((await db().get("SELECT images FROM market_listings WHERE id=$1", [L.a])).images);
   assert.equal(imgs[0].alt, "زجاجة عود على قماش");
   const im2 = await upload(sara);
-  ok(await sara.req("PATCH", `/api/market/listings/${L.a}`, { images: [{ id: imgs[0].id, alt: "زجاجة عود" }, { id: im2.id, alt: "" }] }));
+  ok(
+    await sara.req("PATCH", `/api/market/listings/${L.a}`, {
+      images: [
+        { id: imgs[0].id, alt: "زجاجة عود" },
+        { id: im2.id, alt: "" }
+      ]
+    })
+  );
   const imgs2 = JSON.parse((await db().get("SELECT images FROM market_listings WHERE id=$1", [L.a])).images);
-  assert.deepEqual(imgs2.map(x => x.alt), ["زجاجة عود", ""]);
+  assert.deepEqual(
+    imgs2.map(x => x.alt),
+    ["زجاجة عود", ""]
+  );
 });
 
 test("server errors keep their codes (the UI maps them to fields)", async () => {
@@ -158,7 +194,11 @@ test("bulk price: −10% on own listings, then put back with PATCH (the UI's und
 });
 
 test("no migration beyond 107 and no new table", async () => {
-  const fs = require("node:fs"), path = require("node:path");
-  const files = fs.readdirSync(path.join(__dirname, "..", "migrations")).filter(f => /^\d+_/.test(f)).sort();
+  const fs = require("node:fs"),
+    path = require("node:path");
+  const files = fs
+    .readdirSync(path.join(__dirname, "..", "migrations"))
+    .filter(f => /^\d+_/.test(f))
+    .sort();
   assert.equal(files[files.length - 1], "107_market_v6.js");
 });

@@ -4765,7 +4765,6 @@ Object.assign(window.MPI18N.en, {
 "تجاهل التغييرات؟": "Discard changes?",
 "نرجع المنتج لآخر نسخة محفوظة. التغييرات اللي ما حفظتها تُحذف.": "We'll go back to the last saved version. Unsaved changes will be lost.",
 "رجّعنا آخر نسخة محفوظة": "Back to the last saved version",
-"الصور": "Photos",
 "صحّح الحقول المعلَّمة قبل المتابعة": "Fix the marked fields before continuing",
 "أضف صورة واحدة على الأقل.": "Add at least one photo.",
 "اكتب عنواناً للإعلان.": "Enter a title for the listing.",

@@ -14,8 +14,7 @@ let S, ctx, P, ME, OTHER;
 const errors = [];
 const SHOTS = process.env.MK_SHOTS || "";
 const H = { "Content-Type": "application/json", "X-Requested-With": "mujtama" };
-const PNG_HEX =
-  "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082";
+const PNG_HEX = "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082";
 const until = async (fn, arg, timeout = 15000) => {
   const end = Date.now() + timeout;
   for (;;) {
@@ -57,7 +56,18 @@ const upload = () =>
     return (await r.json()).media.id;
   }, PNG_HEX);
 const mkListing = async extra => {
-  const r = await call("POST", "/api/market/listings", { kind: "product", title: "منتج", description: "", price: 2, category: "crafts", condition: "new", quantity: 5, delivery: "shipping", images: [await upload()], ...extra });
+  const r = await call("POST", "/api/market/listings", {
+    kind: "product",
+    title: "منتج",
+    description: "",
+    price: 2,
+    category: "crafts",
+    condition: "new",
+    quantity: 5,
+    delivery: "shipping",
+    images: [await upload()],
+    ...extra
+  });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return r.body.listing.id;
 };
@@ -75,6 +85,15 @@ const setLang = l =>
     await P.waitForSelector(".bottomnav a[data-r=home]");
   });
 const noHScroll = () => P.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+/* #view clips sideways overflow, so also check that nothing in the form sticks out of the phone width (the tabs scroll inside) */
+const noClip = () =>
+  P.evaluate(() => {
+    const W = innerWidth;
+    return [...document.querySelectorAll("#view *")]
+      .filter(el => el.offsetParent && !el.closest(".m52-tabs") && (r => r.width && (r.right > W + 1 || r.left < -1))(el.getBoundingClientRect()))
+      .map(el => el.tagName + "." + el.className)
+      .slice(0, 5);
+  });
 const axe = async sel => {
   await P.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
   return P.evaluate(
@@ -88,7 +107,8 @@ const axe = async sel => {
 /* Arabic left in the UI chrome under `sel` (user content and inputs excluded) */
 const arabicLeft = sel =>
   P.evaluate(sel => {
-    const out = new Set(), AR = /[\u0600-\u06FF]/;
+    const out = new Set(),
+      AR = /[\u0600-\u06FF]/;
     for (const root of document.querySelectorAll(sel)) {
       const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let n = w.nextNode(); n; n = w.nextNode()) {
@@ -113,9 +133,19 @@ test.before(async () => {
   S = await startStack();
   ctx = await S.browser.newContext(MOBILE);
   P = await ctx.newPage();
-  P.on("pageerror", e => errors.push(String(e) + " @ " + String(e.stack || "").split("\n").slice(1, 3).join(" ")));
+  P.on("pageerror", e =>
+    errors.push(
+      String(e) +
+        " @ " +
+        String(e.stack || "")
+          .split("\n")
+          .slice(1, 3)
+          .join(" ")
+    )
+  );
   // another seller with one product (a second browser context, its own session)
-  const c2 = await S.browser.newContext(MOBILE), p2 = await c2.newPage();
+  const c2 = await S.browser.newContext(MOBILE),
+    p2 = await c2.newPage();
   await onboard(p2, S.base, "m52_other", "متجر آخر");
   await onboard(P, S.base, "m52_seller", "دار الورد");
   ME = await P.evaluate(() => DB.me);
@@ -126,7 +156,13 @@ test.before(async () => {
   await c2.close();
   // the seller's own products, one per status
   L.oud = await mkListing({ title: "عطر دهن العود الملكي", price: 4.5, quantity: 14 });
-  await call("PUT", `/api/market/v5/listing/${L.oud}/variants`, { variants: [{ attrs: { size: "12 ml" }, stock: 6 }, { attrs: { size: "24 ml" }, stock: 5, priceDelta: 3 }, { attrs: { size: "24 ml", color: "أسود" }, stock: 3, priceDelta: 3.5 }] });
+  await call("PUT", `/api/market/v5/listing/${L.oud}/variants`, {
+    variants: [
+      { attrs: { size: "12 ml" }, stock: 6 },
+      { attrs: { size: "24 ml" }, stock: 5, priceDelta: 3 },
+      { attrs: { size: "24 ml", color: "أسود" }, stock: 3, priceDelta: 3.5 }
+    ]
+  });
   L.musk = await mkListing({ title: "مسك الطهارة الأبيض", price: 1.2, quantity: 2 });
   L.bakh = await mkListing({ title: "بخور كمبودي فاخر", price: 2.8, quantity: 20, status: "draft" });
   await call("POST", `/api/market/v6/listings/${L.bakh}/schedule`, { at: new Date(Date.now() + 3 * 864e5).toISOString() });
@@ -178,49 +214,59 @@ test("«منتجاتي»: six filters with counts, card facts, search, sort, no 
   await until(() => document.querySelectorAll("#m52 .m52-row").length === 6);
   // sort: price low → high, then most viewed, then name
   await P.click("#m52-sortb");
-  await P.click('input[name=m52-sort][value=price_asc]');
+  await P.click("input[name=m52-sort][value=price_asc]");
   await P.click("#m52-sok");
   const prices = await P.evaluate(() => [...document.querySelectorAll("#m52 .m52-row")].map(x => x.dataset.id));
   assert.deepEqual(prices, [L.musk, L.burn, L.bakh, L.rose, L.oud, L.gift]);
   await P.click("#m52-sortb");
-  await P.click('input[name=m52-sort][value=price_desc]');
+  await P.click("input[name=m52-sort][value=price_desc]");
   await P.click("#m52-sok");
   assert.equal(await P.evaluate(() => document.querySelector("#m52 .m52-row").dataset.id), L.gift);
   await P.click("#m52-sortb");
-  await P.click('input[name=m52-sort][value=stock]');
+  await P.click("input[name=m52-sort][value=stock]");
   await P.click("#m52-sok");
   assert.equal(await P.evaluate(() => document.querySelector("#m52 .m52-row").dataset.id), L.burn);
   await P.click("#m52-sortb");
   await shot("ar-light-sort");
-  await P.click('input[name=m52-sort][value=new]');
+  await P.click("input[name=m52-sort][value=new]");
   await P.click("#m52-sok");
 });
 
 test("states: loading skeleton, failed + retry, empty, 200 limit note", async () => {
   await P.route("**/api/me/market/listings*", async route => {
     await new Promise(r => setTimeout(r, 2500));
-    await route.continue().catch(() => { });
+    await route.continue().catch(() => {});
   });
   await go("#/market/sell?tab=products", () => !!document.querySelector(".m52-load .m52-sk"));
   await shot("ar-light-loading");
   await until(() => document.querySelectorAll("#m52 .m52-row").length === 6);
   await P.unroute("**/api/me/market/listings*");
   // failure, then retry
-  await P.route("**/api/me/market/listings*", route => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "خطأ", code: "server_error" }) }));
+  await P.route("**/api/me/market/listings*", route =>
+    route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "خطأ", code: "server_error" }) })
+  );
   await go("#/market/sell?tab=products", () => !!document.querySelector(".m52-err"));
   await shot("ar-light-error");
   await P.unroute("**/api/me/market/listings*");
   await P.click("#m52-retry");
   await until(() => document.querySelectorAll("#m52 .m52-row").length === 6);
   // empty
-  await P.route("**/api/me/market/listings*", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [], next: null }) }));
+  await P.route("**/api/me/market/listings*", route =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [], next: null }) })
+  );
   await go("#/market/sell?tab=products", () => /ابدأ بأول منتج/.test(document.querySelector("#m52-none")?.textContent || ""));
   assert.equal(await P.evaluate(() => document.querySelector("#m52-selb").hidden), true);
   await shot("ar-light-empty");
   await P.unroute("**/api/me/market/listings*");
   // 200 rows → the limit is said, never «all»
   const one = (await mine())[0];
-  await P.route("**/api/me/market/listings*", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: Array.from({ length: 200 }, (_, i) => ({ ...one, id: "x" + i })), next: null }) }));
+  await P.route("**/api/me/market/listings*", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: Array.from({ length: 200 }, (_, i) => ({ ...one, id: "x" + i })), next: null })
+    })
+  );
   await go("#/market/sell?tab=products", () => !!document.querySelector(".m52-cap"));
   assert.match(await P.evaluate(() => document.querySelector(".m52-cap").textContent), /أحدث ٢٠٠ منتج فقط/);
   await P.unroute("**/api/me/market/listings*");
@@ -242,7 +288,12 @@ test("per-product actions: switch, schedule, cancel schedule, publish, duplicate
   await shot("ar-light-actions");
   await P.click('#sheet [data-act="schedule"]');
   await P.waitForSelector("#m52-sat");
-  const when = await P.evaluate(() => { const d = new Date(Date.now() + 2 * 864e5); d.setSeconds(0, 0); const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; });
+  const when = await P.evaluate(() => {
+    const d = new Date(Date.now() + 2 * 864e5);
+    d.setSeconds(0, 0);
+    const p = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  });
   await P.fill("#m52-sat", when);
   await P.click("#m52-sgo");
   await until(id => !!document.querySelector(`.m52-row[data-id="${id}"] .m52-when`), L.gift);
@@ -295,7 +346,10 @@ test("bulk: price −10% with old → new before confirming, a result per produc
   await until(() => !document.querySelector("#m52-pv").hidden);
   const pv = await P.evaluate(() => [...document.querySelectorAll("#m52-pvl .pp")].map(x => x.textContent.replace(/\s+/g, " ").trim()));
   assert.equal(pv.length, 2);
-  assert.ok(pv.some(t => /4\.5 → 4\.05|٤٫٥ → ٤٫٠٥/.test(t)), pv.join("|"));
+  assert.ok(
+    pv.some(t => /4\.5 → 4\.05|٤٫٥ → ٤٫٠٥/.test(t)),
+    pv.join("|")
+  );
   await shot("ar-light-bulk-price");
   await P.click("#m52-bgo");
   await P.waitForSelector("#m52-rh");
@@ -358,7 +412,10 @@ test("add product in four steps: photos (upload, reorder, cover, alt), details, 
   assert.equal(await P.evaluate(() => document.querySelector("#m52-p0").hidden), false);
   await shot("ar-light-add-errors");
   const buf = Buffer.from(PNG_HEX, "hex");
-  await P.setInputFiles("#mk-files", [{ name: "a.png", mimeType: "image/png", buffer: buf }, { name: "b.png", mimeType: "image/png", buffer: buf }]);
+  await P.setInputFiles("#mk-files", [
+    { name: "a.png", mimeType: "image/png", buffer: buf },
+    { name: "b.png", mimeType: "image/png", buffer: buf }
+  ]);
   await until(() => document.querySelectorAll("#mk-imgs li img").length === 2);
   const ids0 = await P.evaluate(() => [...document.querySelectorAll("#mk-imgs [data-alt]")].map(x => x.dataset.alt));
   assert.deepEqual(ids0, ["0", "1"]);
@@ -399,7 +456,10 @@ test("add product in four steps: photos (upload, reorder, cover, alt), details, 
   assert.equal(nl.variantCount, 4);
   assert.equal(nl.quantity, 4);
   const full = (await call("GET", `/api/market/listings/${nl.id}`)).body.listing;
-  assert.deepEqual(full.images.map(x => x.alt), ["العلبة الخشبية", "زجاجة العود"]);
+  assert.deepEqual(
+    full.images.map(x => x.alt),
+    ["العلبة الخشبية", "زجاجة العود"]
+  );
   L.fresh = nl.id;
 });
 
@@ -425,22 +485,32 @@ test("edit in tabs: changed fields marked + summary, PATCH carries only the chan
   assert.equal(await P.evaluate(() => document.querySelector("#mk-save").disabled), true, "nothing to save yet");
   assert.match(await P.evaluate(() => document.querySelector("#m52-chg").textContent), /لا تغييرات/);
   await P.fill("#mk-description", "وصف معدّل بعد النشر");
-  await until(() => /تغييرات غير محفوظة/.test(document.querySelector("#m52-chg").textContent));
-  const m = await P.evaluate(() => ({ badge: !!document.querySelector("#mk-w-description .m52-ed"), sum: document.querySelector("#m52-chg").textContent, save: document.querySelector("#mk-save").disabled }));
+  await until(() => /تغييرات غير محفوظة/.test(document.querySelector("#m52-chg").textContent) && !!document.querySelector("#mk-w-description .m52-ed"));
+  const m = await P.evaluate(() => ({
+    badge: !!document.querySelector("#mk-w-description .m52-ed"),
+    sum: document.querySelector("#m52-chg").textContent,
+    save: document.querySelector("#mk-save").disabled
+  }));
   assert.ok(m.badge);
   assert.match(m.sum, /الوصف/);
   assert.equal(m.save, false);
   await shot("ar-light-edit");
+  assert.deepEqual(await noClip(), []);
   // tabs: arrow keys move, the panel follows
   await P.focus("#m52-tab0");
   await P.keyboard.press("ArrowLeft"); // RTL: left = next
   assert.equal(await P.evaluate(() => document.querySelector("#m52-p1").hidden), false);
   // the PATCH body has only the description
   const sent = [];
-  P.on("request", r => { if (r.method() === "PATCH" && r.url().includes(`/api/market/listings/${L.fresh}`)) sent.push(r.postDataJSON()); });
+  P.on("request", r => {
+    if (r.method() === "PATCH" && r.url().includes(`/api/market/listings/${L.fresh}`)) sent.push(r.postDataJSON());
+  });
   await P.click("#mk-save");
   await until(() => /^#\/market\/item\//.test(location.hash));
-  assert.deepEqual(sent.map(b => Object.keys(b)), [["description"]]);
+  assert.deepEqual(
+    sent.map(b => Object.keys(b)),
+    [["description"]]
+  );
   // discard: back to what was saved
   await go(`#/market/edit/${L.fresh}`, () => !!document.querySelector(".m52-edit .m52-tabs") && document.querySelector("#mk-title").value);
   await P.fill("#mk-title", "عنوان لن يُحفظ");
@@ -449,7 +519,11 @@ test("edit in tabs: changed fields marked + summary, PATCH carries only the chan
   await P.click("#mk-cgo");
   await until(() => document.querySelector("#mk-title")?.value === "عطر عود جديد للاختبار" && !!document.querySelector(".m52-tabs"));
   // a server error by code lands on its field and its tab
-  await P.route(`**/api/market/listings/${L.fresh}`, route => (route.request().method() === "PATCH" ? route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "الموقع: من 0 إلى 120 حرفاً", code: "listing_invalid" }) }) : route.continue()));
+  await P.route(`**/api/market/listings/${L.fresh}`, route =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "الموقع: من 0 إلى 120 حرفاً", code: "listing_invalid" }) })
+      : route.continue()
+  );
   await P.click("#m52-tab3");
   await P.fill("#mk-location", "جدة");
   await P.click("#m52-tab0");
@@ -467,7 +541,11 @@ test("another seller's product: the edit form refuses, the API too", async () =>
   assert.equal((await call("PATCH", `/api/market/listings/${OTHER}`, { price: 1 })).status, 403);
 });
 
-for (const [lang, mode] of [["ar", "dark"], ["en", "light"], ["en", "dark"]]) {
+for (const [lang, mode] of [
+  ["ar", "dark"],
+  ["en", "light"],
+  ["en", "dark"]
+]) {
   test(`${lang} ${mode}: list, actions, add steps, edit tabs — translated, ${lang === "en" ? "LTR" : "RTL"}, no h-scroll, axe`, async () => {
     await P.emulateMedia({ colorScheme: mode });
     await setLang(lang);
@@ -508,6 +586,7 @@ for (const [lang, mode] of [["ar", "dark"], ["en", "light"], ["en", "dark"]]) {
     await until(() => !document.querySelector("#m52-disc").disabled);
     assert.ok(await noHScroll());
     await shot(`${lang}-${mode}-edit`);
+    assert.deepEqual(await noClip(), []);
     if (lang === "en") left.push(...(await arabicLeft(".m52-f")));
     const ax3 = await axe(".m52-f .m52-nav, .m52-f .m52-p:not([hidden]), .m52-f .m52-foot");
     await P.click("#m52-disc");
