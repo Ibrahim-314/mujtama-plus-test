@@ -63,8 +63,13 @@
     /* ---- منتجاتي ---- */
     async function products() {
       const p = panel(); p.innerHTML = `<div class="skel"></div>`;
-      let rows; try { rows = list(await api("GET", "/api/me/market/listings"), "items", "listings"); } catch (e) { if (live()) p.innerHTML = errBox(e); return; }
-      if (!live() || qp().get("tab") !== "products" && qp().get("tab")) return;
+      const req = api("GET", "/api/me/market/listings"); req.catch(() => { });
+      await U.m0w?.(); // v2.209 «M5-2»: the products list lives in the "mk52" sub-chunk (loaded with the market chunks, max 2.5 s)
+      const M52 = window.MPM52, onTab = () => live() && !(qp().get("tab") !== "products" && qp().get("tab"));
+      if (M52 && onTab() && p.querySelector(".skel")) M52.skel(p);
+      let rows; try { rows = list(await req, "items", "listings"); } catch (e) { if (live()) { if (M52) M52.fail(p, e, () => products()); else p.innerHTML = errBox(e); } return; }
+      if (!onTab()) return;
+      if (M52) return M52.list(p, rows, { reload: () => products() });
       const by = { "": rows, physical: rows.filter((x) => x.kind !== "digital"), digital: rows.filter((x) => x.kind === "digital"), paused: rows.filter((x) => x.status !== "active") };
       p.innerHTML = `<form class="sd-tools" role="search" id="sd-sf">${icon("search")}<label class="mk-sr" for="sd-q">ابحث في منتجاتك</label><input type="search" id="sd-q" placeholder="ابحث في منتجاتك" value="${h(F.q)}" autocomplete="off"></form>
         <ul class="sd-chips" aria-label="تصفية المنتجات">${[["", "الكل", ""], ["physical", "ملموس", "box"], ["digital", "رقمي", "bolt"], ["paused", "موقوف", ""]].map(([k, l, ic]) => `<li><button type="button" class="chip f" data-sd-k="${k}" aria-pressed="${F.kind === k}">${ic ? icon(ic) : ""}${l} · ${cnt(by[k].length)}</button></li>`).join("")}</ul>

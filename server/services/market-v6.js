@@ -562,6 +562,18 @@ module.exports = (ctx) => {
   R.get("/api/admin/market/returns", admin(async (req) => listReturns(req.user, req.query || {}, true)));
   R.post("/api/admin/market/returns/:id", admin(async (req) => actReturn(req.user, req.params.id, body(req))));
 
+  /* v2.209 «M5-2»: the seller's own cards carry scheduledAt + variantCount (read-only, two batched queries per list, never per card;
+   * other viewers' cards are untouched) so «منتجاتي» can filter «مجدول» and show the options count without extra calls */
+  async function ownerExtras(out, rows, viewer) {
+    const mine = viewer ? out.filter((c) => c.mine) : [];
+    if (!mine.length) return;
+    const ids = mine.map((c) => c.id);
+    const sch = new Map((await db.all(`SELECT listing_id, publish_at FROM market_schedule WHERE seller_id=$1 AND listing_id IN (${inList(ids, 2)})`, [viewer.id, ...ids]).catch(() => [])).map((r) => [r.listing_id, r.publish_at]));
+    const vc = new Map((await db.all(`SELECT listing_id, COUNT(*) AS n FROM market_variants WHERE listing_id IN (${inList(ids)}) GROUP BY listing_id`, ids).catch(() => [])).map((r) => [r.listing_id, Number(r.n)]));
+    for (const c of mine) { const at = sch.get(c.id); c.scheduledAt = at && c.status === "draft" ? iso(at) : null; c.variantCount = vc.get(c.id) || 0; }
+  }
+  M().hooks.decorate.push(ownerExtras);
+
   const jobsOn = ctx.config?.marketOpts?.jobs !== undefined ? ctx.config.marketOpts.jobs : process.env.MARKET_JOBS !== "0";
   if (jobsOn && ctx.scheduler) ctx.scheduler.every("market.schedule", MIN, () => publishDue());
   return { ssr, tiers, publishDue, slugOf, TIERS, RETURN_REASONS, SOURCES };
