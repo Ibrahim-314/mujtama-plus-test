@@ -362,6 +362,7 @@
     pw?.insertAdjacentHTML("beforeend", `<div class="mk6-ps" id="mk6-ps" aria-live="polite" hidden></div>`);
     let pt, lastQ = "";
     const suggest = () => { clearTimeout(pt); pt = setTimeout(async () => {
+      if (!f.isConnected) return; // v2.209: the form may be gone (saved / left) before the timer fires
       const t = $("#mk-title").value.trim(), c = $("#mk-category").value, box = $("#mk6-ps"); if (!box) return;
       const q = `${t}|${c}|${$("#mk-condition")?.value || ""}`; if (q === lastQ) return; lastQ = q;
       if (t.length < 3 || !c) { box.hidden = true; return; }

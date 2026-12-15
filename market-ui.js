@@ -486,12 +486,13 @@
     const drawImgs = (focusSel) => {
       const ul = $("#mk-imgs"), n = imgs.length;
       ul.innerHTML = imgs.map((im, i) => `<li data-mk-img="${i}">${im.url ? `<img src="${h(safeUrl(im.url))}" alt="صورة ${cnt(i + 1)}${i ? "" : " (الغلاف)"}">` : `<span class="mk-up">جارٍ الرفع…</span>`}${i ? "" : `<span class="mk-cover" aria-hidden="true">غلاف</span>`}
-        <div class="mk-ia"><button type="button" data-mv="-1" data-i="${i}" aria-label="نقل الصورة ${cnt(i + 1)} للأمام"${i ? "" : " disabled"}>→</button><button type="button" data-rm="${i}" aria-label="حذف الصورة ${cnt(i + 1)}">✕</button><button type="button" data-mv="1" data-i="${i}" aria-label="نقل الصورة ${cnt(i + 1)} للخلف"${i < n - 1 ? "" : " disabled"}>←</button></div></li>`).join("");
+        <div class="mk-ia"><button type="button" data-mv="-1" data-i="${i}" aria-label="نقل الصورة ${cnt(i + 1)} للأمام"${i ? "" : " disabled"}>→</button><button type="button" data-rm="${i}" aria-label="حذف الصورة ${cnt(i + 1)}">✕</button><button type="button" data-mv="1" data-i="${i}" aria-label="نقل الصورة ${cnt(i + 1)} للخلف"${i < n - 1 ? "" : " disabled"}>←</button></div>${im.id ? `<input type="text" class="mk-alt" data-alt="${i}" maxlength="300" value="${h(im.alt || "")}" placeholder="وصف الصورة (اختياري)" aria-label="النص البديل للصورة ${cnt(i + 1)}">` : ""}</li>`).join("");
       $("#mk-ic").textContent = cnt(n); $("#mk-addw").hidden = n >= 8;
       ul.querySelectorAll("[data-mv]").forEach(b => b.addEventListener("click", () => { const i = Number(b.dataset.i), j = i + Number(b.dataset.mv); if (j < 0 || j >= imgs.length) return; [imgs[i], imgs[j]] = [imgs[j], imgs[i]]; drawImgs(`[data-mv="${b.dataset.mv}"][data-i="${j}"]`); $("#mk-ist").textContent = `نُقلت الصورة إلى الموضع ${cnt(j + 1)}`; }));
       ul.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => { imgs.splice(Number(b.dataset.rm), 1); drawImgs(); $("#mk-ist").textContent = "حُذفت الصورة"; ($("#mk-imgs [data-rm]") || $("#mk-files")).focus(); }));
       if (focusSel) { const f = ul.querySelector(focusSel); (f && !f.disabled ? f : ul.querySelector(focusSel.replace(/data-mv="[^"]+"/, "data-rm")) || $("#mk-files"))?.focus(); }
     };
+    $("#mk-imgs").addEventListener("input", (e) => { const a = e.target.closest("[data-alt]"); if (a && imgs[Number(a.dataset.alt)]) imgs[Number(a.dataset.alt)].alt = a.value.trim().slice(0, 300); }); // v2.209 M5-2: alt text kept and editable
     drawImgs();
     wireAdvisor(v, $, imgs, id);
     window.MPMarketV5?.form(v, L, form, edit); // v2.201: options (size / colour / capacity, stock, price delta) + a short video
@@ -519,7 +520,7 @@
     const read = (status) => {
       const svc = kind() === "service", qv = $("#mk-quantity").value.trim();
       return { kind: svc ? "service" : "product", title: $("#mk-title").value.trim(), description: $("#mk-description").value.trim(), price: Number($("#mk-price").value), category: $("#mk-category").value,
-        condition: svc ? "na" : $("#mk-condition").value, quantity: qv === "" ? (svc ? null : NaN) : Number(qv), delivery: $("#mk-delivery").value, location: $("#mk-location").value.trim() || null, images: imgs.map(x => x.id).filter(Boolean), status };
+        condition: svc ? "na" : $("#mk-condition").value, quantity: qv === "" ? (svc ? null : NaN) : Number(qv), delivery: $("#mk-delivery").value, location: $("#mk-location").value.trim() || null, images: imgs.filter(x => x.id).map(x => (x.alt ? { id: x.id, alt: x.alt } : x.id)), status };
     };
     const validate = (b, raw) => {
       const e = {};
@@ -536,22 +537,25 @@
       return e;
     };
     const FIELD_OF = { price_invalid: "price", images_invalid: "images", category_invalid: "category" };
+    const b0 = edit ? read(L.status) : null; // v2.209 M5-2: what was loaded, to send and mark only the changes
+    m0w().then(() => window.MPM52?.form?.(v, L, form, edit, { imgs, drawImgs, read, b0, id })).catch(() => { });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const status = e.submitter?.dataset.status || "active", b = read(status), errs = validate(b, $("#mk-price").value.trim());
       if (Object.keys(errs).length) return setErr(errs);
       setErr({}); const btns = form.querySelectorAll("button[type=submit]"); btns.forEach(x => (x.disabled = true));
-      const body = { ...b }; if (edit && L.status !== "draft" && status === "active" && L.status !== "active") delete body.status;
+      let body = { ...b }; if (edit && L.status !== "draft" && status === "active" && L.status !== "active") delete body.status;
+      if (edit && b0) { const keep = {}; for (const k of Object.keys(body)) if (k === "status" ? body.status !== L.status : JSON.stringify(body[k]) !== JSON.stringify(b0[k])) keep[k] = body[k]; body = keep; } // v2.209 M5-2: PATCH sends the changed fields only
       const sch = status === "active" ? window.MPMarketV6?.sched?.(form) : null; if (sch) body.status = "draft"; // v2.202: scheduled → saved as a draft, published by the server at its time
       try {
-        const r = await api(edit ? "PATCH" : "POST", edit ? `/api/market/listings/${enc(id)}` : "/api/market/listings", body), nl = r?.listing || r;
+        const r = edit && !Object.keys(body).length ? { listing: L } : await api(edit ? "PATCH" : "POST", edit ? `/api/market/listings/${enc(id)}` : "/api/market/listings", body), nl = r?.listing || r;
         try { await window.MPMarketV5?.afterSave?.(nl?.id || id); } catch { /* reported by the module */ }
         let schErr = null; try { await window.MPMarketV6?.afterSave?.(form, nl?.id || id, sch); } catch (er) { schErr = er; }
         const msg = sch && !schErr ? "جُدول نشر إعلانك، يبقى مسودة حتى وقته" : schErr ? `حُفظ كمسودة، والجدولة ما تمت: ${errText(schErr)}` : status === "draft" ? "حُفظت المسودة" : edit ? "حُفظت التغييرات" : "نُشر إعلانك في السوق"; toast(msg); say(msg);
         location.hash = `#/market/item/${enc(nl?.id || id)}`;
       } catch (er) {
         btns.forEach(x => (x.disabled = false));
-        const f = FIELD_OF[er?.code]; setErr(f ? { [f]: errText(er) } : { form: errText(er) }); $("#mk-e-form").textContent = f ? "" : errText(er);
+        const f = window.MPM52?.errField?.(er) || FIELD_OF[er?.code]; setErr(f ? { [f]: errText(er) } : { form: errText(er) }); $("#mk-e-form").textContent = f ? "" : errText(er);
       }
     });
     const setStatus = async (st, b) => { b.disabled = true; try { await api("PATCH", `/api/market/listings/${enc(id)}`, { status: st }); toast(st === "paused" ? "أُوقف الإعلان مؤقتاً" : "أُعيد تفعيل الإعلان"); formView(id); } catch (er) { b.disabled = false; $("#mk-e-form").textContent = errText(er); } };
@@ -945,8 +949,8 @@
   function newChoice() {
     const v = view; begin();
     let k = "physical";
-    v.innerHTML = `<div class="wrap mk-page mk3 mk3-new">${back("#/market/sell", "لوحة البائع")}<div class="mk3-prog" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
-      <div class="mk3-q"><span class="st">الخطوة ١ من ٤</span><h2 id="mk-h" tabindex="-1">ملموس ولا رقمي؟</h2><p>نجهّز لك الخطوات المناسبة حسب نوع منتجك.</p></div>
+    v.innerHTML = `<div class="wrap mk-page mk3 mk3-new">${back("#/market/sell", "لوحة البائع")}
+      <div class="mk3-q"><span class="st">قبل البدء</span><h2 id="mk-h" tabindex="-1">ملموس ولا رقمي؟</h2><p>نجهّز لك الخطوات المناسبة حسب نوع منتجك.</p></div>
       <div class="mk3-choices" role="radiogroup" aria-labelledby="mk-h">
         <label class="mk3-ch"><input type="radio" name="mk-k" value="physical" checked><span class="tx"><span class="hd"><span class="ib" aria-hidden="true">${icon("box")}</span><b>منتج ملموس</b></span><span class="d">يُشحن للمشتري أو يُسلَّم يداً بيد. تحدّد الكمية والشحن.</span><span class="ex"><span>عطور</span><span>ملابس</span><span>أجهزة</span></span></span><span class="art phy" aria-hidden="true">${icon("bag")}</span></label>
         <label class="mk3-ch"><input type="radio" name="mk-k" value="digital"><span class="tx"><span class="hd"><span class="ib" aria-hidden="true">${icon("bolt")}</span><b>منتج رقمي</b></span><span class="d">ملف يصل المشتري فوراً بعد الدفع، بلا شحن ولا مخزون.</span><span class="ex"><span>كتب</span><span>قوالب</span><span>دورات</span></span></span><span class="art dig" aria-hidden="true"><span class="f">${icon("download")}</span></span></label></div>
@@ -991,9 +995,9 @@
       });
   /* v2.202 «السوق v6»: the sub-chunk "mk6" (market-v6-ui.js; its styles live in market-kit.css since v2.203) — loaded right after the market chunk; a hook waits for it */
   const v6 = (fn) => Promise.resolve(window.MPChunks?.load?.("mk6")).catch(() => { }).then(() => window.MPMarketV6 && fn(window.MPMarketV6)).catch(() => { });
-  /* v2.203 «السوق M0»: the sub-chunk "mk0" (market-m0-ui.js) after mk6 (v2.205: then «M2», sub-chunk "mk2" with its own sheet; v2.206: «M3» cart + checkout, "mk3"; v2.207: «M4» orders, "mk4"; v2.208: «M5-1» store identity, "mk51"), and the ONE market stylesheet market-kit.css (sub-chunk "mk5");
+  /* v2.203 «السوق M0»: the sub-chunk "mk0" (market-m0-ui.js) after mk6 (v2.205: then «M2», sub-chunk "mk2" with its own sheet; v2.206: «M3» cart + checkout, "mk3"; v2.207: «M4» orders, "mk4"; v2.208: «M5-1» store identity, "mk51"; v2.209: «M5-2» product management, "mk52"), and the ONE market stylesheet market-kit.css (sub-chunk "mk5");
    * product, order, store and cart wait for both (max 2.5 s) so they paint once, already styled */
-  let m0L = null; const m0w = () => (m0L ||= Promise.all([Promise.resolve(window.MPChunks?.load?.("mk5")).catch(() => { }), Promise.resolve(window.MPChunks?.load?.("mk6")).catch(() => { }).then(() => window.MPChunks?.load?.("mk0")).catch(() => { }).then(() => window.MPChunks?.load?.("mk2")).catch(() => { }).then(() => window.MPChunks?.load?.("mk3")).catch(() => { }).then(() => window.MPChunks?.load?.("mk4")).catch(() => { }).then(() => window.MPChunks?.load?.("mk51")).catch(() => { })]), Promise.race([m0L, new Promise((r) => setTimeout(r, 2500))]));
+  let m0L = null; const m0w = () => (m0L ||= Promise.all([Promise.resolve(window.MPChunks?.load?.("mk5")).catch(() => { }), Promise.resolve(window.MPChunks?.load?.("mk6")).catch(() => { }).then(() => window.MPChunks?.load?.("mk0")).catch(() => { }).then(() => window.MPChunks?.load?.("mk2")).catch(() => { }).then(() => window.MPChunks?.load?.("mk3")).catch(() => { }).then(() => window.MPChunks?.load?.("mk4")).catch(() => { }).then(() => window.MPChunks?.load?.("mk51")).catch(() => { }).then(() => window.MPChunks?.load?.("mk52")).catch(() => { })]), Promise.race([m0L, new Promise((r) => setTimeout(r, 2500))]));
   window.MPMarket = { _u: { v6, m0w, piOn, hostOf, subnav, arN, piA, cover, list, SORT, h, enc, api, pi, piTxt, num, cnt, day, icon, card, stars, errText, back, avatar, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, LST, OST, meId, imgOf, safeUrl, say }, grid: gridView, item: itemView, form: formView, orders: ordersView, order: orderView, seller: sellerView, admin: adminDisputes, lightbox, filters: G, advisor: advisorView, version: "2.13.0" };
   piCfg().catch(() => { }); mkCfg().catch(() => { }); m0w(); // v2.202: warm «السوق v6» with the market chunk; v2.203: then «السوق M0»
   if (/^#\/(market|admin\/market)(\/|$|\?)/.test(location.hash) && typeof DB !== "undefined" && DB.onboarded) route();
