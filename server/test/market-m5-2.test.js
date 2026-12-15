@@ -193,6 +193,46 @@ test("bulk price: −10% on own listings, then put back with PATCH (the UI's und
   for (const id of ids) assert.equal(Number((await db().get("SELECT price FROM market_listings WHERE id=$1", [id])).price), old[id]);
 });
 
+test("bulk on several products: own ones succeed, another seller's / missing / removed fail with a reason each", async () => {
+  const mine = [];
+  for (const t of ["شمعة عنبر", "صابون زيتون", "مبخرة نحاس"])
+    mine.push(ok(await sara.req("POST", "/api/market/listings", base([(await upload(sara)).id], { title: t, price: 2 }))).listing.id);
+  const gone = ok(await sara.req("POST", "/api/market/listings", base([(await upload(sara)).id], { title: "منتج محذوف", price: 2 }))).listing.id;
+  ok(await sara.req("DELETE", `/api/market/listings/${gone}`));
+  const ids = [...mine, L.o, "ml_nope", gone];
+  const r = ok(await sara.req("POST", "/api/market/v6/listings/bulk", { ids, action: "price", mode: "pct", value: 50 }));
+  assert.deepEqual(r.done.slice().sort(), mine.slice().sort());
+  assert.deepEqual(r.failed.map(x => x.id).sort(), [L.o, "ml_nope", gone].sort());
+  for (const f of r.failed) assert.ok(f.error && f.error.length > 2, "a reason per failed product");
+  for (const id of mine) assert.equal(Number((await db().get("SELECT price FROM market_listings WHERE id=$1", [id])).price), 3e7);
+  assert.equal(Number((await db().get("SELECT price FROM market_listings WHERE id=$1", [L.o])).price), 4.5e7, "the other seller's price is untouched");
+  // stock: a product with options is skipped with its reason, the rest change, nothing else moves
+  ok(await sara.req("PUT", `/api/market/v5/listing/${mine[0]}/variants`, { variants: [{ attrs: { size: "S" }, stock: 4 }] }));
+  const s = ok(await sara.req("POST", "/api/market/v6/listings/bulk", { ids: [...mine, L.o], action: "stock", value: 7 }));
+  assert.deepEqual(s.done.slice().sort(), mine.slice(1).sort());
+  assert.match(s.failed.find(x => x.id === mine[0]).error, /خيارات/);
+  assert.ok(s.failed.some(x => x.id === L.o));
+  for (const id of mine.slice(1)) assert.equal(Number((await db().get("SELECT quantity FROM market_listings WHERE id=$1", [id])).quantity), 7);
+  assert.equal(Number((await db().get("SELECT quantity FROM market_listings WHERE id=$1", [L.o])).quantity), 5);
+  // the status path the UI runs per product (pause): own → 200, another seller's → 403, never changed
+  const st = await Promise.all([...mine, L.o].map(id => sara.req("PATCH", `/api/market/listings/${id}`, { status: "paused" })));
+  assert.deepEqual(
+    st.map(x => x.status),
+    [200, 200, 200, 403]
+  );
+  assert.equal((await db().get("SELECT status FROM market_listings WHERE id=$1", [L.o])).status, "active");
+  // limits and validation stay as they were
+  assert.equal(
+    (await sara.req("POST", "/api/market/v6/listings/bulk", { ids: Array.from({ length: 101 }, (_, i) => "x" + i), action: "price", value: 1 })).status,
+    400
+  );
+  assert.equal((await sara.req("POST", "/api/market/v6/listings/bulk", { ids: mine, action: "status", value: "active" })).code, "bulk_invalid");
+  // delete: own ones only; the other seller's stays active
+  const d = ok(await sara.req("POST", "/api/market/v6/listings/bulk", { ids: [mine[1], L.o], action: "delete" }));
+  assert.deepEqual(d.done, [mine[1]]);
+  assert.equal((await db().get("SELECT status FROM market_listings WHERE id=$1", [L.o])).status, "active");
+});
+
 test("no migration beyond 107 and no new table", async () => {
   const fs = require("node:fs"),
     path = require("node:path");

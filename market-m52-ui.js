@@ -15,6 +15,33 @@
   if (!U || window.MPM52) return;
   const { h, enc, api, cnt, errText, imgOf, safeUrl, cover, piA, say, confirmSheet, arN } = U;
   const V6 = "/api/market/v6";
+  /* Arabic counts: 0 · 1 · 2 · 3–10 · 11–99 · 100+ (×00–×02) each take their own form; English comes from the catalogue keys of
+   * each form (i18n-enextra.js). `two` is the noun case after a verb or a preposition («حذف منتجين»), the plain one is nominative. */
+  const FORMS = {
+    prod: ["لا منتجات", "منتج واحد", "منتجان", "{n} منتجات", "{n} منتجاً", "{n} منتج"],
+    prodG: ["لا منتجات", "منتج واحد", "منتجين", "{n} منتجات", "{n} منتجاً", "{n} منتج"],
+    opt: ["لا خيارات", "خيار واحد", "خياران", "{n} خيارات", "{n} خياراً", "{n} خيار"],
+    view: ["لا مشاهدات", "مشاهدة واحدة", "مشاهدتان", "{n} مشاهدات", "{n} مشاهدة", "{n} مشاهدة"]
+  };
+  const plural = (n, k) => {
+    n = Math.max(0, Math.trunc(Number(n) || 0));
+    const m = n % 100,
+      f = FORMS[k];
+    return (n === 0 ? f[0] : n === 1 ? f[1] : n === 2 ? f[2] : m >= 3 && m <= 10 ? f[3] : m >= 11 ? f[4] : f[5]).replace("{n}", cnt(n));
+  };
+  /* runs fn over the list a few at a time (never more than k requests in flight), results in the list's order */
+  async function pool(list, fn, k = 4) {
+    const out = new Array(list.length);
+    let i = 0;
+    const one = async () => {
+      while (i < list.length) {
+        const j = i++;
+        out[j] = await fn(list[j], j);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(k, list.length) }, one));
+    return out;
+  }
   const P = {
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
     sort: '<path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/>',
@@ -109,13 +136,14 @@
     const reload = o.reload || (() => {});
     const sel = new Set();
     let selecting = false;
+    const capped = rows.length >= LIMIT; // the API returns the newest 200 and no total: counts below are of these rows only
     const kindOk = L => !S.kind || (S.kind === "digital" ? L.kind === "digital" : L.kind !== "digital");
     p.innerHTML = `<div class="m52" id="m52">
       <div class="m52-tools"><form class="m52-q" role="search" id="m52-qf">${ic("search")}<label class="mk-sr" for="m52-q">ابحث في منتجاتك</label><input type="search" id="m52-q" placeholder="ابحث بالاسم" value="${h(S.q)}" autocomplete="off" enterkeyhint="search"></form>
         <button type="button" class="m52-ib" id="m52-sortb" aria-haspopup="dialog" aria-label="الترتيب والنوع">${ic("sort")}</button></div>
       <ul class="m52-chips" id="m52-chips" aria-label="تصفية حسب الحالة"></ul>
       <div class="m52-bar"><p class="m52-sum" id="m52-sum" role="status" aria-live="polite"></p><button type="button" class="m52-lnk" id="m52-selb" aria-pressed="false">${ic("check")}<span>تحديد</span></button></div>
-      ${rows.length >= LIMIT ? `<p class="m52-cap" role="note">${ic("alert")}<span>تُعرض أحدث ${cnt(LIMIT)} منتج فقط.</span></p>` : ""}
+      ${capped ? `<p class="m52-cap" role="note">${ic("alert")}<span>تُعرض أحدث ${cnt(LIMIT)} منتج فقط، والأعداد محسوبة منها وحدها. الأقدم لا تظهر هنا.</span></p>` : ""}
       <div class="m52-selall" id="m52-selall" hidden><label><input type="checkbox" id="m52-all"> <span>تحديد كل الظاهر</span></label><span id="m52-seln"></span></div>
       <ul class="m52-list" id="m52-list" aria-label="منتجاتك"></ul>
       <div class="m52-state" id="m52-none" hidden></div>
@@ -159,7 +187,7 @@
         <a class="m52-th" href="#/market/item/${enc(L.id)}" tabindex="-1" aria-hidden="true">${src ? `<img src="${h(src)}" alt="" loading="lazy" decoding="async">` : cover(L)}</a>
         <div class="m52-tx"><a class="m52-tt" id="${tid}" href="#/market/item/${enc(L.id)}"><bdi data-noi18n>${h(L.title)}</bdi></a>
           <div class="m52-mt">${piA(L.price, "m52-pr")}<span class="m52-st s-${st}">${SLABEL[st] || h(L.status)}</span>${qtyTxt(L, st)}</div>
-          <div class="m52-mt m52-m2">${L.views != null ? `<span>${ic("eye")}<span>${cnt(Number(L.views) || 0)} مشاهدة</span></span>` : ""}${L.variantCount ? `<span>${ic("layers")}<span>${cnt(L.variantCount)} خيارات</span></span>` : ""}${st === "sched" ? `<span class="m52-when">${ic("clock")}<span>${h(fmtWhen(L.scheduledAt))}</span></span>` : ""}</div></div>
+          <div class="m52-mt m52-m2">${L.views != null ? `<span>${ic("eye")}<span>${plural(L.views, "view")}</span></span>` : ""}${L.variantCount ? `<span>${ic("layers")}<span>${plural(L.variantCount, "opt")}</span></span>` : ""}${st === "sched" ? `<span class="m52-when">${ic("clock")}<span>${h(fmtWhen(L.scheduledAt))}</span></span>` : ""}</div></div>
         ${
           selecting
             ? ""
@@ -171,12 +199,13 @@
       const base = rows.filter(kindOk),
         n = k => (k === "all" ? base.length : base.filter(L => stateOf(L) === k).length);
       $("#m52-chips").innerHTML = STATES.map(
-        ([k, l]) => `<li><button type="button" class="m52-chip" data-f="${k}" aria-pressed="${S.f === k}"><span>${l}</span><b>${cnt(n(k))}</b></button></li>`
+        ([k, l]) =>
+          `<li><button type="button" class="m52-chip" data-f="${k}" aria-pressed="${S.f === k}"><span>${l}</span><b>${k === "all" && capped ? `${cnt(n(k))}+` : cnt(n(k))}</b></button></li>`
       ).join("");
       const xs = visible();
       ul.innerHTML = xs.map(row).join("");
       $("#m52-sum").innerHTML =
-        `<span>${cnt(xs.length)} منتج</span><span class="m52-dot" aria-hidden="true">·</span><span>${(SORTS.find(([k]) => k === S.sort) || SORTS[0])[1]}</span>`;
+        `<span>${plural(xs.length, "prod")}</span>${capped ? `<span>من أحدث ${cnt(LIMIT)}</span>` : ""}<span class="m52-dot" aria-hidden="true">·</span><span>${(SORTS.find(([k]) => k === S.sort) || SORTS[0])[1]}</span>`;
       const none = $("#m52-none");
       none.hidden = xs.length > 0;
       if (!rows.length)
@@ -429,22 +458,23 @@
       s.querySelector("#m52-bx").addEventListener("click", () => CLOSE());
       s.querySelector("#m52-bgo").addEventListener("click", async e => {
         e.currentTarget.disabled = true;
-        const res = [];
-        for (const L of ok) {
+        // the bulk endpoint knows price · stock · delete only, so status goes through the same PATCH as the per-product switch
+        // (its ownership + status rules unchanged), four at a time instead of one by one
+        const res = await pool(ok, async L => {
           try {
             await api("PATCH", `/api/market/listings/${enc(L.id)}`, { status: action });
-            res.push({ L, ok: true });
+            return { L, ok: true };
           } catch (er) {
-            res.push({ L, ok: false, error: msgOf(er) });
+            return { L, ok: false, error: msgOf(er) };
           }
-        }
+        });
         results(res, reload);
       });
       return;
     }
     if (action === "delete") {
       const s =
-        SH(`<div class="mk-sheet m52-sh m52-dg" role="alertdialog" aria-modal="true" aria-labelledby="m52-bh" aria-describedby="m52-bd"><span class="m52-si dg">${ic("trash")}</span><h3 id="m52-bh" tabindex="-1">حذف ${cnt(picked.length)} منتجات؟</h3>
+        SH(`<div class="mk-sheet m52-sh m52-dg" role="alertdialog" aria-modal="true" aria-labelledby="m52-bh" aria-describedby="m52-bd"><span class="m52-si dg">${ic("trash")}</span><h3 id="m52-bh" tabindex="-1">حذف ${plural(picked.length, "prodG")}؟</h3>
         <p class="m52-sub" id="m52-bd">تختفي من متجرك والبحث فوراً، وتُلغى جدولتها. الطلبات السابقة وسجلها لا تتأثر.</p>
         <ul class="m52-bl">${picked
           .slice(0, 6)
@@ -460,7 +490,7 @@
     if (action === "stock") {
       // unchanged behaviour (M5-4 owns inventory): one quantity for each selected product
       const s =
-        SH(`<div class="mk-sheet m52-sh" role="dialog" aria-modal="true" aria-labelledby="m52-bh"><h3 id="m52-bh" tabindex="-1">تعديل الكمية لـ ${cnt(picked.length)} منتجات</h3>
+        SH(`<div class="mk-sheet m52-sh" role="dialog" aria-modal="true" aria-labelledby="m52-bh"><h3 id="m52-bh" tabindex="-1">تعديل الكمية لـ ${plural(picked.length, "prodG")}</h3>
         <label class="mk-f" for="m52-bv"><span>الكمية الجديدة لكل منتج</span><input type="number" id="m52-bv" min="0" step="1" inputmode="numeric" dir="ltr" required aria-describedby="m52-bvh m52-be"><small class="mk-hint" id="m52-bvh">المنتجات اللي لها خيارات (مقاسات وألوان) تُعدّل من خياراتها.</small></label>
         <p class="mk-ferr" id="m52-be" role="alert"></p><div class="mk-btns"><button type="button" class="btn" id="m52-bgo">طبّق</button><button type="button" class="btn ghost" id="m52-bx">إلغاء</button></div></div>`);
       if (!s) return;
@@ -484,13 +514,13 @@
   function priceSheet(picked, reload) {
     let mode = "pct";
     const s =
-      SH(`<div class="mk-sheet m52-sh" role="dialog" aria-modal="true" aria-labelledby="m52-bh"><h3 id="m52-bh" tabindex="-1">تعديل السعر لـ ${cnt(picked.length)} منتجات</h3>
+      SH(`<div class="mk-sheet m52-sh" role="dialog" aria-modal="true" aria-labelledby="m52-bh"><h3 id="m52-bh" tabindex="-1">تعديل السعر لـ ${plural(picked.length, "prodG")}</h3>
       <p class="m52-sub">يتغير سعر منتجاتك أنت فقط. فروق أسعار الخيارات تبقى كما هي.</p>
       <div class="m52-segs" role="radiogroup" aria-label="طريقة التعديل"><label><input type="radio" name="m52-pm" value="pct" checked><span>نسبة ٪</span></label><label><input type="radio" name="m52-pm" value="set"><span>سعر ثابت</span></label></div>
       <label class="mk-f" for="m52-bv"><span id="m52-bvl">النسبة</span><input type="number" id="m52-bv" step="any" inputmode="decimal" dir="ltr" required aria-describedby="m52-bvh m52-be"><small class="mk-hint" id="m52-bvh">من −٩٠٪ إلى +٣٠٠٪، مثلاً -10 للخصم</small></label>
       <p class="mk-ferr" id="m52-be" role="alert"></p>
       <div class="m52-pv" id="m52-pv" aria-live="polite" hidden><b>قبل التأكيد</b><ul id="m52-pvl"></ul></div>
-      <div class="mk-btns"><button type="button" class="btn" id="m52-bgo" disabled>طبّق على ${cnt(picked.length)} منتجات</button><button type="button" class="btn ghost" id="m52-bx">إلغاء</button></div></div>`);
+      <div class="mk-btns"><button type="button" class="btn" id="m52-bgo" disabled>طبّق على ${plural(picked.length, "prodG")}</button><button type="button" class="btn ghost" id="m52-bx">إلغاء</button></div></div>`);
     if (!s) return;
     const $ = q => s.querySelector(q);
     $("#m52-bh").focus();
@@ -571,15 +601,18 @@
     s.querySelector("#m52-rok").addEventListener("click", () => CLOSE());
     s.querySelector("#m52-undo")?.addEventListener("click", async e => {
       e.currentTarget.disabled = true;
-      const back = [];
-      for (const x of res.filter(y => y.ok)) {
-        try {
-          await api("PATCH", `/api/market/listings/${enc(x.L.id)}`, { price: before.get(x.L.id) });
-          back.push({ L: x.L, ok: true, from: x.to, to: before.get(x.L.id) });
-        } catch (er) {
-          back.push({ L: x.L, ok: false, error: msgOf(er) });
+      // each product goes back to its own old price, which one bulk call cannot carry: per-product PATCH, four at a time
+      const back = await pool(
+        res.filter(y => y.ok),
+        async x => {
+          try {
+            await api("PATCH", `/api/market/listings/${enc(x.L.id)}`, { price: before.get(x.L.id) });
+            return { L: x.L, ok: true, from: x.to, to: before.get(x.L.id) };
+          } catch (er) {
+            return { L: x.L, ok: false, error: msgOf(er) };
+          }
         }
-      }
+      );
       s._onclose = null;
       results(back, reload, null);
       T("رجّعنا الأسعار السابقة");
@@ -1014,5 +1047,5 @@
     mark();
   }
 
-  window.MPM52 = { list, skel, fail, form, errField, msgOf, stateOf, newPrice, version: "2.209.0" };
+  window.MPM52 = { list, skel, fail, form, errField, msgOf, stateOf, newPrice, plural, version: "2.209.0" };
 })();

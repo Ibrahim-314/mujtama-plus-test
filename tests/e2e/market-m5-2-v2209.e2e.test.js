@@ -189,7 +189,7 @@ test("«منتجاتي»: six filters with counts, card facts, search, sort, no 
   assert.equal(r.cap, false, "fewer than 200: no limit note");
   const oud = await P.evaluate(id => document.querySelector(`.m52-row[data-id="${id}"]`).innerText, L.oud);
   assert.match(oud, /٣ خيارات/);
-  assert.match(oud, /مشاهدة/);
+  assert.match(oud, /لا مشاهدات/); // no views yet: the zero form, not «٠ مشاهدة»
   assert.match(oud, /نشط/);
   assert.match(oud, /الكمية/);
   const musk = await P.evaluate(id => document.querySelector(`.m52-row[data-id="${id}"]`).innerText, L.musk);
@@ -268,8 +268,80 @@ test("states: loading skeleton, failed + retry, empty, 200 limit note", async ()
     })
   );
   await go("#/market/sell?tab=products", () => !!document.querySelector(".m52-cap"));
-  assert.match(await P.evaluate(() => document.querySelector(".m52-cap").textContent), /أحدث ٢٠٠ منتج فقط/);
+  assert.match(await P.evaluate(() => document.querySelector(".m52-cap").textContent), /أحدث ٢٠٠ منتج فقط، والأعداد محسوبة منها وحدها/);
+  // the counts never pass for the whole catalogue: «all» reads 200+, the summary says «of the newest 200»
+  assert.equal(await P.evaluate(() => document.querySelector('.m52-chip[data-f="all"] b').textContent), "٢٠٠+");
+  assert.match(await P.evaluate(() => document.querySelector("#m52-sum").textContent), /٢٠٠ منتج\s*من أحدث ٢٠٠/);
+  // under the limit: no note, no «+»
   await P.unroute("**/api/me/market/listings*");
+  await P.route("**/api/me/market/listings*", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: Array.from({ length: 21 }, (_, i) => ({ ...one, id: "y" + i })), next: null })
+    })
+  );
+  await go("#/market/sell?tab=products", () => document.querySelectorAll("#m52 .m52-row").length === 21);
+  assert.equal(await P.evaluate(() => !!document.querySelector(".m52-cap")), false);
+  assert.equal(await P.evaluate(() => document.querySelector('.m52-chip[data-f="all"] b').textContent), "٢١");
+  assert.match(await P.evaluate(() => document.querySelector("#m52-sum").textContent), /٢١ منتجاً/);
+  // 21 selected → the delete sheet counts them right (cancelled, nothing sent)
+  await P.click("#m52-selb");
+  await P.click("#m52-all");
+  await P.click('[data-bulk="delete"]');
+  await P.waitForSelector("#sheet [role=alertdialog]");
+  assert.equal(await P.evaluate(() => document.querySelector("#m52-bh").textContent), "حذف ٢١ منتجاً؟");
+  await P.click("#m52-bx");
+  await P.unroute("**/api/me/market/listings*");
+});
+
+test("counts: Arabic forms for 0 · 1 · 2 · 3 · 11 · 21 · 100 · 103, and their English", async () => {
+  await go("#/market/sell?tab=products", productsReady);
+  const ns = [0, 1, 2, 3, 11, 21, 100, 103];
+  const got = await P.evaluate(ns => Object.fromEntries(["prod", "prodG", "opt", "view"].map(k => [k, ns.map(n => window.MPM52.plural(n, k))])), ns);
+  assert.deepEqual(got.prod, ["لا منتجات", "منتج واحد", "منتجان", "٣ منتجات", "١١ منتجاً", "٢١ منتجاً", "١٠٠ منتج", "١٠٣ منتجات"]);
+  assert.deepEqual(got.prodG, ["لا منتجات", "منتج واحد", "منتجين", "٣ منتجات", "١١ منتجاً", "٢١ منتجاً", "١٠٠ منتج", "١٠٣ منتجات"]);
+  assert.deepEqual(got.opt, ["لا خيارات", "خيار واحد", "خياران", "٣ خيارات", "١١ خياراً", "٢١ خياراً", "١٠٠ خيار", "١٠٣ خيارات"]);
+  assert.deepEqual(got.view, ["لا مشاهدات", "مشاهدة واحدة", "مشاهدتان", "٣ مشاهدات", "١١ مشاهدة", "٢١ مشاهدة", "١٠٠ مشاهدة", "١٠٣ مشاهدات"]);
+  // on the cards: the oud has three options and no views yet
+  assert.match(await P.evaluate(id => document.querySelector(`.m52-row[data-id="${id}"] .m52-m2`).textContent, L.oud), /لا مشاهدات\s*٣ خيارات/);
+  // English: every form (and every sentence that carries one) has its catalogue entry, with the right number
+  await setLang("en");
+  await go("#/market/sell?tab=products", productsReady);
+  const en = await P.evaluate(
+    ([got]) => {
+      const t = s => window.MPI18n.lookup(s, "en");
+      const out = {};
+      for (const k of ["prod", "opt", "view"]) out[k] = got[k].map(t);
+      out.del = got.prodG.slice(1).map(x => t(`حذف ${x}؟`));
+      out.qty = got.prodG.slice(1).map(x => t(`تعديل الكمية لـ ${x}`));
+      out.price = got.prodG.slice(1).map(x => t(`تعديل السعر لـ ${x}`));
+      out.apply = got.prodG.slice(1).map(x => t(`طبّق على ${x}`));
+      return out;
+    },
+    [got]
+  );
+  assert.deepEqual(en.prod, ["No products", "one product", "2 products", "3 products", "11 products", "21 products", "100 products", "103 products"]);
+  assert.deepEqual(en.opt, ["No options", "1 option", "2 options", "3 options", "11 options", "21 options", "100 options", "103 options"]);
+  assert.deepEqual(en.view, ["No views", "1 view", "2 views", "3 views", "11 views", "21 views", "100 views", "103 views"]);
+  assert.deepEqual(en.del, [
+    "Delete 1 product?",
+    "Delete 2 products?",
+    "Delete 3 products?",
+    "Delete 11 products?",
+    "Delete 21 products?",
+    "Delete 100 products?",
+    "Delete 103 products?"
+  ]);
+  for (const k of ["qty", "price", "apply"]) {
+    assert.ok(
+      en[k].every(x => x && !/[\u0600-\u06ff]/.test(x)),
+      k + ": " + JSON.stringify(en[k])
+    );
+    assert.match(en[k][0], /1 product$/);
+    assert.match(en[k][4], /21 products$/);
+  }
+  await setLang("ar");
 });
 
 test("per-product actions: switch, schedule, cancel schedule, publish, duplicate, delete confirm", async () => {
@@ -395,6 +467,70 @@ test("bulk: price −10% with old → new before confirming, a result per produc
   await P.waitForSelector("#m52-rh");
   assert.ok(!(await mine()).some(x => x.id === L.copy));
   await P.click("#m52-rok");
+});
+
+test("bulk on several products: partial failure shows each product's reason; status runs per product and keeps ownership", async () => {
+  // stock on three: the one with options is skipped with its reason, the other two change
+  await go("#/market/sell?tab=products", productsReady);
+  const q0 = Object.fromEntries((await mine()).map(x => [x.id, x.quantity]));
+  await P.click("#m52-selb");
+  for (const id of [L.oud, L.musk, L.rose]) await P.click(`[data-sel="${id}"]`);
+  await P.click('[data-bulk="stock"]');
+  await P.waitForSelector("#m52-bv");
+  assert.equal(await P.evaluate(() => document.querySelector("#m52-bh").textContent), "تعديل الكمية لـ ٣ منتجات");
+  await P.fill("#m52-bv", "9");
+  await P.click("#m52-bgo");
+  await P.waitForSelector("#m52-rh");
+  assert.match(await P.evaluate(() => document.querySelector("#sheet .m52-sub").textContent), /تم ٢ من ٣/);
+  const rows = await P.evaluate(() => [...document.querySelectorAll("#sheet .m52-res li")].map(li => ({ ok: li.className, t: li.textContent })));
+  assert.equal(rows.length, 3);
+  const bad = rows.filter(r => r.ok === "no");
+  assert.equal(bad.length, 1);
+  assert.match(bad[0].t, /عطر دهن العود الملكي.*خيارات/);
+  const q1 = Object.fromEntries((await mine()).map(x => [x.id, x.quantity]));
+  assert.equal(q1[L.musk], 9);
+  assert.equal(q1[L.rose], 9);
+  assert.equal(q1[L.oud], q0[L.oud]);
+  await P.click("#m52-rok");
+  await call("PATCH", `/api/market/listings/${L.musk}`, { quantity: q0[L.musk] });
+  await call("PATCH", `/api/market/listings/${L.rose}`, { quantity: q0[L.rose] });
+  // pause on two where the server refuses one (as it does for someone else's product): one ok, one with the server's reason
+  await go("#/market/sell?tab=products", productsReady);
+  const seen = [];
+  await P.route("**/api/market/listings/*", async route => {
+    const r = route.request();
+    if (r.method() !== "PATCH") return route.continue();
+    seen.push(r.url());
+    if (r.url().endsWith(L.musk))
+      return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "ليس إعلانك", code: "forbidden" }) });
+    return route.continue();
+  });
+  await P.click("#m52-selb");
+  for (const id of [L.oud, L.musk]) await P.click(`[data-sel="${id}"]`);
+  await P.click('[data-bulk="paused"]');
+  await P.waitForSelector("#m52-bgo");
+  await P.click("#m52-bgo");
+  await P.waitForSelector("#m52-rh");
+  await P.unroute("**/api/market/listings/*");
+  assert.match(await P.evaluate(() => document.querySelector("#sheet .m52-sub").textContent), /تم ١ من ٢/);
+  const r2 = await P.evaluate(() => [...document.querySelectorAll("#sheet .m52-res li")].map(li => [li.className, li.textContent]));
+  assert.equal(r2.length, 2);
+  assert.ok(
+    r2.some(([c, t]) => c === "no" && /مسك الطهارة الأبيض/.test(t) && /ليس لك/.test(t)),
+    JSON.stringify(r2)
+  );
+  assert.equal(seen.length, 2);
+  const st = Object.fromEntries((await mine()).map(x => [x.id, x.status]));
+  assert.equal(st[L.oud], "paused");
+  assert.equal(st[L.musk], "active");
+  await P.click("#m52-rok");
+  await call("PATCH", `/api/market/listings/${L.oud}`, { status: "active" });
+  // the real API: another seller's product never changes through bulk or PATCH
+  const b = await call("POST", "/api/market/v6/listings/bulk", { ids: [L.musk, OTHER], action: "stock", value: 1 });
+  assert.deepEqual(b.body.done, [L.musk]);
+  assert.equal(b.body.failed[0].id, OTHER);
+  assert.equal((await call("PATCH", `/api/market/listings/${OTHER}`, { status: "paused" })).status, 403);
+  await call("PATCH", `/api/market/listings/${L.musk}`, { quantity: q0[L.musk] });
 });
 
 test("add product in four steps: photos (upload, reorder, cover, alt), details, price, options sum, preview, publish", async () => {
