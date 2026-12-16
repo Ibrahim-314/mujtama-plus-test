@@ -29,7 +29,7 @@ const PI_ENV = { PI_ENABLED: "1", PI_API_KEY: KEY, PI_API_URL: "https://pi.stub"
 const DAY = 864e5, RIY = 3 * 3600e3;
 const rDay = (ms) => new Date(ms + RIY).toISOString().slice(0, 10);
 const rStart = (d) => new Date(Date.parse(d + "T00:00:00Z") - RIY).toISOString();
-let offset = 0;
+const offset = 0;
 const now = () => new Date(Date.now() + offset);
 
 let H, admin, S, S2, B1, B2;

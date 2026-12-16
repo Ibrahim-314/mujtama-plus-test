@@ -644,7 +644,7 @@ module.exports = (ctx) => {
   async function homeAttention(uid, now) {
     const today = rDay(now), t0 = rStart(today), t1 = rStart(addD(today, 1));
     const [dsp, ship, ret, off, out, low, sch] = await Promise.all([
-      db.get("SELECT COUNT(*) AS n, MIN(d.created_at) AS at FROM market_disputes d WHERE d.seller_id=$1 AND d.status='open' AND d.opened_by<>$1", [uid]),
+      db.all("SELECT d.order_id, d.created_at FROM market_disputes d WHERE d.seller_id=$1 AND d.status='open' AND d.opened_by<>$1 ORDER BY d.created_at LIMIT 50", [uid]),
       db.get("SELECT COUNT(*) AS n, MIN(paid_at) AS at FROM market_orders WHERE seller_id=$1 AND status='paid_held'", [uid]),
       db.all("SELECT r.order_id, r.status, r.created_at, o.title FROM market_returns r LEFT JOIN market_orders o ON o.id = r.order_id WHERE r.seller_id=$1 AND r.status IN ('requested','sent_back','received') ORDER BY r.created_at LIMIT 50", [uid]),
       db.get("SELECT COUNT(*) AS n, MIN(created_at) AS at FROM market_offers WHERE seller_id=$1 AND status='pending'", [uid]),
@@ -654,7 +654,7 @@ module.exports = (ctx) => {
     ]);
     const it = (l) => ({ id: l.id, title: l.title, qty: l.quantity == null ? null : Number(l.quantity) });
     const out_ = [];
-    if (N(dsp)) out_.push({ key: "dispute", n: N(dsp), since: iso(dsp.at) });
+    if (dsp.length) out_.push({ key: "dispute", n: dsp.length, since: iso(dsp[0].created_at), order: dsp[0].order_id });
     if (N(ship)) out_.push({ key: "ship", n: N(ship), since: iso(ship.at) });
     if (ret.length) out_.push({ key: "return", n: ret.length, since: iso(ret[0].created_at), order: ret[0].order_id, title: ret[0].title || "" });
     if (N(off)) out_.push({ key: "offer", n: N(off), since: iso(off.at) });
