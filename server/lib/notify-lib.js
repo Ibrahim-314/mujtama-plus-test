@@ -132,6 +132,7 @@ const KINDS = {
   mkt_question_new: { tab: "interactions", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["سأل عن إعلانك"], label: "أسئلة الإعلانات" },
   mkt_question_answer: { tab: "interactions", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["ردّ على سؤالك"], label: "أجوبة أسئلتك" },
   mkt_low_stock: { tab: "system", imp: 55, ch: { inapp: 1, push: 0, email: 0 }, v: ["منتجك قارب ينفد، حدّث الكمية"], label: "تنبيه المخزون", system: 1 },
+  mkt_oversold: { tab: "system", imp: 80, ch: { inapp: 1, push: 1, email: 0 }, v: ["وصلك طلب مدفوع بلا مخزون كافٍ، راجعه الآن"], label: "طلب مدفوع بلا مخزون", system: 1 }, // v2.211: ref = order id
   // v2.201 «السوق v5» (ref = listing id; mkt_cart_reminder: no ref → the cart)
   mkt_watch_price: { tab: "system", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["نزل سعر منتج طلبت التنبيه عليه"], label: "تنبيهات نزول السعر" },
   mkt_watch_stock: { tab: "system", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["رجع متوفراً منتج طلبت التنبيه عليه"], label: "تنبيهات رجوع التوفر" },
@@ -422,6 +423,7 @@ function hrefFor(n) {
   if (n.kind === "call" || n.kind === "call_missed") return "/#/messages";
   if (n.kind.startsWith("security_")) return "/#/security";
   if (n.kind === "follow_request") return "/#/privacy";
+  if (n.kind === "mkt_oversold") return n.ref ? `/#/market/orders/${encodeURIComponent(n.ref)}` : "/#/market/sell?tab=orders";
   if (n.kind === "mkt_low_stock") return n.ref ? `/#/market/edit/${encodeURIComponent(n.ref)}` : "/#/market/orders";
   if (n.kind === "mkt_offer_new" || n.kind === "mkt_offer_reply") return "/#/market/offers";
   if (n.kind === "mkt_cart_reminder") return "/#/market/cart";

@@ -578,8 +578,15 @@ module.exports = (ctx) => {
     if (!mine.length) return;
     const ids = mine.map((c) => c.id);
     const sch = new Map((await db.all(`SELECT listing_id, publish_at FROM market_schedule WHERE seller_id=$1 AND listing_id IN (${inList(ids, 2)})`, [viewer.id, ...ids]).catch(() => [])).map((r) => [r.listing_id, r.publish_at]));
-    const vc = new Map((await db.all(`SELECT listing_id, COUNT(*) AS n FROM market_variants WHERE listing_id IN (${inList(ids)}) GROUP BY listing_id`, ids).catch(() => [])).map((r) => [r.listing_id, Number(r.n)]));
-    for (const c of mine) { const at = sch.get(c.id); c.scheduledAt = at && c.status === "draft" ? iso(at) : null; c.variantCount = vc.get(c.id) || 0; }
+    // one variants query for the list: the options count and (v2.211) the same stock state as the inventory (threshold per product / option)
+    const vrows = await db.all(`SELECT listing_id, stock, low_stock_at FROM market_variants WHERE listing_id IN (${inList(ids)})`, ids).catch(() => []);
+    const vc = new Map(); for (const v of vrows) { if (!vc.has(v.listing_id)) vc.set(v.listing_id, []); vc.get(v.listing_id).push(v); }
+    const S = ctx.services.marketStock, rm = new Map(rows.map((r) => [r.id, r]));
+    for (const c of mine) {
+      const at = sch.get(c.id); c.scheduledAt = at && c.status === "draft" ? iso(at) : null; c.variantCount = (vc.get(c.id) || []).length;
+      const r = rm.get(c.id);
+      if (S && r && c.kind === "product" && c.quantity != null) c.stock = S.cardState(r, vc.get(c.id) || []);
+    }
   }
   M().hooks.decorate.push(ownerExtras);
 
@@ -652,17 +659,23 @@ module.exports = (ctx) => {
   /* «يحتاج انتباهك»: real counts only, in the approved priority order; a zero never becomes a row */
   async function homeAttention(uid, now) {
     const today = rDay(now), t0 = rStart(today), t1 = rStart(addD(today, 1));
-    const [dsp, ship, ret, off, out, low, sch] = await Promise.all([
+    const S = ctx.services.marketStock;
+    const [dsp, ship, ret, off, out, low, sch, over] = await Promise.all([
       db.all("SELECT d.order_id, d.created_at FROM market_disputes d WHERE d.seller_id=$1 AND d.status='open' AND d.opened_by<>$1 ORDER BY d.created_at LIMIT 50", [uid]),
       db.get("SELECT COUNT(*) AS n, MIN(paid_at) AS at FROM market_orders WHERE seller_id=$1 AND status='paid_held'", [uid]),
       db.all("SELECT r.order_id, r.status, r.created_at, o.title FROM market_returns r LEFT JOIN market_orders o ON o.id = r.order_id WHERE r.seller_id=$1 AND r.status IN ('requested','sent_back','received') ORDER BY r.created_at LIMIT 50", [uid]),
       db.get("SELECT COUNT(*) AS n, MIN(created_at) AS at FROM market_offers WHERE seller_id=$1 AND status='pending'", [uid]),
-      db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND kind='product' AND (status='sold_out' OR (status='active' AND quantity=0)) ORDER BY updated_at DESC LIMIT 50", [uid]),
-      db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND kind='product' AND status='active' AND quantity IS NOT NULL AND quantity BETWEEN 1 AND 2 ORDER BY quantity, updated_at DESC LIMIT 50", [uid]),
-      db.all("SELECT s.listing_id, s.publish_at, l.title FROM market_schedule s JOIN market_listings l ON l.id = s.listing_id WHERE s.seller_id=$1 AND l.seller_id=$1 AND l.status='draft' AND s.publish_at >= $2 AND s.publish_at < $3 ORDER BY s.publish_at LIMIT 50", [uid, t0, t1])
+      // v2.211: the one stock rule (market-stock LOW_SQL / OUT_SQL): the seller's threshold per product and option, default 3
+      S ? db.all(`SELECT l.id, l.title, l.quantity FROM market_listings l WHERE l.seller_id=$1 AND ${S.OUT_SQL("l")} ORDER BY l.updated_at DESC LIMIT 50`, [uid])
+        : db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND kind='product' AND (status='sold_out' OR (status='active' AND quantity=0)) ORDER BY updated_at DESC LIMIT 50", [uid]),
+      S ? db.all(`SELECT l.id, l.title, l.quantity FROM market_listings l WHERE l.seller_id=$1 AND ${S.LOW_SQL("l")} ORDER BY l.quantity, l.updated_at DESC LIMIT 50`, [uid])
+        : db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND kind='product' AND status='active' AND quantity IS NOT NULL AND quantity BETWEEN 1 AND 2 ORDER BY quantity, updated_at DESC LIMIT 50", [uid]),
+      db.all("SELECT s.listing_id, s.publish_at, l.title FROM market_schedule s JOIN market_listings l ON l.id = s.listing_id WHERE s.seller_id=$1 AND l.seller_id=$1 AND l.status='draft' AND s.publish_at >= $2 AND s.publish_at < $3 ORDER BY s.publish_at LIMIT 50", [uid, t0, t1]),
+      S ? S.oversoldOpen(uid) : []
     ]);
     const it = (l) => ({ id: l.id, title: l.title, qty: l.quantity == null ? null : Number(l.quantity) });
     const out_ = [];
+    if (over.length) out_.push({ key: "oversold", n: over.length, order: over[0].order, title: over[0].title || "", short: over[0].short, since: over[0].at }); // v2.211: paid, not enough stock
     if (dsp.length) out_.push({ key: "dispute", n: dsp.length, since: iso(dsp[0].created_at), order: dsp[0].order_id });
     if (N(ship)) out_.push({ key: "ship", n: N(ship), since: iso(ship.at) });
     if (ret.length) out_.push({ key: "return", n: ret.length, since: iso(ret[0].created_at), order: ret[0].order_id, title: ret[0].title || "" });
