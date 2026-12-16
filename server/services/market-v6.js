@@ -433,7 +433,11 @@ module.exports = (ctx) => {
         } else {
           if (l.kind === "digital" || l.kind === "service") throw fail(409, "bulk_skip", "المخزون للمنتجات الملموسة فقط");
           if (await db.get("SELECT 1 AS x FROM market_variants WHERE listing_id=$1", [l.id])) throw fail(409, "bulk_skip", "مخزونه يُدار من خياراته (المقاسات والألوان)");
-          await M().updateListing(user, l.id, { quantity: val });
+          // v2.211: through the stock service (conditional on the value read now, recorded as a move); new screens use /api/market/stock/bulk
+          const S = ctx.services.marketStock;
+          if (S) await S.tx(async (t) => { const lf = await t.get("SELECT * FROM market_listings WHERE id=$1", [l.id]); if (Number(lf.quantity) !== val) await S.apply(t, { listing: lf, kind: "adjust_set", set: val, expected: Number(lf.quantity), reason: "bulk", refType: "bulk", refId: l.id, actor: user.id, ikey: `bulk6:${l.id}:${id("b")}` }); });
+          else await M().updateListing(user, l.id, { quantity: val });
+          await ctx.services.market.reindex?.(l.id);
         }
         done.push(l.id);
       } catch (e) { failed.push({ id: lid, error: e.message || "تعذّر" }); }
@@ -447,8 +451,13 @@ module.exports = (ctx) => {
     const r = await M().createListing(user, { kind: l.kind, title, description: l.description || "", price: pi(l.price), category: l.category, condition: l.item_condition,
       quantity: l.quantity == null ? null : Number(l.quantity), images: parseArr(l.images).map((x) => (typeof x === "string" ? x : x?.id)).filter(Boolean), location: l.location || null, delivery: l.delivery, status: "draft" });
     const nid = r.listing.id, at = nowIso();
-    for (const v of await db.all("SELECT * FROM market_variants WHERE listing_id=$1 ORDER BY position", [l.id]).catch(() => []))
-      await db.run("INSERT INTO market_variants(id,listing_id,label,attrs,stock,price_delta,position,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8)", [id("mv"), nid, v.label, v.attrs, v.stock, v.price_delta, v.position, at]);
+    const S = ctx.services.marketStock;
+    for (const v of await db.all("SELECT * FROM market_variants WHERE listing_id=$1 ORDER BY position", [l.id]).catch(() => [])) {
+      const vid = id("mv");
+      await db.run("INSERT INTO market_variants(id,listing_id,label,attrs,stock,price_delta,position,low_stock_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)", [vid, nid, v.label, v.attrs, v.stock, v.price_delta, v.position, v.low_stock_at ?? null, at]);
+      if (S) await S.tx(async (t) => S.record(t, { listing: await t.get("SELECT * FROM market_listings WHERE id=$1", [nid]), variant: await t.get("SELECT * FROM market_variants WHERE id=$1", [vid]), kind: "init", delta: Number(v.stock), reason: "duplicated", refType: "listing", refId: nid, actor: user.id, ikey: `listing:${nid}:opt:${vid}` }));
+    }
+    if (l.low_stock_at != null) await db.run("UPDATE market_listings SET low_stock_at=$1 WHERE id=$2", [l.low_stock_at, nid]);
     return { listing: r.listing };
   }
 
