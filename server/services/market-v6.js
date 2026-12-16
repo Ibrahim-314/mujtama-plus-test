@@ -574,6 +574,122 @@ module.exports = (ctx) => {
   }
   M().hooks.decorate.push(ownerExtras);
 
+  /* v2.210 «M5-3 · الرئيسية في لوحة البائع»: ONE read-only call for the seller's home tab. Only the caller's own rows (seller_id =
+   * req.user.id in every query), days in Asia/Riyadh (UTC+3 all year, no DST) — for this endpoint only: insights / store stats and
+   * the «الأداء» tab keep their own days. Money comes from the escrow rows and the ledger, never recomputed from a percentage:
+   *   paid order   = an order with its market_escrow row (written only when the Pi payment completed: unpaid / cancelled-before-
+   *                  payment orders never have one; one row per order, so nothing is counted twice)
+   *   gross        = Σ escrow.amount of the period's paid orders (period = paid_at, Riyadh days)
+   *   refunds      = Σ escrow.buyer_amount of refunded (full) and split (partial) escrows
+   *   fees         = the platform:fees line of each settlement journal (released / split); feesPending = escrow.fee of held orders
+   *   net          = gross − refunds − fees − feesPending  ( = released + held after its fee: escrow is part of net, never deducted twice)
+   *   released     = Σ escrow.seller_amount (what the settlement journals credited to seller:<id>:earnings)
+   * What can be withdrawn is the finance statement's business (#/finance), not this card's. No write, no table, no migration. */
+  const RIY = 3 * 3600e3;
+  const rDay = (ms) => new Date(ms + RIY).toISOString().slice(0, 10);
+  const rStart = (d) => new Date(Date.parse(d + "T00:00:00Z") - RIY).toISOString();
+  const addD = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * DAY).toISOString().slice(0, 10);
+  const clockMs = () => { const f = ctx.config?.marketOpts?.now; return f ? +new Date(f()) : Date.now(); };
+  const U7 = (u) => Math.round(Number(u) || 0);
+  const N = (r) => Number(r?.n) || 0;
+  async function sellerHome(user, q) {
+    const key = ["today", "week", "month"].includes(q.range) ? q.range : "week", n = { today: 1, week: 7, month: 30 }[key];
+    const now = clockMs(), today = rDay(now), first = addD(today, -(n - 1)), pfirst = addD(first, -n);
+    const from = rStart(first), to = rStart(addD(today, 1)), pfrom = rStart(pfirst), uid = user.id;
+    const rows = await db.all(`SELECT o.id, o.paid_at, e.amount, e.fee, e.buyer_amount, e.seller_amount, e.state, e.settle_journal, lf.credit AS lfee
+      FROM market_orders o JOIN market_escrow e ON e.order_id = o.id LEFT JOIN ledger_entries lf ON lf.journal_id = e.settle_journal AND lf.account = 'platform:fees'
+      WHERE o.seller_id = $1 AND o.paid_at >= $2 AND o.paid_at < $3`, [uid, pfrom, to]);
+    const z = () => ({ orders: 0, gross: 0, refunds: 0, refundsFull: 0, refundsPartial: 0, fees: 0, feesPending: 0, released: 0, held: 0, heldNet: 0 });
+    const cur = z(), prev = z(), byDay = new Map();
+    for (const r of rows) {
+      const at = iso(r.paid_at), f = at >= from ? cur : prev, amt = U7(r.amount);
+      let net = amt;
+      f.orders++; f.gross += amt;
+      if (r.state === "refunded" || r.state === "split") { const b = U7(r.buyer_amount); f.refunds += b; net -= b; r.state === "refunded" ? f.refundsFull++ : f.refundsPartial++; }
+      if (r.state === "released" || r.state === "split") { const fee = r.settle_journal ? U7(r.lfee) : U7(r.fee); f.fees += fee; net -= fee; f.released += U7(r.seller_amount); }
+      if (r.state === "held") { const fee = U7(r.fee); f.feesPending += fee; f.held += amt; f.heldNet += amt - fee; net -= fee; }
+      if (f === cur) { const d = rDay(Date.parse(at)); byDay.set(d, (byDay.get(d) || 0) + net); }
+    }
+    const netOf = (f) => f.gross - f.refunds - f.fees - f.feesPending;
+    const money = (f) => ({ orders: f.orders, gross: pi(f.gross), refunds: pi(f.refunds), refundsFull: f.refundsFull, refundsPartial: f.refundsPartial, fees: pi(f.fees), feesPending: pi(f.feesPending), net: pi(netOf(f)), released: pi(f.released), held: pi(f.held), heldNet: pi(f.heldNet) });
+    const days = Array.from({ length: n }, (_, i) => addD(first, i));
+    const active = days.filter((d) => byDay.has(d)).length;
+    const pn = netOf(prev), cn = netOf(cur);
+    const [vis, pvis, ever, heldNow, store, design, live] = await Promise.all([
+      db.get("SELECT COALESCE(SUM(n),0) AS n FROM market_visits WHERE seller_id=$1 AND day >= $2 AND day <= $3", [uid, first, today]),
+      db.get("SELECT COALESCE(SUM(n),0) AS n FROM market_visits WHERE seller_id=$1 AND day >= $2 AND day < $3", [uid, pfirst, first]),
+      db.get("SELECT COUNT(*) AS n FROM market_escrow e JOIN market_orders o ON o.id = e.order_id WHERE o.seller_id=$1", [uid]),
+      db.get("SELECT COUNT(*) AS n, COALESCE(SUM(e.amount),0) AS a, COALESCE(SUM(e.fee),0) AS f FROM market_escrow e JOIN market_orders o ON o.id = e.order_id WHERE o.seller_id=$1 AND e.state='held'", [uid]),
+      db.get("SELECT tagline, accent FROM market_stores WHERE user_id=$1", [uid]),
+      ctx.services.marketStore?.designOf ? ctx.services.marketStore.designOf(uid).catch(() => null) : null,
+      db.get("SELECT COUNT(*) AS n FROM market_listings WHERE seller_id=$1 AND status='active'", [uid])
+    ]);
+    const visits = N(vis);
+    const finance = { ...money(cur), visits, conversion: visits ? Math.round((cur.orders / visits) * 1000) / 10 : null,
+      trend: pn > 0 ? Math.round(((cn - pn) / pn) * 100) : null, prevOrders: prev.orders, prevVisits: N(pvis),
+      series: n > 1 && active >= 2 ? days.map((d) => ({ day: d, net: pi(byDay.get(d) || 0) })) : null };
+    const isNew = N(ever) === 0;
+    const [attention, activity, health] = await Promise.all([homeAttention(uid, now), homeActivity(uid), ctx.services.marketStore?.score ? ctx.services.marketStore.score(user).catch(() => null) : null]);
+    const pol = design?.policies || {};
+    return {
+      range: key, days: n, tz: "Asia/Riyadh", period: { first, last: today, from, to }, isNew,
+      store: { handle: user.handle, name: user.name, vacation: !!(design?.vacation?.on && (!design.vacation.until || design.vacation.until >= today)) },
+      finance, escrow: { orders: N(heldNow), amount: pi(U7(heldNow?.a)), net: pi(U7(heldNow?.a) - U7(heldNow?.f)) },
+      attention, activity,
+      health: health ? { score: health.score, tip: health.fixes?.[0] ? { key: health.fixes[0].key, text: health.fixes[0].text, pts: health.fixes[0].pts, go: health.fixes[0].go || "" } : null, tips: (health.fixes || []).length } : null,
+      start: isNew ? { steps: [{ key: "store", done: !!store }, { key: "product", done: N(live) > 0 }, { key: "policies", done: !!(pol.shipping && pol.returns) }] } : null
+    };
+  }
+  /* «يحتاج انتباهك»: real counts only, in the approved priority order; a zero never becomes a row */
+  async function homeAttention(uid, now) {
+    const today = rDay(now), t0 = rStart(today), t1 = rStart(addD(today, 1));
+    const [dsp, ship, ret, off, out, low, sch] = await Promise.all([
+      db.all("SELECT d.order_id, d.created_at FROM market_disputes d WHERE d.seller_id=$1 AND d.status='open' AND d.opened_by<>$1 ORDER BY d.created_at LIMIT 50", [uid]),
+      db.get("SELECT COUNT(*) AS n, MIN(paid_at) AS at FROM market_orders WHERE seller_id=$1 AND status='paid_held'", [uid]),
+      db.all("SELECT r.order_id, r.status, r.created_at, o.title FROM market_returns r LEFT JOIN market_orders o ON o.id = r.order_id WHERE r.seller_id=$1 AND r.status IN ('requested','sent_back','received') ORDER BY r.created_at LIMIT 50", [uid]),
+      db.get("SELECT COUNT(*) AS n, MIN(created_at) AS at FROM market_offers WHERE seller_id=$1 AND status='pending'", [uid]),
+      db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND kind='product' AND (status='sold_out' OR (status='active' AND quantity=0)) ORDER BY updated_at DESC LIMIT 50", [uid]),
+      db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND kind='product' AND status='active' AND quantity IS NOT NULL AND quantity BETWEEN 1 AND 2 ORDER BY quantity, updated_at DESC LIMIT 50", [uid]),
+      db.all("SELECT s.listing_id, s.publish_at, l.title FROM market_schedule s JOIN market_listings l ON l.id = s.listing_id WHERE s.seller_id=$1 AND l.seller_id=$1 AND l.status='draft' AND s.publish_at >= $2 AND s.publish_at < $3 ORDER BY s.publish_at LIMIT 50", [uid, t0, t1])
+    ]);
+    const it = (l) => ({ id: l.id, title: l.title, qty: l.quantity == null ? null : Number(l.quantity) });
+    const out_ = [];
+    if (dsp.length) out_.push({ key: "dispute", n: dsp.length, since: iso(dsp[0].created_at), order: dsp[0].order_id });
+    if (N(ship)) out_.push({ key: "ship", n: N(ship), since: iso(ship.at) });
+    if (ret.length) out_.push({ key: "return", n: ret.length, since: iso(ret[0].created_at), order: ret[0].order_id, title: ret[0].title || "" });
+    if (N(off)) out_.push({ key: "offer", n: N(off), since: iso(off.at) });
+    if (out.length) out_.push({ key: "soldout", n: out.length, items: out.slice(0, 2).map(it) });
+    if (low.length) out_.push({ key: "low", n: low.length, items: low.slice(0, 2).map(it) });
+    if (sch.length) out_.push({ key: "scheduled", n: sch.length, at: iso(sch[0].publish_at), items: sch.slice(0, 2).map((s) => ({ id: s.listing_id, title: s.title })) });
+    return out_;
+  }
+  /* «النشاط الأخير»: the store's own rows (never the notification feed, which also carries the member's purchases), one event per
+   * (type, id), newest first, five */
+  async function homeActivity(uid) {
+    const [ord, rev, ret, off] = await Promise.all([
+      db.all(`SELECT o.id, o.title, o.qty, o.total, o.paid_at, o.completed_at, o.refunded_at, o.disputed_at, e.seller_amount, e.state, u.handle FROM market_orders o
+        LEFT JOIN market_escrow e ON e.order_id = o.id LEFT JOIN users u ON u.id = o.buyer_id WHERE o.seller_id=$1 AND o.paid_at IS NOT NULL ORDER BY o.updated_at DESC LIMIT 20`, [uid]),
+      db.all("SELECT r.id, r.order_id, r.rating, r.created_at, u.handle FROM market_reviews r LEFT JOIN users u ON u.id = r.buyer_id WHERE r.seller_id=$1 AND r.hidden=0 ORDER BY r.created_at DESC LIMIT 5", [uid]),
+      db.all("SELECT r.id, r.order_id, r.created_at, o.title FROM market_returns r LEFT JOIN market_orders o ON o.id = r.order_id WHERE r.seller_id=$1 ORDER BY r.created_at DESC LIMIT 5", [uid]),
+      db.all("SELECT f.id, f.listing_id, f.created_at, l.title, u.handle FROM market_offers f LEFT JOIN market_listings l ON l.id = f.listing_id LEFT JOIN users u ON u.id = f.buyer_id WHERE f.seller_id=$1 ORDER BY f.created_at DESC LIMIT 5", [uid])
+    ]);
+    const ev = [];
+    const push = (type, id, at, x) => { if (at) ev.push({ key: `${type}:${id}`, type, at: iso(at), ...x }); };
+    for (const o of ord) {
+      const b = { ref: o.id, href: `#/market/orders/${encodeURIComponent(o.id)}`, title: o.title, by: o.handle || null };
+      push("order_paid", o.id, o.paid_at, { ...b, qty: Number(o.qty) || 1, amount: pi(o.total) });
+      if (o.completed_at) push("order_completed", o.id, o.completed_at, { ...b, amount: o.state === "released" || o.state === "split" ? pi(o.seller_amount) : null });
+      if (o.refunded_at) push("order_refunded", o.id, o.refunded_at, b);
+      if (o.disputed_at) push("dispute_opened", o.id, o.disputed_at, b);
+    }
+    for (const r of rev) push("review", r.id, r.created_at, { ref: r.order_id, href: `#/market/orders/${encodeURIComponent(r.order_id)}`, rating: Number(r.rating), by: r.handle || null });
+    for (const r of ret) push("return_requested", r.id, r.created_at, { ref: r.order_id, href: `#/market/orders/${encodeURIComponent(r.order_id)}`, title: r.title || "" });
+    for (const f of off) push("offer_new", f.id, f.created_at, { ref: f.listing_id, href: "#/market/sell?tab=orders&sub=offers", title: f.title || "", by: f.handle || null });
+    const seen = new Set();
+    return ev.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.key < b.key ? -1 : 1)).filter((e) => !seen.has(e.key) && seen.add(e.key)).slice(0, 5);
+  }
+  R.get(`${V6}/seller/home`, A(async (req) => sellerHome(req.user, req.query || {})));
+
   const jobsOn = ctx.config?.marketOpts?.jobs !== undefined ? ctx.config.marketOpts.jobs : process.env.MARKET_JOBS !== "0";
   if (jobsOn && ctx.scheduler) ctx.scheduler.every("market.schedule", MIN, () => publishDue());
   return { ssr, tiers, publishDue, slugOf, TIERS, RETURN_REASONS, SOURCES };

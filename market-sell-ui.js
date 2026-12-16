@@ -1,6 +1,6 @@
 /* =====================================================================
  * مجتمع بلس — v2.199 «لوحة البائع» (lazy "market" chunk, after market-store-ui.js). ONE seller dashboard at #/market/sell:
- *   summary (30-day sales + sparkline, orders waiting, store score ring), an action alert, and tabs
+ *   a short header (name, open / on vacation, «شوف متجري», orders badge) and tabs الرئيسية (v2.210 «M5-3», market-m53-ui.js) ·
  *   منتجاتي (physical + digital together: search, filters, active switch, «منتج جديد») · الطلبات والعروض (sales incl. digital,
  *   price offers, digital sales + licence keys) · متجري (the v2.198 store builder: templates, AI designer, sections, coupons,
  *   vacation, FAQ/policies, replies, QR) · النمو (advisor, weekly report, sale sheets, visits, tools).
@@ -10,24 +10,20 @@
 (function MarketSellUI() {
   if (window.MPSell || !window.MPMarket?._u) return;
   const U = window.MPMarket._u;
-  const { h, enc, api, cnt, day, icon, errText, errBox, chip, OST, LST, imgOf, safeUrl, cover, arN, piA, pi, list, meId } = U;
-  const TABS = [["products", "منتجاتي"], ["perf", "الأداء"], ["orders", "الطلبات والعروض"], ["store", "متجري"], ["growth", "النمو"]]; // v2.202: + «الأداء» (market-v6-ui.js)
+  const { h, enc, api, cnt, day, icon, errText, errBox, chip, OST, LST, imgOf, safeUrl, cover, piA, pi, list, meId } = U;
+  const TABS = [["home", "الرئيسية"], ["products", "منتجاتي"], ["orders", "الطلبات"], ["perf", "الأداء"], ["store", "متجري"], ["growth", "النمو"]]; // v2.202: + «الأداء» (market-v6-ui.js); v2.210 «M5-3»: + «الرئيسية» first (the default), the approved order and labels
   const SUBS = [["sales", "المبيعات"], ["returns", "الاسترجاع"], ["offers", "عروض الأسعار"], ["digital", "المبيعات الرقمية"]];
   const F = { kind: "", q: "" };
   const qp = () => new URLSearchParams(location.hash.split("?")[1] || "");
-  const DONE = ["pending_payment", "cancelled", "refunded"];
-  const spark = (vals) => { const mx = Math.max(1, ...vals), n = vals.length - 1, pts = vals.map((x, i) => `${((i / n) * 160).toFixed(1)} ${(50 - (x / mx) * 42).toFixed(1)}`); return `<svg class="sd-sp" viewBox="0 0 160 56" preserveAspectRatio="none" aria-hidden="true"><path d="M${pts.join(" L")} L160 56 L0 56Z" class="a"/><path d="M${pts.join(" L")}" class="l"/></svg>`; };
-  const ring = (s) => { const C = 2 * Math.PI * 15; return `<svg class="sd-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="b"/><circle cx="18" cy="18" r="15" class="f${s >= 80 ? "" : s >= 50 ? " mid" : " low"}" stroke-dasharray="${((s / 100) * C).toFixed(1)} ${C.toFixed(1)}"/></svg>`; };
 
   async function view_() {
     const v = view, tok = (v._sd = {});
-    const tab = TABS.some(([k]) => k === qp().get("tab")) ? qp().get("tab") : "products";
+    const tab = TABS.some(([k]) => k === qp().get("tab")) ? qp().get("tab") : "home";
     document.body.classList.remove("mk-wide");
     if (!meId()) { v.innerHTML = `<div class="wrap mk-page mk3">${U.subnav("sell")}<h2 id="mk-h" tabindex="-1">بع معنا</h2><div class="empty mk-empty">سجّل الدخول عشان تفتح متجرك وتبدأ البيع.</div></div>`; return U.focusH(); }
     v.innerHTML = `<div class="wrap mk-page mk3 sd">${U.subnav("sell")}
       <header class="sd-head" id="sd-head"><span class="sd-lg" aria-hidden="true">${icon("store")}</span><div class="grow"><h2 id="mk-h" tabindex="-1">لوحة البائع</h2><span class="sd-open" id="sd-open"></span></div><a class="btn ghost sm" id="sd-view" href="#/market/sell" hidden>${icon("eye")}شوف متجري</a></header>
-      <div class="sd-kpis" id="sd-kpis"><div class="skel"></div></div><div id="sd-alert"></div>
-      <div class="sd-tabs" role="tablist" aria-label="أقسام لوحة البائع">${TABS.map(([k, l]) => `<button type="button" role="tab" id="sd-t-${k}" aria-controls="sd-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-sd-tab="${k}">${l}<span class="n" data-sd-n="${k}" hidden></span></button>`).join("")}</div>
+      <div class="sd-tabs" role="tablist" aria-label="أقسام لوحة البائع">${TABS.map(([k, l]) => `<button type="button" role="tab" id="sd-t-${k}" aria-controls="sd-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-sd-tab="${k}">${k === "orders" && typeof DB !== "undefined" && DB.settings?.lang === "en" ? `<span data-noi18n>Orders</span>` : l}<span class="n" data-sd-n="${k}" hidden></span></button>`).join("")}</div>
       <div id="sd-panel" role="tabpanel" aria-labelledby="sd-t-${tab}" tabindex="-1"></div></div>`;
     U.focusH();
     const live = () => v._sd === tok && /^#\/market\/sell/.test(location.hash);
@@ -36,28 +32,43 @@
       history.replaceState(null, "", "#/market/sell?tab=" + k + (k === "orders" && qp().get("sub") ? "&sub=" + qp().get("sub") : ""));
       tabs.forEach((t) => { const on = t.dataset.sdTab === k; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
       v.querySelector("#sd-panel").setAttribute("aria-labelledby", "sd-t-" + k);
-      ({ products, perf, orders, store, growth })[k]();
+      ({ home, products, perf, orders, store, growth })[k]();
     };
     tabs.forEach((t, i) => { t.addEventListener("click", () => pick(t.dataset.sdTab)); t.addEventListener("keydown", (e) => { const d = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0; if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length].dataset.sdTab, true); } }); });
     const panel = () => v.querySelector("#sd-panel");
-    /* ---- summary ---- */
-    (async () => {
-      const [os, sc, ds] = await Promise.all([api("GET", "/api/me/market/orders?role=seller").catch(() => null), api("GET", "/api/market/store/score").catch(() => null), api("GET", "/api/market/store/design").catch(() => null)]);
+    /* ---- the short header (v2.210 «M5-3»): name, open / on vacation, «شوف متجري» and the orders badge, from the same ONE read the
+     * «الرئيسية» tab draws (GET /api/market/v6/seller/home); the old 30-day KPIs, the store-score ring and the v4 alerts / quick
+     * actions moved into that tab, so the dashboard no longer reads the first 50 orders, the score and the design on every visit ---- */
+    let HR = "week";
+    const homeReq = (r) => { const q = api("GET", "/api/market/v6/seller/home?range=" + r); q.catch(() => { }); return q; };
+    let H0 = homeReq(HR);
+    H0.then((d) => {
       if (!live()) return;
-      const items = list(os, "items", "orders"), now = Date.now(), days = Array(30).fill(0);
-      let total = 0, prev = 0;
-      for (const o of items) { if (DONE.includes(o.status)) continue; const age = Math.floor((now - Date.parse(o.createdAt)) / 864e5); if (age < 30) { total += Number(o.total) || 0; days[29 - age] += Number(o.total) || 0; } else if (age < 60) prev += Number(o.total) || 0; }
-      const wait = items.filter((o) => o.status === "paid_held"), s = Number(sc?.score) || 0, st = ds?.store, away = ds?.design?.vacation?.on;
+      const st = d?.store;
       if (st?.handle) { const a = v.querySelector("#sd-view"); a.href = `#/market/seller/${enc(st.handle)}`; a.hidden = false; v.querySelector("#mk-h").textContent = st.name || "لوحة البائع"; }
-      const op = v.querySelector("#sd-open"); op.textContent = away ? "المتجر في إجازة" : "المتجر مفتوح"; op.classList.toggle("off", !!away);
-      const trend = prev ? Math.round(((total - prev) / prev) * 100) : null;
-      v.querySelector("#sd-kpis").innerHTML = `<div class="sd-k sales"><span class="l">مبيعات ٣٠ يوماً</span><span class="v">${h(arN(Math.round(total * 100) / 100))}<i>π</i></span><span class="d">${trend == null ? `${cnt(items.filter((o) => !DONE.includes(o.status)).length)} طلب` : `${trend >= 0 ? "▲" : "▼"} ${h(arN(Math.abs(trend)))}٪ عن الشهر الماضي`}</span>${spark(days)}</div>
-        <a class="sd-k wait" href="#/market/sell?tab=orders"><span class="l">طلبات بانتظارك</span><span class="v">${cnt(wait.length)}</span><span class="d">${wait.length ? "اشحنها اليوم" : "ما فيه شي متأخر"}</span></a>
-        <div class="sd-k"><span class="l">ثقة المتجر</span><span class="sd-rw"><span class="v">${cnt(s)}</span>${ring(s)}</span></div>`;
-      const n = v.querySelector('[data-sd-n="orders"]'); if (wait.length) { n.textContent = cnt(wait.length); n.hidden = false; }
-      const o = wait[0]; v.querySelector("#sd-alert").innerHTML = o ? `<div class="sd-alert" role="status"><span class="ib" aria-hidden="true">${icon("box")}</span><div class="grow"><b>طلب بانتظار الشحن</b><small>${h(o.listing?.title || o.title)} · ${h(day(o.createdAt))}</small></div><a class="btn sm" href="#/market/orders/${enc(o.id)}">اشحن</a></div>` : "";
-      window.MPMarketV4?.sellerTop(v, { wait: wait.length, live }); // v2.200: quick actions + every alert
-    })();
+      const op = v.querySelector("#sd-open"); op.textContent = st?.vacation ? "المتجر في إجازة" : "المتجر مفتوح"; op.classList.toggle("off", !!st?.vacation);
+      const ship = (d?.attention || []).find((x) => x.key === "ship")?.n || 0, n = v.querySelector('[data-sd-n="orders"]');
+      if (ship) { n.textContent = cnt(ship); n.hidden = false; }
+    }).catch(() => { });
+    /* ---- الرئيسية (v2.210 «M5-3», sub-chunk "mk53") ---- */
+    const m53 = () => Promise.race([Promise.all([Promise.resolve(window.MPChunks?.load?.("mk5")).catch(() => { }), Promise.resolve(window.MPChunks?.load?.("mk53")).catch(() => { })]), new Promise((r) => setTimeout(r, 2500))]);
+    async function home(focusR) {
+      const p = panel(), onTab = () => live() && qp().get("tab") === "home";
+      await m53();
+      const M = window.MPM53;
+      if (!onTab()) return;
+      if (M && !focusR) M.skel(p); else if (!M) p.innerHTML = `<div class="skel"></div>`;
+      let d; try { d = await H0; } catch (e) { if (onTab()) { if (M) M.fail(p, e, () => { H0 = homeReq(HR); home(); }); else p.innerHTML = errBox(e); } return; }
+      if (!onTab()) return;
+      if (!M) { p.innerHTML = errBox(new Error("تعذّر تحميل الرئيسية")); return; }
+      M.home(p, d, {
+        range: (r) => { HR = r; H0 = homeReq(r); home(r); },
+        share: async () => { const x = await api("GET", "/api/market/store/design").catch(() => null); if (x?.store) window.MPStore?.shareSheet?.({ seller: { handle: x.store.handle, name: x.store.name }, accent: x.store.accent, theme: x.design?.theme, tagline: x.store.tagline }); },
+        store: (t) => { history.replaceState(null, "", "#/market/sell?tab=store"); tabs.forEach((x) => { const on = x.dataset.sdTab === "store"; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; }); v.querySelector("#sd-panel").setAttribute("aria-labelledby", "sd-t-store"); store(t); v.querySelector(".sd-tabs")?.scrollIntoView({ block: "start" }); },
+        tab: (k) => { pick(k); v.querySelector(".sd-tabs")?.scrollIntoView({ block: "start" }); }
+      });
+      if (focusR) p.querySelector(`[data-m53-r="${focusR}"]`)?.focus();
+    }
     /* ---- الأداء (v2.202, market-v6-ui.js) ---- */
     function perf() { const p = panel(); p.innerHTML = `<div class="skel"></div>`; U.v6((x) => x.perf(p, () => live() && qp().get("tab") === "perf")); }
     /* ---- منتجاتي ---- */
@@ -65,7 +76,7 @@
       const p = panel(); p.innerHTML = `<div class="skel"></div>`;
       const req = api("GET", "/api/me/market/listings"); req.catch(() => { });
       await U.m0w?.(); // v2.209 «M5-2»: the products list lives in the "mk52" sub-chunk (loaded with the market chunks, max 2.5 s)
-      const M52 = window.MPM52, onTab = () => live() && !(qp().get("tab") !== "products" && qp().get("tab"));
+      const M52 = window.MPM52, onTab = () => live() && qp().get("tab") === "products";
       if (M52 && onTab() && p.querySelector(".skel")) M52.skel(p);
       let rows; try { rows = list(await req, "items", "listings"); } catch (e) { if (live()) { if (M52) M52.fail(p, e, () => products()); else p.innerHTML = errBox(e); } return; }
       if (!onTab()) return;
