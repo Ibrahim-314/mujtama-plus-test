@@ -29,7 +29,8 @@
     const live = () => v._sd === tok && /^#\/market\/sell/.test(location.hash);
     const tabs = [...v.querySelectorAll("[data-sd-tab]")];
     const pick = (k, focus) => {
-      history.replaceState(null, "", "#/market/sell?tab=" + k + (k === "orders" && qp().get("sub") ? "&sub=" + qp().get("sub") : ""));
+      const q0 = qp(), keep = k === "orders" && q0.get("sub") ? "&sub=" + q0.get("sub") : k === "products" && q0.get("tab") === "products" && q0.get("view") === "stock" ? "&view=stock" + ["f", "log"].map((x) => (q0.get(x) ? `&${x}=${encodeURIComponent(q0.get(x))}` : "")).join("") : ""; // v2.211: a link to «المخزون» (filter / history) keeps its view
+      history.replaceState(null, "", "#/market/sell?tab=" + k + keep);
       tabs.forEach((t) => { const on = t.dataset.sdTab === k; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
       v.querySelector("#sd-panel").setAttribute("aria-labelledby", "sd-t-" + k);
       ({ home, products, perf, orders, store, growth })[k]();
@@ -73,12 +74,31 @@
     function perf() { const p = panel(); p.innerHTML = `<div class="skel"></div>`; U.v6((x) => x.perf(p, () => live() && qp().get("tab") === "perf")); }
     /* ---- منتجاتي ---- */
     async function products() {
-      const p = panel(); p.innerHTML = `<div class="skel"></div>`;
-      const req = api("GET", "/api/me/market/listings"); req.catch(() => { });
+      const p0 = panel(); p0.innerHTML = `<div class="skel"></div>`;
+      const view = qp().get("view") === "stock" ? "stock" : "list";
+      const req = view === "list" ? api("GET", "/api/me/market/listings") : null; req?.catch(() => { });
       await U.m0w?.(); // v2.209 «M5-2»: the products list lives in the "mk52" sub-chunk (loaded with the market chunks, max 2.5 s)
-      const M52 = window.MPM52, onTab = () => live() && qp().get("tab") === "products";
-      if (M52 && onTab() && p.querySelector(".skel")) M52.skel(p);
-      let rows; try { rows = list(await req, "items", "listings"); } catch (e) { if (live()) { if (M52) M52.fail(p, e, () => products()); else p.innerHTML = errBox(e); } return; }
+      const M52 = window.MPM52, M54 = window.MPM54, onTab = () => live() && qp().get("tab") === "products" && (qp().get("view") === "stock" ? "stock" : "list") === view;
+      /* v2.211 «M5-4»: the List / Inventory switch at the top of «منتجاتي» (sub-chunk "mk54"; no seventh tab) */
+      let p = p0;
+      if (M54) {
+        p0.innerHTML = `${M54.seg(view)}<div id="m54-body"></div>`; p = p0.querySelector("#m54-body");
+        const go = (vw, extra = "") => { history.replaceState(null, "", `#/market/sell?tab=products${vw === "stock" ? "&view=stock" : ""}${extra}`); products(); };
+        p0.querySelector(".m54-seg").addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (b && b.dataset.view !== view) { go(b.dataset.view); setTimeout(() => panel()?.querySelector(`[data-view="${b.dataset.view}"]`)?.focus(), 60); } });
+        p0.querySelector(".m54-seg").addEventListener("keydown", (e) => { if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return; e.preventDefault(); go(view === "stock" ? "list" : "stock"); setTimeout(() => panel()?.querySelector('[role="tab"][aria-selected="true"]')?.focus(), 60); });
+        if (view === "stock") {
+          const lid = qp().get("log"), f = qp().get("f") || "all";
+          await M54.ready();
+          if (!onTab()) return;
+          if (lid) return M54.log(p, lid, { back: () => go("stock", f !== "all" ? "&f=" + encodeURIComponent(f) : "") });
+          M54.skel(p);
+          let d; try { d = await api("GET", "/api/market/stock/inventory"); } catch (e) { if (onTab()) M54.fail(p, e, () => products()); return; }
+          if (!onTab()) return;
+          return M54.inventory(p, d, { filter: f, reload: () => products(), onFilter: (k) => history.replaceState(null, "", `#/market/sell?tab=products&view=stock${k !== "all" ? "&f=" + k : ""}`), log: (id) => go("stock", "&log=" + encodeURIComponent(id) + (f !== "all" ? "&f=" + encodeURIComponent(f) : "")) });
+        }
+      }
+      if (M52 && onTab() && p.querySelector(".skel")) M52.skel(p); else if (M52 && onTab() && !p.innerHTML) M52.skel(p);
+      let rows; try { rows = list(await (req || api("GET", "/api/me/market/listings")), "items", "listings"); } catch (e) { if (live()) { if (M52) M52.fail(p, e, () => products()); else p.innerHTML = errBox(e); } return; }
       if (!onTab()) return;
       if (M52) return M52.list(p, rows, { reload: () => products() });
       const by = { "": rows, physical: rows.filter((x) => x.kind !== "digital"), digital: rows.filter((x) => x.kind === "digital"), paused: rows.filter((x) => x.status !== "active") };

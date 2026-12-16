@@ -42,6 +42,7 @@
     soldout: ["منتج نفد", "منتجان نفدا", "{n} منتجات نفدت", "{n} منتجاً نفدت", "{n} منتج نفدت"],
     low: ["منتج قارب ينفد", "منتجان قاربا ينفدان", "{n} منتجات قاربت تنفد", "{n} منتجاً قاربت تنفد", "{n} منتج قاربت تنفد"],
     rel: ["طلب يُفرج بعد التسليم", "طلبان يُفرجان بعد التسليم", "{n} طلبات تُفرج بعد التسليم", "{n} طلباً تُفرج بعد التسليم", "{n} طلب تُفرج بعد التسليم"],
+    oversold: ["طلب مدفوع بلا مخزون كافٍ", "طلبان مدفوعان بلا مخزون كافٍ", "{n} طلبات مدفوعة بلا مخزون كافٍ", "{n} طلباً مدفوعاً بلا مخزون كافٍ", "{n} طلب مدفوع بلا مخزون كافٍ"],
     scheduled: ["منتج يُنشر اليوم", "منتجان يُنشران اليوم", "{n} منتجات تُنشر اليوم", "{n} منتجاً تُنشر اليوم", "{n} منتج تُنشر اليوم"]
   };
   const plural = (n, k) => {
@@ -96,8 +97,9 @@
       ship: ["truck", "w", `<span>أقدمها مدفوع</span> <time datetime="${h(a.since || "")}">${h(day(a.since))}</time>`, "#/market/sell?tab=orders", "اشحن"],
       return: ["ret", "d", a.n === 1 ? `${q(a.title)} <span>· بانتظار ردك</span>` : `<span>أقدمها</span> <time datetime="${h(a.since || "")}">${h(day(a.since))}</time>`, "#/market/sell?tab=orders&sub=returns", "راجع"],
       offer: ["tag", "a", `<span>أقدمها</span> <time datetime="${h(a.since || "")}">${h(day(a.since))}</time>`, "#/market/sell?tab=orders&sub=offers", "ردّ"],
-      soldout: ["box", "d", items, one ? `#/market/edit/${enc(one)}` : "#/market/sell?tab=products", "زوّد"],
-      low: ["box", "i", items, one ? `#/market/edit/${enc(one)}` : "#/market/sell?tab=products", "زوّد"],
+      oversold: ["alert", "d", `${q(a.title)} <span>· ينقصه ${cnt(a.short || 1)}</span>`, a.order ? `#/market/orders/${enc(a.order)}` : "#/market/sell?tab=products&view=stock", "راجع"], // v2.211 «M5-4»
+      soldout: ["box", "d", items, "#/market/sell?tab=products&view=stock&f=out", "زوّد"],
+      low: ["box", "i", items, "#/market/sell?tab=products&view=stock&f=low", "زوّد"],
       scheduled: ["cal", "i", `${items}${a.at ? ` <span aria-hidden="true">·</span> <time datetime="${h(a.at)}">${h(fmt(fT, new Date(a.at)))}</time>` : ""}`, one ? `#/market/edit/${enc(one)}` : "#/market/sell?tab=products", "عرض"]
     }[a.key];
     if (!R) return "";
