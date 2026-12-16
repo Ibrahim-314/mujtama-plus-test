@@ -506,3 +506,89 @@ test("review: late payment under concurrency — the move records the real quant
   assert.ok(Number((await vs(lid))[0].stock) >= 0);
   assert.equal(Number((await db().get("SELECT COUNT(*) AS n FROM market_stock_moves WHERE qty_after IS NULL")).n), 0);
 });
+
+test("review: «received» and its proof move are one transaction — a failed move rolls the status back; retry; once; race with a staff close", async () => {
+  const a = await makeAdmin();
+  const lid = await listing(S, 20);
+  const delivered = async (c) => { const oid = await paidOrder(c, lid, 1); assert.ok(!(await act(S, oid, "ship")).error); assert.ok(!(await act(c, oid, "confirm")).error); return oid; };
+  const ask = async (c, oid) => { H.app.ctx.rl.w.clear(); const r = await c.req("POST", `/api/market/v6/orders/${oid}/return`, { reason: "damaged", details: "وصل المنتج وفيه كسر واضح في العلبة" }); assert.ok(!r.error, r.error); return r.returnRequest.id; };
+  const step = async (c, rid, action, extra = {}) => { H.app.ctx.rl.w.clear(); return c.req("POST", `/api/market/v6/returns/${rid}`, { action, ...extra }); };
+  const ok = async (c, rid, action, extra) => { const r = await step(c, rid, action, extra); assert.ok(!r.error, `${action}: ${r.error}`); return r; };
+  const close = (rid) => { H.app.ctx.rl.w.clear(); return a.req("POST", `/api/admin/market/returns/${rid}`, { action: "close", note: "أُغلق من الإدارة" }); };
+  const rs = (oid) => { H.app.ctx.rl.w.clear(); return S.req("POST", `/api/market/stock/orders/${oid}/restock`, { inspected: true }); };
+  const status = async (rid) => (await db().get("SELECT status FROM market_returns WHERE id=$1", [rid])).status;
+  const proofs = async (oid) => (await movesOf(oid)).filter((m) => m.kind === "return_received").length;
+  const sentBack = async (c) => { const oid = await delivered(c); const rid = await ask(c, oid); await ok(S, rid, "accept"); await ok(c, rid, "sent_back", { tracking: "TRK" }); return { oid, rid }; };
+
+  // 1) the proof move cannot be written (a real database refusal) → the request fails and «received» is rolled back
+  const x = await sentBack(B1);
+  await db().run("CREATE TRIGGER m54_no_proof BEFORE INSERT ON market_stock_moves WHEN NEW.kind = 'return_received' BEGIN SELECT RAISE(ABORT, 'proof refused'); END");
+  const bad = await step(S, x.rid, "received");
+  await db().run("DROP TRIGGER m54_no_proof");
+  assert.ok(bad.error && bad.status >= 400, "the confirmation fails");
+  assert.equal(await status(x.rid), "sent_back", "status rolled back: no «received» without its proof");
+  assert.equal(await proofs(x.oid), 0);
+  assert.equal((await rs(x.oid)).status, 409, "nothing to restock from");
+  // 2) retry after the failure → saved with its proof
+  await ok(S, x.rid, "received");
+  assert.equal(await status(x.rid), "received"); assert.equal(await proofs(x.oid), 1);
+  const pm = (await movesOf(x.oid)).find((m) => m.kind === "return_received");
+  assert.deepEqual([Number(pm.delta), Number(pm.qty_before), Number(pm.qty_after), pm.actor_id], [0, Number(pm.qty_after), await q(lid), S.id]);
+  // 3) confirming again: refused by state, and the proof itself is idempotent (same ikey) → still one move
+  assert.equal((await step(S, x.rid, "received")).status, 409);
+  assert.deepEqual(await H.app.ctx.services.marketStock.returnReceived(await orow(x.oid), S.id), { dup: true }, "a repeated proof request adds nothing");
+  assert.equal(await proofs(x.oid), 1);
+  // received → closed stays eligible, once
+  assert.ok(!(await close(x.rid)).error);
+  const r1 = await rs(x.oid); assert.ok(!r1.error, r1.error); assert.equal((await rs(x.oid)).status, 409);
+
+  // 4) early close: staff closes while the item is on its way → the seller's later «received» is refused, no proof, no restock
+  const y = await sentBack(B2);
+  assert.ok(!(await close(y.rid)).error);
+  assert.equal((await step(S, y.rid, "received")).status, 409);
+  assert.equal(await proofs(y.oid), 0); assert.equal((await rs(y.oid)).status, 409, "early close: not eligible");
+
+  // 5) forced interleaving A: the staff close lands AFTER the seller's request read «sent_back» and BEFORE its write
+  //    → the seller's conditional update finds nothing, its transaction rolls back: closed, no proof, no restock
+  const stock = H.app.ctx.services.marketStock, realTx = stock.tx;
+  const za = await sentBack(B3);
+  let fired = false;
+  stock.tx = async (fn) => { if (!fired) { fired = true; const c = await close(za.rid); assert.ok(!c.error, c.error); } return realTx(fn); };
+  try { assert.equal((await step(S, za.rid, "received")).status, 409); } finally { stock.tx = realTx; }
+  assert.ok(fired);
+  assert.equal(await status(za.rid), "closed"); assert.equal(await proofs(za.oid), 0); assert.equal((await rs(za.oid)).status, 409);
+  // forced interleaving B: the seller's «received» (with its proof) lands after the staff request read «sent_back» and before its write
+  //    → the staff conditional update finds nothing: 409; the return stays received with its proof, then a fresh close keeps it eligible
+  const zb = await sentBack(B1);
+  const D = db(), realRun = D.run; let armed = true;
+  D.run = async function (sql, p) { if (armed && /^UPDATE market_returns SET/.test(sql) && /closed/.test(JSON.stringify(p))) { armed = false; const sv = await step(S, zb.rid, "received"); assert.ok(!sv.error, sv.error); } return realRun.call(this, sql, p); };
+  let staffLate;
+  try { staffLate = await close(zb.rid); } finally { D.run = realRun; }
+  assert.equal(armed, false); assert.equal(staffLate.status, 409);
+  assert.equal(await status(zb.rid), "received"); assert.equal(await proofs(zb.oid), 1);
+  assert.ok(!(await close(zb.rid)).error);
+  const rb = await rs(zb.oid); assert.ok(!rb.error, rb.error); assert.equal((await rs(zb.oid)).status, 409);
+  // 6) real concurrency, repeated: whatever the order, the result is consistent — proof ⇔ «received» was saved ⇔ restock allowed
+  let sellerWon = 0, staffWon = 0;
+  for (const c of [B1, B2, B3, B1, B2, B3]) {
+    const z = await sentBack(c);
+    H.app.ctx.rl.w.clear();
+    const [sv, ad] = await Promise.all([S.req("POST", `/api/market/v6/returns/${z.rid}`, { action: "received" }), a.req("POST", `/api/admin/market/returns/${z.rid}`, { action: "close", note: "x" })]);
+    for (const r of [sv, ad]) if (r.error) assert.equal(r.status, 409);
+    const st = await status(z.rid), pr = await proofs(z.oid);
+    if (!sv.error) {
+      sellerWon++;
+      assert.equal(pr, 1, "«received» saved ⇒ its proof exists");
+      assert.ok(st === "received" || st === "closed");
+      if (st === "received") assert.ok(!(await close(z.rid)).error);
+      const rr = await rs(z.oid); assert.ok(!rr.error, "received (then closed): eligible"); assert.equal((await rs(z.oid)).status, 409);
+    } else {
+      staffWon++;
+      assert.equal(st, "closed"); assert.equal(pr, 0, "closed before «received»: no proof");
+      assert.equal((await rs(z.oid)).status, 409, "closed before «received»: not eligible");
+    }
+  }
+  assert.equal(sellerWon + staffWon, 6);
+  assert.ok(await ledgerBalanced()); assert.ok(await journalsBalanced());
+  assert.equal(Number((await db().get("SELECT COUNT(*) AS n FROM market_stock_moves WHERE qty_after IS NULL")).n), 0);
+});

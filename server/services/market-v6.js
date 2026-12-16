@@ -242,11 +242,24 @@ module.exports = (ctx) => {
     if (cur.role === "admin") sets.admin_note = note;
     if (a === "sent_back") sets.tracking = one(b.tracking, 60).replace(/[^\w\- ]/g, "") || null;
     const keys = Object.keys(sets);
-    const res = await db.run(`UPDATE market_returns SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(", ")} WHERE id=$${keys.length + 1} AND status=$${keys.length + 2}`, [...keys.map((k) => sets[k]), r.id, r.status]);
-    if (!res?.changes) throw fail(409, "return_state", "تغيّرت حالة الطلب، حدّث الصفحة");
+    // conditional on the status just read: of two concurrent actions (the seller's «received», a staff «close») exactly one wins, the other gets 409
+    const upd = (t) => t.run(`UPDATE market_returns SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(", ")} WHERE id=$${keys.length + 1} AND status=$${keys.length + 2}`, [...keys.map((k) => sets[k]), r.id, r.status]);
+    const stale = () => fail(409, "return_state", "تغيّرت حالة الطلب، حدّث الصفحة");
+    const stock = ctx.services.marketStock;
+    if (to === "received" && stock) {
+      // v2.211 (M5-4): «received» and its proof (a return_received stock move, kept after a later close) are saved in ONE transaction:
+      // if the move cannot be written the status change is rolled back, so «received» never exists without its proof
+      await stock.tx(async (t) => {
+        const res = await upd(t);
+        if (!res?.changes) throw stale();
+        const ord = await t.get("SELECT * FROM market_orders WHERE id=$1", [r.order_id]);
+        if (ord) await stock.returnReceivedIn(t, ord, user.id);
+      });
+    } else {
+      const res = await upd(db);
+      if (!res?.changes) throw stale();
+    }
     const o = await db.get("SELECT * FROM market_orders WHERE id=$1", [r.order_id]);
-    // v2.211 (M5-4): the seller's «استلمت المنتج» is kept as a stock move, so «أعد للمخزون» still knows it after the return is closed
-    if (o && to === "received") await ctx.services.marketStock?.returnReceived(o, user.id);
     if (o) await chatNote(o, "return_" + to, `طلب الاسترجاع: ${RETURN_STATUS[to]}`, user.id);
     for (const uid of [r.buyer_id, r.seller_id]) if (uid !== user.id) await notify(uid, "market_return_update", { actor: user.id, ref: r.order_id });
     return { returnRequest: await returnClient(await db.get("SELECT * FROM market_returns WHERE id=$1", [r.id]), user) };

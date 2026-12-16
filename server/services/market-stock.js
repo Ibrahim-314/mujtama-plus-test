@@ -220,17 +220,19 @@ module.exports = (ctx) => {
     return { before, after, delta: -take };
   }
 
-  /** the seller marked a return «استلمت المنتج»: a zero move is the proof a later close keeps (the return row only keeps its last status) */
-  async function returnReceived(o, actor) {
-    return tx(async (t) => {
-      const { l, v } = await orderStock(t, o);
-      if (!l || (!v && l.quantity == null)) return { skipped: true };
-      const q = Number(v ? v.stock : l.quantity);
-      const mid = await claim(t, { listing: l.id, variant: v?.id, seller: l.seller_id, kind: "return_received", delta: 0, reason: "return_received", refType: "order", refId: o.id, actor, ikey: `order:${o.id}:return_received` });
-      if (mid) await fill(t, mid, q, q, 0);
-      return { ok: !!mid };
-    });
+  /** the seller marked a return «استلمت المنتج»: a zero move is the proof a later close keeps (the return row only keeps its last status).
+   *  Runs inside the caller's transaction, together with the return's own status change (market-v6 actReturn): one cannot be saved
+   *  without the other. ikey order:<id>:return_received → a repeated confirmation never adds a second proof. */
+  async function returnReceivedIn(t, o, actor) {
+    const { l, v } = await orderStock(t, o);
+    if (!l || (!v && l.quantity == null)) return { skipped: true }; // nothing in stock to put back later: no proof needed
+    const q = Number(v ? v.stock : l.quantity);
+    const mid = await claim(t, { listing: l.id, variant: v?.id, seller: l.seller_id, kind: "return_received", delta: 0, reason: "return_received", refType: "order", refId: o.id, actor, ikey: `order:${o.id}:return_received` });
+    if (!mid) return { dup: true };
+    await fill(t, mid, q, q, 0);
+    return { ok: true, move: mid };
   }
+  const returnReceived = (o, actor) => tx((t) => returnReceivedIn(t, o, actor));
   /** «أعد للمخزون» is open when: the return is «received»; or it was closed AFTER the seller marked it received (the move above);
    *  or, with no return request at all, the order was refunded after shipping (the seller confirms receipt and inspection). */
   const RESTOCK_SQL = (o = "o", r = "r") => `((${r}.order_id IS NULL AND ${o}.status='refunded' AND (${o}.shipped_at IS NOT NULL OR ${o}.delivered_at IS NOT NULL))
@@ -472,5 +474,5 @@ module.exports = (ctx) => {
   R.post(`${S}/bulk`, A(async (req) => bulk(req.user, body(req))));
   R.post(`${S}/orders/:id/restock`, A(async (req) => restock(req.user, req.params.id, body(req))));
 
-  return { DEFAULT_LOW, KINDS, REASONS, OPEN_ORDER, tx, apply, record, reserved, restoreOrder, onRefund, noRestock, lateReserve, returnReceived, LOW_SQL, OUT_SQL, lowOf, stateOf, cardState, oversoldOpen, inventory };
+  return { DEFAULT_LOW, KINDS, REASONS, OPEN_ORDER, tx, apply, record, reserved, restoreOrder, onRefund, noRestock, lateReserve, returnReceived, returnReceivedIn, LOW_SQL, OUT_SQL, lowOf, stateOf, cardState, oversoldOpen, inventory };
 };
