@@ -233,12 +233,12 @@ test("bulk on several products: own ones succeed, another seller's / missing / r
   assert.equal((await db().get("SELECT status FROM market_listings WHERE id=$1", [L.o])).status, "active");
 });
 
-test("no migration beyond 107 and no new table", async () => {
+test("M5-2 added no migration: 107 is followed only by M5-4's 108_market_stock", async () => {
   const fs = require("node:fs"),
     path = require("node:path");
   const files = fs
     .readdirSync(path.join(__dirname, "..", "migrations"))
     .filter(f => /^\d+_/.test(f))
     .sort();
-  assert.equal(files[files.length - 1], "107_market_v6.js");
+  assert.deepEqual(files.slice(files.indexOf("107_market_v6.js")), ["107_market_v6.js", "108_market_stock.js"]); // v2.211 «M5-4» (approved)
 });

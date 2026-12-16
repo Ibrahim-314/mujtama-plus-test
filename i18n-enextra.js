@@ -5052,4 +5052,14 @@ Object.assign(window.MPI18N.en, {
 "اختر منتجات مميزة أو اعمل مجموعة": "Pick featured products or make a collection",
 "جهّز ردوداً سريعة للمشترين": "Prepare quick replies for buyers",
 "أقسام ظاهرة وفاضية: {name} — عبّها أو أخفها": "Visible but empty sections: {name} — fill or hide them",
+// v2.211 «M5-4»: the seller home's paid-without-stock row + its notification (the inventory screens use i18n-enstock.js)
+"طلب مدفوع بلا مخزون كافٍ": "1 paid order without enough stock",
+"طلبان مدفوعان بلا مخزون كافٍ": "2 paid orders without enough stock",
+"{n} طلبات مدفوعة بلا مخزون كافٍ": "{n} paid orders without enough stock",
+"{n} طلباً مدفوعاً بلا مخزون كافٍ": "{n} paid orders without enough stock",
+"{n} طلب مدفوع بلا مخزون كافٍ": "{n} paid orders without enough stock",
+"· ينقصه {n}": "· {n} short",
+"وصلك طلب مدفوع بلا مخزون كافٍ، راجعه الآن": "You have a paid order without enough stock, check it now",
+"طلب مدفوع بلا مخزون": "Paid order without stock",
+"الكمية {n} · خيار قارب ينفد": "Qty {n} · an option running low",
 });

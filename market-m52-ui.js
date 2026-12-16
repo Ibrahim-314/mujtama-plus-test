@@ -174,7 +174,10 @@
       if (L.quantity == null) return L.kind === "service" ? `<span class="m52-k">خدمة</span>` : "";
       const q = Number(L.quantity);
       if (st === "sold" || q <= 0) return "";
-      return q <= 2 ? `<span class="m52-low">بقي ${cnt(q)}</span>` : `<span>الكمية ${cnt(q)}</span>`;
+      // v2.211 «M5-4»: the inventory's own state (the seller's threshold per product / option, default 3) when the server sends it
+      const low = L.stock ? L.stock.state === "low" : q <= 2;
+      if (low && L.variantCount) return `<span class="m52-low">الكمية ${cnt(q)} · خيار قارب ينفد</span>`; // the product is low because one of its options is
+      return low ? `<span class="m52-low">بقي ${cnt(q)}</span>` : `<span>الكمية ${cnt(q)}</span>`;
     };
     const row = L => {
       const st = stateOf(L),
@@ -487,8 +490,9 @@
       s.querySelector("#m52-bgo").addEventListener("click", e => runBulk(e.currentTarget, picked, { action: "delete" }, reload));
       return;
     }
+    if (action === "stock" && window.MPM54?.bulkSheet) return window.MPM54.bulkSheet(picked, reload); // v2.211 «M5-4»: «add» by default, preview, all or nothing
     if (action === "stock") {
-      // unchanged behaviour (M5-4 owns inventory): one quantity for each selected product
+      // fallback when the "mk54" sub-chunk did not load: one quantity for each selected product
       const s =
         SH(`<div class="mk-sheet m52-sh" role="dialog" aria-modal="true" aria-labelledby="m52-bh"><h3 id="m52-bh" tabindex="-1">تعديل الكمية لـ ${plural(picked.length, "prodG")}</h3>
         <label class="mk-f" for="m52-bv"><span>الكمية الجديدة لكل منتج</span><input type="number" id="m52-bv" min="0" step="1" inputmode="numeric" dir="ltr" required aria-describedby="m52-bvh m52-be"><small class="mk-hint" id="m52-bvh">المنتجات اللي لها خيارات (مقاسات وألوان) تُعدّل من خياراتها.</small></label>

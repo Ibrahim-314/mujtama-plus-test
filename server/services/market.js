@@ -78,6 +78,10 @@ module.exports = (ctx, opts = {}) => {
   const parseList = (v) => { if (Array.isArray(v)) return v; try { const x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; } catch { return []; } };
   const isAdmin = (u) => u?.role === "admin";
   const piSvc = () => ctx.services.pi;
+  /* v2.211 «M5-4»: every stock change goes through the stock service (one move row in the same transaction, ikey = once only);
+   * stockTx sends its low-stock / oversold alerts after COMMIT. Without the service (never in the app) the old code paths run. */
+  const stock = () => ctx.services.marketStock || null;
+  const stockTx = (fn) => (stock() ? stock().tx(fn) : db.tx(fn));
   const piOn = () => !!piSvc()?.enabled?.();
 
   /* ======================= helpers ======================= */
@@ -336,6 +340,10 @@ module.exports = (ctx, opts = {}) => {
     await db.run(`INSERT INTO market_listings(id,seller_id,kind,title,description,price,currency,category,item_condition,quantity,images,location,delivery,status,community_id,views,created_at,updated_at)
       VALUES($1,$2,$3,$4,$5,$6,'PI',$7,$8,$9,$10,$11,$12,$13,$14,0,$15,$15)`,
     [lid, user.id, v.kind, v.title, v.description, v.price, v.category, v.item_condition, v.quantity, v.images, v.location, v.delivery, v.status, v.community_id, at]);
+    if (stock() && v.quantity != null && v.kind === "product") {
+      const row = await getListing(lid);
+      await stockTx((t) => stock().record(t, { listing: row, kind: "init", delta: Number(v.quantity), reason: o.reason || "created", refType: "listing", refId: lid, actor: user.id, ikey: `listing:${lid}:init` }));
+    }
     ctx.audit?.("market_listing_created", lid, null, user.id);
     bus.emit("MARKET_LISTING_CREATED", { listing: lid, seller: user.id, actor: user.id });
     await reindex(lid);
@@ -347,6 +355,24 @@ module.exports = (ctx, opts = {}) => {
     if (l.seller_id !== user.id) throw E.forbid("هذا الإعلان ليس لك");
     if (await isMinor(user.id)) throw fail(403, "minor_restricted", "البيع والشراء في السوق غير متاحين لمن هم دون ١٨ سنة");
     const v = await validateListing(user, b, l);
+    const l0 = { ...l }; // the row as it was, for MARKET_LISTING_UPDATED (back-in-stock / price-drop alerts compare against it)
+    /* v2.211 (G3 / G4): a stocked product's quantity is never overwritten blindly. With options it is Σ of the options (a different
+     * value → 409); without, «set to» runs as a conditional update against expectedQuantity (the value the seller edited; 409
+     * stock_changed when an order or another edit moved it meanwhile) and is recorded as a stock move. */
+    if (stock() && v.quantity !== undefined && v.quantity !== null && l.kind === "product" && l.quantity != null && (v.kind === undefined || v.kind === "product")) {
+      const want = v.quantity, cur = Number(l.quantity);
+      delete v.quantity;
+      if (await db.get("SELECT 1 AS x FROM market_variants WHERE listing_id=$1 LIMIT 1", [l.id])) {
+        if (want !== cur) throw fail(409, "variants_stock", "مخزون هذا المنتج يُدار من خياراته (المقاسات والألوان)");
+      } else {
+        const exp = b?.expectedQuantity === undefined || b?.expectedQuantity === null ? cur : b.expectedQuantity;
+        if (!Number.isInteger(exp) || exp < 0) throw fail(422, "expected_invalid", "الكمية الحالية غير صالحة");
+        // untouched by the seller (want = the value they loaded) → keep whatever orders left; changed → only from that value
+        if (want !== exp && exp !== cur) throw Object.assign(fail(409, "stock_changed", "تغيّر المخزون قبل الحفظ، حدّث البيانات وحاول مرة ثانية"), { details: { current: cur } });
+        if (want !== exp) await stockTx(async (t) => stock().apply(t, { listing: await t.get("SELECT * FROM market_listings WHERE id=$1", [l.id]), kind: "adjust_set", set: want, expected: exp, reason: "edit", refType: "edit", refId: l.id, actor: user.id, ikey: `edit:${l.id}:${id("e")}` }));
+      }
+      Object.assign(l, await getListing(l.id));
+    }
     const q = v.quantity !== undefined ? v.quantity : l.quantity == null ? null : Number(l.quantity);
     let status = v.status !== undefined ? v.status : l.status;
     if (status === "active" && q !== null && q <= 0) status = "sold_out";
@@ -355,7 +381,7 @@ module.exports = (ctx, opts = {}) => {
     const cols = Object.keys(v);
     await db.run(`UPDATE market_listings SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(", ")}, updated_at=$${cols.length + 1} WHERE id=$${cols.length + 2}`, [...cols.map((c) => v[c]), nowIso(), l.id]);
     await reindex(l.id);
-    bus.emit("MARKET_LISTING_UPDATED", { listing: l.id, seller: user.id, oldPrice: Number(l.price), oldQty: l.quantity == null ? null : Number(l.quantity), oldStatus: l.status, actor: user.id });
+    bus.emit("MARKET_LISTING_UPDATED", { listing: l.id, seller: user.id, oldPrice: Number(l0.price), oldQty: l0.quantity == null ? null : Number(l0.quantity), oldStatus: l0.status, actor: user.id });
     return { listing: await listingFull(await getListing(l.id), user) };
   }
   async function removeListing(user, lid) {
@@ -396,7 +422,8 @@ module.exports = (ctx, opts = {}) => {
 
   /* ======================= orders ======================= */
   const getOrder = (oid) => db.get("SELECT * FROM market_orders WHERE id=$1", [String(oid || "").slice(0, 100)]);
-  async function restoreQty(t, o) {
+  async function restoreQty(t, o, opts = {}) {
+    if (stock()) return stock().restoreOrder(t, o, opts); // v2.211: once per reservation, recorded, option-aware
     await t.run("UPDATE market_listings SET quantity = CASE WHEN quantity IS NULL THEN NULL ELSE quantity + $1 END, status = CASE WHEN status='sold_out' THEN 'active' ELSE status END, updated_at=$2 WHERE id=$3",
       [Number(o.qty), nowIso(), o.listing_id]);
     for (const f of hooks.restore) await f(t, o); // v2.201: a variant's stock
@@ -424,7 +451,7 @@ module.exports = (ctx, opts = {}) => {
     if (total > cfg.maxPrice) throw fail(400, "qty_invalid", `إجمالي الطلب أكبر من الحد (${pi(cfg.maxPrice)} Pi)`);
     const oid = id("mo"), at = nowIso();
     // reserve the quantity and open the conversation; the Pi intent comes last and is compensated on failure
-    await db.tx(async (t) => {
+    await stockTx(async (t) => {
       const r = await t.run("UPDATE market_listings SET quantity = CASE WHEN quantity IS NULL THEN NULL ELSE quantity - $1 END, updated_at=$2 WHERE id=$3 AND status='active' AND (quantity IS NULL OR quantity >= $1)", [qty, at, l.id]);
       if (!r.changes) throw fail(409, "sold_out", "نفدت الكمية");
       await t.run("UPDATE market_listings SET status='sold_out' WHERE id=$1 AND quantity IS NOT NULL AND quantity <= 0 AND status='active'", [l.id]);
@@ -432,15 +459,16 @@ module.exports = (ctx, opts = {}) => {
       await t.run(`INSERT INTO market_orders(id,listing_id,buyer_id,seller_id,title,qty,unit_price,total,fee,status,conversation_id,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending_payment',$10,$11,$11)`,
         [oid, l.id, user.id, l.seller_id, l.title, qty, unit, total, feeOf(total), cid, at]);
       for (const f of hooks.reserve) await f(t, { order: oid, listing: l, qty, body: b || {}, user, at }); // v2.201: variant stock + order metadata (throws → nothing was reserved)
+      if (stock()) await stock().reserved(t, { order: oid, listingId: l.id, qty, actor: user.id }); // v2.211: the reservation's move
     });
     let it;
     try {
       it = await piSvc().createIntent(user, { amount: pi(total), memo: `السوق: ${l.title}`.slice(0, 200), purpose: "market", refId: oid });
     } catch (e) {
-      await db.tx(async (t) => {
+      await stockTx(async (t) => {
         const o = await t.get("SELECT * FROM market_orders WHERE id=$1", [oid]);
         if (!o) return;
-        await restoreQty(t, o);
+        await restoreQty(t, o, { kind: "release", reason: "payment_start_failed" });
         await t.run("DELETE FROM market_orders WHERE id=$1", [oid]);
         if (o.conversation_id) await t.run("DELETE FROM conversations WHERE id=$1", [o.conversation_id]);
       });
@@ -562,13 +590,16 @@ module.exports = (ctx, opts = {}) => {
   }
 
   async function onPaid(o, e) {
-    const out = await db.tx(async (t) => {
+    const out = await stockTx(async (t) => {
       const cur = await t.get("SELECT * FROM market_orders WHERE id=$1", [o.id]);
       if (!cur || !["pending_payment", "cancelled"].includes(cur.status)) return null;
       const late = cur.status === "cancelled";
       const n = await transition(t, cur, "paid_held", ["pending_payment", "cancelled"], { paid_at: nowIso(), payment_id: e.paymentId || null, ...(late ? { cancelled_at: null, cancel_reason: null, cancelled_by: null } : {}) });
       if (!n) return null;
-      if (late) await t.run("UPDATE market_listings SET quantity = CASE WHEN quantity IS NULL THEN NULL WHEN quantity >= $1 THEN quantity - $1 ELSE 0 END, updated_at=$2 WHERE id=$3", [Number(cur.qty), nowIso(), cur.listing_id]);
+      // v2.211 (G1): the reservation was released (cancel / expiry) before the Pi payment completed: take the product AND its option again
+      // with a conditional update; what is missing is recorded as `oversold` for the seller — the payment, escrow and ledger below are unchanged
+      if (late && stock()) await stock().lateReserve(t, cur);
+      else if (late) await t.run("UPDATE market_listings SET quantity = CASE WHEN quantity IS NULL THEN NULL WHEN quantity >= $1 THEN quantity - $1 ELSE 0 END, updated_at=$2 WHERE id=$3", [Number(cur.qty), nowIso(), cur.listing_id]);
       await t.run("INSERT INTO market_escrow(order_id,amount,fee,state,created_at) VALUES($1,$2,$3,'held',$4) ON CONFLICT DO NOTHING", [cur.id, Number(cur.total), Number(cur.fee), nowIso()]);
       const jid = await postJournal(t, { ikey: `market:${cur.id}:hold`, kind: "market_hold", source: "market", refId: cur.id, senderId: cur.buyer_id, piTx: e.tx,
         lines: [{ account: ACC.out(cur.buyer_id), userId: cur.buyer_id, debit: Number(cur.total) }, { account: ESCROW, credit: Number(cur.total) }] });
@@ -582,9 +613,9 @@ module.exports = (ctx, opts = {}) => {
     bus.emit("MARKET_ORDER_PAID", { order: out.order.id, buyer: out.order.buyer_id, seller: out.order.seller_id, amount: pi(out.order.total), actor: out.order.buyer_id });
   }
   async function cancelPending(o, by, reason) {
-    const n = await db.tx(async (t) => {
+    const n = await stockTx(async (t) => {
       const x = await transition(t, o, "cancelled", ["pending_payment"], { cancelled_at: nowIso(), cancel_reason: reason, cancelled_by: by });
-      if (x) await restoreQty(t, o);
+      if (x) await restoreQty(t, o, { kind: "release", reason, actor: by && by !== "system" ? by : null });
       return x;
     });
     if (n) { await reindex(o.listing_id); await systemMessage(n, "cancelled", { actor: by && by !== "system" ? by : o.seller_id, reason }); }
@@ -629,9 +660,9 @@ module.exports = (ctx, opts = {}) => {
         if (!n) throw bad();
         if (role === "buyer" && o.intent_id) await piSvc()?.cancel?.(user, { intentId: o.intent_id }).catch(() => null);
       } else if (o.status === "paid_held" && role === "seller") {
-        n = await db.tx(async (t) => {
+        n = await stockTx(async (t) => {
           const x = await transition(t, o, "refunded", ["paid_held"], { cancelled_at: nowIso(), refunded_at: nowIso(), cancel_reason: reason || "seller_cancelled", cancelled_by: user.id });
-          if (x) { if (!(await settle(t, x, "refund"))) throw new Error("escrow not held for " + o.id); await restoreQty(t, o); }
+          if (x) { if (!(await settle(t, x, "refund"))) throw new Error("escrow not held for " + o.id); if (stock()) await stock().onRefund(t, x, { actor: user.id, reason: "seller_cancelled" }); else await restoreQty(t, o); }
           return x;
         });
         if (!n) throw bad();
@@ -817,7 +848,7 @@ module.exports = (ctx, opts = {}) => {
     }
     const note = b?.note !== undefined ? str(b.note, 500) : null, at = nowIso();
     const to = resolution === "refund_buyer" ? "refunded" : "completed";
-    const n = await db.tx(async (t) => {
+    const n = await stockTx(async (t) => {
       const r = await t.run("UPDATE market_disputes SET status='resolved', resolution=$1, buyer_amount=$2, resolver_id=$3, resolution_note=$4, resolved_at=$5, updated_at=$5 WHERE id=$6 AND status<>'resolved'",
         [resolution, resolution === "refund_buyer" ? total : resolution === "release_seller" ? 0 : buyerUnits, by.id, note, at, d.id]);
       if (!r.changes) return null;
@@ -825,7 +856,10 @@ module.exports = (ctx, opts = {}) => {
       if (!x) throw fail(409, "invalid_state", "تغيّرت حالة الطلب، حدّث الصفحة");
       const mode = { refund_buyer: "refund", release_seller: "release", split: "split" }[resolution];
       if (!(await settle(t, x, mode, buyerUnits))) throw fail(409, "invalid_state", "لا يوجد مبلغ محفوظ لهذا الطلب");
-      if (mode === "refund") await restoreQty(t, x);
+      // v2.211 (G6): a full refund restocks only when the order was never shipped; after shipping, and for every partial refund
+      // (split), the stock stays as it is and the move says so — the seller restocks an inspected return with «أعد للمخزون»
+      if (stock()) { if (mode === "refund") await stock().onRefund(t, x, { actor: by.id, reason: "dispute" }); else if (mode === "split") await stock().noRestock(t, x, { actor: by.id, reason: "partial_refund" }); }
+      else if (mode === "refund") await restoreQty(t, x);
       return x;
     });
     if (!n) throw fail(409, "dispute_resolved", "حُسم هذا النزاع مسبقاً");
@@ -891,13 +925,14 @@ module.exports = (ctx, opts = {}) => {
     if (e.purpose !== "market") return;
     const o = await db.get("SELECT * FROM market_orders WHERE intent_id=$1", [e.tx]);
     if (!o || !["paid_held", "shipped", "delivered", "disputed"].includes(o.status)) return;
-    const n = await db.tx(async (t) => {
+    const n = await stockTx(async (t) => {
       const x = await transition(t, o, "refunded", ["paid_held", "shipped", "delivered", "disputed"], { refunded_at: nowIso() });
       if (x && !(await settle(t, x, "refund"))) throw new Error("escrow not held for " + o.id);
+      if (x && stock()) await stock().onRefund(t, x, { reason: "pi_refund" }); // v2.211 (G2): before shipping → restocked once; after → recorded only
       if (x) await t.run("UPDATE market_disputes SET status='resolved', resolution='refund_buyer', buyer_amount=$1, resolved_at=$2, updated_at=$2 WHERE order_id=$3 AND status<>'resolved'", [Number(o.total), nowIso(), o.id]);
       return x;
     });
-    if (n) await systemMessage(n, "refunded", {});
+    if (n) { await reindex(n.listing_id); await systemMessage(n, "refunded", {}); }
   }));
   bus.on("USER_ANONYMISED", track(async (e) => {
     if (!e?.user) return;

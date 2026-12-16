@@ -316,7 +316,7 @@
     // load what the listing already has
     if (edit && L.id) api("GET", `${V5}/listing/${enc(L.id)}`).then((x) => {
       if (!frm.isConnected) return;
-      st.rows = (x.variants || []).map((y) => ({ id: y.id, size: y.attrs?.size || "", color: y.attrs?.color || "", capacity: y.attrs?.capacity || "", stock: String(y.stock), delta: Number(y.priceDelta) ? String(Number(y.priceDelta)) : "", label: y.attrs && Object.keys(y.attrs).length ? "" : y.label }));
+      st.rows = (x.variants || []).map((y) => ({ id: y.id, size: y.attrs?.size || "", color: y.attrs?.color || "", capacity: y.attrs?.capacity || "", stock: String(y.stock), orig: Number(y.stock), delta: Number(y.priceDelta) ? String(Number(y.priceDelta)) : "", label: y.attrs && Object.keys(y.attrs).length ? "" : y.label }));
       st.had = st.rows.length > 0; draw();
       if (x.video) { st.video = x.video; if (x.video.kind === "link") vurl.value = x.video.url; drawVid(); }
     }).catch(() => { });
@@ -338,7 +338,7 @@
     o5.afterSave = async (lid) => {
       const errs = [];
       if (st.dirty || (st.had && !st.rows.length)) {
-        try { await api("PUT", `${V5}/listing/${enc(lid)}/variants`, { variants: st.rows.map((r) => ({ id: r.id, label: r.label || undefined, attrs: { size: r.size, color: r.color, capacity: r.capacity }, stock: Number(r.stock), priceDelta: r.delta === "" ? 0 : Number(r.delta) })) }); } catch (er) { errs.push("الخيارات: " + errText(er)); }
+        try { await api("PUT", `${V5}/listing/${enc(lid)}/variants`, { variants: st.rows.map((r) => ({ id: r.id, label: r.label || undefined, attrs: { size: r.size, color: r.color, capacity: r.capacity }, stock: Number(r.stock), ...(r.id && Number.isInteger(r.orig) ? { expectedStock: r.orig } : {}), priceDelta: r.delta === "" ? 0 : Number(r.delta) })) }); } catch (er) { errs.push("الخيارات: " + errText(er)); }
       }
       if (st.vDirty) { try { await api("PUT", `${V5}/listing/${enc(lid)}/video`, st.video ? (st.video.kind === "upload" ? { mediaId: st.video.mediaId } : { url: st.video.url }) : {}); } catch (er) { errs.push("الفيديو: " + errText(er)); } }
       if (errs.length) toast(errs.join(" · "));

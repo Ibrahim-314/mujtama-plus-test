@@ -329,8 +329,8 @@ module.exports = (ctx) => {
     const o = await db.get("SELECT * FROM market_orders WHERE id=$1", [e.order]);
     if (!o) return;
     await db.run("UPDATE market_offers SET status='used', updated_at=$1 WHERE listing_id=$2 AND buyer_id=$3 AND status='accepted' AND price=$4", [nowIso(), o.listing_id, o.buyer_id, o.unit_price]);
-    const l = await M().getListing(o.listing_id);
-    if (l && l.kind === "product" && l.quantity != null && Number(l.quantity) <= 1) await notify(l.seller_id, "mkt_low_stock", { ref: l.id });
+    // v2.211: the low-stock alert moved to the stock service — sent once when a product / option CROSSES its threshold (default 3),
+    // not on every order; this handler keeps only the offer bookkeeping
   }));
 
   /* ======================= listing extras (one call from the item page) ======================= */
@@ -375,7 +375,9 @@ module.exports = (ctx) => {
     const [a, b] = await Promise.all([agg(w1, new Date(now + DAY).toISOString()), agg(w2, w1)]);
     const top = await db.all("SELECT l.id, l.title, COUNT(o.id) AS n FROM market_orders o JOIN market_listings l ON l.id=o.listing_id WHERE o.seller_id=$1 AND o.created_at >= $2 AND o.status NOT IN ('pending_payment','cancelled','refunded') GROUP BY l.id, l.title ORDER BY n DESC LIMIT 3", [user.id, w1]);
     const stale = await db.all("SELECT id, title, views FROM market_listings WHERE seller_id=$1 AND status='active' AND updated_at < $2 ORDER BY updated_at ASC LIMIT 5", [user.id, w2]);
-    const low = await db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND status IN ('active','sold_out') AND kind='product' AND quantity IS NOT NULL AND quantity <= 1 ORDER BY quantity ASC LIMIT 5", [user.id]);
+    const S = ctx.services.marketStock; // v2.211: the same low / sold-out rule as the seller home and the inventory
+    const low = S ? await db.all(`SELECT l.id, l.title, l.quantity FROM market_listings l WHERE l.seller_id=$1 AND (${S.LOW_SQL("l")} OR ${S.OUT_SQL("l")}) ORDER BY l.quantity ASC LIMIT 5`, [user.id])
+      : await db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND status IN ('active','sold_out') AND kind='product' AND quantity IS NOT NULL AND quantity <= 1 ORDER BY quantity ASC LIMIT 5", [user.id]);
     const unanswered = await db.get("SELECT COUNT(*) AS n FROM market_questions WHERE seller_id=$1 AND answer IS NULL AND hidden=0", [user.id]);
     const offers = await db.get("SELECT COUNT(*) AS n FROM market_offers WHERE seller_id=$1 AND status='pending'", [user.id]);
     const followers = await db.get("SELECT COUNT(*) AS n FROM market_follows WHERE seller_id=$1", [user.id]);

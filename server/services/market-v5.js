@@ -201,20 +201,46 @@ module.exports = (ctx) => {
       if (!Number.isFinite(dRaw)) throw fail(400, "variant_invalid", `الخيار «${label}»: فرق السعر غير صالح`);
       const delta = Math.round(dRaw * 1e7), unit = Number(l.price) + delta;
       if (unit < 1e5 || unit > maxP) throw fail(400, "variant_invalid", `الخيار «${label}»: السعر بعد الفرق لازم يكون بين 0.01 و${pi(maxP)} Pi`);
-      clean.push({ id: typeof x?.id === "string" && oldIds.has(x.id) ? x.id : null, label, attrs, stock, delta, pos: i });
+      const exp = x?.expectedStock === undefined || x?.expectedStock === null ? null : Number(x.expectedStock);
+      if (exp !== null && !(Number.isInteger(exp) && exp >= 0)) throw fail(422, "expected_invalid", `الخيار «${label}»: الكمية الحالية غير صالحة`);
+      clean.push({ id: typeof x?.id === "string" && oldIds.has(x.id) ? x.id : null, label, attrs, stock, delta, pos: i, exp });
     }
     const at = nowIso(), oldQty = l.quantity == null ? null : Number(l.quantity), keep = new Set(clean.map((c) => c.id).filter(Boolean));
-    const total = clean.reduce((s, c) => s + c.stock, 0);
-    await db.tx(async (t) => {
-      for (const v of old) if (!keep.has(v.id)) { await t.run("DELETE FROM market_variants WHERE id=$1", [v.id]); await t.run("DELETE FROM market_cart WHERE listing_id=$1 AND variant_id=$2", [l.id, v.id]); }
+    const S = ctx.services.marketStock, om = new Map(old.map((v) => [v.id, v]));
+    /* v2.211 «M5-4» (G4 / G5): an option's stock changes only from the value the seller edited (expectedStock, else the value read now) by a
+     * conditional update recorded as a stock move — an order that took a unit meanwhile → 409 stock_changed, nothing saved. An option with
+     * an order that is not finished cannot be deleted (set its stock to 0 to stop selling it; its history stays). An order placed before the
+     * product gained (or lost) its options is never put back automatically into the wrong level: the stock service records it instead. */
+    const OPEN = ["pending_payment", "paid_held", "shipped", "delivered", "disputed"];
+    const gone = old.filter((v) => !keep.has(v.id));
+    if (gone.length) {
+      const busy = await db.all(`SELECT DISTINCT m.variant_id FROM market_order_meta m JOIN market_orders o ON o.id = m.order_id WHERE o.listing_id=$1 AND o.status IN (${OPEN.map((_, i) => "$" + (i + 2)).join(",")}) AND m.variant_id IN (${gone.map((_, i) => "$" + (i + 2 + OPEN.length)).join(",")})`, [l.id, ...OPEN, ...gone.map((v) => v.id)]);
+      if (busy.length) { const lab = om.get(busy[0].variant_id)?.label || ""; throw fail(409, "variant_in_use", `الخيار «${lab}» عليه طلب لم يكتمل؛ اضبط كميته على 0 لإيقاف بيعه بدل حذفه`); }
+    }
+    const run = S ? (fn) => S.tx(fn) : (fn) => db.tx(fn);
+    await run(async (t) => {
+      for (const v of gone) { await t.run("DELETE FROM market_variants WHERE id=$1", [v.id]); await t.run("DELETE FROM market_cart WHERE listing_id=$1 AND variant_id=$2", [l.id, v.id]); }
+      const lf = await t.get("SELECT * FROM market_listings WHERE id=$1", [l.id]);
       for (const c of clean) {
-        if (c.id) await t.run("UPDATE market_variants SET label=$1, attrs=$2, stock=$3, price_delta=$4, position=$5, updated_at=$6 WHERE id=$7", [c.label, JSON.stringify(c.attrs), c.stock, c.delta, c.pos, at, c.id]);
-        else await t.run("INSERT INTO market_variants(id,listing_id,label,attrs,stock,price_delta,position,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8)", [id("mv"), l.id, c.label, JSON.stringify(c.attrs), c.stock, c.delta, c.pos, at]);
+        if (c.id) {
+          await t.run("UPDATE market_variants SET label=$1, attrs=$2, price_delta=$3, position=$4, updated_at=$5 WHERE id=$6", [c.label, JSON.stringify(c.attrs), c.delta, c.pos, at, c.id]);
+          const cur = Number(om.get(c.id).stock), exp = c.exp === null ? cur : c.exp;
+          if (c.stock !== exp) { // the seller changed this option's stock; untouched → it keeps whatever orders left it
+            if (S) await S.apply(t, { listing: lf, variant: await t.get("SELECT * FROM market_variants WHERE id=$1", [c.id]), kind: "adjust_set", set: c.stock, expected: exp, reason: "edit", refType: "edit", refId: l.id, actor: user.id, ikey: `edit:${c.id}:${id("e")}` });
+            else await t.run("UPDATE market_variants SET stock=$1 WHERE id=$2", [c.stock, c.id]);
+          }
+        } else {
+          const vid = id("mv");
+          await t.run("INSERT INTO market_variants(id,listing_id,label,attrs,stock,price_delta,position,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8)", [vid, l.id, c.label, JSON.stringify(c.attrs), c.stock, c.delta, c.pos, at]);
+          if (S) await S.record(t, { listing: lf, variant: await t.get("SELECT * FROM market_variants WHERE id=$1", [vid]), kind: "init", delta: c.stock, reason: "option_added", refType: "listing", refId: l.id, actor: user.id, ikey: `listing:${l.id}:opt:${vid}` });
+        }
       }
       if (clean.length) {
-        await t.run("UPDATE market_listings SET quantity=$1, status = CASE WHEN status='active' AND $1 <= 0 THEN 'sold_out' WHEN status='sold_out' AND $1 > 0 THEN 'active' ELSE status END, updated_at=$2 WHERE id=$3", [total, at, l.id]);
+        await t.run("UPDATE market_listings SET quantity=(SELECT COALESCE(SUM(stock),0) FROM market_variants WHERE listing_id=$1), updated_at=$2 WHERE id=$1", [l.id, at]);
+        await t.run("UPDATE market_listings SET status = CASE WHEN status='active' AND quantity <= 0 THEN 'sold_out' WHEN status='sold_out' AND quantity > 0 THEN 'active' ELSE status END WHERE id=$1", [l.id]);
       } else await t.run("DELETE FROM market_cart WHERE listing_id=$1 AND variant_id<>''", [l.id]);
     });
+    const total = Number((await M().getListing(l.id)).quantity);
     if (clean.length) {
       await ctx.services.market.reindex(l.id).catch(() => {});
       if (oldQty !== total) bus.emit("MARKET_LISTING_UPDATED", { listing: l.id, seller: user.id, oldPrice: Number(l.price), oldQty, oldStatus: l.status, actor: user.id });

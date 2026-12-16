@@ -242,8 +242,23 @@ module.exports = (ctx) => {
     if (cur.role === "admin") sets.admin_note = note;
     if (a === "sent_back") sets.tracking = one(b.tracking, 60).replace(/[^\w\- ]/g, "") || null;
     const keys = Object.keys(sets);
-    const res = await db.run(`UPDATE market_returns SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(", ")} WHERE id=$${keys.length + 1} AND status=$${keys.length + 2}`, [...keys.map((k) => sets[k]), r.id, r.status]);
-    if (!res?.changes) throw fail(409, "return_state", "تغيّرت حالة الطلب، حدّث الصفحة");
+    // conditional on the status just read: of two concurrent actions (the seller's «received», a staff «close») exactly one wins, the other gets 409
+    const upd = (t) => t.run(`UPDATE market_returns SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(", ")} WHERE id=$${keys.length + 1} AND status=$${keys.length + 2}`, [...keys.map((k) => sets[k]), r.id, r.status]);
+    const stale = () => fail(409, "return_state", "تغيّرت حالة الطلب، حدّث الصفحة");
+    const stock = ctx.services.marketStock;
+    if (to === "received" && stock) {
+      // v2.211 (M5-4): «received» and its proof (a return_received stock move, kept after a later close) are saved in ONE transaction:
+      // if the move cannot be written the status change is rolled back, so «received» never exists without its proof
+      await stock.tx(async (t) => {
+        const res = await upd(t);
+        if (!res?.changes) throw stale();
+        const ord = await t.get("SELECT * FROM market_orders WHERE id=$1", [r.order_id]);
+        if (ord) await stock.returnReceivedIn(t, ord, user.id);
+      });
+    } else {
+      const res = await upd(db);
+      if (!res?.changes) throw stale();
+    }
     const o = await db.get("SELECT * FROM market_orders WHERE id=$1", [r.order_id]);
     if (o) await chatNote(o, "return_" + to, `طلب الاسترجاع: ${RETURN_STATUS[to]}`, user.id);
     for (const uid of [r.buyer_id, r.seller_id]) if (uid !== user.id) await notify(uid, "market_return_update", { actor: user.id, ref: r.order_id });
@@ -433,7 +448,11 @@ module.exports = (ctx) => {
         } else {
           if (l.kind === "digital" || l.kind === "service") throw fail(409, "bulk_skip", "المخزون للمنتجات الملموسة فقط");
           if (await db.get("SELECT 1 AS x FROM market_variants WHERE listing_id=$1", [l.id])) throw fail(409, "bulk_skip", "مخزونه يُدار من خياراته (المقاسات والألوان)");
-          await M().updateListing(user, l.id, { quantity: val });
+          // v2.211: through the stock service (conditional on the value read now, recorded as a move); new screens use /api/market/stock/bulk
+          const S = ctx.services.marketStock;
+          if (S) await S.tx(async (t) => { const lf = await t.get("SELECT * FROM market_listings WHERE id=$1", [l.id]); if (Number(lf.quantity) !== val) await S.apply(t, { listing: lf, kind: "adjust_set", set: val, expected: Number(lf.quantity), reason: "bulk", refType: "bulk", refId: l.id, actor: user.id, ikey: `bulk6:${l.id}:${id("b")}` }); });
+          else await M().updateListing(user, l.id, { quantity: val });
+          await ctx.services.market.reindex?.(l.id);
         }
         done.push(l.id);
       } catch (e) { failed.push({ id: lid, error: e.message || "تعذّر" }); }
@@ -447,8 +466,13 @@ module.exports = (ctx) => {
     const r = await M().createListing(user, { kind: l.kind, title, description: l.description || "", price: pi(l.price), category: l.category, condition: l.item_condition,
       quantity: l.quantity == null ? null : Number(l.quantity), images: parseArr(l.images).map((x) => (typeof x === "string" ? x : x?.id)).filter(Boolean), location: l.location || null, delivery: l.delivery, status: "draft" });
     const nid = r.listing.id, at = nowIso();
-    for (const v of await db.all("SELECT * FROM market_variants WHERE listing_id=$1 ORDER BY position", [l.id]).catch(() => []))
-      await db.run("INSERT INTO market_variants(id,listing_id,label,attrs,stock,price_delta,position,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8)", [id("mv"), nid, v.label, v.attrs, v.stock, v.price_delta, v.position, at]);
+    const S = ctx.services.marketStock;
+    for (const v of await db.all("SELECT * FROM market_variants WHERE listing_id=$1 ORDER BY position", [l.id]).catch(() => [])) {
+      const vid = id("mv");
+      await db.run("INSERT INTO market_variants(id,listing_id,label,attrs,stock,price_delta,position,low_stock_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)", [vid, nid, v.label, v.attrs, v.stock, v.price_delta, v.position, v.low_stock_at ?? null, at]);
+      if (S) await S.tx(async (t) => S.record(t, { listing: await t.get("SELECT * FROM market_listings WHERE id=$1", [nid]), variant: await t.get("SELECT * FROM market_variants WHERE id=$1", [vid]), kind: "init", delta: Number(v.stock), reason: "duplicated", refType: "listing", refId: nid, actor: user.id, ikey: `listing:${nid}:opt:${vid}` }));
+    }
+    if (l.low_stock_at != null) await db.run("UPDATE market_listings SET low_stock_at=$1 WHERE id=$2", [l.low_stock_at, nid]);
     return { listing: r.listing };
   }
 
@@ -569,8 +593,15 @@ module.exports = (ctx) => {
     if (!mine.length) return;
     const ids = mine.map((c) => c.id);
     const sch = new Map((await db.all(`SELECT listing_id, publish_at FROM market_schedule WHERE seller_id=$1 AND listing_id IN (${inList(ids, 2)})`, [viewer.id, ...ids]).catch(() => [])).map((r) => [r.listing_id, r.publish_at]));
-    const vc = new Map((await db.all(`SELECT listing_id, COUNT(*) AS n FROM market_variants WHERE listing_id IN (${inList(ids)}) GROUP BY listing_id`, ids).catch(() => [])).map((r) => [r.listing_id, Number(r.n)]));
-    for (const c of mine) { const at = sch.get(c.id); c.scheduledAt = at && c.status === "draft" ? iso(at) : null; c.variantCount = vc.get(c.id) || 0; }
+    // one variants query for the list: the options count and (v2.211) the same stock state as the inventory (threshold per product / option)
+    const vrows = await db.all(`SELECT listing_id, stock, low_stock_at FROM market_variants WHERE listing_id IN (${inList(ids)})`, ids).catch(() => []);
+    const vc = new Map(); for (const v of vrows) { if (!vc.has(v.listing_id)) vc.set(v.listing_id, []); vc.get(v.listing_id).push(v); }
+    const S = ctx.services.marketStock, rm = new Map(rows.map((r) => [r.id, r]));
+    for (const c of mine) {
+      const at = sch.get(c.id); c.scheduledAt = at && c.status === "draft" ? iso(at) : null; c.variantCount = (vc.get(c.id) || []).length;
+      const r = rm.get(c.id);
+      if (S && r && c.kind === "product" && c.quantity != null) c.stock = S.cardState(r, vc.get(c.id) || []);
+    }
   }
   M().hooks.decorate.push(ownerExtras);
 
@@ -643,17 +674,23 @@ module.exports = (ctx) => {
   /* «يحتاج انتباهك»: real counts only, in the approved priority order; a zero never becomes a row */
   async function homeAttention(uid, now) {
     const today = rDay(now), t0 = rStart(today), t1 = rStart(addD(today, 1));
-    const [dsp, ship, ret, off, out, low, sch] = await Promise.all([
+    const S = ctx.services.marketStock;
+    const [dsp, ship, ret, off, out, low, sch, over] = await Promise.all([
       db.all("SELECT d.order_id, d.created_at FROM market_disputes d WHERE d.seller_id=$1 AND d.status='open' AND d.opened_by<>$1 ORDER BY d.created_at LIMIT 50", [uid]),
       db.get("SELECT COUNT(*) AS n, MIN(paid_at) AS at FROM market_orders WHERE seller_id=$1 AND status='paid_held'", [uid]),
       db.all("SELECT r.order_id, r.status, r.created_at, o.title FROM market_returns r LEFT JOIN market_orders o ON o.id = r.order_id WHERE r.seller_id=$1 AND r.status IN ('requested','sent_back','received') ORDER BY r.created_at LIMIT 50", [uid]),
       db.get("SELECT COUNT(*) AS n, MIN(created_at) AS at FROM market_offers WHERE seller_id=$1 AND status='pending'", [uid]),
-      db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND kind='product' AND (status='sold_out' OR (status='active' AND quantity=0)) ORDER BY updated_at DESC LIMIT 50", [uid]),
-      db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND kind='product' AND status='active' AND quantity IS NOT NULL AND quantity BETWEEN 1 AND 2 ORDER BY quantity, updated_at DESC LIMIT 50", [uid]),
-      db.all("SELECT s.listing_id, s.publish_at, l.title FROM market_schedule s JOIN market_listings l ON l.id = s.listing_id WHERE s.seller_id=$1 AND l.seller_id=$1 AND l.status='draft' AND s.publish_at >= $2 AND s.publish_at < $3 ORDER BY s.publish_at LIMIT 50", [uid, t0, t1])
+      // v2.211: the one stock rule (market-stock LOW_SQL / OUT_SQL): the seller's threshold per product and option, default 3
+      S ? db.all(`SELECT l.id, l.title, l.quantity FROM market_listings l WHERE l.seller_id=$1 AND ${S.OUT_SQL("l")} ORDER BY l.updated_at DESC LIMIT 50`, [uid])
+        : db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND kind='product' AND (status='sold_out' OR (status='active' AND quantity=0)) ORDER BY updated_at DESC LIMIT 50", [uid]),
+      S ? db.all(`SELECT l.id, l.title, l.quantity FROM market_listings l WHERE l.seller_id=$1 AND ${S.LOW_SQL("l")} ORDER BY l.quantity, l.updated_at DESC LIMIT 50`, [uid])
+        : db.all("SELECT id, title, quantity FROM market_listings WHERE seller_id=$1 AND kind='product' AND status='active' AND quantity IS NOT NULL AND quantity BETWEEN 1 AND 2 ORDER BY quantity, updated_at DESC LIMIT 50", [uid]),
+      db.all("SELECT s.listing_id, s.publish_at, l.title FROM market_schedule s JOIN market_listings l ON l.id = s.listing_id WHERE s.seller_id=$1 AND l.seller_id=$1 AND l.status='draft' AND s.publish_at >= $2 AND s.publish_at < $3 ORDER BY s.publish_at LIMIT 50", [uid, t0, t1]),
+      S ? S.oversoldOpen(uid) : []
     ]);
     const it = (l) => ({ id: l.id, title: l.title, qty: l.quantity == null ? null : Number(l.quantity) });
     const out_ = [];
+    if (over.length) out_.push({ key: "oversold", n: over.length, order: over[0].order, title: over[0].title || "", short: over[0].short, since: over[0].at }); // v2.211: paid, not enough stock
     if (dsp.length) out_.push({ key: "dispute", n: dsp.length, since: iso(dsp[0].created_at), order: dsp[0].order_id });
     if (N(ship)) out_.push({ key: "ship", n: N(ship), since: iso(ship.at) });
     if (ret.length) out_.push({ key: "return", n: ret.length, since: iso(ret[0].created_at), order: ret[0].order_id, title: ret[0].title || "" });

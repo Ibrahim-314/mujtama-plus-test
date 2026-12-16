@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASELINE = path.join(ROOT, "tools/i18n-coverage.baseline.json");
-const CATALOGS = ["i18n-en.js", "i18n-enplus.js", "i18n-enextra.js"];
+const CATALOGS = ["i18n-en.js", "i18n-enplus.js", "i18n-enextra.js", "i18n-enstock.js"]; // v2.211: + the inventory catalogue (lazy, with "mk54")
 const SKIP = (f) => f.startsWith("i18n") || f.startsWith("help-content") || f === "sw.js" || f === "store.js";
 
 const AR = /[\u0600-\u06FF]/;
