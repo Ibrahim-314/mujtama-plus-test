@@ -422,3 +422,87 @@ test("services and digital products have no stock moves and are unaffected; ledg
   // every move has its quantities filled (no half-written row)
   assert.equal(Number((await db().get("SELECT COUNT(*) AS n FROM market_stock_moves WHERE qty_after IS NULL")).n), 0);
 });
+
+test("review: «أعد للمخزون» needs the seller's «received» — a return closed by staff before that is not enough; once only", async () => {
+  const a = await makeAdmin();
+  const lid = await listing(S, 10);
+  const delivered = async (c) => { const oid = await paidOrder(c, lid, 1); assert.ok(!(await act(S, oid, "ship")).error); const k = await act(c, oid, "confirm"); assert.ok(!k.error, k.error); return oid; };
+  const ask = async (c, oid) => { H.app.ctx.rl.w.clear(); const r = await c.req("POST", `/api/market/v6/orders/${oid}/return`, { reason: "damaged", details: "وصل المنتج وفيه كسر واضح في العلبة" }); assert.ok(!r.error, r.error); return r.returnRequest.id; };
+  const step = async (c, rid, action, extra = {}) => { H.app.ctx.rl.w.clear(); const r = await c.req("POST", `/api/market/v6/returns/${rid}`, { action, ...extra }); assert.ok(!r.error, `${action}: ${r.error}`); return r.returnRequest; };
+  const close = async (rid) => { H.app.ctx.rl.w.clear(); const r = await a.req("POST", `/api/admin/market/returns/${rid}`, { action: "close", note: "أُغلق من الإدارة" }); assert.ok(!r.error, r.error); assert.equal(r.returnRequest.status, "closed"); };
+  const rs = (oid) => { H.app.ctx.rl.w.clear(); return S.req("POST", `/api/market/stock/orders/${oid}/restock`, { inspected: true }); };
+  const [o1, o2, o3, o4] = [await delivered(B1), await delivered(B2), await delivered(B3), await delivered(B1)];
+  assert.equal(await q(lid), 6);
+  // 1) requested → closed by staff: the seller never received anything
+  const r1 = await ask(B1, o1); await close(r1);
+  assert.equal((await rs(o1)).status, 409, "requested → closed: not eligible");
+  // 2) accepted → sent_back → closed by staff: on its way, not received
+  const r2 = await ask(B2, o2); await step(S, r2, "accept"); await step(B2, r2, "sent_back", { tracking: "TRK1" }); await close(r2);
+  assert.equal((await rs(o2)).status, 409, "sent_back → closed: not eligible");
+  // 3) … → received → closed by staff: the seller's «received» is kept as a move, so it stays eligible after the close
+  const r3 = await ask(B3, o3); await step(S, r3, "accept"); await step(B3, r3, "sent_back", { tracking: "TRK2" }); await step(S, r3, "received"); await close(r3);
+  assert.deepEqual((await movesOf(o3)).map((m) => [m.kind, Number(m.delta), Number(m.qty_before), Number(m.qty_after)]), [["reserve", -1, 8, 7], ["return_received", 0, 6, 6]]);
+  // 4) received, not closed yet
+  const r4 = await ask(B1, o4); await step(S, r4, "accept"); await step(B1, r4, "sent_back", { tracking: "TRK3" }); await step(S, r4, "received");
+  const inv = await S.req("GET", "/api/market/stock/inventory");
+  const queued = inv.restock.map((x) => x.order);
+  assert.ok(queued.includes(o3) && queued.includes(o4), "received (closed or not) waits for the seller");
+  assert.ok(!queued.includes(o1) && !queued.includes(o2), "never received → not offered");
+  const x3 = await rs(o3); assert.ok(!x3.error, x3.error); assert.equal(x3.before, 6); assert.equal(x3.after, 7);
+  assert.equal((await rs(o3)).status, 409, "twice → refused");
+  const x4 = await rs(o4); assert.ok(!x4.error, x4.error); assert.equal(x4.after, 8);
+  assert.equal((await rs(o4)).status, 409);
+  assert.equal(await q(lid), 8);
+  for (const o of [o3, o4]) assert.equal((await movesOf(o)).filter((m) => m.kind === "restock_return").length, 1);
+  for (const o of [o1, o2]) assert.equal((await movesOf(o)).filter((m) => m.kind === "restock_return").length, 0);
+  // a repeated «received» (the same seller, again) adds no second proof row
+  await H.app.ctx.services.marketStock.returnReceived(await orow(o4), S.id);
+  assert.equal((await movesOf(o4)).filter((m) => m.kind === "return_received").length, 1);
+  assert.ok(await ledgerBalanced()); assert.ok(await journalsBalanced());
+});
+
+test("review: late payment under concurrency — the move records the real quantities before / after, never a stale or default value", async () => {
+  const stock = H.app.ctx.services.marketStock;
+  const lid = await listing(S, 1);
+  assert.ok(!(await variants(S, lid, [{ attrs: { size: "L" }, stock: 3 }])).error);
+  const [v] = await vs(lid);
+  const cancelled = async (c, qty) => { const r = await orderOk(c, lid, qty, v.id); assert.ok(!(await act(c, r.order.id, "cancel")).error); return orow(r.order.id); };
+  const money = async () => db().get("SELECT (SELECT COUNT(*) FROM ledger_entries) AS l, (SELECT COUNT(*) FROM market_escrow) AS e");
+  // run lateReserve inside a transaction whose conditional update is preceded by another writer changing the option's stock
+  const race = (o, change) => stock.tx(async (t) => {
+    let n = 0; const w = Object.create(t);
+    w.get = async (sql, p) => { if (/UPDATE market_variants SET stock=stock-/.test(sql)) { const to = change(n++); if (to != null) await t.run("UPDATE market_variants SET stock=$1 WHERE id=$2", [to, v.id]); } return t.get(sql, p); };
+    return stock.lateReserve(w, o);
+  });
+  const m0 = await money();
+  // A) wants 2, reads 3, another order leaves 1 before the update → re-reads, takes the 1 left, 1 short
+  const oa = await cancelled(B1, 2); assert.equal((await vs(lid))[0].stock, 3);
+  const ra = await race(oa, (i) => (i === 0 ? 1 : null));
+  assert.deepEqual(ra, { oversold: 1, before: 1, after: 0 });
+  let mv = (await movesOf(oa.id)).at(-1);
+  assert.deepEqual([mv.kind, Number(mv.delta), Number(mv.qty_before), Number(mv.qty_after), mv.variant_id], ["oversold", -1, 1, 0, v.id]);
+  assert.match(mv.reason, /short 1 of 2/);
+  assert.equal((await vs(lid))[0].stock, 0); assert.equal(await q(lid), 0, "listing total follows its option");
+  // B) wants 1, reads 2, the stock drops to 0 first → takes nothing; before = after = 0 (the real value, not the 2 it first read)
+  await H.app.ctx.services.marketStock.apply(db(), { listing: await db().get("SELECT * FROM market_listings WHERE id=$1", [lid]), variant: (await vs(lid))[0], kind: "adjust_add", delta: 2, reason: "new_stock", ikey: "m54-review-add-" + Date.now() });
+  const ob = await cancelled(B2, 1); assert.equal((await vs(lid))[0].stock, 2);
+  const rb = await race(ob, (i) => (i === 0 ? 0 : null));
+  assert.deepEqual(rb, { oversold: 1, before: 0, after: 0 });
+  mv = (await movesOf(ob.id)).at(-1);
+  assert.deepEqual([mv.kind, Number(mv.delta), Number(mv.qty_before), Number(mv.qty_after)], ["oversold", 0, 0, 0]);
+  // C) the stock keeps changing on every try → after 5 tries nothing is taken; the move records what is there now
+  await H.app.ctx.services.marketStock.apply(db(), { listing: await db().get("SELECT * FROM market_listings WHERE id=$1", [lid]), variant: (await vs(lid))[0], kind: "adjust_add", delta: 4, reason: "new_stock", ikey: "m54-review-add2-" + Date.now() });
+  const oc = await cancelled(B3, 1); assert.equal((await vs(lid))[0].stock, 4);
+  const rc = await race(oc, (i) => 9 - i); // 9, 8, 7, 6, 5 — always different from what was just read
+  assert.equal(rc.oversold, 1); assert.equal(rc.before, rc.after);
+  mv = (await movesOf(oc.id)).at(-1);
+  assert.equal(Number(mv.qty_before), (await vs(lid))[0].stock, "the recorded value is the real stock");
+  assert.equal(Number(mv.delta), 0);
+  // repeated callback: nothing changes, no second move
+  assert.deepEqual(await race(oa, () => null), { dup: true });
+  assert.equal((await movesOf(oa.id)).filter((m) => ["late_reserve", "oversold"].includes(m.kind)).length, 1);
+  // money: lateReserve itself never writes the ledger or the escrow
+  assert.deepEqual(await money(), m0);
+  assert.ok(Number((await vs(lid))[0].stock) >= 0);
+  assert.equal(Number((await db().get("SELECT COUNT(*) AS n FROM market_stock_moves WHERE qty_after IS NULL")).n), 0);
+});

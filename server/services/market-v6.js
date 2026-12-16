@@ -245,6 +245,8 @@ module.exports = (ctx) => {
     const res = await db.run(`UPDATE market_returns SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(", ")} WHERE id=$${keys.length + 1} AND status=$${keys.length + 2}`, [...keys.map((k) => sets[k]), r.id, r.status]);
     if (!res?.changes) throw fail(409, "return_state", "تغيّرت حالة الطلب، حدّث الصفحة");
     const o = await db.get("SELECT * FROM market_orders WHERE id=$1", [r.order_id]);
+    // v2.211 (M5-4): the seller's «استلمت المنتج» is kept as a stock move, so «أعد للمخزون» still knows it after the return is closed
+    if (o && to === "received") await ctx.services.marketStock?.returnReceived(o, user.id);
     if (o) await chatNote(o, "return_" + to, `طلب الاسترجاع: ${RETURN_STATUS[to]}`, user.id);
     for (const uid of [r.buyer_id, r.seller_id]) if (uid !== user.id) await notify(uid, "market_return_update", { actor: user.id, ref: r.order_id });
     return { returnRequest: await returnClient(await db.get("SELECT * FROM market_returns WHERE id=$1", [r.id]), user) };

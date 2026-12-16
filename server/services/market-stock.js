@@ -24,7 +24,7 @@ const { E, HttpError, id } = require("../lib/core");
 const DEFAULT_LOW = 3;
 const MAX_QTY = 1e6, MAX_VARIANT = 10000, MAX_LOW = 10000;
 const REASONS = ["new_stock", "count", "damaged", "returned", "other"];
-const KINDS = ["init", "adjust_add", "adjust_remove", "adjust_set", "reserve", "release", "restock_refund", "restock_return", "refund_no_restock", "late_reserve", "oversold"];
+const KINDS = ["init", "adjust_add", "adjust_remove", "adjust_set", "reserve", "release", "restock_refund", "restock_return", "refund_no_restock", "late_reserve", "oversold", "return_received"];
 const OPEN_ORDER = ["pending_payment", "paid_held", "shipped", "delivered", "disputed"];
 const S = "/api/market/stock";
 
@@ -191,24 +191,51 @@ module.exports = (ctx) => {
   async function lateReserve(t, o) {
     const { l, v } = await orderStock(t, o);
     if (!l || (!v && l.quantity == null)) return { skipped: true };
-    const gainedOptions = !v && !!(await t.get("SELECT 1 AS x FROM market_variants WHERE listing_id=$1 LIMIT 1", [l.id]));
-    const want = Number(o.qty), have = gainedOptions ? 0 : Math.max(0, Number(v ? v.stock : l.quantity)); // no option to take from → all oversold
-    if (have >= want) return apply(t, { listing: l, variant: v, kind: "late_reserve", delta: -want, reason: "late_payment", refType: "order", refId: o.id, ikey: `order:${o.id}:late` });
-    const mid = await claim(t, { listing: l.id, variant: v?.id, seller: l.seller_id, kind: "oversold", delta: 0, reason: `late_payment:short ${want - have} of ${want}`, refType: "order", refId: o.id, ikey: `order:${o.id}:late` });
+    // the move is claimed first: a repeated payment callback stops here and changes nothing
+    const mid = await claim(t, { listing: l.id, variant: v?.id, seller: l.seller_id, kind: "late_reserve", delta: 0, reason: "late_payment", refType: "order", refId: o.id, ikey: `order:${o.id}:late` });
     if (!mid) return { dup: true };
-    let after = have;
-    if (have > 0) {
+    const gainedOptions = !v && !!(await t.get("SELECT 1 AS x FROM market_variants WHERE listing_id=$1 LIMIT 1", [l.id])); // no option to take from → all oversold
+    const want = Number(o.qty);
+    const read = async () => Number(v ? (await t.get("SELECT stock FROM market_variants WHERE id=$1", [v.id]))?.stock ?? 0 : (await t.get("SELECT quantity FROM market_listings WHERE id=$1", [l.id]))?.quantity ?? 0);
+    // compare-and-set on the value just read: before / after are always the real quantities, even when an order or an edit lands in between
+    let before = null, take = 0;
+    for (let i = 0; i < 5 && before === null; i++) {
+      const cur = await read();
+      const n = gainedOptions ? 0 : Math.min(want, Math.max(0, cur));
+      if (n === 0) { before = cur; break; }
       const row = v
-        ? await t.get("UPDATE market_variants SET stock=stock-$1, updated_at=$2 WHERE id=$3 AND stock >= $1 RETURNING stock", [have, nowIso(), v.id])
-        : await t.get("UPDATE market_listings SET quantity=quantity-$1, updated_at=$2 WHERE id=$3 AND quantity >= $1 RETURNING quantity", [have, nowIso(), l.id]);
-      after = row ? Number(v ? row.stock : row.quantity) : have;
-      if (v) await t.run("UPDATE market_listings SET quantity=(SELECT COALESCE(SUM(stock),0) FROM market_variants WHERE listing_id=$1) WHERE id=$1", [l.id]);
+        ? await t.get("UPDATE market_variants SET stock=stock-$1, updated_at=$2 WHERE id=$3 AND stock=$4 RETURNING stock", [n, nowIso(), v.id, cur])
+        : await t.get("UPDATE market_listings SET quantity=quantity-$1, updated_at=$2 WHERE id=$3 AND quantity=$4 RETURNING quantity", [n, nowIso(), l.id, cur]);
+      if (row) { before = cur; take = n; }
     }
+    if (before === null) before = await read(); // kept changing: take nothing, record what is there now
+    const after = before - take, short = want - take;
+    if (v && take) await t.run("UPDATE market_listings SET quantity=(SELECT COALESCE(SUM(stock),0) FROM market_variants WHERE listing_id=$1) WHERE id=$1", [l.id]);
     await syncStatus(t, l.id);
-    await fill(t, mid, have, after, after - have);
-    queue(t, { kind: "oversold", seller: l.seller_id, order: o.id });
-    return { oversold: want - have, before: have, after };
+    await t.run("UPDATE market_stock_moves SET kind=$1, delta=$2, qty_before=$3, qty_after=$4, reason=$5 WHERE id=$6",
+      [short ? "oversold" : "late_reserve", -take, before, after, short ? `late_payment:short ${short} of ${want}` : "late_payment", mid]);
+    if (short) { queue(t, { kind: "oversold", seller: l.seller_id, order: o.id }); return { oversold: short, before, after }; }
+    const low = lowOf(v, l);
+    if (before > low && after <= low && l.kind === "product") queue(t, { kind: "low", seller: l.seller_id, listing: l.id });
+    return { before, after, delta: -take };
   }
+
+  /** the seller marked a return «استلمت المنتج»: a zero move is the proof a later close keeps (the return row only keeps its last status) */
+  async function returnReceived(o, actor) {
+    return tx(async (t) => {
+      const { l, v } = await orderStock(t, o);
+      if (!l || (!v && l.quantity == null)) return { skipped: true };
+      const q = Number(v ? v.stock : l.quantity);
+      const mid = await claim(t, { listing: l.id, variant: v?.id, seller: l.seller_id, kind: "return_received", delta: 0, reason: "return_received", refType: "order", refId: o.id, actor, ikey: `order:${o.id}:return_received` });
+      if (mid) await fill(t, mid, q, q, 0);
+      return { ok: !!mid };
+    });
+  }
+  /** «أعد للمخزون» is open when: the return is «received»; or it was closed AFTER the seller marked it received (the move above);
+   *  or, with no return request at all, the order was refunded after shipping (the seller confirms receipt and inspection). */
+  const RESTOCK_SQL = (o = "o", r = "r") => `((${r}.order_id IS NULL AND ${o}.status='refunded' AND (${o}.shipped_at IS NOT NULL OR ${o}.delivered_at IS NOT NULL))
+    OR ${r}.status='received'
+    OR (${r}.status='closed' AND EXISTS (SELECT 1 FROM market_stock_moves rx WHERE rx.ref_type='order' AND rx.ref_id=${o}.id AND rx.kind='return_received')))`;
 
   /* ---------- seller-facing reads ---------- */
   async function ownListing(user, lid) {
@@ -260,7 +287,7 @@ module.exports = (ctx) => {
   async function restockQueue(uid) {
     const rows = await db.all(`SELECT o.*, r.status AS rstatus, m.variant_label FROM market_orders o
       LEFT JOIN market_returns r ON r.order_id = o.id LEFT JOIN market_order_meta m ON m.order_id = o.id
-      WHERE o.seller_id=$1 AND ((o.status='refunded' AND (o.shipped_at IS NOT NULL OR o.delivered_at IS NOT NULL)) OR r.status IN ('received','closed'))
+      WHERE o.seller_id=$1 AND ${RESTOCK_SQL()}
       AND EXISTS (SELECT 1 FROM market_listings l WHERE l.id = o.listing_id AND l.quantity IS NOT NULL AND l.status <> 'removed') ORDER BY o.updated_at DESC LIMIT 20`, [uid]);
     if (!rows.length) return [];
     const ids = rows.map((r) => r.id);
@@ -271,7 +298,7 @@ module.exports = (ctx) => {
       for (const m of mv) if (m.ref_id === r.id) { if (["reserve", "late_reserve", "oversold"].includes(m.kind)) { taken += -Number(m.delta); gen++; } if (["release", "restock_refund", "restock_return"].includes(m.kind)) back += Number(m.delta); }
       const left = taken - back;
       if (!gen || left <= 0) continue; // orders from before v2.211 have no history to restock from
-      out.push({ order: r.id, title: r.title, qty: left, listing: r.listing_id, variant: r.variant_label || null, why: r.rstatus === "received" || r.rstatus === "closed" ? "return_received" : "refunded_after_shipping" });
+      out.push({ order: r.id, title: r.title, qty: left, listing: r.listing_id, variant: r.variant_label || null, why: r.rstatus ? "return_received" : "refunded_after_shipping" });
     }
     return out;
   }
@@ -417,9 +444,8 @@ module.exports = (ctx) => {
     if (!o) throw E.nf("الطلب غير موجود");
     if (o.seller_id !== user.id) throw E.forbid("هذا الطلب ليس لك");
     if (b.inspected !== true) throw fail(422, "inspect_required", "أكّد أنك استلمت المنتج وفحصته");
-    const ret = await db.get("SELECT status FROM market_returns WHERE order_id=$1", [o.id]);
-    const eligible = (o.status === "refunded" && (o.shipped_at || o.delivered_at)) || (ret && ["received", "closed"].includes(ret.status));
-    if (!eligible) throw fail(409, "restock_not_allowed", "إعادة المخزون بعد استلام المرتجع فقط");
+    const ok = await db.get(`SELECT 1 AS x FROM market_orders o LEFT JOIN market_returns r ON r.order_id = o.id WHERE o.id=$1 AND ${RESTOCK_SQL()}`, [o.id]);
+    if (!ok) throw fail(409, "restock_not_allowed", "إعادة المخزون بعد أن تستلم المرتجع وتؤكد استلامه فقط");
     const h = await heldByOrder(db, o);
     if (h.legacy || h.taken <= 0) throw fail(409, "already_restocked", "لا توجد كمية من هذا الطلب لإعادتها للمخزون");
     // the whole quantity the order still holds goes back, once (a damaged unit is then removed with «اخصم» and its reason)
@@ -446,5 +472,5 @@ module.exports = (ctx) => {
   R.post(`${S}/bulk`, A(async (req) => bulk(req.user, body(req))));
   R.post(`${S}/orders/:id/restock`, A(async (req) => restock(req.user, req.params.id, body(req))));
 
-  return { DEFAULT_LOW, KINDS, REASONS, OPEN_ORDER, tx, apply, record, reserved, restoreOrder, onRefund, noRestock, lateReserve, LOW_SQL, OUT_SQL, lowOf, stateOf, cardState, oversoldOpen, inventory };
+  return { DEFAULT_LOW, KINDS, REASONS, OPEN_ORDER, tx, apply, record, reserved, restoreOrder, onRefund, noRestock, lateReserve, returnReceived, LOW_SQL, OUT_SQL, lowOf, stateOf, cardState, oversoldOpen, inventory };
 };

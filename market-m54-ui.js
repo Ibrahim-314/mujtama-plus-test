@@ -38,7 +38,6 @@
   const CLOSE = () => (typeof closeSheet === "function" ? closeSheet() : null);
   const T = (s) => (typeof toast === "function" ? toast(s) : null);
   const EN = () => typeof DB !== "undefined" && DB.settings?.lang === "en";
-  const lat = (n) => `<bdi dir="ltr">${h(String(n))}</bdi>`;
   /* writes whose refusal carries details (current quantity, a result per product): read the body ourselves, same headers as the app */
   async function call(method, path, body) {
     let r;
@@ -291,7 +290,7 @@
   /* ---------- per-product history ---------- */
   const KIND_L = {
     init: "الكمية عند الإضافة", adjust_add: "إضافة", adjust_remove: "خصم", adjust_set: "ضبط الكمية", reserve: "حُجز لطلب", release: "رجع للمتاح",
-    restock_refund: "رجع للمخزون: استرداد قبل الشحن", restock_return: "مرتجع أُعيد للمخزون", refund_no_restock: "استرداد بلا إعادة للمخزون", late_reserve: "خُصم لدفع متأخر", oversold: "بيع زائد: دُفع بلا مخزون كافٍ"
+    restock_refund: "رجع للمخزون: استرداد قبل الشحن", restock_return: "مرتجع أُعيد للمخزون", refund_no_restock: "استرداد بلا إعادة للمخزون", late_reserve: "خُصم لدفع متأخر", oversold: "بيع زائد: دُفع بلا مخزون كافٍ", return_received: "استلم البائع المرتجع"
   };
   const RELEASE_L = { buyer_cancelled: "ألغاه المشتري", seller_cancelled: "ألغاه البائع", payment_cancelled: "أُلغي الدفع", expired: "انتهت مهلة الدفع", payment_start_failed: "تعذّر بدء الدفع" };
   function moveLine(m) {

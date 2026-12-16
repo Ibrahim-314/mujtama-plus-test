@@ -69,6 +69,7 @@
 "رجع للمتاح": "Released",
 "رجع للمخزون: استرداد قبل الشحن": "Back in stock: refunded before shipping",
 "مرتجع أُعيد للمخزون": "Return added back to stock",
+"استلم البائع المرتجع": "Seller received the return",
 "استرداد بلا إعادة للمخزون": "Refund, not restocked",
 "خُصم لدفع متأخر": "Taken for a late payment",
 "ألغاه المشتري": "cancelled by the buyer",
