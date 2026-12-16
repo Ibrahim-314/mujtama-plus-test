@@ -476,22 +476,25 @@ test("bulk on several products: partial failure shows each product's reason; sta
   await P.click("#m52-selb");
   for (const id of [L.oud, L.musk, L.rose]) await P.click(`[data-sel="${id}"]`);
   await P.click('[data-bulk="stock"]');
-  await P.waitForSelector("#m52-bv");
-  assert.equal(await P.evaluate(() => document.querySelector("#m52-bh").textContent), "تعديل الكمية لـ ٣ منتجات");
-  await P.fill("#m52-bv", "9");
-  await P.click("#m52-bgo");
-  await P.waitForSelector("#m52-rh");
-  assert.match(await P.evaluate(() => document.querySelector("#sheet .m52-sub").textContent), /تم ٢ من ٣/);
-  const rows = await P.evaluate(() => [...document.querySelectorAll("#sheet .m52-res li")].map(li => ({ ok: li.className, t: li.textContent })));
+  // v2.211 «M5-4» (approved): the quantity action opens the inventory bulk sheet — «add» by default, before → after, options skipped
+  await P.waitForSelector("#m54-pv li");
+  assert.equal(await P.evaluate(() => document.querySelector('input[name="m54-bm"]:checked').value), "add");
+  await P.check('input[name="m54-bm"][value="set"]');
+  assert.match(await P.evaluate(() => document.querySelector("#m54-bh").textContent), /ضبط الكمية لـ منتجين/);
+  await P.fill("#m54-bq", "9");
+  await P.click("#m54-bgo");
+  await P.waitForSelector(".m54-res li");
+  const rows = await P.evaluate(() => [...document.querySelectorAll("#sheet .m54-res li")].map(li => ({ ok: li.className, t: li.textContent })));
   assert.equal(rows.length, 3);
-  const bad = rows.filter(r => r.ok === "no");
-  assert.equal(bad.length, 1);
-  assert.match(bad[0].t, /عطر دهن العود الملكي.*خيارات/);
+  assert.equal(rows.filter(r => r.ok === "ok").length, 2);
+  const skipped = rows.filter(r => r.ok === "");
+  assert.equal(skipped.length, 1);
+  assert.match(skipped[0].t, /عطر دهن العود الملكي.*خيارات/);
   const q1 = Object.fromEntries((await mine()).map(x => [x.id, x.quantity]));
   assert.equal(q1[L.musk], 9);
   assert.equal(q1[L.rose], 9);
   assert.equal(q1[L.oud], q0[L.oud]);
-  await P.click("#m52-rok");
+  await P.click("#m54-bdone");
   await call("PATCH", `/api/market/listings/${L.musk}`, { quantity: q0[L.musk] });
   await call("PATCH", `/api/market/listings/${L.rose}`, { quantity: q0[L.rose] });
   // pause on two where the server refuses one (as it does for someone else's product): one ok, one with the server's reason
