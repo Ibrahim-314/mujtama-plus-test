@@ -28,9 +28,14 @@ if [[ ! -s secrets/database_url ]]; then
   printf 'postgres://mujtama:%s@pgbouncer:5432/mujtama' "$DB_PASSWORD" > secrets/database_url
   echo "Created secrets/database_url"
 fi
-if [[ ! -s secrets/pi_api_key ]]; then
+if grep -Eq '^[[:space:]]*PI_ENABLED=1([[:space:]]|$)' .env; then
+  if [[ ! -s secrets/pi_api_key || "$(cat secrets/pi_api_key)" == "disabled" ]]; then
+    echo "PI_ENABLED=1 requires a real value in secrets/pi_api_key" >&2
+    exit 1
+  fi
+elif [[ ! -s secrets/pi_api_key ]]; then
   printf 'disabled' > secrets/pi_api_key
-  echo "Created placeholder secrets/pi_api_key (PI_ENABLED remains off until configured)"
+  echo "Created placeholder secrets/pi_api_key (Pi remains disabled)"
 fi
 if [[ ! -s secrets/backup_passphrase ]]; then
   openssl rand -hex 32 > secrets/backup_passphrase
