@@ -78,3 +78,8 @@ These files describe the optional Docker Compose self-hosted stack. Their presen
 
 - The SQLite DB adapter falls back to SQLITE_FILE (or its default data.sqlite path) when connect() receives no URL. The DR drill's current source/scratch guard compares only DATABASE_URL, not that SQLite file path. This guard gap is tracked as REPO-010; do not supply a custom SQLite scratch path until separately fixed and tested.
 - The logical backup walks tables and executes independent SELECT statements without one consistent read transaction. Under concurrent PostgreSQL writes, statements may observe different committed snapshots. This is tracked as REPO-011; a successful row-count restore check is not a proof of point-in-time consistency.
+
+
+### Backup pipeline integrity finding (REPO-013)
+
+The Compose backup service invokes `ops/backup/backup.sh` daily. That script pipes `pg_dump` directly into OpenSSL under POSIX `/bin/sh` with `set -eu`, but no portable `pipefail` behavior. A failing `pg_dump` can therefore be masked when OpenSSL successfully encrypts partial stdin; the script may write a checksum and report success. The checksum does not establish dump completeness. This is recorded as REPO-013 (high priority). A safe repair should stage the dump and encrypted output separately, check each command's exit status, validate the dump before atomic publication, and clean temporary files on failure. No live backup was run in this audit.
