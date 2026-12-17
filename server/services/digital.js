@@ -220,7 +220,10 @@ module.exports = (ctx, opts = {}) => {
       const ins = await t.run("INSERT INTO digital_entitlements(id,order_id,listing_id,buyer_id,seller_id,license_key,downloads,download_limit,status,granted_at) VALUES($1,$2,$3,$4,$5,$6,0,$7,'active',$8) ON CONFLICT (order_id) DO NOTHING",
         [id("dge"), o.id, l.id, o.buyer_id, o.seller_id, Number(p.license) ? licenseKey() : null, Number(p.download_limit), at]);
       if (!ins.changes) return null;
-      return I().transition(t, o, "delivered", ["paid_held"], { delivered_at: at });
+      const x = await I().transition(t, o, "delivered", ["paid_held"], { delivered_at: at });
+      // v2.212 «M5-5»: the order history, in the same transaction (the delivery made by the digital store itself)
+      if (x) await ctx.services.marketOrders?.record(t, o, { kind: "delivered", from: "paid_held", to: "delivered", actor: "system", meta: { digital: true } });
+      return x;
     });
     if (!n) return;
     await I().systemMessage(n, "digital_delivered", { actor: o.seller_id });

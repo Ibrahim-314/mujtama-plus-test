@@ -22,8 +22,10 @@
   const pi = (n) => `<bdi dir="ltr" class="mk-n">${h(num(n))} π</bdi>`;
   const piTxt = (n) => `${num(n)} Pi`;
   const cnt = (n) => Number(n || 0).toLocaleString("ar-EG");
-  const DTF = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }); // v2.203 M0: one date format on every market screen — «١٠ ديسمبر ٢٠٢٦، ٢:٥٧ م»
-  const day = (iso) => { if (!iso) return "—"; try { return DTF.format(new Date(iso)).replace(" في ", "، "); } catch { return String(iso); } };
+  // v2.203 M0: one date format on every market screen — «١٠ ديسمبر ٢٠٢٦، ٢:٥٧ م»; v2.212: in English «15 December 2026, 1:19 pm»
+  // (picked when formatting: the chunk can load before the language setting does; titles and sentences then read English too)
+  const DTF = {}, dtf = () => { const L = typeof DB !== "undefined" && DB.settings?.lang === "en" ? "en-GB" : "ar-EG"; return (DTF[L] ||= new Intl.DateTimeFormat(L, { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })); };
+  const day = (iso) => { if (!iso) return "—"; try { return dtf().format(new Date(iso)).replace(" في ", "، "); } catch { return String(iso); } };
   const list = (r, ...keys) => Array.isArray(r) ? r : (keys.map(k => r?.[k]).find(Array.isArray) || []);
   const safeUrl = (u) => (typeof u === "string" && /^(\/(?!\/)|https:\/\/|blob:)/.test(u) ? u : "");
   const meId = () => (typeof DB !== "undefined" ? DB.me : null);
@@ -656,6 +658,7 @@
     window.MPMarketPlus?.order(v, o, role, { reload, live: () => live(token) });
     window.MPMarketV5?.order(v, o, role); // v2.201: variant, shipping address, photos on the review
     v6((x) => x.order(v, o, role, { reload, live: () => live(token) })); // v2.202: timeline, «بدأت التجهيز», chat, return, reorder, invoice
+    window.MPM55?.order(v, o, role, { reload, live: () => live(token) }); // v2.212 «M5-5»: order history, ship sheet, status notes
     const rf = v.querySelector("#mk-rf");
     rf?.addEventListener("submit", async (e) => {
       e.preventDefault(); const rating = Number(rf.querySelector("input[name=mk-rating]:checked")?.value || 0), text = rf.querySelector("#mk-rtext").value.trim(), err = rf.querySelector("#mk-rerr");
@@ -996,9 +999,9 @@
       });
   /* v2.202 «السوق v6»: the sub-chunk "mk6" (market-v6-ui.js; its styles live in market-kit.css since v2.203) — loaded right after the market chunk; a hook waits for it */
   const v6 = (fn) => Promise.resolve(window.MPChunks?.load?.("mk6")).catch(() => { }).then(() => window.MPMarketV6 && fn(window.MPMarketV6)).catch(() => { });
-  /* v2.203 «السوق M0»: the sub-chunk "mk0" (market-m0-ui.js) after mk6 (v2.205: then «M2», sub-chunk "mk2" with its own sheet; v2.206: «M3» cart + checkout, "mk3"; v2.207: «M4» orders, "mk4"; v2.208: «M5-1» store identity, "mk51"; v2.209: «M5-2» product management, "mk52"; v2.210: «M5-3» seller home, "mk53"; v2.211: «M5-4» inventory, "mk54"), and the ONE market stylesheet market-kit.css (sub-chunk "mk5");
+  /* v2.203 «السوق M0»: the sub-chunk "mk0" (market-m0-ui.js) after mk6 (v2.205: then «M2», sub-chunk "mk2" with its own sheet; v2.206: «M3» cart + checkout, "mk3"; v2.207: «M4» orders, "mk4"; v2.208: «M5-1» store identity, "mk51"; v2.209: «M5-2» product management, "mk52"; v2.210: «M5-3» seller home, "mk53"; v2.211: «M5-4» inventory, "mk54"; v2.212: «M5-5» orders, "mk55"), and the ONE market stylesheet market-kit.css (sub-chunk "mk5");
    * product, order, store and cart wait for both (max 2.5 s) so they paint once, already styled */
-  let m0L = null; const m0w = () => (m0L ||= Promise.all([Promise.resolve(window.MPChunks?.load?.("mk5")).catch(() => { }), Promise.resolve(window.MPChunks?.load?.("mk6")).catch(() => { }).then(() => window.MPChunks?.load?.("mk0")).catch(() => { }).then(() => window.MPChunks?.load?.("mk2")).catch(() => { }).then(() => window.MPChunks?.load?.("mk3")).catch(() => { }).then(() => window.MPChunks?.load?.("mk4")).catch(() => { }).then(() => window.MPChunks?.load?.("mk51")).catch(() => { }).then(() => window.MPChunks?.load?.("mk52")).catch(() => { }).then(() => window.MPChunks?.load?.("mk53")).catch(() => { }).then(() => window.MPChunks?.load?.("mk54")).catch(() => { })]), Promise.race([m0L, new Promise((r) => setTimeout(r, 2500))]));
+  let m0L = null; const m0w = () => (m0L ||= Promise.all([Promise.resolve(window.MPChunks?.load?.("mk5")).catch(() => { }), Promise.resolve(window.MPChunks?.load?.("mk6")).catch(() => { }).then(() => window.MPChunks?.load?.("mk0")).catch(() => { }).then(() => window.MPChunks?.load?.("mk2")).catch(() => { }).then(() => window.MPChunks?.load?.("mk3")).catch(() => { }).then(() => window.MPChunks?.load?.("mk4")).catch(() => { }).then(() => window.MPChunks?.load?.("mk51")).catch(() => { }).then(() => window.MPChunks?.load?.("mk52")).catch(() => { }).then(() => window.MPChunks?.load?.("mk53")).catch(() => { }).then(() => window.MPChunks?.load?.("mk54")).catch(() => { }).then(() => window.MPChunks?.load?.("mk55")).catch(() => { })]), Promise.race([m0L, new Promise((r) => setTimeout(r, 2500))]));
   window.MPMarket = { _u: { v6, m0w, piOn, hostOf, subnav, arN, piA, cover, list, SORT, h, enc, api, pi, piTxt, num, cnt, day, icon, card, stars, errText, back, avatar, chip, begin, live, focusH, confirmSheet, errBox, CAT, CATS, LST, OST, meId, imgOf, safeUrl, say }, grid: gridView, item: itemView, form: formView, orders: ordersView, order: orderView, seller: sellerView, admin: adminDisputes, lightbox, filters: G, advisor: advisorView, version: "2.13.0" };
   piCfg().catch(() => { }); mkCfg().catch(() => { }); m0w(); // v2.202: warm «السوق v6» with the market chunk; v2.203: then «السوق M0»
   if (/^#\/(market|admin\/market)(\/|$|\?)/.test(location.hash) && typeof DB !== "undefined" && DB.onboarded) route();

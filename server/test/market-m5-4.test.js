@@ -82,11 +82,11 @@ test("migration 108: market_stock_moves + low_stock_at columns; ikey UNIQUE; dow
   assert.ok(idx.some((i) => i.name === "market_stock_moves_ikey" && Number(i.unique) === 1));
   const lid = await listing(S, 3);
   const before = Number((await db().get("SELECT COUNT(*) AS n FROM market_listings")).n);
-  assert.deepEqual(await mig.down(db(), 1), ["108_market_stock"]);
+  assert.deepEqual(await mig.down(db(), 2), ["109_market_order_events", "108_market_stock"]); // v2.212 «M5-5»: 109 sits on top of 108
   await assert.rejects(() => db().get("SELECT 1 FROM market_stock_moves"));
   assert.ok(!(await db().all("PRAGMA table_info(market_listings)")).some((r) => r.name === "low_stock_at"));
   assert.equal(Number((await db().get("SELECT COUNT(*) AS n FROM market_listings")).n), before, "no listing row lost");
-  assert.deepEqual(await mig.up(db()), ["108_market_stock"]);
+  assert.deepEqual(await mig.up(db()), ["108_market_stock", "109_market_order_events"]);
   assert.equal(await q(lid), 3, "quantities untouched by the migration");
 });
 
@@ -215,7 +215,7 @@ test("refund AFTER shipping and partial refunds never restock; «أعد للمخ
   // restock: inspection confirmation required, the other seller cannot, ineligible order refused
   const rs = (c, oid, b) => { H.app.ctx.rl.w.clear(); return c.req("POST", `/api/market/stock/orders/${oid}/restock`, b); };
   assert.equal((await rs(S, o1, {})).status, 422);
-  assert.equal((await rs(S2, o1, { inspected: true })).status, 403);
+  assert.equal((await rs(S2, o1, { inspected: true })).status, 404); // v2.212 (L2): another seller's order reads as missing
   assert.equal((await rs(S, o2, { inspected: true })).status, 409, "split order: no return received → not eligible");
   const r = await rs(S, o1, { inspected: true });
   assert.ok(!r.error, r.error); assert.equal(r.before, 1); assert.equal(r.after, 3);
@@ -426,7 +426,7 @@ test("services and digital products have no stock moves and are unaffected; ledg
 test("review: «أعد للمخزون» needs the seller's «received» — a return closed by staff before that is not enough; once only", async () => {
   const a = await makeAdmin();
   const lid = await listing(S, 10);
-  const delivered = async (c) => { const oid = await paidOrder(c, lid, 1); assert.ok(!(await act(S, oid, "ship")).error); const k = await act(c, oid, "confirm"); assert.ok(!k.error, k.error); return oid; };
+  const delivered = async (c) => { const oid = await paidOrder(c, lid, 1); assert.ok(!(await act(S, oid, "ship")).error); const k = await act(S, oid, "deliver"); assert.ok(!k.error, k.error); return oid; }; // v2.212 (H2): returns are asked on a delivered order (a completed one takes none)
   const ask = async (c, oid) => { H.app.ctx.rl.w.clear(); const r = await c.req("POST", `/api/market/v6/orders/${oid}/return`, { reason: "damaged", details: "وصل المنتج وفيه كسر واضح في العلبة" }); assert.ok(!r.error, r.error); return r.returnRequest.id; };
   const step = async (c, rid, action, extra = {}) => { H.app.ctx.rl.w.clear(); const r = await c.req("POST", `/api/market/v6/returns/${rid}`, { action, ...extra }); assert.ok(!r.error, `${action}: ${r.error}`); return r.returnRequest; };
   const close = async (rid) => { H.app.ctx.rl.w.clear(); const r = await a.req("POST", `/api/admin/market/returns/${rid}`, { action: "close", note: "أُغلق من الإدارة" }); assert.ok(!r.error, r.error); assert.equal(r.returnRequest.status, "closed"); };
@@ -510,7 +510,7 @@ test("review: late payment under concurrency — the move records the real quant
 test("review: «received» and its proof move are one transaction — a failed move rolls the status back; retry; once; race with a staff close", async () => {
   const a = await makeAdmin();
   const lid = await listing(S, 20);
-  const delivered = async (c) => { const oid = await paidOrder(c, lid, 1); assert.ok(!(await act(S, oid, "ship")).error); assert.ok(!(await act(c, oid, "confirm")).error); return oid; };
+  const delivered = async (c) => { const oid = await paidOrder(c, lid, 1); assert.ok(!(await act(S, oid, "ship")).error); assert.ok(!(await act(S, oid, "deliver")).error); return oid; }; // v2.212 (H2): delivered, not completed
   const ask = async (c, oid) => { H.app.ctx.rl.w.clear(); const r = await c.req("POST", `/api/market/v6/orders/${oid}/return`, { reason: "damaged", details: "وصل المنتج وفيه كسر واضح في العلبة" }); assert.ok(!r.error, r.error); return r.returnRequest.id; };
   const step = async (c, rid, action, extra = {}) => { H.app.ctx.rl.w.clear(); return c.req("POST", `/api/market/v6/returns/${rid}`, { action, ...extra }); };
   const ok = async (c, rid, action, extra) => { const r = await step(c, rid, action, extra); assert.ok(!r.error, `${action}: ${r.error}`); return r; };
@@ -560,10 +560,13 @@ test("review: «received» and its proof move are one transaction — a failed m
   // forced interleaving B: the seller's «received» (with its proof) lands after the staff request read «sent_back» and before its write
   //    → the staff conditional update finds nothing: 409; the return stays received with its proof, then a fresh close keeps it eligible
   const zb = await sentBack(B1);
-  const D = db(), realRun = D.run; let armed = true;
-  D.run = async function (sql, p) { if (armed && /^UPDATE market_returns SET/.test(sql) && /closed/.test(JSON.stringify(p))) { armed = false; const sv = await step(S, zb.rid, "received"); assert.ok(!sv.error, sv.error); } return realRun.call(this, sql, p); };
+  //    (v2.212: the staff write and its order-history event are one transaction, so the seller's step is injected just before that
+  //    transaction opens — still after the staff request read «sent_back» and before its conditional write; a single sqlite connection
+  //    cannot interleave inside an open transaction)
+  const D = db(), realDbTx = D.tx; let armed = true;
+  D.tx = async function (fn) { if (armed) { armed = false; const sv = await step(S, zb.rid, "received"); assert.ok(!sv.error, sv.error); } return realDbTx.call(this, fn); };
   let staffLate;
-  try { staffLate = await close(zb.rid); } finally { D.run = realRun; }
+  try { staffLate = await close(zb.rid); } finally { D.tx = realDbTx; }
   assert.equal(armed, false); assert.equal(staffLate.status, 409);
   assert.equal(await status(zb.rid), "received"); assert.equal(await proofs(zb.oid), 1);
   assert.ok(!(await close(zb.rid)).error);

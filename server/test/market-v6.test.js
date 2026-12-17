@@ -130,7 +130,7 @@ test("returns: window + validation + the whole flow, records only (escrow and or
   // too late / wrong state
   await orderRow("mo_6old", L.b, omar.id, sara.id, "completed", { delivered: at(20 * DAY), completed: at(18 * DAY) });
   assert.equal(code(await omar.req("POST", "/api/market/v6/orders/mo_6old/return", { reason: "damaged", details: "وصلت العباية فيها شق" })), "return_closed");
-  await orderRow("mo_6c", L.b, lina.id, sara.id, "completed", { delivered: at(2 * DAY), completed: at(DAY) });
+  await orderRow("mo_6c", L.b, lina.id, sara.id, "delivered", { delivered: at(2 * DAY) }); // v2.212 (H2): returns are for delivered orders; a completed one takes none (market-m5-5.test.js)
   const c = ok(await lina.req("POST", "/api/market/v6/orders/mo_6c/return", { reason: "changed_mind", details: "المقاس ما ناسبني للأسف" })).returnRequest;
   assert.equal(ok(await lina.req("POST", `/api/market/v6/returns/${c.id}`, { action: "cancel" })).returnRequest.status, "cancelled");
   assert.equal(ok(await lina.req("GET", "/api/market/v6/orders/mo_6c")).canReturn, true, "a cancelled request can be made again");

@@ -148,6 +148,14 @@
         host.querySelector("#sd-vk").addEventListener("submit", async (e) => { e.preventDefault(); const k = host.querySelector("#sd-k").value.trim(); if (!k) return; try { const r = await api("GET", "/api/me/digital/licenses?key=" + enc(k)); toast(r.valid ? `مفتاح صالح: ${r.title}` : "المفتاح غير صالح أو ليس لمنتجاتك"); } catch (er) { toast(errText(er)); } });
         return;
       }
+      // v2.212 «M5-5»: sections + counts + search + sort + pages (sub-chunk "mk55"); the old first-50 list stays as the fallback
+      const M55 = window.MPM55 || (await Promise.race([Promise.resolve(window.MPChunks?.load?.("mk55")).catch(() => { }), new Promise((r) => setTimeout(r, 2500))]), window.MPM55);
+      if (M55) {
+        if (!live() || qp().get("tab") !== "orders") return;
+        const q0 = qp();
+        return M55.sellerOrders(host, { section: q0.get("s"), q: q0.get("q"), sort: q0.get("o") }, { live: () => live() && qp().get("tab") === "orders" && (qp().get("sub") || "sales") === "sales",
+          onState: (st) => history.replaceState(null, "", `#/market/sell?tab=orders&sub=sales&s=${st.section}${st.sort !== "new" ? "&o=" + st.sort : ""}${st.q ? "&q=" + encodeURIComponent(st.q) : ""}`) });
+      }
       let rows; try { rows = list(await api("GET", "/api/me/market/orders?role=seller"), "items", "orders"); } catch (e) { if (live()) host.innerHTML = errBox(e); return; }
       if (!live()) return;
       host.innerHTML = rows.length ? `<ul class="card mk-list">${rows.map((o) => { const L = o.listing || {}, im = imgOf(L), src = safeUrl(im?.thumb || im?.url); return `<li class="mk-row" data-mk-o="${h(o.id)}">${src ? `<img class="mk-th" src="${h(src)}" alt="" loading="lazy">` : `<span class="mk-th" aria-hidden="true"></span>`}<div class="grow"><a href="#/market/orders/${enc(o.id)}">${h(L.title || o.title || "طلب")}</a>

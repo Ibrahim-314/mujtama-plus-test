@@ -139,10 +139,17 @@ module.exports = (ctx) => {
     const o = await orderOr404(user, oid);
     if (o.seller_id !== user.id) throw E.forbid("للبائع فقط");
     if (o.status !== "paid_held") throw fail(409, "order_state", "التجهيز يبدأ بعد الدفع وقبل الشحن");
-    const had = await db.get("SELECT preparing_at FROM market_order_progress WHERE order_id=$1", [o.id]);
-    if (had?.preparing_at) return orderExtras(user, oid);
     const at = nowIso(), note = one(b.note, 140) || null;
-    await db.run("INSERT INTO market_order_progress(order_id,preparing_at,note,updated_at) VALUES($1,$2,$3,$2) ON CONFLICT (order_id) DO UPDATE SET preparing_at=$2, note=$3, updated_at=$2", [o.id, at, note]);
+    // v2.212 (M5): one atomic claim — of two concurrent clicks exactly one sets preparing_at (and logs + notifies); the other changes nothing
+    const won = await db.tx(async (t) => {
+      const r = await t.run("INSERT INTO market_order_progress(order_id,preparing_at,note,updated_at) VALUES($1,$2,$3,$2) ON CONFLICT (order_id) DO UPDATE SET preparing_at=$2, note=$3, updated_at=$2 WHERE market_order_progress.preparing_at IS NULL", [o.id, at, note]);
+      if (!r.changes) return false;
+      const cur = await t.get("SELECT status FROM market_orders WHERE id=$1", [o.id]);
+      if (cur?.status !== "paid_held") throw fail(409, "order_state", "التجهيز يبدأ بعد الدفع وقبل الشحن");
+      await ctx.services.marketOrders?.record(t, o, { kind: "preparing", actor: user.id, reason: note });
+      return true;
+    });
+    if (!won) return orderExtras(user, oid);
     await chatNote(o, "preparing", "بدأ البائع تجهيز الطلب" + (note ? `: ${note}` : ""), user.id);
     await notify(o.buyer_id, "market_order_preparing", { actor: user.id, ref: o.id });
     return orderExtras(user, oid);
@@ -181,7 +188,10 @@ module.exports = (ctx) => {
   /* ======================= returns (records only) ======================= */
   function returnEligible(o) {
     if (o.status === "disputed") return { ok: false, why: "على الطلب نزاع مفتوح، تابعه من صفحة النزاع" };
-    if (!["delivered", "completed"].includes(o.status)) return { ok: false, why: "تقدر تطلب الاسترجاع بعد وصول الطلب" };
+    // v2.212 (H2, option «أ»): a completed order's money has been released to the seller, so no new return is opened through the app
+    // (existing return records stay exactly as they are)
+    if (o.status === "completed") return { ok: false, code: "completed", why: "اكتمل هذا الطلب وحُرّر المبلغ للبائع، لذلك لا يمكن طلب استرجاع عبر التطبيق. تواصل مع البائع مباشرة من محادثة الطلب." };
+    if (o.status !== "delivered") return { ok: false, why: "تقدر تطلب الاسترجاع بعد وصول الطلب" };
     const at = Date.parse(iso(o.delivered_at) || iso(o.completed_at) || iso(o.updated_at));
     if (Date.now() - at > RETURN_DAYS * DAY) return { ok: false, why: `مضى أكثر من ${RETURN_DAYS} يوماً على التسليم` };
     return { ok: true };
@@ -223,8 +233,18 @@ module.exports = (ctx) => {
     const old = await db.get("SELECT * FROM market_returns WHERE order_id=$1", [o.id]), at = nowIso();
     if (old && old.status !== "cancelled") throw fail(409, "already", "عندك طلب استرجاع على هذا الطلب");
     let rid = old?.id;
-    if (old) await db.run("UPDATE market_returns SET reason=$1, details=$2, photos=$3, status='requested', seller_note=NULL, admin_note=NULL, tracking=NULL, created_at=$4, updated_at=$4 WHERE id=$5", [b.reason, details, JSON.stringify(ph), at, old.id]);
-    else { rid = id("mr6"); await db.run("INSERT INTO market_returns(id,order_id,buyer_id,seller_id,reason,details,photos,status,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,'requested',$8,$8)", [rid, o.id, o.buyer_id, o.seller_id, b.reason, details, JSON.stringify(ph), at]); }
+    const dupe = () => fail(409, "already", "عندك طلب استرجاع على هذا الطلب");
+    // v2.212 (L1): two concurrent requests → one wins, the other gets 409 (never a 500 from the UNIQUE order_id); the reopen of a cancelled
+    // request is conditional too, and the event row is written in the same transaction
+    await db.tx(async (t) => {
+      if (old) { const r = await t.run("UPDATE market_returns SET reason=$1, details=$2, photos=$3, status='requested', seller_note=NULL, admin_note=NULL, tracking=NULL, created_at=$4, updated_at=$4 WHERE id=$5 AND status='cancelled'", [b.reason, details, JSON.stringify(ph), at, old.id]); if (!r.changes) throw dupe(); }
+      else {
+        rid = id("mr6");
+        const r = await t.run("INSERT INTO market_returns(id,order_id,buyer_id,seller_id,reason,details,photos,status,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,'requested',$8,$8) ON CONFLICT (order_id) DO NOTHING", [rid, o.id, o.buyer_id, o.seller_id, b.reason, details, JSON.stringify(ph), at]);
+        if (!r.changes) throw dupe();
+      }
+      await ctx.services.marketOrders?.record(t, o, { kind: "return_requested", actor: user.id, reason: b.reason, meta: { return: "requested" }, ikey: `return:${rid}:requested:${at}` });
+    });
     await chatNote(o, "return_requested", `طلب المشتري استرجاع المنتج: ${RETURN_REASONS[b.reason]}`, user.id);
     await notify(o.seller_id, "market_return_new", { actor: user.id, ref: o.id });
     return { returnRequest: await returnClient(await db.get("SELECT * FROM market_returns WHERE id=$1", [rid]), user) };
@@ -245,6 +265,8 @@ module.exports = (ctx) => {
     // conditional on the status just read: of two concurrent actions (the seller's «received», a staff «close») exactly one wins, the other gets 409
     const upd = (t) => t.run(`UPDATE market_returns SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(", ")} WHERE id=$${keys.length + 1} AND status=$${keys.length + 2}`, [...keys.map((k) => sets[k]), r.id, r.status]);
     const stale = () => fail(409, "return_state", "تغيّرت حالة الطلب، حدّث الصفحة");
+    // v2.212 (M2): the return step goes to the order history in the same transaction (ikey: this return, this step, from this status)
+    const logRet = (t) => ctx.services.marketOrders?.record(t, r.order_id, { kind: "return_" + to, actor: user.id, reason: note, meta: { return: to, ...(sets.tracking ? { tracking: sets.tracking } : {}) }, ikey: `return:${r.id}:${r.status}>${to}:${r.updated_at}` });
     const stock = ctx.services.marketStock;
     if (to === "received" && stock) {
       // v2.211 (M5-4): «received» and its proof (a return_received stock move, kept after a later close) are saved in ONE transaction:
@@ -254,10 +276,10 @@ module.exports = (ctx) => {
         if (!res?.changes) throw stale();
         const ord = await t.get("SELECT * FROM market_orders WHERE id=$1", [r.order_id]);
         if (ord) await stock.returnReceivedIn(t, ord, user.id);
+        await logRet(t);
       });
     } else {
-      const res = await upd(db);
-      if (!res?.changes) throw stale();
+      await db.tx(async (t) => { const res = await upd(t); if (!res?.changes) throw stale(); await logRet(t); });
     }
     const o = await db.get("SELECT * FROM market_orders WHERE id=$1", [r.order_id]);
     if (o) await chatNote(o, "return_" + to, `طلب الاسترجاع: ${RETURN_STATUS[to]}`, user.id);

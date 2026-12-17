@@ -77,6 +77,14 @@ test("buy → instant delivery + license; one per buyer; library links, buyer-bo
   assert.equal((await db().get("SELECT purpose FROM pi_transactions WHERE id=$1", [o.intent.id])).purpose, "market");
   await U.payIntent(buy, o.intent); await settle();
   const ord = await db().get("SELECT * FROM market_orders WHERE id=$1", [o.order.id]); assert.equal(ord.status, "delivered");
+  // v2.212 «M5-5»: the automatic digital delivery is in the order history (one event, system, meta.digital) and
+  // the seller has no physical step: no ship, no tracking, no manual delivery (409 digital_auto / no_shipping)
+  const ev = await db().all("SELECT kind,actor_id,meta FROM market_order_events WHERE order_id=$1 AND kind='delivered'", [ord.id]);
+  const J = (m) => (typeof m === "string" ? JSON.parse(m) : m);
+  assert.equal(ev.length, 1); assert.equal(ev[0].actor_id, null, "system"); assert.equal(J(ev[0].meta).digital, true);
+  assert.equal(J((await db().get("SELECT meta FROM market_order_events WHERE order_id=$1 AND kind='created'", [ord.id])).meta).delivery, "digital");
+  assert.equal((await sel.req("POST", `/api/market/plus/orders/${ord.id}/tracking`, { carrier: "smsa", number: "SM10002000" })).status, 409);
+  assert.equal((await sel.req("GET", `/api/market/plus/orders/${ord.id}`)).canTrack, false);
   assert.ok(await db().get("SELECT 1 x FROM messages WHERE conv=$1 AND text LIKE $2", [ord.conversation_id, "%مشترياتي%"]));
   assert.equal((await buy.req("POST", `/api/market/listings/${prodA}/order`, {})).code, "owned");
   assert.equal((await buy.req("GET", "/api/digital/products/" + prodA)).listing.buyReason, "owned");

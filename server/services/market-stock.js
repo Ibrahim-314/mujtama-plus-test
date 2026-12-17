@@ -444,7 +444,7 @@ module.exports = (ctx) => {
     hit("market_stock", user.id);
     const o = await db.get("SELECT * FROM market_orders WHERE id=$1", [String(oid || "").slice(0, 100)]);
     if (!o) throw E.nf("الطلب غير موجود");
-    if (o.seller_id !== user.id) throw E.forbid("هذا الطلب ليس لك");
+    if (o.seller_id !== user.id) throw E.nf("الطلب غير موجود"); // v2.212 (L2): another seller's order reads as missing (no 403 that confirms it exists)
     if (b.inspected !== true) throw fail(422, "inspect_required", "أكّد أنك استلمت المنتج وفحصته");
     const ok = await db.get(`SELECT 1 AS x FROM market_orders o LEFT JOIN market_returns r ON r.order_id = o.id WHERE o.id=$1 AND ${RESTOCK_SQL()}`, [o.id]);
     if (!ok) throw fail(409, "restock_not_allowed", "إعادة المخزون بعد أن تستلم المرتجع وتؤكد استلامه فقط");
