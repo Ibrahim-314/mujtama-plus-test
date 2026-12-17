@@ -25,24 +25,29 @@ jobs:
   compliance-tests:
     name: Account erasure and AI attachment safety
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       CI: "true"
       LOG_SILENT: "1"
-      # Intentionally do not set TEST_DATABASE_URL:
-      # the test harness must use its isolated in-memory SQLite database.
+      # Intentionally no TEST_DATABASE_URL:
+      # server/test/helpers.js defaults to isolated in-memory SQLite.
     steps:
       - name: Check out PR branch
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Set up Node.js 22 LTS
         uses: actions/setup-node@v4
         with:
-          node-version: "22.23.5"
+          node-version: "22"
           cache: npm
 
+      - name: Show runtime versions
+        run: |
+          node --version
+          npm --version
+
       - name: Install locked dependencies
-        run: npm ci --ignore-scripts
+        run: npm ci
 
       - name: Run focused compliance tests
         run: node --test --test-concurrency=1 server/test/compliance.test.js
