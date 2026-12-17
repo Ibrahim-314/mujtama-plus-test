@@ -261,3 +261,15 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Proposed fix:** Avoid relying on non-portable `pipefail`: write the custom dump to a protected temporary file first, check `pg_dump` exit status, then encrypt to a second temporary file, verify it with `pg_restore --list` (and preferably a restore drill), and atomically rename final artifact and checksum only after all checks pass. Ensure temporary files are removed on every exit and use restrictive permissions from creation.
 - **Required verification:** Stub `pg_dump` to emit partial bytes then exit non-zero while OpenSSL succeeds; assert the script fails, does not publish a final backup or checksum, preserves the previous valid backup, and cleans temporary files. Also test a successful dump/encrypt/list path and an interrupted encryption path.
 - **Fix state:** Not applied; no backup command was executed.
+
+
+### REPO-014 — AI vault rotation accepts any existing file as its required backup
+
+- **Status:** Confirmed by source inspection; no rotation was run.
+- **Priority:** High (recovery protection for encrypted member provider credentials).
+- **Locations:** `server/scripts/ai-vault-rotate.js`, `apply` command; `server/ai-core/rotate.js`, `backup()` and `apply()`.
+- **Evidence:** The CLI's `apply` branch checks only that the supplied `--backup=FILE` path exists, then checks the explicit confirmation flag and calls `R.apply(db, vault)`. It never reads, parses, hashes, or compares the supplied backup file before modifying rows. `R.backup()` emits a JSON document with kind `ai_credentials_encrypted_backup` and the encrypted credential columns, plus a SHA-256 value returned separately by the function; the CLI writes the JSON file and prints the hash, but the apply path does not validate either the backup format or that it contains the current credential rows. An empty, unrelated, stale, or malformed file therefore satisfies the CLI's backup precondition.
+- **Impact:** The operator can rotate encrypted credentials without a usable recovery snapshot. If the new key/configuration is later found defective, the expected rollback path may be unavailable or incomplete.
+- **Proposed fix:** Before any write, parse and validate the backup document, verify a recorded checksum (store it in a sidecar or authenticated manifest), and compare its credential identities/count and pre-rotation encrypted fields with the current rows that will be changed. Refuse apply on missing, malformed, stale, incomplete, or mismatched backup. Consider generating the backup atomically as part of the same guarded command and reporting its path/hash before confirmation.
+- **Required verification:** Test missing, empty, malformed, stale, wrong-kind, checksum-mismatched, incomplete, and exact-current backups. Every invalid case must fail before the first UPDATE; a valid backup must permit apply and restore all rotated rows to their original encrypted fields.
+- **Fix state:** Not applied; no vault key or credential row was changed during this audit.
