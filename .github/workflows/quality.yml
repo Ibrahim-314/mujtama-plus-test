@@ -2,9 +2,9 @@ name: Quality Gates
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, chore/phase1-security-deps-v2212]
   push:
-    branches: [main, chore/phase2-ci-gates-v2212]
+    branches: [main, chore/phase2-ci-gates-v2212-r2]
   workflow_dispatch:
 
 permissions:
