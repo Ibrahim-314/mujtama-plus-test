@@ -1,0 +1,56 @@
+# Repository findings register
+
+This register collects defects and risks discovered during repository organization. It is intentionally separate from the cleanup work: findings are documented with evidence and proposed verification, but are not silently fixed during the mapping phase.
+
+## Confirmed defects
+
+### REPO-001 — E2E build freshness check omits copied source directories
+
+- **Status:** Confirmed by source inspection; runtime reproduction still pending.
+- **Priority:** Medium (test reliability; can allow stale test artifacts).
+- **Location:** `tests/e2e/harness.js`, `ensureBuild()`, especially the recursive source walk around lines 17–20.
+- **Evidence:** `tools/build.mjs` copies `nabd/engine/` into `dist/nabd/engine/` and copies `assets/explore/` into `dist/assets/explore/`. The E2E harness freshness walk currently watches root JS/CSS/HTML, `tools/build.mjs`, `public/`, `vendor/`, and `video/`, but not those two copied source directories.
+- **Impact:** If an existing `dist/build.json` is newer than all watched paths, a later edit inside `nabd/engine/` or `assets/explore/` may not trigger a rebuild, so E2E can exercise stale copied assets.
+- **Proposed fix:** Include recursive walks of both directories in `ensureBuild()`; update its source-list comment.
+- **Required verification:** Add a focused harness/unit test that touching a file in each directory invalidates the build; run the affected E2E suites and the full build check.
+- **Fix state:** Not applied.
+
+## Confirmed structural constraints (not defects)
+
+### MOVE-001 — E2E tests read frontend source files from repository root
+
+- **Status:** Confirmed.
+- **Locations:** `tests/e2e/market-m5-5-v2212.e2e.test.js` (root-level i18n and market source files); `tests/e2e/nabd-v2105.e2e.test.js` (public game asset URL contract); `tests/e2e/ops.e2e.test.js` (server UI source path).
+- **Impact:** Moving source files without updating test filesystem paths or preserving public URLs can break tests or alter route contracts.
+- **Required handling:** Include test paths and public URL assertions in every relevant move plan.
+
+### MOVE-002 — Build parser depends on HTML attribute order and chunk metadata
+
+- **Status:** Confirmed by source inspection; not classified as a defect by itself.
+- **Location:** `tools/build.mjs`, script and stylesheet extraction regular expressions.
+- **Impact:** A seemingly harmless HTML attribute reorder or unsupported path shape may change chunk discovery and generated output.
+- **Required handling:** Preserve the accepted markup shape or replace the parser with a robust HTML parser in a separately tested change; add build assertions before large-scale moves.
+
+### MOVE-003 — Gallery depends on raw source copies in dist
+
+- **Status:** Confirmed.
+- **Location:** `tools/build.mjs`, gallery copy rules.
+- **Impact:** `gallery.html` and its raw CSS/JS dependencies are copied separately from the hashed application bundles.
+- **Required handling:** Preserve and smoke-test the gallery when moving any related files.
+
+## Open investigation items
+
+- Exhaustive scan of all root JavaScript runtime URLs and dynamically constructed asset paths.
+- Exhaustive scan of all E2E filesystem path assumptions across the test tree.
+- Runtime browser network trace for representative routes (home, market, explore, admin, media, game).
+- Full build and E2E baseline on the current code revision.
+- Server static-route and SSR-handler inventory beyond the traced media and observability paths.
+
+## Classification rules
+
+- **Confirmed defect:** direct source evidence or a reproducible failing test.
+- **Potential issue:** a credible risk that still needs runtime proof.
+- **Structural constraint:** a dependency that must be preserved during reorganization, not necessarily a bug.
+- **Improvement:** a quality enhancement without a demonstrated defect.
+
+Do not treat this register as proof that the repository has been exhaustively audited. Update each item with fix commit and verification evidence only after a separately approved repair.
