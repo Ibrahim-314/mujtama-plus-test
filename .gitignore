@@ -17,3 +17,8 @@ tmp-*/
 
 # v2.188.1: e2e report of untranslated LTR strings (written only when SHOTS is set, into SHOTS)
 ltr-leftovers.json
+
+# Local runtime data and secrets — never commit
+/server/storage/
+/secrets/
+/ops/pgbouncer/pgbouncer.env

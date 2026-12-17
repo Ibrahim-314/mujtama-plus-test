@@ -17,8 +17,9 @@
 cd server && npm start             # http://localhost:8080
 npm test                           # 7 اختبارات تكامل (مستخدمان حقيقيان)
 
-# إنتاج (PostgreSQL + ffmpeg)
-cp .env.example .env && docker compose up -d --build
+# تشغيل محلي شبيه بالإنتاج (PostgreSQL + PgBouncer + ffmpeg)
+bash ops/setup-local-secrets.sh
+docker compose up -d --build
 ```
 أول حساب يُسجَّل يصبح **مدير المنصة** (لوحة الإدارة).
 
