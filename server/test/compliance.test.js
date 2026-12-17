@@ -493,6 +493,44 @@ test("account deletion: re-auth + confirm, grace period, cancel, then anonymisat
   assert.equal(v.ok, true, "audit chain intact");
 });
 
+test("account erasure retries when AI attachment blob deletion fails; no false completion", async () => {
+  const D = await mk("cmp_ai_erase", "عضو مرفقات");
+  const key = "aif/cmp-ai-erase-test";
+  const blob = Buffer.from("private-ai-attachment");
+  await H.app.ctx.storage.put(key, blob, "application/pdf");
+  await db().run(
+    `INSERT INTO ai_attachments(id,user_id,kind,type,mime,name,size,storage_key,created_at)
+     VALUES($1,$2,'document','pdf','application/pdf','private.pdf',$3,$4,$5)`,
+    ["aiatt_cmp_erase01", D.id, blob.length, key, iso(0)]
+  );
+  const storage = H.app.ctx.storage;
+  const originalDel = storage.del;
+  process.env.COMPLIANCE_DELETION_GRACE_DAYS = "0";
+  storage.del = async (candidate) => {
+    if (candidate === key) throw new Error("simulated storage outage");
+    return originalDel(candidate);
+  };
+  try {
+    const response = await D.req("POST", "/api/me/privacy/deletion", { confirm: "حذف", password: "secret123" });
+    assert.equal(response.status, 200, response.error);
+    const request = await db().get("SELECT * FROM dsr_requests WHERE user_id=$1 AND kind='delete' ORDER BY created_at DESC LIMIT 1", [D.id]);
+    assert.equal(request.status, "scheduled", "failed attachment cleanup must remain retryable");
+    assert.equal((await db().get("SELECT status FROM users WHERE id=$1", [D.id])).status, "active", "account must not be anonymised after failed cleanup");
+    assert.ok(await db().get("SELECT 1 x FROM ai_attachments WHERE id=$1 AND user_id=$2", ["aiatt_cmp_erase01", D.id]), "attachment metadata is retained for retry");
+    assert.deepEqual(await H.app.ctx.storage.get(key), blob, "blob remains available until deletion can complete");
+  } finally {
+    storage.del = originalDel;
+    delete process.env.COMPLIANCE_DELETION_GRACE_DAYS;
+  }
+  assert.deepEqual(await svc.processDueDeletions(), [D.id]);
+  assert.equal((await db().get("SELECT status FROM users WHERE id=$1", [D.id])).status, "deleted");
+  assert.equal(await db().get("SELECT 1 x FROM ai_attachments WHERE id=$1", ["aiatt_cmp_erase01"]), null);
+  assert.equal(await H.app.ctx.storage.get(key), null);
+  const request = await db().get("SELECT status, meta FROM dsr_requests WHERE user_id=$1 AND kind='delete' ORDER BY created_at DESC LIMIT 1", [D.id]);
+  assert.equal(request.status, "completed");
+  assert.equal(request.meta.steps.ai_attachments, "removed");
+});
+
 test("grace period 0 erases immediately (COMPLIANCE_DELETION_GRACE_DAYS)", async () => {
   const D = await mk("cmp_d", "مؤقت");
   process.env.COMPLIANCE_DELETION_GRACE_DAYS = "0";
