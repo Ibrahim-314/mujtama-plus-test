@@ -130,6 +130,15 @@ const DATA_MAP = [
     retention: "حتى تحذفها أو تحذف حسابك (الملفات نفسها تُحذف فقط إذا فُعّل ذلك صراحةً)",
     erase: "scrub"
   },
+  {
+    t: "ai_attachments",
+    user: "user_id=$1",
+    cols: ["id", "conversation_id", "message_id", "kind", "type", "mime", "name", "size", "sha256", "width", "height", "pages", "chars", "extract_status", "extracted", "send_mode", "position", "created_at", "sent_at"],
+    purpose: "service",
+    category: "ملفاتك ونصوصها المستخرجة في مساعد الذكاء الاصطناعي",
+    retention: "حتى تحذف المرفق أو المحادثة أو الحساب",
+    erase: "delete"
+  },
   { t: "drafts", user: "user_id=$1", purpose: "service", category: "المسودات", retention: "حتى تنشرها أو تحذفها", erase: "delete" },
   { t: "post_templates", user: "user_id=$1", purpose: "service", category: "قوالب المنشورات", retention: "حتى تحذفها", erase: "delete" },
   { t: "collections", user: "owner=$1", purpose: "service", category: "المجموعات والمحفوظات", retention: "حتى تحذفها", erase: "delete" },
