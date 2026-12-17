@@ -199,3 +199,17 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Proposed fix:** Export under a consistent read-only snapshot/transaction with an appropriate isolation level, or use a database-native snapshot/export mechanism. Document the consistency guarantee for SQLite separately.
 - **Required verification:** Run a controlled concurrent-write backup test with related parent/child rows and verify the backup represents a single consistent snapshot.
 - **Fix state:** Not applied.
+
+
+## Potential issues requiring deeper verification
+
+### POT-001 — Migration application may leave a partially applied migration after failure
+
+- **Status:** Potential issue; no failure injection or database test performed.
+- **Priority:** Medium (schema consistency and recovery).
+- **Locations:** server/lib/migrations.js, up() and down(); server/scripts/migrate.js.
+- **Evidence:** The migration runner calls each migration's up/down handler and then writes/deletes its schema_migrations row as separate operations. The runner does not wrap the migration handler and ledger update in one transaction. execAll() also executes split statements sequentially. A migration that performs multiple statements and fails midway could leave some DDL applied while its ID remains unrecorded.
+- **Impact:** A later retry may encounter a partially changed schema. The exact risk depends on each migration's idempotence and the database dialect's DDL transaction behavior.
+- **Proposed investigation/fix:** Inventory every migration's statements and idempotence first. Then define an explicit atomicity strategy per dialect (transaction where supported, or a documented resumable/idempotent migration contract) and ensure the migration ledger is consistent with the chosen strategy.
+- **Required verification:** Inject failure after the first of multiple statements on both PostgreSQL and SQLite; inspect schema and ledger; rerun safely; verify no duplicate/lost data and correct recovery.
+- **Fix state:** Not applied.
