@@ -248,3 +248,10 @@ The builder separately preserves raw gallery dependencies (`theme.css`, `ui.js`,
 ## 21. Findings register
 
 The central defect and move-constraint log is maintained in [`FINDINGS-REGISTER.md`](./FINDINGS-REGISTER.md). The current confirmed item is REPO-001 (E2E build freshness omits two copied source trees); MOVE-001 through MOVE-003 document source-path and build contracts that must be preserved during reorganization. Findings remain separate from fixes and are not considered closed until a repair has its own verification evidence.
+
+
+## 22. Current chunk-parent graph verification
+
+A fresh static parse of the current Phase 4 branch's index.html found 98 distinct chunk names across 177 JS/CSS references. Of those references, 34 are nested child declarations. All declared parent names exist, no child name is assigned conflicting parents, and the parent graph has no cycle. The deepest current nesting is two edges (discovery → explore → album subchunks, and market → individual market subchunks).
+
+This is a static structural check only; it does not prove browser load order, CSS readiness, or runtime route behavior. It does provide a useful invariant for future moves: every data-parent must resolve to a registered chunk and the graph must remain acyclic.
