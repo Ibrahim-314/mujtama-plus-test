@@ -244,3 +244,7 @@ The inspected build script parses HTML script and stylesheet tags with regular e
 The builder separately preserves raw gallery dependencies (`theme.css`, `ui.js`, and lazy CSS source files) in addition to emitting hashed bundles. These raw copies must be included in any move plan and verified by a gallery smoke test.
 
 **Practical rule for the upcoming move phase:** every move proposal must include an explicit update matrix for (1) HTML tags, (2) chunk registry and parent links, (3) build parser/copy rules, (4) E2E filesystem reads, (5) public URL contracts, and (6) service-worker cache behavior. No file move is authorized by this report alone.
+
+## 21. Findings register
+
+The central defect and move-constraint log is maintained in [`FINDINGS-REGISTER.md`](./FINDINGS-REGISTER.md). The current confirmed item is REPO-001 (E2E build freshness omits two copied source trees); MOVE-001 through MOVE-003 document source-path and build contracts that must be preserved during reorganization. Findings remain separate from fixes and are not considered closed until a repair has its own verification evidence.
