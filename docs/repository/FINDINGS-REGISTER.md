@@ -164,3 +164,15 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Proposed fix:** Label the manifests as an unvalidated future reference, remove claims about the current production host, and define a release-tag substitution process. Do not apply these manifests as part of repository cleanup.
 - **Required verification:** Check rendered Kustomize output, image/tag substitution, required Secrets/ConfigMaps, and role-specific health checks in an isolated cluster before any use.
 - **Fix state:** Not applied.
+
+
+### REPO-009 — Legacy Railway build/deploy files remain alongside the Render Dockerfile
+
+- **Status:** Potential cleanup item; active use has not been disproved.
+- **Priority:** Low.
+- **Locations:** Dockerfile.railway, railway.json, .railwayignore; compare Dockerfile and .dockerignore.
+- **Evidence:** The repository has a generic Dockerfile and a Railway-specific Dockerfile with nearly identical build/runtime stages; the Railway variant omits the VOLUME declaration present in Dockerfile. The Railway JSON and ignore file remain tracked. The repository README describes the local Compose path as separate from Render, and the known deployed test service is configured in Render.
+- **Impact:** Contributors may choose the wrong build configuration or assume Railway is still the intended deployment target. Deleting these files without checking old deploy hooks or fallback requirements could also break a still-used workflow.
+- **Proposed handling:** Trace all references, repository secrets/webhooks and historical deployment requirements before deciding whether to archive or remove. Keep this as a mapping item until that evidence exists.
+- **Required verification:** Search all workflow/config/docs references and inspect deployment history/settings before any deletion.
+- **Fix state:** Not applied.
