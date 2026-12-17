@@ -117,3 +117,15 @@ This is a first dependency-map report, not a complete proof that every runtime p
 ## 10. Repository tree inventory (same Phase 3 baseline)
 
 A recursive Git tree query returned **1,367 entries** with `truncated=false`: 940 JavaScript-family files (`.js/.mjs/.cjs`), 55 CSS files, 5 HTML files, and 447 entries under `tests/`. This is a file inventory, not a claim that all 940 JS files or 447 test files have been semantically audited. The source-wide reference scan remains outstanding.
+
+## 11. Entry-point source-path validation (completed)
+
+A structural cross-check compared the HTML entry-point tags against the recursive Git tree on the same baseline:
+
+- 145 script tags exist in HTML; 144 local scripts are recognized by the build parser (the remaining tag is the external Pi SDK).
+- All 144 local script source paths exist in the repository tree.
+- All 55 stylesheet source paths are recognized by the build parser and exist in the repository tree.
+- 34 declared `data-parent` relationships were found across JS/CSS entries; every referenced parent chunk has a matching chunk declaration.
+- No missing local script or stylesheet source paths and no unresolved parent-chunk references were found in this entry-point check.
+
+This closes only the HTML-to-source existence check. It does not prove that CSS `url()` targets, runtime-generated URLs, dynamic fetch paths, test fixtures, or server static paths are all valid.
