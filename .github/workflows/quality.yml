@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, chore/phase2-ci-gates-v2212]
   workflow_dispatch:
 
 permissions:
