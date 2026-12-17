@@ -90,3 +90,8 @@ See [`FINDINGS-REGISTER.md`](./FINDINGS-REGISTER.md) for confirmed defects, pote
 ## 8. Service registration count cross-check
 
 A static comparison of the tracked tree and `server/server.js` found 116 service source files, 114 direct `ctx.services.*` assignments and 115 unique service-module require references in the bootstrap. One require is the conditional `seed` module (not assigned to `ctx.services`). The remaining service file not referenced directly by `server.js` is `services/explore-album.js`; follow-up inspection confirmed it is imported by both `explore-discover.js` and `explore-collections.js` as a shared helper. It is not orphaned and must be retained. See the resolved REPO-002 entry in the findings register. This confirms why direct bootstrap references alone are not a complete dependency graph.
+
+
+## Migration execution boundary
+
+server/lib/migrations.js discovers migration files dynamically, sorts them lexically, executes each handler, and only then records the migration ID in schema_migrations. The runner does not itself wrap the migration handler plus ledger update in a single transaction; execAll() executes rendered statements sequentially. This is recorded as POT-001, not a confirmed data-loss defect: actual impact depends on each migration's idempotence and dialect-specific DDL behavior. Do not reorder or batch migration files as a filesystem cleanup.
