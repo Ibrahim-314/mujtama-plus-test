@@ -73,15 +73,15 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Impact:** Extracting startup/shutdown code without preserving this sequence can cause missing schema, partially initialized services, jobs running in worker roles, or resources closing in the wrong order.
 - **Required handling:** Treat the sequence in `SERVER-BOOTSTRAP-MAP.md` as an explicit acceptance checklist for any future extraction.
 
-### REPO-002 — Explore album service is not referenced by the server bootstrap
+### REPO-002 — Explore album is an indirect shared dependency (initial orphan suspicion disproved)
 
-- **Status:** Potential issue; requires a repository-wide dynamic-reference and route-ownership check before classifying as dead code.
-- **Priority:** Low to Medium.
-- **Location:** `server/services/explore-album.js`; bootstrap inventory in `server/server.js`.
-- **Evidence:** The inspected tree contains 116 files in `server/services/`. A static comparison found 114 direct `ctx.services.* = require("./services/...")` assignments and 115 unique service-module require references in `server/server.js` (the extra require is the conditional seed service). `explore-album.js` is the only service file not referenced by that bootstrap file.
-- **Impact:** The module may be legacy/unreachable code, or it may be loaded indirectly through another module or a dynamic path. Removing it without tracing route ownership, tests and runtime imports could remove functionality or test fixtures.
-- **Next verification:** Search all tracked server and test sources for its exported API, route names and indirect imports; inspect Explore service route ownership; confirm whether its endpoints are registered elsewhere; then run focused Explore tests. Do not delete or archive until this is resolved.
-- **Fix state:** Not applied; no deletion or source change.
+- **Status:** Resolved as an investigation item; no defect found from this check.
+- **Priority:** None for cleanup; preserve the module.
+- **Location:** `server/services/explore-album.js`, imported by `explore-discover.js` and `explore-collections.js`.
+- **Evidence:** Follow-up inspection found both services import `./explore-album`. The discover service uses its topic image map, picture extraction and story-title helpers; the collections service uses its text, picture and topic-image helpers. The module is therefore an active shared helper even though it is not independently registered by `server/server.js`.
+- **Impact:** Treating the direct bootstrap list as a complete inventory would incorrectly label helper modules as unused. Deleting or moving this file without updating both consumers would break Explore behavior.
+- **Disposition:** Retain the file. Include both import edges in any future Explore reorganization and test plan.
+- **Fix state:** No source fix required; investigation completed by static source tracing. Runtime tests were not run.
 
 ### REPO-003 — Nested server test command runs only one test file
 
