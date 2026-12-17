@@ -255,3 +255,14 @@ The central defect and move-constraint log is maintained in [`FINDINGS-REGISTER.
 A fresh static parse of the current Phase 4 branch's index.html found 98 distinct chunk names across 177 JS/CSS references. Of those references, 34 are nested child declarations. All declared parent names exist, no child name is assigned conflicting parents, and the parent graph has no cycle. The deepest current nesting is two edges (discovery → explore → album subchunks, and market → individual market subchunks).
 
 This is a static structural check only; it does not prove browser load order, CSS readiness, or runtime route behavior. It does provide a useful invariant for future moves: every data-parent must resolve to a registered chunk and the graph must remain acyclic.
+
+
+## 23. E2E browser-context fidelity and security-policy coverage
+
+The shared harness in `tests/e2e/harness.js` creates browser contexts with `bypassCSP: true` by default and intercepts `https://sdk.minepi.com/**` with an empty JavaScript stub. The context wrapper spreads caller options after the default, so an individual suite can explicitly enforce the server's policy with `bypassCSP: false`.
+
+A targeted review confirmed that both `tests/e2e/nabd-v2105.e2e.test.js` and `tests/e2e/ops.e2e.test.js` opt into CSP enforcement. The PWA and chunk-once suites inspected in this pass use the shared default context. This is a deliberate deterministic test setup, not evidence that the production app violates CSP. It does mean broad E2E success alone should not be reported as proof of production CSP compatibility or live Pi SDK compatibility.
+
+**Recommended coverage improvement:** add a small dedicated CSP-enforced smoke suite for the app shell, one representative lazy chunk, and same-origin runtime assets. Keep ordinary tests on the stable Pi SDK stub. Treat live Pi SDK compatibility as a separate, explicitly network-dependent check rather than making the entire E2E suite depend on an external SDK.
+
+No application source was changed and no browser test was executed during this inspection. See `IMPROVE-002` in the findings register.
