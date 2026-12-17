@@ -237,3 +237,15 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Proposed fix:** Make startup resource acquisition exception-safe: maintain a cleanup stack as each resource is acquired, register closers immediately after creation (before awaits that can fail), and unwind in reverse order on any startup error. Keep the existing successful shutdown ordering explicit and idempotent.
 - **Required verification:** Inject failures after DB connect, after NATS connection, during Redis cache subscription, during a service factory, and during demo boot; assert every opened pool/socket is closed exactly once and that a subsequent `createApp()` attempt can succeed. Run the existing server tests after the separately approved repair.
 - **Fix state:** Not applied; no failure injection or runtime test was run during this audit.
+
+
+### POT-002 — Shutdown does not wait for in-flight background work before closing the database
+
+- **Status:** Potential lifecycle race confirmed by source structure; runtime reproduction pending.
+- **Priority:** Medium (background job completion and graceful shutdown reliability).
+- **Locations:** `server/server.js`, background interval jobs and `close()`; `server/lib/queue.js`, `start()`, `pump()`, `runOne()` and `stop()`.
+- **Evidence:** The interval-job callback awaits its function, but the bootstrap retains only interval handles and clears them during `close()`; it does not track or await callbacks already executing. The queue increments an internal `running` count and runs `runOne(job)` asynchronously, while `stop()` only sets `stopped = true` and clears the polling interval. The returned close path calls `ctx.queue.stop()`, then closes the HTTP server, scale adapters and database without awaiting the queue's `running` count or the interval jobs already in progress. The queue exposes `drain()`, but the server shutdown path does not call it.
+- **Impact:** A background handler that is still using the DB when shutdown reaches `db.close()` may fail partway through its work or fail to update the job's final status. Clearing the timer prevents future polling but does not cancel or finish the current task. The exact impact depends on the active handler and shutdown timing.
+- **Proposed investigation/fix:** Track active interval callbacks and queue work; introduce a bounded graceful-drain phase after stopping new scheduling/claims and before closing scale/DB resources. Define what happens when the drain deadline expires (for example, leave the durable job recoverable and log the forced shutdown).
+- **Required verification:** Start a deliberately delayed queue handler and interval job that both perform DB work, initiate shutdown while they are active, and assert the DB remains available until completion or the documented timeout. Verify no new jobs are claimed after stop and that timeout behavior leaves jobs recoverable.
+- **Fix state:** Not applied; no runtime race test was run during this audit.
