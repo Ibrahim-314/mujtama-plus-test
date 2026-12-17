@@ -104,3 +104,63 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Proposed improvement:** Expand the checked paths gradually after recording the existing baseline; do not mass-format files as part of this repository-organization work.
 - **Required verification:** Run the expanded check in CI and review any existing formatting debt separately.
 - **Fix state:** Not applied.
+
+
+## Confirmed operational risks — scripts and deployment assets
+
+### REPO-004 — Demo seeding has no production-environment guard
+
+- **Status:** Confirmed by source inspection; production execution has not been attempted.
+- **Priority:** High (data integrity and account-safety risk).
+- **Locations:** server/scripts/seed-demo.js; root package.json script seed.
+- **Evidence:** The script connects using DATABASE_URL (or SQLITE_FILE), runs migrations, and inserts demo users/posts. It uses the shared demo password documented in the script. The npm script invokes it directly. No check rejects NODE_ENV=production, a production database URL, or an explicit unsafe override.
+- **Impact:** An accidental invocation with production credentials can create synthetic content and accounts with a known shared password.
+- **Proposed fix:** Require an explicit staging/test environment marker and deliberate confirmation; reject production by default, and consider unique random credentials or disabling login for seeded accounts.
+- **Required verification:** Test default rejection, production rejection, explicit staging acceptance, and the demo-account authentication policy.
+- **Fix state:** Not applied.
+
+### REPO-005 — Migration verification apply mode does not enforce its scratch-database requirement
+
+- **Status:** Confirmed by source inspection; no database was modified during this audit.
+- **Priority:** High (potential unintended schema change).
+- **Location:** server/scripts/verify-migrations.js, --apply entrypoint.
+- **Evidence:** The usage comment says --apply must target a copy of the data and never production. The implementation connects directly to the configured DATABASE_URL (or default DB) and calls applyCheck(db), which runs M.up(db). There is no code-level validation that the target is a scratch/test database or that the operator supplied explicit confirmation.
+- **Impact:** A mistaken command with production credentials can apply pending migrations to the live database, despite the documented restriction.
+- **Proposed fix:** Keep --static as the safe default; require explicit acknowledgement and enforce a scratch/test target marker for --apply.
+- **Required verification:** Prove production-like URLs are rejected, scratch targets require explicit acknowledgement, and static mode performs no DB connection.
+- **Fix state:** Not applied.
+
+### REPO-006 — Static migration verifier does not await asynchronous migration handlers
+
+- **Status:** Confirmed by source inspection; runtime coverage still pending.
+- **Priority:** Medium (can produce an incomplete safety report).
+- **Location:** server/scripts/verify-migrations.js, staticCheck().
+- **Evidence:** The function calls mod.up(fake, ...) without awaiting or returning the promise. The same file's comment for migration 100_ai_core.js explicitly notes that its asynchronous table-existence check means the static pass captures zero statements for that migration.
+- **Impact:** Statements emitted after an asynchronous boundary may be absent from the static scan, so a successful result does not establish that every migration statement was inspected.
+- **Proposed fix:** Make the static scan asynchronous, await every up(), and make the fake DB implement the methods needed by migration modules. Fail closed if a migration cannot be evaluated.
+- **Required verification:** Add a fixture migration that emits a disallowed statement after an awaited operation and assert the scanner detects it; verify all migrations are enumerated.
+- **Fix state:** Not applied.
+
+### REPO-007 — Restore-test shell script can leave scratch databases behind after failure
+
+- **Status:** Confirmed by source inspection; failure-path reproduction pending.
+- **Priority:** Medium (operational cleanup and storage hygiene).
+- **Location:** ops/backup/restore-test.sh.
+- **Evidence:** The script creates a timestamped scratch database and later drops it, but uses set -eu without an EXIT cleanup trap. Any failure after createdb and before dropdb exits early and leaves the scratch database.
+- **Impact:** Repeated failed restore drills can accumulate scratch databases and consume storage.
+- **Proposed fix:** Add a guarded cleanup trap that drops only the exact scratch database created by this invocation, while preserving the original failure status and logs.
+- **Required verification:** Simulate failures during decrypt/restore and sanity checks; confirm the scratch DB is removed and the script still exits non-zero.
+- **Fix state:** Not applied.
+
+## Confirmed deployment-documentation drift
+
+### REPO-008 — Kubernetes examples retain obsolete release/runtime metadata
+
+- **Status:** Confirmed as stale template metadata; no Kubernetes deployment is implied or observed.
+- **Priority:** Low (operator confusion if templates are reused).
+- **Locations:** deploy/k8s/kustomization.yaml and deploy/k8s/web.yaml.
+- **Evidence:** The Kustomize comment describes the production runtime as a single Railway service, while the current operational target is Render. The sample image tag is 2.21.0 while the repository package version is 2.212.0; the image owner and ingress host are placeholders.
+- **Impact:** Someone reusing the sample may assume it describes the current deployment or deploy an outdated image/template without replacing placeholders.
+- **Proposed fix:** Label the manifests as an unvalidated future reference, remove claims about the current production host, and define a release-tag substitution process. Do not apply these manifests as part of repository cleanup.
+- **Required verification:** Check rendered Kustomize output, image/tag substitution, required Secrets/ConfigMaps, and role-specific health checks in an isolated cluster before any use.
+- **Fix state:** Not applied.
