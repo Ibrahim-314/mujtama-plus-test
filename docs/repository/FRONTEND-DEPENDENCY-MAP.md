@@ -214,3 +214,16 @@ The production builder parses script and stylesheet tags from `index.html`, grou
 This confirms that moving a frontend file can require coordinated edits to: HTML tags and attribute order, chunk/parent registries, build copy rules, hashed asset maps, raw gallery dependencies, service-worker cache rules, and server routes. A simple filesystem reorganization is unsafe.
 
 **Scope limitation remains:** this is a targeted trace of the central loader, build output, Godot, explore assets, gallery dependencies, media and observability UI. It is not yet a complete scan of every root JS file, every runtime URL in every feature, every E2E path assertion, or a live browser network trace. No files have been moved and no runtime tests have been run in this pass.
+
+## 18. Confirmed E2E build-freshness dependency gap
+
+The E2E harness in `tests/e2e/harness.js` uses `ensureBuild()` to decide whether the shared production `dist/` output is fresh. Its timestamp walk includes root-level JS/CSS/HTML files and recursively scans `public/`, `vendor/`, and `video/`, plus `tools/build.mjs`.
+
+However, `tools/build.mjs` also copies two independently changing source trees into `dist/`:
+
+- `nabd/engine/` (including Godot HTML, WASM/PCK and supporting assets)
+- `assets/explore/` (explore album images and fonts)
+
+Those two trees are not included in the current `ensureBuild()` freshness walk. Therefore, if a file under either tree changes while an existing `dist/build.json` remains newer than all currently watched paths, E2E may reuse stale built assets rather than rebuilding. This is a concrete test-harness invalidation gap, not proof that current production assets are stale.
+
+**Recommended isolated correction:** include recursive timestamp walks for `nabd/engine/` and `assets/explore/` in `ensureBuild()`, and update its source-list comment. Add a focused unit test or harness-level check that touching a file under each copied tree invalidates the build. This correction has not yet been applied in this documentation-only phase.
