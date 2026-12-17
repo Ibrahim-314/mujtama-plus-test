@@ -113,3 +113,7 @@ This is a first dependency-map report, not a complete proof that every runtime p
 ## 9. Decision
 
 **Phase 4 mapping baseline created; no file moves approved or performed.** The next sub-step is a source-wide reference inventory and path validation report. Only after that report is reviewed should a minimal pilot move be proposed. This work does not authorize merging earlier draft PRs, changing `main`, deploying to Render, or modifying any database.
+
+## 10. Repository tree inventory (same Phase 3 baseline)
+
+A recursive Git tree query returned **1,367 entries** with `truncated=false`: 940 JavaScript-family files (`.js/.mjs/.cjs`), 55 CSS files, 5 HTML files, and 447 entries under `tests/`. This is a file inventory, not a claim that all 940 JS files or 447 test files have been semantically audited. The source-wide reference scan remains outstanding.
