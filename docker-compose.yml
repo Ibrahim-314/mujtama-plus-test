@@ -1,5 +1,5 @@
 # Production-like stack: PostgreSQL 17 + PgBouncer (transaction pooling) + app + nightly encrypted backups.
-# Secrets come from files (Docker secrets) — see ops/README.md.
+# Runtime secrets are local-only; see ops/pgbouncer/README.md and ops/backup/README-backup.md.
 services:
   db:
     image: postgres:17-alpine
