@@ -83,3 +83,8 @@ These files describe the optional Docker Compose self-hosted stack. Their presen
 ### Backup pipeline integrity finding (REPO-013)
 
 The Compose backup service invokes `ops/backup/backup.sh` daily. That script pipes `pg_dump` directly into OpenSSL under POSIX `/bin/sh` with `set -eu`, but no portable `pipefail` behavior. A failing `pg_dump` can therefore be masked when OpenSSL successfully encrypts partial stdin; the script may write a checksum and report success. The checksum does not establish dump completeness. This is recorded as REPO-013 (high priority). A safe repair should stage the dump and encrypted output separately, check each command's exit status, validate the dump before atomic publication, and clean temporary files on failure. No live backup was run in this audit.
+
+
+### AI vault rotation backup validation finding (REPO-014)
+
+The vault rotation CLI requires `--backup=FILE` for `apply`, but currently checks only that the path exists before calling the row-reencryption routine. It does not parse or verify the backup, check its SHA-256, or compare its credential rows to the current rows. The backup function emits encrypted credential fields and a digest, but the apply path does not consume either. A stale, unrelated, empty or malformed file can therefore satisfy the guard. This is recorded as REPO-014 (high priority). No vault rotation was run; require validation of backup format, integrity and row completeness before any UPDATE.
