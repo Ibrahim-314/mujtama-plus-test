@@ -140,3 +140,30 @@ All **55 CSS files** in the baseline Git tree were inspected for `url(...)` and 
 - Both referenced icon files exist under `public/icons/`; `tools/build.mjs` copies the contents of `public/` into the `dist/` root, preserving the requested `/icons/...` URLs.
 
 This closes the CSS URL/import inventory for the 55 tracked stylesheets. It does not inspect CSS strings assembled at runtime in JavaScript, image/font paths in HTML or JS, or browser request behavior.
+
+## 13. Runtime-generated script loading and server-owned UI asset
+
+The runtime script loader was inspected in `chunks.js`:
+
+- Lazy JS chunks are loaded by creating a `script` element and assigning the hashed URL from `window.__CHUNKS[name]`.
+- Lazy CSS chunks are loaded by creating a `link` element and assigning the URL from `window.__CSS[name]`.
+- The route-to-chunk registry, prerequisite order and late-loading route groups are hard-coded in `chunks.js`; this file is part of the eager core sequence and must move only with its registry and build mapping kept consistent.
+- The admin operations UI is a separate runtime asset: `chunks.js` requests `/ops-ui.js` for the admin hub. Its source is `server/ui/ops-ui.js`, not a root frontend file and not a normal `index.html` chunk.
+
+The special asset route was traced end-to-end:
+
+1. `server/services/observability.js` reads `server/ui/ops-ui.js`, compresses it and serves it at `GET /ops-ui.js` with ETag and `no-cache` headers.
+2. `server/server.js` calls the observability service's SSR handler before its ordinary static-file fallback.
+3. The operations UI calls admin-only API endpoints; the JavaScript asset itself contains the UI code but does not expose operations data.
+
+**Move constraint:** do not relocate `server/ui/ops-ui.js` as part of frontend root-file moves. Any future change must update the observability service path and verify `GET /ops-ui.js`, compression/ETag behavior and admin-only API authorization.
+
+## 14. Static serving and build output relationship
+
+The inspected request path confirms that non-API GET requests are handled in this order: special SSR/service handlers (including observability), then `serveStatic(config.webRoot, ...)`, then SPA fallback to `/index.html`. `WEB_ROOT` defaults to the repository root in development; production build documentation states `WEB_ROOT=dist`.
+
+The static server refuses sensitive/internal top-level directories and selected file extensions/names, applies MIME/cache/security headers, serves precompressed siblings when available, and treats hashed assets as immutable. `sw.js` is served with no-cache and root service-worker scope. These rules mean a file move must preserve public URL paths or explicitly update server/build/client references; merely moving a source file into a new folder can change what is publicly served.
+
+## 15. Remaining source-wide work
+
+The current pass has traced the central chunk loader and the exceptional `/ops-ui.js` route. It has **not** completed an exhaustive scan of all 121 root JS files, every JS asset URL/fetch string, all 447 test-tree entries, all server service SSR/static paths, or browser network traces. No file move should begin until those remaining references are inventoried and a reproducible build/test baseline is recorded.
