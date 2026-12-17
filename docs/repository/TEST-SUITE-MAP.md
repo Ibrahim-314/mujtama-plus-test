@@ -57,3 +57,12 @@ This distinction is recorded as REPO-003 in the findings register. It may be int
 ## 7. Verification limits
 
 This is a static map only. It does not claim that any suite passes, that coverage is complete, or that every test is currently maintained. Runtime verification must be performed on a stable local/CI environment after the CI workflow is available from the default branch.
+
+
+## 8. CI workflow status and branch scope
+
+- The proposed workflow at .github/workflows/quality.yml currently exists on the Phase 2 branch used by PR #62; it is not present on main or on the Phase 4 branch used by PR #64.
+- PR #62 targets the Phase 1 branch. PR #63 also targets Phase 1, while PR #64 is stacked on Phase 3. Therefore the Phase 4 documentation branch does not contain the Phase 2 workflow; do not assume that this PR has CI coverage.
+- The latest observed push run for the Phase 2 head commit (run 50091354880) is marked failed but returned no jobs. The associated pull_request event has no workflow run. The earlier temporary diagnostic run also returned no jobs. No lint/test/build/E2E step has therefore been demonstrated as executed by this workflow.
+- The workflow file's existence on a feature branch, or its enabled state in the Actions API, is not evidence that its jobs ran successfully.
+- Required next verification: resolve why GitHub is creating zero jobs; then trigger a valid run and confirm both quality and e2e jobs, their step results, and artifacts/logs. Do not mark CI as operational until that evidence exists.
