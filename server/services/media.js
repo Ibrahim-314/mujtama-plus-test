@@ -449,6 +449,29 @@ module.exports = (ctx) => {
     return v;
   }
   for (const ev of ["POST_CREATED", "POST_UPDATED"]) bus.on(ev, () => gateCache.clear()); // a new / edited post may make a media id private: never serve it from a stale "public" entry
+  /* v2.213 (phase 0): media of a deleted account, or a media row marked deleted/purged, is never served again — even
+   * while its blob still exists (COMPLIANCE_DELETE_MEDIA_BLOBS off, or the purge job not yet run). Covers /media/md_<id>…
+   * (original + every variant) and profile images /media/pf-<uid>-… . Answers 404 (existence is not leaked). Active
+   * members' media is unchanged. Cached ≤10 s; erasure clears the cache at once. */
+  const PF = /^\/?(?:media\/)?pf-(u_[a-z0-9]+)-/i, goneCache = new Map();
+  async function goneGate(name) {
+    const n = String(name || ""), mm = MID.exec(n), pm = mm ? null : PF.exec(n);
+    if (!mm && !pm) return "ok";
+    const k = mm ? "m:" + mm[1] : "u:" + pm[1], hit = goneCache.get(k);
+    if (hit && hit.until > Date.now()) return hit.v;
+    let v = "ok";
+    if (mm) {
+      const r = await db.get("SELECT m.status AS ms, u.status AS us FROM media m LEFT JOIN users u ON u.id=m.owner WHERE m.id=$1", [mm[1]]);
+      if (r && (["deleted", "purged"].includes(r.ms) || r.us === "deleted")) v = "deny";
+    } else {
+      const r = await db.get("SELECT status FROM users WHERE id=$1", [pm[1]]);
+      if (!r || r.status === "deleted") v = "deny"; // a profile image whose account no longer exists is never public
+    }
+    if (goneCache.size > 5000) goneCache.clear();
+    goneCache.set(k, { v, until: Date.now() + GATE_TTL });
+    return v;
+  }
+  for (const ev of ["USER_ANONYMISED", "USER_DELETED", "MEDIA_DELETED"]) bus.on(ev, () => goneCache.clear());
   async function communityGate(req, name) {
     const mm = MID.exec(String(name || "")); if (!mm) return "public";
     const ref = await privateRefs(mm[1]); if (!ref || !ref.cids.length) return "public";
@@ -625,5 +648,5 @@ module.exports = (ctx) => {
   ctx.router.get("/api/admin/storage", adminOnly(async (req) => ({ storage: await storageReport({ orphans: req.query.orphans === "1" }) })));
   ctx.router.post("/api/admin/storage/cleanup", adminOnly(async (req) => ({ cleaned: await cleanOrphans(req.user, req.body || {}) })));
   ctx.router.get("/api/admin/queue", ctx.requireUser(async (req) => { if (req.user.role !== "admin") throw E.forbid(); return { stats: await ctx.queue.stats(), failed: await db.all("SELECT id, kind, attempts, error, created_at FROM media_jobs WHERE status='failed' ORDER BY created_at DESC LIMIT 20"), asr: asr.available }; }));
-  return { storageReport, cleanOrphans, setTrim, validTrim, serve, communityGate, parseRange, limits, ingest, chunks, sweepUploads, markFailed, retry, processVideo, ladderFor, segFor, isFaststart, cleanOutputs, processAudio, finishVideoPost, finishMediaPost, toVtt, storage, ensureLocal, persistOutputs };
+  return { storageReport, cleanOrphans, setTrim, validTrim, serve, communityGate, goneGate, parseRange, limits, ingest, chunks, sweepUploads, markFailed, retry, processVideo, ladderFor, segFor, isFaststart, cleanOutputs, processAudio, finishVideoPost, finishMediaPost, toVtt, storage, ensureLocal, persistOutputs };
 };

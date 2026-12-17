@@ -22,7 +22,7 @@ class Client {
 const O = new Client(), M = new Client(), N = new Client(), P = new Client(), ADM = new Client(), ANON = new Client();
 const ids = {};
 test.before(async () => {
-  app = await createApp({ databaseUrl: "sqlite:" + path.join(tmp, "db.sqlite"), storageDir: path.join(tmp, "st"), storageDriver: "db", seedDemo: false, queuePollMs: 100 });
+  app = await createApp({ databaseUrl: "sqlite:" + path.join(tmp, "db.sqlite"), storageDir: path.join(tmp, "st"), storageDriver: "db", seedDemo: false, testFirstAccountAdmin: true, queuePollMs: 100 });
   await new Promise(r => app.server.listen(0, "127.0.0.1", r));
   base = "http://127.0.0.1:" + app.server.address().port;
   for (const [c, h] of [[O, "m5owner"], [M, "m5member"], [N, "m5outsider"], [P, "m5pending"], [ADM, "m5admin"]]) {
