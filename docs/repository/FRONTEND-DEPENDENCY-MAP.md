@@ -1,0 +1,115 @@
+# Frontend Dependency Map — Phase 4 Baseline
+
+**Repository:** `Ibrahim-314/mujtama-plus-test`  
+**Reference baseline:** `chore/phase3-documentation-v2212`  
+**Application version at baseline:** `2.212.0`  
+**Status:** Mapping only. No application files were moved, renamed, or rewritten.
+
+## 1. Executive finding
+
+The frontend is not a simple flat collection of independent files. It is a classic-script SPA whose production build derives eager bundles, lazy JS/CSS chunks, nested sub-chunks, hashed asset names, and a versioned service worker from HTML attributes in `index.html`. Runtime route-to-chunk relationships are also maintained separately in `chunks.js`.
+
+**Therefore, moving frontend files before completing the dependency inventory and adding path-aware checks is unsafe.** Phase 4 starts with mapping only; physical reorganization is a later gated step.
+
+## 2. Measured HTML entry-point inventory
+
+Parsed directly from `index.html` on the Phase 3 baseline:
+
+| Item | Count | Meaning |
+|---|---:|---|
+| Script tags | 145 | Includes the external Pi SDK |
+| Script tags marked `data-chunk` | 123 | Inputs to lazy JS chunk generation |
+| Stylesheet links | 55 | Includes the eager theme stylesheet |
+| Stylesheet links marked `data-chunk` | 54 | Inputs to CSS chunk generation |
+| Eager local script tags | 21 | Loaded in the core sequence by the current build parser |
+| Eager stylesheet links | 1 | `theme.css` |
+
+These counts describe tags, not unique modules or runtime network requests. Multiple tags can be grouped into one chunk; a chunk may contain several files.
+
+## 3. Runtime loading graph
+
+### Entry point and eager sequence
+
+`index.html` defines the app shell and ordered script list. The eager local sequence begins with:
+
+- `platform.js`
+- `pi-adapter.js`
+- `store.js`, `feed.js`, `app.js`
+- `registry.js`, `v12.js`, `sync.js`, `ui.js`, `nav.js`
+- Shared security, identity, rich-text, video-player, content and notification modules
+- `chunks.js`, which initializes the on-demand loader
+
+The external Pi SDK is separately referenced from `https://sdk.minepi.com/pi-sdk.js`.
+
+### Lazy JS/CSS chunks
+
+The HTML uses `data-chunk` to identify grouped assets. `data-parent` creates nested sub-chunk relationships. The inspected examples include:
+
+- `discovery` → `explore` → `galaxy`, `collections`, `trust`, `pulse`, `doors`
+- `discovery` → `post`
+- `market` → the market sub-versions `mk2` through `mk55`
+- Feature areas including communities, creator studio, work, teams, courses, knowledge, MJT, AI hub and clips
+
+The runtime loader in `chunks.js` maps route names to chunk names, applies prerequisite ordering (for example, shared feature styles, work before teams/reviews, communities before community admin, and composer core before composer UI), and injects hashed script and stylesheet URLs. This mapping is a separate dependency source and must be updated together with any future path move.
+
+## 4. Production build behavior (`tools/build.mjs`)
+
+The inspected build script:
+
+1. Reads `index.html` and extracts eager scripts, grouped lazy scripts, eager styles, grouped lazy styles and nested sub-chunks using HTML-attribute regexes.
+2. Concatenates eager scripts in HTML order and bundles/minifies them with esbuild.
+3. Builds lazy JS and CSS chunks with content-derived hashed names and registers them in `window.__CHUNKS` / `window.__CSS`.
+4. Removes the source script/style tags from the generated HTML and inserts the generated core bundles.
+5. Rewrites the service-worker cache version using a content hash and replaces `__APP_VERSION__`.
+6. Copies additional runtime assets, including `vendor/`, the Godot engine export under `nabd/engine/`, `assets/explore/` when present, `public/`, and `gallery.html` when present.
+7. Copies raw `theme.css`, `ui.js`, and CSS chunk source files for pages such as the gallery.
+8. Generates Brotli/gzip siblings and `build.json`.
+
+**Important constraint:** the build currently expects source paths in the root and in named subdirectories. A future move must update the HTML, build copy rules, runtime URL references, and tests as one coherent change.
+
+## 5. Service worker and offline/cache dependencies (`sw.js`)
+
+The service worker:
+
+- Is registered at the root URL `/sw.js` by `platform.js`.
+- Uses a content-hash cache version injected by the production build.
+- Pre-caches `/`, `/index.html`, `/manifest.json`, and `/icons/icon-192.png`.
+- Uses hashed-asset URL matching for cache-first behavior.
+- Treats API, media, navigation, offline drafts and share-target requests through separate strategies.
+- Explicitly bypasses the service-worker media cache for `/nabd/engine/`.
+
+Moving or renaming static files therefore also requires checking service-worker shell paths, cache matching rules, manifest paths, server static-file handling and offline behavior.
+
+## 6. Files and path families that must be mapped before any move
+
+| Family | Current evidence | Required follow-up |
+|---|---|---|
+| Root JS modules | Ordered references in `index.html`; dynamic route loading in `chunks.js` | Identify imports/requires, globals, registration order and runtime string paths |
+| Root CSS modules | 54 chunk-tagged stylesheet references plus `theme.css` | Parse every `url()`, `@import`, font and image reference |
+| Nested video modules | `video/player/` and `video/clips/` references | Preserve concatenation order and any relative asset URLs |
+| Game export | `nabd/engine/` special build/copy path | Keep its copy/decompression and no-SW-cache behavior intact |
+| Public/PWA assets | `public/`, `manifest.json`, icons, validation file | Verify install, share target, icons and root URL semantics |
+| Explore media | `assets/explore/` conditional copy | Verify all CSS/JS image and font URLs |
+| Build outputs | `dist/`, hashed bundles, preload/build manifests | Ensure clean rebuild and no stale references |
+| Tests and tooling | Build, budget, E2E and repo-integrity scripts | Find assumptions about root paths and fixtures |
+
+## 7. Safety gates before the first physical move
+
+No frontend file should be moved until all of the following are complete:
+
+1. Enumerate every HTML script/style reference and verify each local source exists.
+2. Enumerate dynamic JS imports, script injection, fetch paths, worker registrations and string-built asset URLs.
+3. Parse CSS references (`url()`, `@import`, fonts, images) recursively and verify targets.
+4. Inventory manifest, service-worker, public, vendor, game and copied static assets.
+5. Search test files, build scripts, server static routes, deployment config and documentation for path assumptions.
+6. Establish a clean baseline build and record output files/hashes and all relevant test results.
+7. Add a path-integrity check that understands the proposed new layout.
+8. Move one small, isolated family at a time; update all references in the same commit and prove build/tests before proceeding.
+
+## 8. Known limitations of this mapping
+
+This is a first dependency-map report, not a complete proof that every runtime path has been discovered. The current pass inspected `index.html`, `tools/build.mjs`, `chunks.js`, `platform.js`, `sw.js`, and the root package manifests. It has **not yet** recursively parsed every JS/CSS source, every test, server static-file route, generated runtime URL, or browser network trace. No full build, browser E2E suite, or visual regression suite was run during this mapping pass.
+
+## 9. Decision
+
+**Phase 4 mapping baseline created; no file moves approved or performed.** The next sub-step is a source-wide reference inventory and path validation report. Only after that report is reviewed should a minimal pilot move be proposed. This work does not authorize merging earlier draft PRs, changing `main`, deploying to Render, or modifying any database.
