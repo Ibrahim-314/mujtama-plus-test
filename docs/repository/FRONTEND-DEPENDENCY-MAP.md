@@ -167,3 +167,22 @@ The static server refuses sensitive/internal top-level directories and selected 
 ## 15. Remaining source-wide work
 
 The current pass has traced the central chunk loader and the exceptional `/ops-ui.js` route. It has **not** completed an exhaustive scan of all 121 root JS files, every JS asset URL/fetch string, all 447 test-tree entries, all server service SSR/static paths, or browser network traces. No file move should begin until those remaining references are inventoried and a reproducible build/test baseline is recorded.
+
+## 16. Root-level JavaScript runtime asset scan (completed)
+
+All **121 root-level JavaScript files** in the baseline tree were inspected for common runtime-loading patterns: script/link element creation, `.src` assignment, dynamic `import()`, Web Workers, service-worker registration, direct navigation assignments, and literal fetch paths.
+
+The material non-API asset/path findings were:
+
+| Runtime reference | Source file(s) | Target / handling | Validation |
+|---|---|---|---|
+| Dynamic feature script + stylesheet | `chunks.js` | Hashed `window.__CHUNKS` / `window.__CSS` maps emitted by `tools/build.mjs` | Already covered by chunk graph and HTML source-path validation |
+| Admin operations UI | `chunks.js`, `pi-ui.js` | `/ops-ui.js` | Served by `server/services/observability.js` from `server/ui/ops-ui.js` |
+| QR code helper | `comms-ui.js`, `community-ui.js`, `gate-ui.js`, `secx-ui.js` | `vendor/qrcode.js` (relative in three modules, root-absolute in one) | File exists; build copies `vendor/` into `dist/vendor/` |
+| Pi SDK | `pi-adapter.js` (also external script reference in the HTML shell) | `https://sdk.minepi.com/pi-sdk.js` | External dependency; not a repository file to relocate |
+| What's New data | `pwa-ui.js` | `/whatsnew.json` | Exists at `public/whatsnew.json`; build copies `public/` to `dist/` |
+| Printable professional profile | `work-ui.js` | `/cv/{handle}` | Handled by the server-side professional-profile service before static fallback |
+
+No `new Worker(...)` or dynamic `import(...)` pattern was found in these 121 root-level JS files. This is a bounded source scan, not a whole-repository proof: nested JS under `server/`, `video/`, `nabd/`, `tools/` and test fixtures were not included in this specific pass.
+
+**Move constraint:** preserve `vendor/` at the public URL `/vendor/` unless all four QR-loader call sites and the build copy rule are changed together. Preserve `public/whatsnew.json`, the server-owned `/ops-ui.js` route and the SSR `/cv/{handle}` route independently of any client source organization.
