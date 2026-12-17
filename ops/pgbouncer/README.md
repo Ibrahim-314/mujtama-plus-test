@@ -1,18 +1,11 @@
-# PgBouncer local secrets
+# PgBouncer local environment
 
-The Compose stack reads `ops/pgbouncer/pgbouncer.env` as a local-only environment file. It is intentionally ignored by Git.
+The Compose stack reads `ops/pgbouncer/pgbouncer.env` as a local-only environment file. It is ignored by Git.
 
-## First-time setup
-
-1. Copy `pgbouncer.env.example` to `pgbouncer.env`.
-2. Set `DB_PASSWORD` to the same strong password stored in `secrets/db_password`.
-3. Create the other files referenced by the Compose secrets section under the root `secrets/` directory.
-4. Keep both `ops/pgbouncer/pgbouncer.env` and `secrets/` out of Git. The repository ignore rules now do this.
-
-Example copy command:
+For a complete first-time setup of `.env`, PgBouncer credentials, and Docker secret files, run from the repository root:
 
 ```sh
-cp ops/pgbouncer/pgbouncer.env.example ops/pgbouncer/pgbouncer.env
+bash ops/setup-local-secrets.sh
 ```
 
-The example value is a placeholder and must be replaced before running the stack. Never use the example value in a real environment.
+The script creates missing local files only. It does not overwrite an existing database password, Pi API key, backup passphrase, TURN secret, or `.env`. Review `ops/README.md` before starting the Compose stack.
