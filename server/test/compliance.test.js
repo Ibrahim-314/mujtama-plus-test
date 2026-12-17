@@ -531,6 +531,28 @@ test("account erasure retries when AI attachment blob deletion fails; no false c
   assert.equal(request.meta.steps.ai_attachments, "removed");
 });
 
+test("account erasure does not complete after a database deletion step fails", async () => {
+  const D = await mk("cmp_sql_erase", "عضو اختبار SQL");
+  const originalRun = db().run;
+  process.env.COMPLIANCE_DELETION_GRACE_DAYS = "0";
+  db().run = async (sql, params) => {
+    if (String(sql).includes("DELETE FROM follows WHERE src=$1 OR dst=$1")) throw new Error("simulated SQL failure");
+    return originalRun.call(db(), sql, params);
+  };
+  try {
+    const response = await D.req("POST", "/api/me/privacy/deletion", { confirm: "حذف", password: "secret123" });
+    assert.equal(response.status, 200, response.error);
+    const request = await db().get("SELECT status FROM dsr_requests WHERE user_id=$1 AND kind='delete' ORDER BY created_at DESC LIMIT 1", [D.id]);
+    assert.equal(request.status, "scheduled", "a failed SQL step must not be reported as completed");
+    assert.equal((await db().get("SELECT status FROM users WHERE id=$1", [D.id])).status, "active");
+  } finally {
+    db().run = originalRun;
+    delete process.env.COMPLIANCE_DELETION_GRACE_DAYS;
+  }
+  assert.deepEqual(await svc.processDueDeletions(), [D.id], "the partially completed erasure can safely retry");
+  assert.equal((await db().get("SELECT status FROM users WHERE id=$1", [D.id])).status, "deleted");
+});
+
 test("grace period 0 erases immediately (COMPLIANCE_DELETION_GRACE_DAYS)", async () => {
   const D = await mk("cmp_d", "مؤقت");
   process.env.COMPLIANCE_DELETION_GRACE_DAYS = "0";
