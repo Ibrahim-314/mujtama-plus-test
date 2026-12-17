@@ -21,20 +21,20 @@ concurrency:
 jobs:
   runner-probe:
     name: Verify GitHub-hosted runner allocation
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Confirm runner starts
-        shell: pwsh
         run: |
-          Write-Output "GitHub hosted runner allocated successfully"
-          Write-Output "OS: $env:RUNNER_OS"
-          Write-Output "Image: $env:ImageOS"
+          echo "GitHub hosted runner allocated successfully"
+          echo "OS: $RUNNER_OS"
+          echo "Image: $ImageOS"
+          uname -a
 
   compliance-tests:
     name: Account erasure and AI attachment safety
     needs: runner-probe
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       CI: "true"
@@ -51,7 +51,6 @@ jobs:
           cache: npm
 
       - name: Capture runner and runtime diagnostics
-        shell: bash
         run: |
           mkdir -p ci-diagnostics
           {
