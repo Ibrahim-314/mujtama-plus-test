@@ -227,3 +227,20 @@ However, `tools/build.mjs` also copies two independently changing source trees i
 Those two trees are not included in the current `ensureBuild()` freshness walk. Therefore, if a file under either tree changes while an existing `dist/build.json` remains newer than all currently watched paths, E2E may reuse stale built assets rather than rebuilding. This is a concrete test-harness invalidation gap, not proof that current production assets are stale.
 
 **Recommended isolated correction:** include recursive timestamp walks for `nabd/engine/` and `assets/explore/` in `ensureBuild()`, and update its source-list comment. Add a focused unit test or harness-level check that touching a file under each copied tree invalidates the build. This correction has not yet been applied in this documentation-only phase.
+
+## 19. E2E tests that bind directly to repository-root filenames
+
+Targeted inspection of the E2E suites found direct filesystem dependencies that would be missed by a browser-only URL scan:
+
+- `tests/e2e/market-m5-5-v2212.e2e.test.js` resolves the repository root from `__dirname` and reads five root-level English catalogues (`i18n-en.js`, `i18n-enplus.js`, `i18n-enextra.js`, `i18n-enstock.js`, `i18n-enorders.js`) plus `market-m55-ui.js` and `market-ui.js`. Moving these files requires updating this test's source paths or introducing a stable source-path helper.
+- `tests/e2e/nabd-v2105.e2e.test.js` asserts public URLs for the game export's WASM, PCK and HTML files. The URL contract must remain unchanged even if the source export is reorganized.
+- `tests/e2e/ops.e2e.test.js` reads `server/ui/ops-ui.js` directly and verifies the built core does not contain the operations UI implementation. The server-side UI location is therefore also a test contract.
+- `tests/e2e/explore-album-v2171.e2e.test.js` sets `SEED_ROOT` from the repository root and loads accessibility tooling from the installed package. Preserve the root-resolution contract and package dependency when restructuring tests or tools.
+
+## 20. Build parser and source-path contracts
+
+The inspected build script parses HTML script and stylesheet tags with regular expressions that expect specific attribute ordering and constrained relative path shapes. It also derives chunk/subchunk registries from `data-chunk` and `data-parent`, then reads source files by paths extracted from those tags. Therefore, future HTML formatting or attribute-order changes can affect chunk discovery even if the browser would otherwise accept the markup.
+
+The builder separately preserves raw gallery dependencies (`theme.css`, `ui.js`, and lazy CSS source files) in addition to emitting hashed bundles. These raw copies must be included in any move plan and verified by a gallery smoke test.
+
+**Practical rule for the upcoming move phase:** every move proposal must include an explicit update matrix for (1) HTML tags, (2) chunk registry and parent links, (3) build parser/copy rules, (4) E2E filesystem reads, (5) public URL contracts, and (6) service-worker cache behavior. No file move is authorized by this report alone.
