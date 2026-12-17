@@ -273,3 +273,39 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Proposed fix:** Before any write, parse and validate the backup document, verify a recorded checksum (store it in a sidecar or authenticated manifest), and compare its credential identities/count and pre-rotation encrypted fields with the current rows that will be changed. Refuse apply on missing, malformed, stale, incomplete, or mismatched backup. Consider generating the backup atomically as part of the same guarded command and reporting its path/hash before confirmation.
 - **Required verification:** Test missing, empty, malformed, stale, wrong-kind, checksum-mismatched, incomplete, and exact-current backups. Every invalid case must fail before the first UPDATE; a valid backup must permit apply and restore all rotated rows to their original encrypted fields.
 - **Fix state:** Not applied; no vault key or credential row was changed during this audit.
+
+
+### POT-003 — Database storage total-cap check is not atomic with the blob write
+
+- **Status:** Race condition evident from source structure; concurrent reproduction not run.
+- **Priority:** Medium (storage quota enforcement / database capacity protection).
+- **Locations:** `server/lib/storage.js`, `createDbStorage()`, `guard()`, `put()`, and `putIfAbsent()`.
+- **Evidence:** `guard()` reads `SUM(size)` from `blobs`, calculates the proposed total, then returns. The caller performs the INSERT/UPSERT in a separate database operation. There is no shared transaction, lock, reservation row, or database constraint covering the aggregate. Two concurrent writes can both observe sufficient remaining capacity and both pass the guard, after which both writes can commit and take usage above `STORAGE_DB_MAX_TOTAL_MB`. The same check-then-write structure exists in the read-through adoption path.
+- **Impact:** The advertised total storage cap is a best-effort guard under concurrent traffic, not a strict upper bound. Multiple app instances make the race more likely and an overrun can consume more database space than configured.
+- **Proposed fix:** Enforce capacity atomically across app instances, for example with a transactional reservation/usage ledger and row-level locking, or a database-side accounting mechanism. Reconcile reservations on failed writes and overwrites; retain the per-file guard. Do not rely on a process-local mutex alone.
+- **Required verification:** Run parallel writes whose combined sizes exceed the remaining quota, including two app/storage instances and concurrent overwrites. Assert committed blob usage never exceeds the cap and failed writes leave no reservation or partial row.
+- **Fix state:** Not applied; no concurrent storage stress test was run.
+
+
+### REPO-016 — AI attachment bytes can become untracked storage orphans if metadata insertion fails
+
+- **Status:** Confirmed failure window from source inspection; no fault injection performed.
+- **Priority:** Medium (unaccounted storage consumption / orphaned member files).
+- **Locations:** `server/ai-core/attachments.js`, `upload()`; `server/services/media.js`, admin `storageFiles()` / `storageReport()` / `cleanOrphans()`.
+- **Evidence:** For image/PDF attachments with stored bytes, `upload()` calls `storage.put(aif/<id>_<random>, ...)` before inserting the corresponding `ai_attachments` row. If the later INSERT fails, no attachment row exists to identify or delete the stored object. The existing AI attachment sweep only selects old unsent rows from `ai_attachments`; it cannot find an object with no row. The media orphan report recognizes media keys matching `md_<id>...` and does not enumerate `aif/` keys, so the existing admin cleanup does not discover these AI attachment orphans either.
+- **Impact:** A failed attachment metadata write can leave inaccessible bytes consuming DB/S3 storage indefinitely, with no current report/cleanup path for them.
+- **Proposed fix:** On metadata INSERT failure, best-effort delete the just-written key and rethrow the original error. Add a bounded reconciliation report for `aif/` storage keys without matching `ai_attachments.storage_key`, with a conservative age threshold and explicit dry-run/confirmation before deletion.
+- **Required verification:** Inject a failure into the attachment-row INSERT after a successful storage write; assert the object is removed or reported as an orphan, and verify the normal upload/remove/conversation-delete flows remain correct for DB and S3/local drivers.
+- **Fix state:** Not applied; no attachment data was uploaded or deleted during this audit.
+
+
+### REPO-017 — Resumable upload chunks remain on ephemeral local disk although their session registry is durable
+
+- **Status:** Confirmed documented architecture behavior; deployment impact depends on storage topology.
+- **Priority:** Medium (interrupted-upload continuity during deploy/restart).
+- **Locations:** `server/services/media.js`, chunk session setup; `server/lib/chunked-upload.js`; `server/migrations/072_upload_sessions.js`; `docs/MEDIA-STORAGE.md`.
+- **Evidence:** Migration 072 stores the upload-session registry in the database, but the chunk-store implementation writes `manifest.json` and each `.part` file under `<STORAGE_DIR>/tmp/uploads/<id>/`. The service comment explicitly notes that a database session row whose files are gone after redeploy reads as 404. The DB media-storage driver persists completed media blobs, but it does not move in-progress chunk bytes into the database or object storage.
+- **Impact:** A deploy or host restart that wipes `STORAGE_DIR` destroys every in-progress chunked upload. The durable registry does not make those partial uploads resumable after the disk is lost; members must restart the upload.
+- **Proposed fix:** For hosts with ephemeral filesystems, either place the chunk directory on a persistent disk shared by the serving instance, or store chunks in a durable object store with lifecycle cleanup. If the product intentionally accepts restart loss, surface that limitation in user-facing upload behavior and deployment documentation.
+- **Required verification:** Begin an upload, store multiple chunks, restart with an empty storage directory while retaining the database, and verify the selected durable design can resume (or clearly reports that the upload must restart). Also verify expiry removes both registry and bytes.
+- **Fix state:** Not applied; no live upload or deployment was performed.
