@@ -72,3 +72,9 @@ These files describe the optional Docker Compose self-hosted stack. Their presen
 - docker-compose.staging.yml overlays the local Compose stack and adds a one-shot seed service after app health. It invokes server/scripts/seed-demo.js, so the demo-seed production guard finding must be addressed before reusing this command outside an isolated staging stack.
 - No render.yaml or Render-specific deployment manifest is present at the repository root in this revision. The currently known Render service configuration is external to these tracked files; do not infer that the Dockerfile alone describes all dashboard settings.
 - The Dockerfile copies a curated set of root server-side modules and seed assets into the runtime image. Any reorganization of those files must update the Dockerfile COPY instructions and verify the built image, not only the source tree.
+
+
+### Disaster-recovery drill safety and consistency notes
+
+- The SQLite DB adapter falls back to SQLITE_FILE (or its default data.sqlite path) when connect() receives no URL. The DR drill's current source/scratch guard compares only DATABASE_URL, not that SQLite file path. This guard gap is tracked as REPO-010; do not supply a custom SQLite scratch path until separately fixed and tested.
+- The logical backup walks tables and executes independent SELECT statements without one consistent read transaction. Under concurrent PostgreSQL writes, statements may observe different committed snapshots. This is tracked as REPO-011; a successful row-count restore check is not a proof of point-in-time consistency.
