@@ -195,3 +195,22 @@ Two focused E2E suites were inspected (not executed in this mapping pass):
 - `tests/e2e/pwa.e2e.test.js` explicitly runs against the real server and production build with the service worker enabled. It checks the manifest and an icon URL, SW control, arrival of the lazy PWA module, offline feed caching, queued offline drafts, the share target, and the app screen.
 
 These tests provide useful regression anchors for the loader and PWA paths, but they are not a complete visual or route-by-route test of all 79 top-level JS chunk groups and 25 top-level CSS chunk groups. A future move must run these suites plus the full required build, unit, server and E2E checks. No tests were run as part of this documentation-only pass.
+
+## 16. Additional runtime URL and media findings
+
+Further source inspection traced these non-chunk runtime paths:
+
+- `nabd/nabd-ui.js` mounts the Godot export in a same-origin iframe at `/nabd/engine/index.html?v=...`. The build explicitly copies `nabd/engine/` into `dist/nabd/engine/`, reconstructing the compressed WASM/PCK files from numbered gzip parts. The service worker deliberately bypasses `/nabd/engine/` so the large engine remains in the browser HTTP cache rather than the SW cache. Keep the game export, bridge URL, build-copy logic and SW exclusion aligned; this is not a normal lazy JS chunk.
+- The explore album is copied separately from `assets/explore/` into `dist/assets/explore/`; its images/fonts are fetched by the explore feature. It must not be treated as disposable or moved without tracing the feature's URL references and the build copy rule.
+- `public/` is copied verbatim into the dist root. The manifest's icon URLs therefore resolve under `/icons/` from the copied public assets.
+- `gallery.html` is copied separately, and the build also preserves raw `theme.css`, `ui.js`, and lazy CSS files for the gallery/design preview. These raw files are distinct from the minified application bundle and have a build-time purpose.
+- Media URLs use `/media/<basename>`; the media service may serve from durable DB storage and applies private-community and paid-content access gates before streaming. The server's main request handler intercepts `/media/` before static serving. Do not move or replace this route with ordinary static hosting; it is a protected dynamic media endpoint.
+- The service worker caches eligible image-like `/media/` responses but avoids caching video/audio streams and respects private/no-store response headers. Any media route refactor must preserve those response headers and the current cache policy.
+
+## 17. Build and runtime path constraints confirmed
+
+The production builder parses script and stylesheet tags from `index.html`, groups lazy chunks by `data-chunk`, builds nested `data-parent` subchunks, injects hashed URL maps into the parent/core bundles, and emits hashed app shell files under `/assets/`. It also creates `preload.json`, stamps the service worker version, copies vendor assets, reconstructs the Godot export, copies explore assets and public files, and preserves the gallery's raw dependencies.
+
+This confirms that moving a frontend file can require coordinated edits to: HTML tags and attribute order, chunk/parent registries, build copy rules, hashed asset maps, raw gallery dependencies, service-worker cache rules, and server routes. A simple filesystem reorganization is unsafe.
+
+**Scope limitation remains:** this is a targeted trace of the central loader, build output, Godot, explore assets, gallery dependencies, media and observability UI. It is not yet a complete scan of every root JS file, every runtime URL in every feature, every E2E path assertion, or a live browser network trace. No files have been moved and no runtime tests have been run in this pass.
