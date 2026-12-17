@@ -52,7 +52,13 @@ module.exports = function createAttachments({ db, storage, perms, now, newId, lo
     ...(r.width ? { width: Number(r.width), height: Number(r.height) } : {}), ...(r.pages ? { pages: Number(r.pages) } : {}),
     ...(r.kind === "document" ? { chars: Number(r.chars) || 0, text: r.extract_status, truncated: Number(r.chars) > F.LIMITS.docChars || r.send_mode === "text_cut" } : {}),
     ...(r.send_mode ? { sent: r.send_mode === "text_cut" ? "text" : r.send_mode } : {}), preview: r.kind === "image" ? `/api/ai-core/attachments/${r.id}/content` : null, createdAt: r.created_at });
-  const del = async (rows) => { for (const r of rows) { if (r.storage_key) await storage?.del?.(r.storage_key).catch(() => null); } };
+  const del = async (rows) => {
+    for (const r of rows) {
+      if (!r.storage_key) continue;
+      if (typeof storage?.del !== "function") throw new Error("attachment storage unavailable");
+      await storage.del(r.storage_key);
+    }
+  };
 
   /** unsent uploads older than 24 h (this member's — cheap, runs on each upload) */
   async function sweep(uid) {
