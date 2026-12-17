@@ -213,3 +213,15 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Proposed investigation/fix:** Inventory every migration's statements and idempotence first. Then define an explicit atomicity strategy per dialect (transaction where supported, or a documented resumable/idempotent migration contract) and ensure the migration ledger is consistent with the chosen strategy.
 - **Required verification:** Inject failure after the first of multiple statements on both PostgreSQL and SQLite; inspect schema and ledger; rerun safely; verify no duplicate/lost data and correct recovery.
 - **Fix state:** Not applied.
+
+
+### IMPROVE-002 — E2E harness defaults to CSP bypass and a Pi SDK stub
+
+- **Status:** Confirmed test-harness behavior; coverage gap, not a demonstrated application defect.
+- **Priority:** Low (integration-test fidelity).
+- **Location:** `tests/e2e/harness.js`, `browser.newContext()`.
+- **Evidence:** The shared E2E harness fulfills every request to `https://sdk.minepi.com/**` with an empty JavaScript stub and creates contexts with `bypassCSP: true` by default. A caller can override the CSP setting through context options. The inspected `tests/e2e/nabd-v2105.e2e.test.js` and `tests/e2e/ops.e2e.test.js` explicitly set `bypassCSP: false`; the general default therefore does not exercise the production CSP unless a suite opts in. The inspected test files do not establish real Pi SDK integration coverage.
+- **Impact:** Most E2E suites validate application behavior in a deliberately permissive browser context, not the complete production security-policy/browser integration. The SDK stub also means those suites cannot establish compatibility with the live Pi SDK.
+- **Proposed improvement:** Keep the deterministic stub for ordinary tests, but add a small dedicated CSP-enforced smoke suite covering shell, lazy chunk loading, and key same-origin resources. Keep real Pi SDK verification separate and opt-in, with explicit handling for external-network availability; do not make the full suite depend on the live SDK.
+- **Required verification:** Run the dedicated suite with `bypassCSP: false`; assert no CSP violations for the selected critical routes and confirm the test fails if a required script/style is blocked. Document that live Pi SDK compatibility is not established by stubbed E2E runs.
+- **Fix state:** Not applied; improvement only.
