@@ -249,3 +249,15 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Proposed investigation/fix:** Track active interval callbacks and queue work; introduce a bounded graceful-drain phase after stopping new scheduling/claims and before closing scale/DB resources. Define what happens when the drain deadline expires (for example, leave the durable job recoverable and log the forced shutdown).
 - **Required verification:** Start a deliberately delayed queue handler and interval job that both perform DB work, initiate shutdown while they are active, and assert the DB remains available until completion or the documented timeout. Verify no new jobs are claimed after stop and that timeout behavior leaves jobs recoverable.
 - **Fix state:** Not applied; no runtime race test was run during this audit.
+
+
+### REPO-013 — Nightly PostgreSQL backup pipeline can mask pg_dump failure
+
+- **Status:** Confirmed from POSIX shell pipeline semantics and source inspection; no live backup was run.
+- **Priority:** High (backup integrity / recoverability).
+- **Locations:** `ops/backup/backup.sh`, the `pg_dump | openssl enc` pipeline; `docker-compose.yml`, backup service entrypoint.
+- **Evidence:** The script uses `#!/bin/sh` and `set -eu`, then runs `pg_dump --format=custom ... | openssl enc ... -out "$OUT"`. POSIX `sh` does not provide portable `pipefail`; the pipeline status is therefore the status of the final command. If `pg_dump` exits non-zero after writing partial output while OpenSSL successfully encrypts its stdin and exits zero, the script proceeds to write a SHA-256 sidecar, apply retention, and print `backup ok`. The Compose backup service invokes this script from its daily loop.
+- **Impact:** A failed or incomplete database dump can be reported as a successful backup. The checksum only proves that the encrypted output has not changed since the checksum was written; it does not prove that the dump is complete or restorable.
+- **Proposed fix:** Avoid relying on non-portable `pipefail`: write the custom dump to a protected temporary file first, check `pg_dump` exit status, then encrypt to a second temporary file, verify it with `pg_restore --list` (and preferably a restore drill), and atomically rename final artifact and checksum only after all checks pass. Ensure temporary files are removed on every exit and use restrictive permissions from creation.
+- **Required verification:** Stub `pg_dump` to emit partial bytes then exit non-zero while OpenSSL succeeds; assert the script fails, does not publish a final backup or checksum, preserves the previous valid backup, and cleans temporary files. Also test a successful dump/encrypt/list path and an interrupted encryption path.
+- **Fix state:** Not applied; no backup command was executed.
