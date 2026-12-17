@@ -62,3 +62,13 @@ These files describe the optional Docker Compose self-hosted stack. Their presen
 - No Kubernetes manifests were applied or validated with a live cluster.
 - No Prometheus/Grafana stack was started.
 - No CI, full build, lint, or E2E baseline was run.
+
+
+## Additional container and platform configuration inventory
+
+- Root Dockerfile is the generic multi-stage image definition: Node 22.23.5 Alpine build stage, frontend build/budget check, production server dependencies, copied server and root modules, generated dist assets, non-root runtime user, persistent /data volume declaration and /api/health health check.
+- Dockerfile.railway is nearly identical to Dockerfile but omits the VOLUME declaration. The repository still tracks railway.json and .railwayignore. Their continued presence is not proof that Railway is currently used; see REPO-009.
+- .dockerignore and .railwayignore are separate context filters. A future move of files must review both and confirm whether Railway support is still required.
+- docker-compose.staging.yml overlays the local Compose stack and adds a one-shot seed service after app health. It invokes server/scripts/seed-demo.js, so the demo-seed production guard finding must be addressed before reusing this command outside an isolated staging stack.
+- No render.yaml or Render-specific deployment manifest is present at the repository root in this revision. The currently known Render service configuration is external to these tracked files; do not infer that the Dockerfile alone describes all dashboard settings.
+- The Dockerfile copies a curated set of root server-side modules and seed assets into the runtime image. Any reorganization of those files must update the Dockerfile COPY instructions and verify the built image, not only the source tree.
