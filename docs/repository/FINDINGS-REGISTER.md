@@ -72,3 +72,13 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Evidence:** Database connection and migrations precede shared infrastructure and service construction; background jobs and queue startup follow service initialization; server observability and WebSocket listeners are attached after HTTP server creation; shutdown stops jobs/transports before scale and DB closure.
 - **Impact:** Extracting startup/shutdown code without preserving this sequence can cause missing schema, partially initialized services, jobs running in worker roles, or resources closing in the wrong order.
 - **Required handling:** Treat the sequence in `SERVER-BOOTSTRAP-MAP.md` as an explicit acceptance checklist for any future extraction.
+
+### REPO-002 — Explore album service is not referenced by the server bootstrap
+
+- **Status:** Potential issue; requires a repository-wide dynamic-reference and route-ownership check before classifying as dead code.
+- **Priority:** Low to Medium.
+- **Location:** `server/services/explore-album.js`; bootstrap inventory in `server/server.js`.
+- **Evidence:** The inspected tree contains 116 files in `server/services/`. A static comparison found 114 direct `ctx.services.* = require("./services/...")` assignments and 115 unique service-module require references in `server/server.js` (the extra require is the conditional seed service). `explore-album.js` is the only service file not referenced by that bootstrap file.
+- **Impact:** The module may be legacy/unreachable code, or it may be loaded indirectly through another module or a dynamic path. Removing it without tracing route ownership, tests and runtime imports could remove functionality or test fixtures.
+- **Next verification:** Search all tracked server and test sources for its exported API, route names and indirect imports; inspect Explore service route ownership; confirm whether its endpoints are registered elsewhere; then run focused Explore tests. Do not delete or archive until this is resolved.
+- **Fix state:** Not applied; no deletion or source change.
