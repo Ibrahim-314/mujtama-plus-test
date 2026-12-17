@@ -176,3 +176,26 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Proposed handling:** Trace all references, repository secrets/webhooks and historical deployment requirements before deciding whether to archive or remove. Keep this as a mapping item until that evidence exists.
 - **Required verification:** Search all workflow/config/docs references and inspect deployment history/settings before any deletion.
 - **Fix state:** Not applied.
+
+
+### REPO-010 — SQLite disaster-recovery drill does not compare the scratch path with SQLITE_FILE
+
+- **Status:** Confirmed guard gap by source inspection; no drill was executed.
+- **Priority:** High (possible overwrite of the source SQLite database).
+- **Location:** server/scripts/dr-drill.js, assertSafeScratch() and drill().
+- **Evidence:** The SQLite adapter in server/lib/db.js uses SQLITE_FILE when connect() receives no URL. The drill calls assertSafeScratch(scratch, process.env.DATABASE_URL), which checks only DATABASE_URL and does not compare an explicit sqlite: scratch path with SQLITE_FILE (or the adapter's default SQLite path). The drill then restores rows into the opened scratch database.
+- **Impact:** In a SQLite environment, an operator could accidentally pass the source database file as --scratch. The intended scratch restore could then delete/reinsert table contents in the source database instead of an isolated copy.
+- **Proposed fix:** Resolve and compare canonical SQLite source/scratch paths, including SQLITE_FILE and the default path, reject equality and symlink aliases, and require an explicit safe scratch location.
+- **Required verification:** Test exact path equality, normalized relative paths, symlink aliases, default SQLITE_FILE and the safe temporary default; assert source DB bytes/rows remain unchanged.
+- **Fix state:** Not applied.
+
+### REPO-011 — Logical backup reads tables without a consistent database snapshot
+
+- **Status:** Potential consistency issue; runtime reproduction pending.
+- **Priority:** Medium (backup integrity under concurrent writes).
+- **Location:** server/scripts/dr-drill.js, backup().
+- **Evidence:** The backup loops through table names and runs separate SELECT queries (including paginated queries) without wrapping the complete export in a read transaction. The PostgreSQL adapter uses ordinary pooled queries; under READ COMMITTED each statement may observe a different committed snapshot.
+- **Impact:** Writes occurring during the backup may cause related tables to represent different points in time. Row-count validation during a later restore cannot prove cross-table transactional consistency.
+- **Proposed fix:** Export under a consistent read-only snapshot/transaction with an appropriate isolation level, or use a database-native snapshot/export mechanism. Document the consistency guarantee for SQLite separately.
+- **Required verification:** Run a controlled concurrent-write backup test with related parent/child rows and verify the backup represents a single consistent snapshot.
+- **Fix state:** Not applied.
