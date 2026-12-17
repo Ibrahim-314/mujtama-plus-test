@@ -82,3 +82,25 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Impact:** The module may be legacy/unreachable code, or it may be loaded indirectly through another module or a dynamic path. Removing it without tracing route ownership, tests and runtime imports could remove functionality or test fixtures.
 - **Next verification:** Search all tracked server and test sources for its exported API, route names and indirect imports; inspect Explore service route ownership; confirm whether its endpoints are registered elsewhere; then run focused Explore tests. Do not delete or archive until this is resolved.
 - **Fix state:** Not applied; no deletion or source change.
+
+### REPO-003 — Nested server test command runs only one test file
+
+- **Status:** Confirmed script behavior; whether intentional is unknown.
+- **Priority:** Medium (developer verification clarity).
+- **Location:** `server/package.json` `scripts.test`; compare root `package.json` `scripts.test:api`.
+- **Evidence:** The nested script is `node --test test/api.test.js`; the root script runs `server/test/*.test.js` sequentially. The tracked `server/test/` tree contains 188 files including helpers, so the two commands are clearly different in scope.
+- **Impact:** A contributor running `npm test` from the `server/` package may believe the server test suite ran, when only the single API test file was selected.
+- **Proposed resolution:** Confirm whether the nested command is intentionally a smoke test. If so, rename/document it as such and expose an explicit full-suite script; otherwise align it with the root glob.
+- **Required verification:** Run both commands in CI and compare discovered test counts and outcomes after the script decision.
+- **Fix state:** Not applied.
+
+### IMPROVE-001 — Format check omits major source areas
+
+- **Status:** Confirmed scope limitation; not a defect by itself.
+- **Priority:** Low.
+- **Location:** Root `package.json`, `format:check`.
+- **Evidence:** The Prettier check currently includes `tools/**/*.mjs`, `tests/**/*.js`, and `server/lib/**/*.js`, but not root frontend JS/CSS or `server/services/**/*.js`.
+- **Impact:** Formatting drift in omitted source areas is not detected by this script.
+- **Proposed improvement:** Expand the checked paths gradually after recording the existing baseline; do not mass-format files as part of this repository-organization work.
+- **Required verification:** Run the expanded check in CI and review any existing formatting debt separately.
+- **Fix state:** Not applied.
