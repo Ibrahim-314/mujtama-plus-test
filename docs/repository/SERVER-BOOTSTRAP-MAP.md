@@ -95,3 +95,10 @@ A static comparison of the tracked tree and `server/server.js` found 116 service
 ## Migration execution boundary
 
 server/lib/migrations.js discovers migration files dynamically, sorts them lexically, executes each handler, and only then records the migration ID in schema_migrations. The runner does not itself wrap the migration handler plus ledger update in a single transaction; execAll() executes rendered statements sequentially. This is recorded as POT-001, not a confirmed data-loss defect: actual impact depends on each migration's idempotence and dialect-specific DDL behavior. Do not reorder or batch migration files as a filesystem cleanup.
+
+
+## 9. Startup failure cleanup gap (REPO-012)
+
+The normal shutdown function is constructed only at the end of `createApp()`. Before that point, the factory may already have opened the database, NATS/Redis adapters, timers/subscriptions or service-owned resources. If migration, scale wiring, a service factory, or demo boot throws, the factory rejects without unwinding the resources acquired so far. The process entrypoint logs the startup error and exits, but a caller using `createApp()` directly has no returned `close()` handle. In `Scale.createScale()`, the NATS closer is added only after `waitReady()` and `flush()` both succeed, leaving a failure window before registration.
+
+**Audit classification:** REPO-012, confirmed by source inspection; runtime failure injection remains pending. Any future lifecycle extraction or repair should use an exception-safe cleanup stack, register each closer immediately after resource acquisition, unwind in reverse order on startup failure, and keep normal shutdown idempotent. Do not treat this static finding as proof that every service factory opens external resources.
