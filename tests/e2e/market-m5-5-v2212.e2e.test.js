@@ -203,6 +203,110 @@ test("part-refunded order: «مسترد جزئياً» on the order page; status
   assert.deepEqual([o.status, o.state], ["completed", "split"]);
 });
 
+/* ---------- review round: how the order was placed decides the next step (list = order page = server) ---------- */
+const ev = (oid, meta) => db().run("INSERT INTO market_order_events(id,order_id,kind,from_status,to_status,actor_id,reason,meta,ikey,created_at) VALUES($1,$2,'created',NULL,'pending_payment',$3,NULL,$4,$5,$6)",
+  ["moe_" + oid, oid, BUYER, JSON.stringify(meta), "order:" + oid + ":created", new Date(Date.now() - 4 * 864e5).toISOString()]);
+const orderApi = async (oid) => (await call("GET", `/api/market/orders/${oid}`)).body.order;
+const listApi = async (q) => (await call("GET", "/api/market/seller/orders?section=all&q=" + encodeURIComponent(q))).body.items;
+const hasForm = () => P.evaluate(() => !!document.querySelector("#mp-trf"));
+
+test("seed (review): pickup, on-site, digital orders, and two whose listing changed its delivery after the order", async () => {
+  O.LP = await mkListing({ title: "سلة تمر خلاص", delivery: "pickup" });
+  O.LO = await mkListing({ title: "جلسة تصوير منتجات", delivery: "onsite" });
+  O.LD = await mkListing({ title: "دليل التصوير الرقمي" });
+  await db().run("UPDATE market_listings SET kind='digital', delivery='digital' WHERE id=$1", [O.LD]);
+  O.LM = await mkListing({ title: "فانوس نحاسي", delivery: "shipping" });
+  const t = new Date(Date.now() - 2 * 864e5).toISOString();
+  await row("mo_e2e_pick", "paid_held", t, { lid: O.LP, title: "سلة تمر خلاص" }); await ev("mo_e2e_pick", { delivery: "pickup", kind: "product", qty: 1 });
+  await row("mo_e2e_onsite", "paid_held", t, { lid: O.LO, title: "جلسة تصوير منتجات" }); await ev("mo_e2e_onsite", { delivery: "onsite", kind: "product", qty: 1 });
+  await row("mo_e2e_dig", "paid_held", t, { lid: O.LD, title: "دليل التصوير الرقمي" }); await ev("mo_e2e_dig", { delivery: "digital", kind: "digital", qty: 1 });
+  // placed for pickup, the listing ships now / placed for shipping, the listing is pickup now
+  await row("mo_e2e_movh", "paid_held", t, { lid: O.LM, title: "فانوس نحاسي" }); await ev("mo_e2e_movh", { delivery: "pickup", kind: "product", qty: 1 });
+  await row("mo_e2e_movs", "paid_held", t, { lid: O.LP, title: "سلة تمر خلاص" }); await ev("mo_e2e_movs", { delivery: "shipping", kind: "product", qty: 1 });
+});
+
+test("shipping order: prepare → ship (carrier + tracking) → delivered, in that order, in the list and on the order page", async () => {
+  const a = (await listApi("mo_e2e_a03"))[0];
+  assert.equal(a.delivery, "ship"); assert.equal(a.next, "prepare");
+  assert.deepEqual((await orderApi("mo_e2e_a03")).actions.filter((x) => ["ship", "deliver"].includes(x)), ["ship"]);
+  assert.equal((await call("POST", "/api/market/v6/orders/mo_e2e_a03/preparing", {})).status, 200);
+  assert.equal((await listApi("mo_e2e_a03"))[0].next, "ship");
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_a03/deliver", {})).status, 409, "no delivery before shipping");
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_a03/ship", { carrier: "smsa", number: "SM10002000" })).status, 200);
+  assert.equal((await listApi("mo_e2e_a03"))[0].next, "deliver");
+  assert.deepEqual((await orderApi("mo_e2e_a03")).actions.filter((x) => ["ship", "deliver"].includes(x)), ["deliver"]);
+});
+
+test("pickup / on-site: no shipping anywhere (list, page, tracking card, API); «سلّمته للمشتري» → delivered, logged manual", async () => {
+  for (const oid of ["mo_e2e_pick", "mo_e2e_onsite"]) {
+    const it = (await listApi(oid))[0];
+    assert.deepEqual([it.delivery, it.next], ["hand", "handover"], oid);
+    const acts = (await orderApi(oid)).actions;
+    assert.ok(acts.includes("deliver") && !acts.includes("ship"), oid + " " + acts);
+    assert.equal((await call("POST", `/api/market/orders/${oid}/ship`, { carrier: "smsa", number: "SM10002000" })).status, 409);
+    assert.equal((await call("POST", `/api/market/plus/orders/${oid}/tracking`, { carrier: "smsa", number: "SM10002000" })).status, 409);
+  }
+  await go("#/market/orders/mo_e2e_pick", () => !!document.querySelector(".m55-notes"));
+  assert.equal(await P.$('[data-mk-act="ship"]'), null); assert.ok(await P.$('[data-mk-act="deliver"]'));
+  assert.equal(await hasForm(), false, "no carrier / tracking form");
+  assert.match(await text(".m55-notes"), /بلا شركة شحن ولا رقم تتبع/);
+  assert.match(await text(".mk0-next, .mk4-next"), /سلّم الطلب للمشتري/);
+  await goList(); await P.fill("#m55-q", "سلة تمر");
+  await until(() => !!document.querySelector('[data-m55-q="handover"][data-id="mo_e2e_pick"]'));
+  assert.equal(await P.$('[data-m55-q="ship"][data-id="mo_e2e_pick"]'), null);
+  assert.match(await text('.m55-oc:has([data-id="mo_e2e_pick"])'), /استلام أو في الموقع/);
+  await P.click('[data-m55-q="handover"][data-id="mo_e2e_pick"]');
+  await P.waitForSelector("#mk-cgo"); await settle(); await P.click("#mk-cgo");
+  await until(() => !document.querySelector('[data-m55-q][data-id="mo_e2e_pick"]'));
+  const o = await db().get("SELECT status, shipped_at, tracking FROM market_orders WHERE id='mo_e2e_pick'");
+  assert.deepEqual([o.status, o.shipped_at, o.tracking], ["delivered", null, null]);
+  const e = await db().get("SELECT meta FROM market_order_events WHERE order_id='mo_e2e_pick' AND kind='delivered'");
+  assert.equal((typeof e.meta === "string" ? JSON.parse(e.meta) : e.meta).manual, true);
+  await go("#/market/orders/mo_e2e_pick", () => /تسليم يدوي/.test(document.querySelector(".m55-hx")?.textContent || ""));
+});
+
+test("digital: no physical shipping or tracking, no manual delivery (list, page, API) — the digital store delivers on payment", async () => {
+  const it = (await listApi("mo_e2e_dig"))[0];
+  assert.deepEqual([it.delivery, it.next], ["digital", null]);
+  const acts = (await orderApi("mo_e2e_dig")).actions;
+  assert.ok(!acts.includes("ship") && !acts.includes("deliver"), String(acts));
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_dig/ship", {})).status, 409);
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_dig/deliver", {})).status, 409);
+  assert.equal((await call("POST", "/api/market/plus/orders/mo_e2e_dig/tracking", { carrier: "smsa", number: "SM10002000" })).status, 409);
+  await goList(); await P.fill("#m55-q", "دليل التصوير");
+  await until(() => document.querySelectorAll(".m55-oc").length === 1 && /يُسلَّم تلقائياً/.test(document.querySelector(".m55-oc").innerText));
+  assert.equal(await P.$('[data-m55-q][data-id="mo_e2e_dig"]'), null);
+  await go("#/market/orders/mo_e2e_dig", () => !!document.querySelector(".m55-notes"));
+  assert.equal(await P.$('[data-mk-act="ship"]'), null); assert.equal(await P.$('[data-mk-act="deliver"]'), null);
+  assert.equal(await hasForm(), false);
+  assert.match(await text(".m55-notes"), /يُسلَّم تلقائياً/);
+  assert.equal((await db().get("SELECT status FROM market_orders WHERE id='mo_e2e_dig'")).status, "paid_held");
+});
+
+test("the order keeps the delivery it was placed with when the listing changes afterwards (list, page and API)", async () => {
+  const h = (await listApi("mo_e2e_movh"))[0], s = (await listApi("mo_e2e_movs"))[0];
+  assert.deepEqual([h.delivery, h.next], ["hand", "handover"], "placed for pickup, the listing ships now");
+  assert.deepEqual([s.delivery, s.next], ["ship", "prepare"], "placed for shipping, the listing is pickup now");
+  assert.ok((await orderApi("mo_e2e_movs")).actions.includes("ship"));
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_movs/deliver", {})).status, 409, "switching the listing does not bypass H3");
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_movh/ship", { carrier: "smsa", number: "SM10002000" })).status, 409);
+});
+
+test("the list's next step matches the order page's actions for every order of the store", async () => {
+  const all = [];
+  for (const sec of ["action", "preparing", "transit", "done", "closed", "pending"]) {
+    let cur = "";
+    do { const r = (await call("GET", `/api/market/seller/orders?section=${sec}${cur ? "&cursor=" + cur : ""}`)).body; all.push(...r.items); cur = r.next || ""; } while (cur);
+  }
+  assert.ok(all.length >= 30);
+  for (const it of all) {
+    const acts = (await orderApi(it.id)).actions, has = (x) => acts.includes(x);
+    const want = { prepare: has("ship") && !has("deliver"), ship: has("ship") && !has("deliver"), handover: has("deliver") && !has("ship"), deliver: has("deliver") && !has("ship"), "return": true, dispute: true }[it.next];
+    if (it.next) assert.ok(want, `${it.id}: list «${it.next}» vs page [${acts}]`);
+    else assert.ok(!has("ship") && !has("deliver"), `${it.id}: no list step vs page [${acts}]`);
+  }
+});
+
 test("loading error → retry", async () => {
   let fail = true;
   await P.route("**/api/market/seller/orders**", (route) => (fail ? route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"x"}' }) : route.continue()));
@@ -244,6 +348,36 @@ for (const [lang, mode] of [["ar", "light"], ["ar", "dark"], ["en", "light"], ["
     assert.deepEqual([...ax, ...ax2, ...ax3], []);
   });
 }
+
+test("English order pages: the line under the status, the shipment card and every M5-5 label are translated (seller view)", async () => {
+  await P.emulateMedia({ colorScheme: "light" });
+  if ((await P.evaluate(() => DB.settings.lang || "ar")) !== "en") await setLang("en");
+  const own = /^(عطر|مسك|دار الورد|سلة تمر|جلسة تصوير|دليل التصوير|فانوس|منتج|طلب: )/;
+  const left = {};
+  for (const oid of ["mo_e2e_a05", "mo_e2e_prep", "mo_e2e_a03", "mo_e2e_ship", "mo_e2e_pick", "mo_e2e_onsite", "mo_e2e_dig", "mo_e2e_movh", "mo_e2e_split", "mo_e2e_pend"]) {
+    await go(`#/market/orders/${oid}`, () => !!document.querySelector(".mk-page") && !document.querySelector(".mk-page .skel") && (!!document.querySelector(".m55-hx") || !!document.querySelector(".mk-tl")));
+    await P.waitForTimeout(400);
+    const l = (await arabicLeft(".mk-page")).filter((t) => !own.test(t.replace(/^(aria-label|title|placeholder)=/, "")));
+    if (l.length) left[oid] = l;
+  }
+  assert.deepEqual(left, {}, "untranslated");
+  await setLang("ar");
+});
+
+/* the English catalogue covers every Arabic string of the M5-5 code and of the order page's status line (no browser needed) */
+test("i18n: every Arabic string in market-m55-ui.js and the order status lines has an English entry", () => {
+  const root = path.join(__dirname, "../..");
+  const cat = {};
+  for (const f of ["i18n-en.js", "i18n-enplus.js", "i18n-enextra.js", "i18n-enstock.js", "i18n-enorders.js"]) {
+    const src = fs.readFileSync(path.join(root, f), "utf8");
+    for (const m of src.matchAll(/"((?:[^"\\]|\\.)*)"\s*:/g)) { let k = m[1]; try { k = JSON.parse('"' + m[1] + '"'); } catch { /* a raw control character: the key as written */ } cat[k] = 1; }
+  }
+  const strs = (src) => [...src.matchAll(/"([^"\n]*[\u0600-\u06FF][^"\n]*)"/g)].map((m) => m[1]).filter((t) => !/[${}<>]/.test(t));
+  const m55 = strs(fs.readFileSync(path.join(root, "market-m55-ui.js"), "utf8"));
+  const ui = fs.readFileSync(path.join(root, "market-ui.js"), "utf8"), nx = /const NEXT = \{ buyer:[\s\S]*?\}\[role\]/.exec(ui)[0];
+  const missing = [...new Set([...m55, ...strs(nx)])].filter((t) => !cat[t]);
+  assert.deepEqual(missing, []);
+});
 
 test("M0–M5-4 untouched: offers / returns sub-tabs, products and inventory still render; no page errors", async () => {
   await setLang("ar");

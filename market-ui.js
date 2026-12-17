@@ -22,8 +22,10 @@
   const pi = (n) => `<bdi dir="ltr" class="mk-n">${h(num(n))} π</bdi>`;
   const piTxt = (n) => `${num(n)} Pi`;
   const cnt = (n) => Number(n || 0).toLocaleString("ar-EG");
-  const DTF = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }); // v2.203 M0: one date format on every market screen — «١٠ ديسمبر ٢٠٢٦، ٢:٥٧ م»
-  const day = (iso) => { if (!iso) return "—"; try { return DTF.format(new Date(iso)).replace(" في ", "، "); } catch { return String(iso); } };
+  // v2.203 M0: one date format on every market screen — «١٠ ديسمبر ٢٠٢٦، ٢:٥٧ م»; v2.212: in English «15 December 2026, 1:19 pm»
+  // (picked when formatting: the chunk can load before the language setting does; titles and sentences then read English too)
+  const DTF = {}, dtf = () => { const L = typeof DB !== "undefined" && DB.settings?.lang === "en" ? "en-GB" : "ar-EG"; return (DTF[L] ||= new Intl.DateTimeFormat(L, { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })); };
+  const day = (iso) => { if (!iso) return "—"; try { return dtf().format(new Date(iso)).replace(" في ", "، "); } catch { return String(iso); } };
   const list = (r, ...keys) => Array.isArray(r) ? r : (keys.map(k => r?.[k]).find(Array.isArray) || []);
   const safeUrl = (u) => (typeof u === "string" && /^(\/(?!\/)|https:\/\/|blob:)/.test(u) ? u : "");
   const meId = () => (typeof DB !== "undefined" ? DB.me : null);

@@ -65,12 +65,13 @@ module.exports = (ctx) => {
   }
   /** H3 (v2.212): a physical order that ships (delivery «shipping», or a shipping address on the order) is «shipped» before «delivered»;
    *  hand delivery (pickup / onsite) and digital orders, stated on the order, may be marked delivered straight from paid. */
-  async function mustShipFirst(o, q = db) {
-    const d = await deliveryOf(o, q);
-    if (d.kind === "digital" || d.delivery === "digital") return false;
-    if (d.shipsTo) return true;
-    return d.delivery === "shipping";
-  }
+  async function mustShipFirst(o, q = db) { return (await flow(o, q)) === "ship"; }
+  /** v2.212 (review): how THIS order reaches the buyer, from what the order recorded when it was placed (never the listing's current
+   *  setting when the order has it): "ship" (prepare → ship with carrier + tracking → delivered), "hand" (pickup / on-site: handed over,
+   *  delivered straight from paid, logged manual; no carrier, no tracking), "digital" (delivered automatically on payment by the digital
+   *  store; no shipping, no manual delivery) */
+  const flowOf = (d) => (d.kind === "digital" || d.delivery === "digital" ? "digital" : d.shipsTo || d.delivery === "shipping" ? "ship" : "hand");
+  async function flow(o, q = db) { return flowOf(await deliveryOf(o, q)); }
   const LEGACY = [["created", "pending_payment", "created_at"], ["paid", "paid_held", "paid_at"], ["shipped", "shipped", "shipped_at"], ["delivered", "delivered", "delivered_at"], ["disputed", "disputed", "disputed_at"], ["completed", "completed", "completed_at"], ["cancelled", "cancelled", "cancelled_at"], ["refunded", "refunded", "refunded_at"]];
   async function history(viewer, oid) {
     const o = await M().getOrder(String(oid || "").slice(0, 100));
@@ -88,7 +89,7 @@ module.exports = (ctx) => {
       legacy: false,
       items: rows.map((r) => {
         const u = us.get(r.actor_id), m = parse(r.meta), rl = role(r.actor_id);
-        const meta = {}; for (const k of ["tracking", "delivery", "manual", "resolution", "late", "return"]) if (m[k] !== undefined) meta[k] = m[k];
+        const meta = {}; for (const k of ["tracking", "delivery", "manual", "resolution", "late", "return", "digital"]) if (m[k] !== undefined) meta[k] = m[k];
         if (m.buyerAmount != null) meta.buyerAmount = m.buyerAmount;
         return { kind: r.kind, from: r.from_status || null, to: r.to_status || null, at: iso(r.created_at), actorRole: rl, actor: u && rl !== "admin" ? { handle: u.handle, name: u.name || u.handle } : null, reason: r.reason || null, meta };
       })
@@ -119,29 +120,34 @@ module.exports = (ctx) => {
     const rets = new Map((await map("SELECT order_id, status FROM market_returns WHERE order_id IN ({IN})", oids)).map((r) => [r.order_id, r.status]));
     const metas = new Map((await map("SELECT order_id, variant_label FROM market_order_meta WHERE order_id IN ({IN})", oids)).map((r) => [r.order_id, r]));
     const ls = new Map((await map("SELECT id, images, kind, delivery FROM market_listings WHERE id IN ({IN})", lids)).map((r) => [r.id, r]));
+    // the delivery each order was placed with (its «created» event), the listing's only for orders placed before v2.212
+    const placed = new Map((await map("SELECT order_id, meta FROM market_order_events WHERE kind='created' AND order_id IN ({IN})", oids)).map((r) => [r.order_id, parse(r.meta)]));
+    const shipTo = new Set((await map("SELECT order_id FROM market_order_meta WHERE ship_to IS NOT NULL AND order_id IN ({IN})", oids)).map((r) => r.order_id));
+    const flowIn = (o) => { const m = placed.get(o.id) || {}, l = ls.get(o.listing_id) || {}; return flowOf({ delivery: m.delivery || l.delivery || "shipping", kind: m.kind || l.kind || "product", shipsTo: shipTo.has(o.id) }); };
     const covers = new Map();
     const refs = [...ls.values()].map((l) => { let a = []; try { a = Array.isArray(l.images) ? l.images : JSON.parse(l.images || "[]"); } catch { } return [l.id, a[0]]; }).filter(([, r]) => r?.id);
     const media = new Map((await map("SELECT id, storage_key, variants FROM media WHERE id IN ({IN})", refs.map(([, r]) => r.id))).map((m) => [m.id, m]));
     for (const [lid, r] of refs) { const m = media.get(r.id); if (!m) continue; const v = parse(m.variants); const url = v.original || "/media/" + m.storage_key; covers.set(lid, v.thumb || v.sm || url); }
-    const next = (o, e, ret) => {
+    // the next step, the SAME rule as the order page's actions (market.js actionsFor): ship → prepare, then ship (carrier + tracking),
+    // then delivered; pickup / on-site → hand over (manual delivery); digital → nothing (delivered automatically on payment)
+    const next = (o, f, ret) => {
       if (o.section === "action") {
         if (o.status === "disputed") return "dispute";
         if (ret && RETURN_SELLER.includes(ret)) return "return";
-        if (o.status === "paid_held") return ls.get(o.listing_id)?.kind === "digital" || ls.get(o.listing_id)?.delivery === "digital" ? "ship" : "prepare";
       }
-      if (o.section === "preparing") return "ship";
+      if (o.status === "paid_held") return f === "ship" ? (o.section === "preparing" ? "ship" : "prepare") : f === "hand" ? "handover" : null;
       if (o.status === "shipped") return "deliver";
       return null;
     };
     const items = page.map((o) => {
-      const e = esc.get(o.id), ret = rets.get(o.id) || null, l = ls.get(o.listing_id);
+      const e = esc.get(o.id), ret = rets.get(o.id) || null, l = ls.get(o.listing_id), f = flowIn(o);
       return {
         id: o.id, ref: String(o.id).slice(-6).toUpperCase(), title: o.title, qty: Number(o.qty), total: pi(o.total), status: o.status, section: o.section,
         displayStatus: o.status === "completed" && e?.state === "split" ? "partially_refunded" : o.status,
         buyer: o.buyer_handle ? { handle: o.buyer_handle, name: o.buyer_name || o.buyer_handle } : null,
         cover: covers.get(o.listing_id) || null, kind: l?.kind || null, variant: metas.get(o.id)?.variant_label || null,
         createdAt: iso(o.created_at), paidAt: iso(o.paid_at), preparingAt: iso(o.prep_at), shippedAt: iso(o.shipped_at), deliveredAt: iso(o.delivered_at),
-        returnStatus: ret, next: next(o, e, ret)
+        delivery: f, returnStatus: ret, next: next(o, f, ret)
       };
     });
     return {
@@ -153,5 +159,5 @@ module.exports = (ctx) => {
 
   R.get("/api/market/seller/orders", A(async (req) => sellerOrders(req.user, req.query || {})));
   R.get("/api/market/orders/:id/history", A(async (req) => history(req.user, req.params.id)));
-  return { record, deliveryOf, mustShipFirst, history, sellerOrders, RETURN_OPEN, SECTIONS };
+  return { record, deliveryOf, flow, mustShipFirst, history, sellerOrders, RETURN_OPEN, SECTIONS };
 };

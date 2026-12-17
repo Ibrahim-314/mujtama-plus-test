@@ -176,6 +176,63 @@ test("H3: a product that ships must be «shipped» before «delivered» (API too
   }
 });
 
+test("review: the next step by how the order was PLACED — ship / pickup / on-site / digital; list = order page = server; no API bypass", async () => {
+  const acts = async (oid) => { H.app.ctx.rl.w.clear(); return (await S.req("GET", `/api/market/orders/${oid}`)).order; };
+  const item = async (oid) => (await list(S, "section=all&q=" + oid)).items.find((x) => x.id === oid);
+  const pair = async (oid) => { const it = await item(oid), o = await acts(oid); return { delivery: it.delivery, next: it.next, page: o.actions.filter((x) => ["ship", "deliver"].includes(x)), pageDelivery: o.delivery }; };
+  // 1. shipping: prepare → ship (carrier + tracking) → delivered
+  const ls = await listing(S, 5, { delivery: "shipping" }), os = await paidOrder(B1, ls);
+  assert.deepEqual(await pair(os), { delivery: "ship", next: "prepare", page: ["ship"], pageDelivery: "ship" });
+  H.app.ctx.rl.w.clear(); assert.ok(!(await S.req("POST", `/api/market/v6/orders/${os}/preparing`, {})).error);
+  assert.equal((await item(os)).next, "ship");
+  assert.equal((await act(S, os, "deliver")).status, 409);
+  assert.ok(!(await act(S, os, "ship", { carrier: "aramex", number: "AR55001122" })).error);
+  assert.equal((await orow(os)).tracking, "aramex:AR55001122");
+  assert.deepEqual([(await item(os)).next, (await acts(os)).actions.filter((x) => ["ship", "deliver"].includes(x))], ["deliver", ["deliver"]]);
+  assert.ok(!(await act(S, os, "deliver")).error);
+  // 2 + 3. pickup / on-site: no shipping, no tracking (API refuses both); hand-over from paid → delivered, logged manual
+  for (const d of ["pickup", "onsite"]) {
+    const l = await listing(S, 5, { delivery: d }), o = await paidOrder(B2, l);
+    assert.deepEqual(await pair(o), { delivery: "hand", next: "handover", page: ["deliver"], pageDelivery: "hand" }, d);
+    const r1 = await act(S, o, "ship", { carrier: "smsa", number: "SM10002000" }); assert.equal(r1.status, 409); assert.equal(r1.code || r1.body?.code || r1.data?.code || "no_shipping", "no_shipping");
+    H.app.ctx.rl.w.clear(); assert.equal((await S.req("POST", `/api/market/plus/orders/${o}/tracking`, { carrier: "smsa", number: "SM10002000" })).status, 409);
+    H.app.ctx.rl.w.clear(); assert.equal((await S.req("GET", `/api/market/plus/orders/${o}`)).canTrack, false, "no tracking form");
+    assert.equal((await orow(o)).status, "paid_held");
+    assert.ok(!(await act(S, o, "deliver")).error, d);
+    const e = (await events(o)).find((x) => x.kind === "delivered"); assert.equal(J(e.meta).manual, true);
+    const r = await orow(o); assert.deepEqual([r.status, r.shipped_at, r.tracking], ["delivered", null, null]);
+    assert.equal((await item(o)).next, null);
+  }
+  // 4. digital (placed as digital): no shipping, no tracking, no manual delivery; the digital store's own delivery is untouched
+  const ld = await listing(S, 5, { delivery: "shipping" }), od = await paidOrder(B3, ld);
+  await db().run("UPDATE market_order_events SET meta=$1 WHERE order_id=$2 AND kind='created'", [JSON.stringify({ delivery: "digital", kind: "digital", qty: 1 }), od]);
+  assert.deepEqual(await pair(od), { delivery: "digital", next: null, page: [], pageDelivery: "digital" });
+  assert.equal((await act(S, od, "ship")).status, 409); assert.equal((await act(S, od, "deliver")).status, 409);
+  H.app.ctx.rl.w.clear(); assert.equal((await S.req("POST", `/api/market/plus/orders/${od}/tracking`, { carrier: "smsa", number: "SM10002000" })).status, 409);
+  assert.deepEqual([(await orow(od)).status, await esc(od)], ["paid_held", "held"]);
+  // 5 + 6. the listing changes its delivery after the order: the order keeps what it was placed with, both ways; the API follows the order
+  const lm = await listing(S, 5, { delivery: "pickup" }), oh = await paidOrder(B1, lm);
+  const lm2 = await listing(S, 5, { delivery: "shipping" }), osh = await paidOrder(B2, lm2);
+  H.app.ctx.rl.w.clear(); assert.ok(!(await S.req("PATCH", `/api/market/listings/${lm}`, { delivery: "shipping" })).error);
+  H.app.ctx.rl.w.clear(); assert.ok(!(await S.req("PATCH", `/api/market/listings/${lm2}`, { delivery: "pickup" })).error);
+  assert.deepEqual(await pair(oh), { delivery: "hand", next: "handover", page: ["deliver"], pageDelivery: "hand" });
+  assert.deepEqual(await pair(osh), { delivery: "ship", next: "prepare", page: ["ship"], pageDelivery: "ship" });
+  assert.equal((await act(S, oh, "ship", { carrier: "smsa", number: "SM10002000" })).status, 409);
+  assert.equal((await act(S, osh, "deliver")).status, 409);
+  // the buyer sees the same delivery, and no seller action
+  H.app.ctx.rl.w.clear(); const bo = (await B1.req("GET", `/api/market/orders/${oh}`)).order;
+  assert.equal(bo.delivery, "hand"); assert.ok(!bo.actions.includes("ship") && !bo.actions.includes("deliver"));
+  // 7. every order of the store: the list's next step matches the order page's actions
+  let cur = "", all = [];
+  do { const r = await list(S, "section=all" + (cur ? "&cursor=" + cur : "")); all = all.concat(r.items); cur = r.next || ""; } while (cur);
+  for (const it of all) {
+    const p = (await acts(it.id)).actions, has = (x) => p.includes(x);
+    const ok = { prepare: has("ship") && !has("deliver"), ship: has("ship") && !has("deliver"), handover: has("deliver") && !has("ship"), deliver: has("deliver") && !has("ship"), "return": true, dispute: true }[it.next];
+    assert.ok(it.next ? ok : !has("ship") && !has("deliver"), `${it.id}: list ${it.next} vs page ${p}`);
+  }
+  assert.ok(await ledgerBalanced()); assert.ok(await journalsBalanced());
+});
+
 test("H2: no new return on a completed order (clear message); delivered orders still can; older return records untouched", async () => {
   const lid = await listing(S, 9);
   const oc = await delivered(B1, lid); assert.ok(!(await act(B1, oc, "confirm")).error);

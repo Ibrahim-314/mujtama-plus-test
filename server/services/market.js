@@ -495,7 +495,7 @@ module.exports = (ctx, opts = {}) => {
     const steps = [["pending_payment", o.created_at], ["paid_held", o.paid_at], ["shipped", o.shipped_at], ["delivered", o.delivered_at], ["disputed", o.disputed_at], ["completed", o.completed_at], ["cancelled", o.cancelled_at], ["refunded", o.refunded_at]];
     return steps.filter(([, at]) => at).map(([status, at]) => ({ status, at: iso(at), label: STEP_TEXT[status] })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   }
-  function actionsFor(o, role, dispute, review, shipFirst = false) {
+  function actionsFor(o, role, dispute, review, flow = null) {
     const a = [];
     if (role === "buyer") {
       if (o.status === "pending_payment") a.push("pay", "cancel");
@@ -504,7 +504,9 @@ module.exports = (ctx, opts = {}) => {
     }
     if (role === "seller") {
       if (o.status === "pending_payment") a.push("cancel");
-      if (o.status === "paid_held") a.push("ship", ...(shipFirst ? [] : ["deliver"]), "cancel", "dispute"); // v2.212 (H3)
+      // v2.212 (H3 + review): by how the order was placed — ship: «ship» (carrier + tracking) and «delivered» only after it;
+      // pickup / on-site: «delivered» (hand-over), never «ship»; digital: neither (the digital store delivers on payment)
+      if (o.status === "paid_held") a.push(...(flow === "ship" ? ["ship"] : flow === "hand" ? ["deliver"] : flow === "digital" ? [] : ["ship", "deliver"]), "cancel", "dispute");
       if (o.status === "shipped") a.push("deliver", "dispute");
       if (o.status === "delivered") a.push("dispute");
     }
@@ -519,7 +521,7 @@ module.exports = (ctx, opts = {}) => {
     const review = await db.get("SELECT * FROM market_reviews WHERE order_id=$1", [o.id]);
     // v2.212 «M5-5»: whether «delivered» needs «shipped» first (H3), the auto-release pause while a return is open (H1), and the
     // display-only «partially refunded» (escrow split; the order status and the escrow stay exactly as they are)
-    const shipFirst = role === "seller" && o.status === "paid_held" && orders() ? await orders().mustShipFirst(o) : false;
+    const flow = (role === "seller" || role === "buyer") && o.status === "paid_held" && orders() ? await orders().flow(o) : null;
     const esc0 = o.status === "completed" ? await db.get("SELECT state FROM market_escrow WHERE order_id=$1", [o.id]) : null;
     let autoReleaseAt = null, releasePaused = null;
     if (o.status === "delivered" && o.delivered_at) {
@@ -536,7 +538,7 @@ module.exports = (ctx, opts = {}) => {
       autoReleaseAt, releasePaused, displayStatus: o.status === "completed" && esc0?.state === "split" ? "partially_refunded" : o.status,
       dispute: dispute ? { id: dispute.id, status: dispute.status, reason: dispute.reason, resolution: dispute.resolution || null } : null,
       review: review ? reviewClient(review, um) : null,
-      actions: role ? actionsFor(o, role, dispute, review, shipFirst) : []
+      actions: role ? actionsFor(o, role, dispute, review, role === "seller" ? flow : null) : [], delivery: flow
     };
     for (const f of hooks.orderOut) { try { await f(out, o, viewer, role); } catch (e) { logger.warn?.("market orderOut failed", { err: e.message }); } } // v2.201
     if (brief) return out;
@@ -653,6 +655,10 @@ module.exports = (ctx, opts = {}) => {
     let n = null;
     if (action === "ship") {
       party("seller");
+      // v2.212 (review): only an order placed for shipping is shipped — pickup / on-site is handed over, digital is delivered on payment
+      const fl = o.status === "paid_held" && orders() ? await orders().flow(o) : "ship";
+      if (fl === "hand") throw fail(409, "no_shipping", "هذا الطلب للاستلام أو التسليم في الموقع، فلا يُشحن. سلّمه للمشتري ثم أكّد التسليم");
+      if (fl === "digital") throw fail(409, "digital_auto", "المنتج الرقمي يُسلَّم تلقائياً بعد الدفع، ولا يُشحن");
       // v2.212 (M5-5): ship + tracking in ONE step — { carrier, number } is saved as «carrier:number» (the same format as the tracking
       // card), the old free-text { tracking } still works; the buyer is told once, here
       let tracking = b?.tracking !== undefined ? str(b.tracking, 200) : null;
@@ -671,9 +677,12 @@ module.exports = (ctx, opts = {}) => {
       await notify(o.buyer_id, "market_order_shipped", { actor: user.id, ref: o.id });
     } else if (action === "deliver") {
       party("seller");
-      // v2.212 (H3): an order that ships is «shipped» first; hand delivery / digital stated on the order may go straight from paid
-      const from = o.status === "paid_held" && orders() && (await orders().mustShipFirst(o)) ? null : ["paid_held", "shipped"];
-      if (!from) throw fail(409, "ship_first", "اشحن الطلب وأضف رقم التتبع أولاً، ثم أكّد التسليم");
+      // v2.212 (H3): an order that ships is «shipped» first; pickup / on-site stated on the order is handed over straight from paid
+      // (logged manual); a digital order is delivered by the digital store on payment, never by hand (review)
+      const fl = o.status === "paid_held" && orders() ? await orders().flow(o) : null;
+      if (fl === "ship") throw fail(409, "ship_first", "اشحن الطلب وأضف رقم التتبع أولاً، ثم أكّد التسليم");
+      if (fl === "digital") throw fail(409, "digital_auto", "المنتج الرقمي يُسلَّم تلقائياً بعد الدفع، ولا يُسلَّم يدوياً");
+      const from = ["paid_held", "shipped"];
       n = await stockTx(async (t) => {
         const x = await transition(t, o, "delivered", from, { delivered_at: nowIso() });
         if (x) await ev(t, o, { kind: "delivered", from: o.status, to: "delivered", actor: user.id, meta: o.status === "paid_held" ? { manual: true } : {} });

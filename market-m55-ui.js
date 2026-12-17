@@ -37,16 +37,18 @@
     partially_refunded: ["مسترد جزئياً", "n"], refunded: ["مُسترد", "n"], cancelled: ["ملغى", "n"], disputed: ["نزاع", "d"], ret: ["مرتجع", "w"]
   };
   const pill = (k) => { const p = PILL[k] || PILL.transit; return `<span class="m55-pill ${p[1]}">${p[0]}</span>`; };
-  const NEXT = { prepare: "ابدأ التجهيز", ship: "اشحن", deliver: "سلّمت", "return": "راجع", dispute: "النزاع" };
+  // the next step comes from the server (the same rule as the order page): ship → prepare → ship → «سلّمت»; pickup / on-site →
+  // «سلّمته للمشتري» (manual delivery, no carrier or tracking); digital → none (delivered automatically on payment)
+  const NEXT = { prepare: "ابدأ التجهيز", ship: "اشحن", deliver: "سلّمت", handover: "سلّمته للمشتري", "return": "راجع", dispute: "النزاع" };
   const SUB = {
-    prepare: "مدفوع · لم يبدأ التجهيز", ship: "جاهز؟ أضف رقم الشحنة", deliver: "في الطريق للمشتري", "return": "طلب استرجاع · بانتظار قرارك", dispute: "نزاع مفتوح · بانتظار ردك"
+    prepare: "مدفوع · لم يبدأ التجهيز", ship: "جاهز؟ أضف رقم الشحنة", deliver: "في الطريق للمشتري", handover: "استلام أو في الموقع · سلّمه ثم أكّد التسليم", "return": "طلب استرجاع · بانتظار قرارك", dispute: "نزاع مفتوح · بانتظار ردك"
   };
   const SORTS = [["new", "الأحدث"], ["old", "الأقدم"], ["total_desc", "الأعلى قيمة"], ["total_asc", "الأقل قيمة"]];
 
   function card(o) {
     const k = o.displayStatus === "partially_refunded" ? "partially_refunded" : o.returnStatus && o.section === "action" && o.next === "return" ? "ret" : o.status === "disputed" ? "disputed" : o.status === "refunded" ? "refunded" : o.status === "cancelled" ? "cancelled" : o.section;
     const src = safeUrl(o.cover);
-    const sub = SUB[o.next] || (o.section === "done" ? "" : "");
+    const sub = SUB[o.next] || (o.status === "paid_held" && o.delivery === "digital" ? "منتج رقمي · يُسلَّم تلقائياً بعد الدفع" : "");
     const btn = o.next ? `<button type="button" class="m55-q${o.next === "return" || o.next === "dispute" || o.next === "deliver" ? " gh" : ""}" data-m55-q="${h(o.next)}" data-id="${h(o.id)}">${NEXT[o.next]}</button>` : "";
     return `<li class="m55-oc">${src ? `<img class="m55-th" src="${h(src)}" alt="" loading="lazy">` : `<span class="m55-th" aria-hidden="true">${icon("bag")}</span>`}
       <div class="m55-tx"><a class="m55-tt" href="#/market/orders/${enc(o.id)}">${h(o.title || "طلب")}</a>
@@ -98,6 +100,12 @@
       if (!q) return;
       const id = q.dataset.id, k = q.dataset.m55Q;
       if (k === "ship") return shipSheet(id, () => load(false));
+      if (k === "deliver" || k === "handover") {
+        // the order page's own confirmation (same words, same endpoint); the server still decides (H3 · pickup / on-site · digital)
+        return U.confirmSheet("تأكيد التسليم؟", "سيُبلَّغ المشتري، ويُحرَّر المبلغ تلقائياً بعد 7 أيام إن لم يؤكد أو يفتح نزاعاً.", "تم التسليم", async () => {
+          await api("POST", `/api/market/orders/${enc(id)}/deliver`, {}); T("سُجّل التسليم"); SAY("سُجّل التسليم"); setTimeout(() => load(false), 0);
+        });
+      }
       if (k === "prepare") {
         q.disabled = true;
         try { await api("POST", `/api/market/v6/orders/${enc(id)}/preparing`, {}); T("وصل المشتري تنبيه أنك تجهّز طلبه"); SAY("سُجّل بدء التجهيز"); load(false); } catch (er) { q.disabled = false; T(errText(er)); }
@@ -176,7 +184,14 @@
     const notes = [];
     if (o.displayStatus === "partially_refunded") notes.push(["ok", "undo", role === "buyer" ? "استُرد لك جزء من المبلغ بقرار النزاع، والباقي حُرّر للبائع." : "استُرد جزء من المبلغ للمشتري بقرار النزاع، والباقي حُرّر لك."]);
     if (o.releasePaused === "return") notes.push(["w", "clock", "التحرير التلقائي متوقف ما دام طلب الاسترجاع مفتوحاً، والمبلغ محفوظ بالضمان."]);
-    if (role === "seller" && o.status === "paid_held" && !(o.actions || []).includes("deliver") && (o.actions || []).includes("ship")) notes.push(["i", "truck", "هذا طلب يُشحن: اشحنه وأضف رقم التتبع أولاً، وبعدها تقدر تؤكد التسليم."]);
+    if (role === "seller" && o.status === "paid_held" && o.delivery === "ship" && (o.actions || []).includes("ship")) notes.push(["i", "truck", "هذا طلب يُشحن: اشحنه وأضف رقم التتبع أولاً، وبعدها تقدر تؤكد التسليم."]);
+    if (role === "seller" && o.status === "paid_held" && o.delivery === "hand") notes.push(["i", "mapPin", "طلب استلام أو تسليم في الموقع: سلّمه للمشتري ثم أكّد التسليم، بلا شركة شحن ولا رقم تتبع."]);
+    if (o.status === "paid_held" && o.delivery === "digital") notes.push(["i", "info", role === "buyer" ? "منتج رقمي: يصلك تلقائياً في «مشترياتي» بعد الدفع." : "منتج رقمي: يُسلَّم تلقائياً للمشتري بعد الدفع، ولا يحتاج شحناً ولا تسليماً يدوياً."]);
+    // the line under the status says what THIS order needs (the generic line speaks of shipping)
+    const nx = pg.querySelector(".mk0-next") || pg.querySelector(".mk4-next span"); // M0 moves the line into its status card
+    if (nx && o.status === "paid_held" && o.delivery && o.delivery !== "ship") nx.textContent = role === "seller"
+      ? (o.delivery === "hand" ? "المبلغ محجوز بالضمان. سلّم الطلب للمشتري ثم أكّد التسليم." : "المبلغ محجوز بالضمان. المنتج الرقمي يُسلَّم تلقائياً بعد الدفع.")
+      : (o.delivery === "hand" ? "مبلغك محفوظ بالضمان، والبائع يجهّز طلبك للتسليم." : "مبلغك محفوظ بالضمان، والمنتج الرقمي يصلك في «مشترياتي».");
     const sth = pg.querySelector("#mk0-sth");
     if (o.displayStatus === "partially_refunded" && sth) sth.textContent = "مسترد جزئياً";
     let x6 = null;
