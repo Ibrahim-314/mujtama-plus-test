@@ -309,3 +309,27 @@ Do not treat this register as proof that the repository has been exhaustively au
 - **Proposed fix:** For hosts with ephemeral filesystems, either place the chunk directory on a persistent disk shared by the serving instance, or store chunks in a durable object store with lifecycle cleanup. If the product intentionally accepts restart loss, surface that limitation in user-facing upload behavior and deployment documentation.
 - **Required verification:** Begin an upload, store multiple chunks, restart with an empty storage directory while retaining the database, and verify the selected durable design can resume (or clearly reports that the upload must restart). Also verify expiry removes both registry and bytes.
 - **Fix state:** Not applied; no live upload or deployment was performed.
+
+
+### REPO-018 — Account erasure can be marked completed even when individual deletion steps fail
+
+- **Status:** Confirmed from control flow; failure injection not run.
+- **Priority:** High (data-subject deletion correctness and audit integrity).
+- **Locations:** `server/services/compliance.js`, `eraseUser()` and `processDueDeletions()`.
+- **Evidence:** The local helper `run(label, sql, params)` catches every database error, stores an `"error: ..."` string in the steps report, and does not rethrow. After `eraseUser()` returns, `processDueDeletions()` unconditionally changes the DSR request to `completed`, even if one or more required erasure steps recorded an error. The catch/retry branch in `processDueDeletions()` is therefore bypassed for those per-step failures.
+- **Impact:** A deletion request can be reported as completed while personal data remains in one or more tables. The audit log and member-facing request status can overstate erasure completion.
+- **Proposed fix:** Classify steps as required vs intentionally retained/optional. Let required-step failures fail the erasure transaction or return a structured incomplete result that keeps the request in a retryable failed/processing state. Only mark completed when all required steps succeeded; expose a safe summary without leaking SQL details.
+- **Required verification:** Inject a failure into each required table deletion/update in turn. Assert the DSR is not marked completed, retry is safe/idempotent, and a subsequent successful run completes only after all required data is erased/anonymised.
+- **Fix state:** Not applied; no deletion requests or database operations were executed during this audit.
+
+
+### REPO-019 — AI attachment rows and stored bytes are missing from the account-erasure data map
+
+- **Status:** Confirmed from source and migration inspection; no account erasure executed.
+- **Priority:** High (member data retention and privacy request completeness).
+- **Locations:** `server/lib/compliance-lib.js` `DATA_MAP` AI Core section; `server/services/compliance.js` `eraseUser()`; `server/migrations/103_ai_core_phase4.js`; `server/ai-core/attachments.js`.
+- **Evidence:** The compliance `DATA_MAP` includes `ai_provider_connections`, `ai_credentials`, `ai_oauth_states`, `ai_conversations`, `ai_messages` and usage records, but contains no `ai_attachments` entry. Migration 103 creates `ai_attachments` with `user_id` and `storage_key`, and the attachment service provides `removeUser(uid)` to delete both stored bytes and metadata rows. The account erasure path iterates only `DATA_MAP` plus a small fixed list of extra tables; it does not call `ctx.services.aiCore.attachments.removeUser` (or equivalent), and the attachment table has no foreign-key cascade in migration 103. Thus the attachment metadata, extracted text, and any `aif/` objects can survive account anonymisation.
+- **Impact:** A completed account-erasure request may leave AI image/PDF attachments, filenames, extracted document text, and stored bytes associated with the old user ID in the database/object store.
+- **Proposed fix:** Add `ai_attachments` to the personal-data map with the correct owner selector and delete policy, and explicitly remove its storage objects before deleting rows (or wire a dedicated service cleanup into the erasure orchestrator). Ensure errors are treated as required erasure failures under REPO-018. Decide and document whether any audit metadata is retained separately.
+- **Required verification:** Create unsent and sent AI attachments for a test account, run the erasure workflow against an isolated test database and storage adapter, then assert no `ai_attachments` rows or `aif/` objects remain and the DSR is completed only after successful cleanup. Also verify DB and S3-compatible storage paths.
+- **Fix state:** Not applied; no member data was changed or deleted.
