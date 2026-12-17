@@ -246,7 +246,16 @@ module.exports = (ctx) => {
     }
     // 1) media blobs (opt-in) before the media rows lose their keys
     if (T.has("media")) {
-      if (env("COMPLIANCE_DELETE_MEDIA_BLOBS", "0") === "1") { let n = 0; for (const m of await db.all("SELECT storage_key FROM media WHERE owner=$1", [uid])) { try { await ctx.storage.del(m.storage_key); n++; } catch { } } steps.media_blobs = n; }
+      if (env("COMPLIANCE_DELETE_MEDIA_BLOBS", "0") === "1") {
+        let n = 0;
+        for (const m of await db.all("SELECT storage_key FROM media WHERE owner=$1", [uid])) {
+          if (!m.storage_key) continue;
+          if (typeof ctx.storage?.del !== "function") throw new Error("media storage unavailable");
+          await ctx.storage.del(m.storage_key);
+          n++;
+        }
+        steps.media_blobs = n;
+      }
       else steps.media_blobs = "kept (COMPLIANCE_DELETE_MEDIA_BLOBS≠1)";
       await run("media", "UPDATE media SET status='deleted' WHERE owner=$1");
     }
