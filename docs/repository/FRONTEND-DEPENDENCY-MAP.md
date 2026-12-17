@@ -129,3 +129,14 @@ A structural cross-check compared the HTML entry-point tags against the recursiv
 - No missing local script or stylesheet source paths and no unresolved parent-chunk references were found in this entry-point check.
 
 This closes only the HTML-to-source existence check. It does not prove that CSS `url()` targets, runtime-generated URLs, dynamic fetch paths, test fixtures, or server static paths are all valid.
+
+## 12. CSS asset-reference scan (completed)
+
+All **55 CSS files** in the baseline Git tree were inspected for `url(...)` and `@import` references:
+
+- No CSS `@import` directives were found.
+- No relative CSS asset URLs were found.
+- Two stylesheets contain root-absolute icon references: `gate.css` and `theme.css`, pointing to `/icons/logo-mark-128.png` and `/icons/logo-mark-240.png` (theme repeats the 128px reference).
+- Both referenced icon files exist under `public/icons/`; `tools/build.mjs` copies the contents of `public/` into the `dist/` root, preserving the requested `/icons/...` URLs.
+
+This closes the CSS URL/import inventory for the 55 tracked stylesheets. It does not inspect CSS strings assembled at runtime in JavaScript, image/font paths in HTML or JS, or browser request behavior.
