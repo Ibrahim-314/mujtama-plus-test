@@ -54,3 +54,21 @@ This register collects defects and risks discovered during repository organizati
 - **Improvement:** a quality enhancement without a demonstrated defect.
 
 Do not treat this register as proof that the repository has been exhaustively audited. Update each item with fix commit and verification evidence only after a separately approved repair.
+
+## Confirmed structural constraints — server bootstrap
+
+### MOVE-004 — Server service registration is order-sensitive
+
+- **Status:** Confirmed by source inspection; not a defect.
+- **Location:** `server/server.js`, `createApp()` service initialization and request lifecycle.
+- **Evidence:** Services are instantiated sequentially with a shared `ctx`; the WebSocket hub is created before chat/E2EE; scale wiring occurs after most service constructors; `minors` is explicitly the final service initializer because it wraps content/search routes. Request handling also relies on media and SSR short-circuit handlers before generic static/API routing.
+- **Impact:** Alphabetical or filesystem-generated registration, moving middleware to generic routers, or changing initialization order can silently change routes, event subscriptions, access checks or wrapper behavior.
+- **Required handling:** Preserve explicit order and add regression coverage for route counts/registration, media access, SSR, SPA fallback, CSRF/raw uploads, minors wrapping, worker roles, WebSocket and shutdown.
+
+### MOVE-005 — Server lifecycle depends on migration and shared-context sequencing
+
+- **Status:** Confirmed by source inspection; not a defect.
+- **Location:** `server/server.js`, `createApp()` and process entrypoint.
+- **Evidence:** Database connection and migrations precede shared infrastructure and service construction; background jobs and queue startup follow service initialization; server observability and WebSocket listeners are attached after HTTP server creation; shutdown stops jobs/transports before scale and DB closure.
+- **Impact:** Extracting startup/shutdown code without preserving this sequence can cause missing schema, partially initialized services, jobs running in worker roles, or resources closing in the wrong order.
+- **Required handling:** Treat the sequence in `SERVER-BOOTSTRAP-MAP.md` as an explicit acceptance checklist for any future extraction.
