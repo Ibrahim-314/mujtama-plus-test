@@ -83,6 +83,9 @@ module.exports = (ctx, opts = {}) => {
   const stock = () => ctx.services.marketStock || null;
   const stockTx = (fn) => (stock() ? stock().tx(fn) : db.tx(fn));
   const piOn = () => !!piSvc()?.enabled?.();
+  /* v2.212 «M5-5»: the order history row of every change is written by the orders service INSIDE the same transaction (ikey = once) */
+  const orders = () => ctx.services.marketOrders || null;
+  const ev = (t, o, e) => (orders() ? orders().record(t, o, e) : null);
 
   /* ======================= helpers ======================= */
   async function isMinor(uid) {
@@ -460,6 +463,7 @@ module.exports = (ctx, opts = {}) => {
         [oid, l.id, user.id, l.seller_id, l.title, qty, unit, total, feeOf(total), cid, at]);
       for (const f of hooks.reserve) await f(t, { order: oid, listing: l, qty, body: b || {}, user, at }); // v2.201: variant stock + order metadata (throws → nothing was reserved)
       if (stock()) await stock().reserved(t, { order: oid, listingId: l.id, qty, actor: user.id }); // v2.211: the reservation's move
+      await ev(t, oid, { kind: "created", to: "pending_payment", actor: user.id, meta: { delivery: l.delivery, kind: l.kind, qty } }); // v2.212: + the delivery method the order was placed with (H3)
     });
     let it;
     try {
@@ -470,6 +474,7 @@ module.exports = (ctx, opts = {}) => {
         if (!o) return;
         await restoreQty(t, o, { kind: "release", reason: "payment_start_failed" });
         await t.run("DELETE FROM market_orders WHERE id=$1", [oid]);
+        if (orders()) await t.run("DELETE FROM market_order_events WHERE order_id=$1", [oid]); // v2.212: the order never existed
         if (o.conversation_id) await t.run("DELETE FROM conversations WHERE id=$1", [o.conversation_id]);
       });
       await reindex(l.id);
@@ -490,7 +495,7 @@ module.exports = (ctx, opts = {}) => {
     const steps = [["pending_payment", o.created_at], ["paid_held", o.paid_at], ["shipped", o.shipped_at], ["delivered", o.delivered_at], ["disputed", o.disputed_at], ["completed", o.completed_at], ["cancelled", o.cancelled_at], ["refunded", o.refunded_at]];
     return steps.filter(([, at]) => at).map(([status, at]) => ({ status, at: iso(at), label: STEP_TEXT[status] })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   }
-  function actionsFor(o, role, dispute, review) {
+  function actionsFor(o, role, dispute, review, shipFirst = false) {
     const a = [];
     if (role === "buyer") {
       if (o.status === "pending_payment") a.push("pay", "cancel");
@@ -499,7 +504,7 @@ module.exports = (ctx, opts = {}) => {
     }
     if (role === "seller") {
       if (o.status === "pending_payment") a.push("cancel");
-      if (o.status === "paid_held") a.push("ship", "deliver", "cancel", "dispute");
+      if (o.status === "paid_held") a.push("ship", ...(shipFirst ? [] : ["deliver"]), "cancel", "dispute"); // v2.212 (H3)
       if (o.status === "shipped") a.push("deliver", "dispute");
       if (o.status === "delivered") a.push("dispute");
     }
@@ -512,16 +517,26 @@ module.exports = (ctx, opts = {}) => {
     const l = await getListing(o.listing_id), refs = l ? parseList(l.images) : [], mm = await mediaMap(refs.slice(0, 1).map((r) => r.id));
     const dispute = await db.get("SELECT * FROM market_disputes WHERE order_id=$1 ORDER BY created_at DESC LIMIT 1", [o.id]);
     const review = await db.get("SELECT * FROM market_reviews WHERE order_id=$1", [o.id]);
+    // v2.212 «M5-5»: whether «delivered» needs «shipped» first (H3), the auto-release pause while a return is open (H1), and the
+    // display-only «partially refunded» (escrow split; the order status and the escrow stay exactly as they are)
+    const shipFirst = role === "seller" && o.status === "paid_held" && orders() ? await orders().mustShipFirst(o) : false;
+    const esc0 = o.status === "completed" ? await db.get("SELECT state FROM market_escrow WHERE order_id=$1", [o.id]) : null;
+    let autoReleaseAt = null, releasePaused = null;
+    if (o.status === "delivered" && o.delivered_at) {
+      const r = await db.get("SELECT status, updated_at FROM market_returns WHERE order_id=$1", [o.id]);
+      if (r && ["requested", "accepted", "sent_back", "received", "closed"].includes(r.status)) releasePaused = "return";
+      else { const base = Math.max(Date.parse(iso(o.delivered_at)), r && ["rejected", "cancelled"].includes(r.status) ? Date.parse(iso(r.updated_at)) : 0); autoReleaseAt = new Date(base + cfg.autoReleaseMs).toISOString(); }
+    }
     const out = {
       id: o.id, listingId: o.listing_id, title: o.title,
       listing: l ? { id: l.id, title: l.title, kind: l.kind, delivery: l.delivery, status: l.status, cover: refs[0] ? imageClient(refs[0], mm.get(refs[0].id)) : null } : null,
       buyer: userBrief(um.get(o.buyer_id)), seller: userBrief(um.get(o.seller_id)), role,
       qty: Number(o.qty), unitPrice: pi(o.unit_price), total: pi(o.total), fee: pi(o.fee), currency: "PI", status: o.status,
       conversationId: o.conversation_id || null, createdAt: iso(o.created_at), updatedAt: iso(o.updated_at),
-      autoReleaseAt: o.status === "delivered" && o.delivered_at ? new Date(Date.parse(iso(o.delivered_at)) + cfg.autoReleaseMs).toISOString() : null,
+      autoReleaseAt, releasePaused, displayStatus: o.status === "completed" && esc0?.state === "split" ? "partially_refunded" : o.status,
       dispute: dispute ? { id: dispute.id, status: dispute.status, reason: dispute.reason, resolution: dispute.resolution || null } : null,
       review: review ? reviewClient(review, um) : null,
-      actions: role ? actionsFor(o, role, dispute, review) : []
+      actions: role ? actionsFor(o, role, dispute, review, shipFirst) : []
     };
     for (const f of hooks.orderOut) { try { await f(out, o, viewer, role); } catch (e) { logger.warn?.("market orderOut failed", { err: e.message }); } } // v2.201
     if (brief) return out;
@@ -551,12 +566,12 @@ module.exports = (ctx, opts = {}) => {
   }
 
   /** conditional status change; returns the fresh row or null when the order was not in one of `from` */
-  async function transition(t, o, to, from, sets = {}) {
+  async function transition(t, o, to, from, sets = {}, extra = "") {
     const at = nowIso(), cols = { status: to, updated_at: at, ...sets };
     const keys = Object.keys(cols), args = keys.map((k) => cols[k]);
     args.push(o.id);
     const ph = from.map((s) => { args.push(s); return "$" + args.length; }).join(",");
-    const r = await t.run(`UPDATE market_orders SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(", ")} WHERE id=$${keys.length + 1} AND status IN (${ph})`, args);
+    const r = await t.run(`UPDATE market_orders SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(", ")} WHERE id=$${keys.length + 1} AND status IN (${ph})${extra ? " AND " + extra : ""}`, args); // v2.212: extra = a fixed SQL condition (H1)
     return r.changes ? t.get("SELECT * FROM market_orders WHERE id=$1", [o.id]) : null;
   }
   /** escrow settlement: one conditional state change + one balanced journal (idempotent by ikey) */
@@ -604,6 +619,7 @@ module.exports = (ctx, opts = {}) => {
       const jid = await postJournal(t, { ikey: `market:${cur.id}:hold`, kind: "market_hold", source: "market", refId: cur.id, senderId: cur.buyer_id, piTx: e.tx,
         lines: [{ account: ACC.out(cur.buyer_id), userId: cur.buyer_id, debit: Number(cur.total) }, { account: ESCROW, credit: Number(cur.total) }] });
       if (jid) await t.run("UPDATE market_escrow SET hold_journal=$1 WHERE order_id=$2", [jid, cur.id]);
+      await ev(t, cur, { kind: "paid", from: cur.status, to: "paid_held", actor: cur.buyer_id, meta: late ? { late: true } : {} });
       return { order: n, late };
     });
     if (!out) return;
@@ -616,9 +632,15 @@ module.exports = (ctx, opts = {}) => {
     const n = await stockTx(async (t) => {
       const x = await transition(t, o, "cancelled", ["pending_payment"], { cancelled_at: nowIso(), cancel_reason: reason, cancelled_by: by });
       if (x) await restoreQty(t, o, { kind: "release", reason, actor: by && by !== "system" ? by : null });
+      if (x) await ev(t, o, { kind: by === "system" && reason === "payment_expired" ? "expired" : "cancelled", from: "pending_payment", to: "cancelled", actor: by, reason, ikey: `order:${o.id}:cancelled` });
       return x;
     });
-    if (n) { await reindex(o.listing_id); await systemMessage(n, "cancelled", { actor: by && by !== "system" ? by : o.seller_id, reason }); }
+    if (n) {
+      await reindex(o.listing_id); await systemMessage(n, "cancelled", { actor: by && by !== "system" ? by : o.seller_id, reason });
+      // v2.212 (M5-5): the other side hears about it — the seller cancelled → the buyer; the buyer cancelled → the seller; it expired → the buyer
+      const to = by === o.seller_id ? o.buyer_id : by === o.buyer_id ? o.seller_id : reason === "payment_expired" ? o.buyer_id : null;
+      if (to) await notify(to, "market_order_cancelled", { actor: by && by !== "system" ? by : null, ref: o.id });
+    }
     return n;
   }
 
@@ -631,14 +653,32 @@ module.exports = (ctx, opts = {}) => {
     let n = null;
     if (action === "ship") {
       party("seller");
-      const tracking = b?.tracking !== undefined ? str(b.tracking, 200) : null;
-      n = await db.tx((t) => transition(t, o, "shipped", ["paid_held"], { shipped_at: nowIso(), ...(tracking ? { tracking } : {}) }));
+      // v2.212 (M5-5): ship + tracking in ONE step — { carrier, number } is saved as «carrier:number» (the same format as the tracking
+      // card), the old free-text { tracking } still works; the buyer is told once, here
+      let tracking = b?.tracking !== undefined ? str(b.tracking, 200) : null;
+      if (b?.number !== undefined && b?.number !== null && b?.number !== "") {
+        const C = ctx.services.marketPlus?.CARRIERS || {}, carrier = C[b.carrier] ? b.carrier : "other", nb = str(b.number, 60).replace(/[^\w\- ]/g, "").trim();
+        if (nb.length < 4) throw fail(400, "tracking_invalid", "رقم الشحنة غير صالح");
+        tracking = `${carrier}:${nb}`;
+      }
+      n = await stockTx(async (t) => {
+        const x = await transition(t, o, "shipped", ["paid_held"], { shipped_at: nowIso(), ...(tracking ? { tracking } : {}) });
+        if (x) await ev(t, o, { kind: "shipped", from: "paid_held", to: "shipped", actor: user.id, meta: x.tracking ? { tracking: x.tracking } : {} });
+        return x;
+      });
       if (!n) throw bad();
-      await systemMessage(n, "shipped", { actor: user.id, ...(tracking ? { tracking } : {}) });
+      await systemMessage(n, "shipped", { actor: user.id, ...(n.tracking ? { tracking: n.tracking } : {}) });
       await notify(o.buyer_id, "market_order_shipped", { actor: user.id, ref: o.id });
     } else if (action === "deliver") {
       party("seller");
-      n = await db.tx((t) => transition(t, o, "delivered", ["paid_held", "shipped"], { delivered_at: nowIso() }));
+      // v2.212 (H3): an order that ships is «shipped» first; hand delivery / digital stated on the order may go straight from paid
+      const from = o.status === "paid_held" && orders() && (await orders().mustShipFirst(o)) ? null : ["paid_held", "shipped"];
+      if (!from) throw fail(409, "ship_first", "اشحن الطلب وأضف رقم التتبع أولاً، ثم أكّد التسليم");
+      n = await stockTx(async (t) => {
+        const x = await transition(t, o, "delivered", from, { delivered_at: nowIso() });
+        if (x) await ev(t, o, { kind: "delivered", from: o.status, to: "delivered", actor: user.id, meta: o.status === "paid_held" ? { manual: true } : {} });
+        return x;
+      });
       if (!n) throw bad();
       await systemMessage(n, "delivered", { actor: user.id });
       await notify(o.buyer_id, "market_order_delivered", { actor: user.id, ref: o.id });
@@ -647,6 +687,7 @@ module.exports = (ctx, opts = {}) => {
       n = await db.tx(async (t) => {
         const x = await transition(t, o, "completed", ["paid_held", "shipped", "delivered"], { completed_at: nowIso(), ...(o.delivered_at ? {} : { delivered_at: nowIso() }) });
         if (x && !(await settle(t, x, "release"))) throw new Error("escrow not held for " + o.id);
+        if (x) await ev(t, o, { kind: "completed", from: o.status, to: "completed", actor: user.id });
         return x;
       });
       if (!n) throw bad();
@@ -663,27 +704,37 @@ module.exports = (ctx, opts = {}) => {
         n = await stockTx(async (t) => {
           const x = await transition(t, o, "refunded", ["paid_held"], { cancelled_at: nowIso(), refunded_at: nowIso(), cancel_reason: reason || "seller_cancelled", cancelled_by: user.id });
           if (x) { if (!(await settle(t, x, "refund"))) throw new Error("escrow not held for " + o.id); if (stock()) await stock().onRefund(t, x, { actor: user.id, reason: "seller_cancelled" }); else await restoreQty(t, o); }
+          if (x) await ev(t, o, { kind: "refunded", from: "paid_held", to: "refunded", actor: user.id, reason: reason || "seller_cancelled" });
           return x;
         });
         if (!n) throw bad();
         await recordPiRefund(user, n, "إلغاء طلب من السوق بواسطة البائع");
         await reindex(o.listing_id);
         await systemMessage(n, "refunded", { actor: user.id });
+        await notify(o.buyer_id, "market_order_refunded", { actor: user.id, ref: o.id }); // v2.212 (M5-5)
       } else throw bad();
     } else throw E.nf();
     bus.emit("MARKET_ORDER_" + n.status.toUpperCase(), { order: o.id, actor: user.id });
     return { order: await orderClient(n, user) };
   }
 
+  /** v2.212 (H1): the order may be auto-released only with no open return, and only once a rejected / cancelled return is older than the
+   *  window; a «closed» return (the item went back to the seller) never auto-releases. `cut` inlined (an ISO date) for the guard inside
+   *  the conditional UPDATE, so a return opened between the SELECT and the UPDATE still stops it. */
+  const RELEASE_OK = (tbl, cut) => `NOT EXISTS (SELECT 1 FROM market_returns r WHERE r.order_id=${tbl}.id AND (r.status IN ('requested','accepted','sent_back','received','closed')${cut ? ` OR (r.status IN ('rejected','cancelled') AND r.updated_at >= '${String(cut).replace(/[^0-9TZ:.-]/g, "")}')` : ""}))`;
   /** auto-release + pending expiry (leased scheduler job) */
   async function releaseJob() {
     const at = clock().getTime();
     let released = 0, expired = 0;
-    const due = await db.all("SELECT * FROM market_orders WHERE status='delivered' AND delivered_at < $1 ORDER BY delivered_at LIMIT 500", [new Date(at - cfg.autoReleaseMs).toISOString()]);
+    const cut = new Date(at - cfg.autoReleaseMs).toISOString();
+    // v2.212 (H1): never while a return is open; after a return ends as rejected / cancelled the buyer gets the full window again from
+    // that moment; a return that ended «closed» (the item went back) keeps the money held for a dispute or the buyer's confirmation
+    const due = await db.all(`SELECT o.* FROM market_orders o WHERE o.status='delivered' AND o.delivered_at < $1 AND ${RELEASE_OK("o", cut)} ORDER BY o.delivered_at LIMIT 500`, [cut]);
     for (const o of due) {
       const n = await db.tx(async (t) => {
-        const x = await transition(t, o, "completed", ["delivered"], { completed_at: nowIso(), auto_released: 1 });
+        const x = await transition(t, o, "completed", ["delivered"], { completed_at: nowIso(), auto_released: 1 }, RELEASE_OK("market_orders", cut));
         if (x && !(await settle(t, x, "release"))) throw new Error("escrow not held for " + o.id);
+        if (x) await ev(t, o, { kind: "auto_completed", from: "delivered", to: "completed", actor: "system" });
         return x;
       }).catch((e) => { logger.error?.("market auto-release failed", { order: o.id, err: e.message }); return null; });
       if (!n) continue;
@@ -789,6 +840,7 @@ module.exports = (ctx, opts = {}) => {
     const did = id("md"), at = nowIso();
     const n = await db.tx(async (t) => {
       const x = await transition(t, o, "disputed", ["paid_held", "shipped", "delivered"], { prev_status: o.status, disputed_at: at });
+      if (x) await ev(t, o, { kind: "disputed", from: o.status, to: "disputed", actor: user.id, reason: b.reason });
       if (!x) return null;
       await t.run("INSERT INTO market_disputes(id,order_id,opened_by,buyer_id,seller_id,reason,text,evidence,status,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'open',$9,$9)",
         [did, o.id, user.id, o.buyer_id, o.seller_id, b.reason, text || null, JSON.stringify(evidence), at]);
@@ -854,6 +906,7 @@ module.exports = (ctx, opts = {}) => {
       if (!r.changes) return null;
       const x = await transition(t, o, to, ["disputed"], to === "refunded" ? { refunded_at: at } : { completed_at: at });
       if (!x) throw fail(409, "invalid_state", "تغيّرت حالة الطلب، حدّث الصفحة");
+      await ev(t, o, { kind: "dispute_resolved", from: "disputed", to, actor: by.id, reason: note, meta: { resolution, ...(resolution === "split" ? { buyerAmount: pi(buyerUnits) } : {}) } });
       const mode = { refund_buyer: "refund", release_seller: "release", split: "split" }[resolution];
       if (!(await settle(t, x, mode, buyerUnits))) throw fail(409, "invalid_state", "لا يوجد مبلغ محفوظ لهذا الطلب");
       // v2.211 (G6): a full refund restocks only when the order was never shipped; after shipping, and for every partial refund
@@ -929,10 +982,11 @@ module.exports = (ctx, opts = {}) => {
       const x = await transition(t, o, "refunded", ["paid_held", "shipped", "delivered", "disputed"], { refunded_at: nowIso() });
       if (x && !(await settle(t, x, "refund"))) throw new Error("escrow not held for " + o.id);
       if (x && stock()) await stock().onRefund(t, x, { reason: "pi_refund" }); // v2.211 (G2): before shipping → restocked once; after → recorded only
+      if (x) await ev(t, o, { kind: "refunded", from: o.status, to: "refunded", actor: "system", reason: "pi_refund" });
       if (x) await t.run("UPDATE market_disputes SET status='resolved', resolution='refund_buyer', buyer_amount=$1, resolved_at=$2, updated_at=$2 WHERE order_id=$3 AND status<>'resolved'", [Number(o.total), nowIso(), o.id]);
       return x;
     });
-    if (n) { await reindex(n.listing_id); await systemMessage(n, "refunded", {}); }
+    if (n) { await reindex(n.listing_id); await systemMessage(n, "refunded", {}); await notify(n.buyer_id, "market_order_refunded", { ref: n.id }); } // v2.212: the buyer is told
   }));
   bus.on("USER_ANONYMISED", track(async (e) => {
     if (!e?.user) return;

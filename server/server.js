@@ -144,6 +144,7 @@ async function createApp(overrides = {}) {
   ctx.services.marketV5 = require("./services/market-v5")(ctx); // v2.201: «السوق v5» banners, rails, variants, video, reviews with photos, «نبّهني», viewers now, cart, addresses
   ctx.services.marketV6 = require("./services/market-v6")(ctx); // v2.202: «السوق v6» timeline, returns, invoice, seller tiers, reports, insights, bulk, AI from a photo, price suggestion, scheduling, store story + /s/<slug>
   ctx.services.marketStock = require("./services/market-stock")(ctx); // v2.211: «M5-4 المخزون» stock moves (one row per change, same transaction, ikey), adjust / set / bulk, thresholds, held, restock of returns, oversold
+  ctx.services.marketOrders = require("./services/market-orders")(ctx); // v2.212: «M5-5 الطلبات» order history (one row per change, same transaction, ikey) + the seller's orders list (sections, search, sort, pages)
   ctx.services.a11y = require("./services/a11y")(ctx, config.a11yOpts);       // Phase 43: display settings (a11y.*), alt text, WebVTT captions, periodic audit (free)
   ctx.services.prefs = require("./services/prefs")(ctx, config.prefsOpts);    // Phase 44: server-stored preferences (themes, density, nav, icons) + cross-device sync (free)
   ctx.services.wellbeing = require("./services/wellbeing")(ctx, config.wellbeingOpts); // Phase 45: digital wellbeing (free; usage measured on device, opt-in weekly totals)

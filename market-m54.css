@@ -486,7 +486,7 @@
 .m54-sub {
   margin: 0 0 10px;
   font-size: var(--fs-sm);
-  color: var(--mk-muted);
+  color: var(--mk-text-2); /* v2.212: was --mk-muted, 4.28 : 1 on the dark sheet (axe color-contrast #m54-bs) */
   overflow-wrap: anywhere;
 }
 .m54-opts,

@@ -478,9 +478,16 @@ module.exports = (ctx) => {
     if (!["paid_held", "shipped"].includes(o.status)) throw fail(409, "order_state", "الشحنة تُضاف قبل التسليم");
     const carrier = CARRIERS[b.carrier] ? b.carrier : "other", number = one(b.number, 60).replace(/[^\w\- ]/g, "");
     if (number.length < 4) throw fail(400, "tracking_invalid", "رقم الشحنة غير صالح");
-    await db.run("UPDATE market_orders SET tracking=$1, updated_at=$2 WHERE id=$3", [`${carrier}:${number}`, nowIso(), o.id]);
-    if (o.status === "shipped") await notify(o.buyer_id, "market_order_shipped", { actor: user.id, ref: o.id });
-    return { tracking: trackingClient(`${carrier}:${number}`) };
+    // v2.212 (M5-5): conditional on the order still being before delivery; the buyer was told once at «shipped», so editing the number
+    // later notifies nobody again — it goes to the order history instead (ikey = this number, so saving the same value twice logs once)
+    const value = `${carrier}:${number}`;
+    await db.tx(async (t) => {
+      const r = await t.run("UPDATE market_orders SET tracking=$1, updated_at=$2 WHERE id=$3 AND status IN ('paid_held','shipped')", [value, nowIso(), o.id]);
+      if (!r.changes) throw fail(409, "order_state", "الشحنة تُضاف قبل التسليم");
+      if (o.tracking !== value) await ctx.services.marketOrders?.record(t, o, { kind: "tracking", actor: user.id, meta: { tracking: value }, ikey: `order:${o.id}:tracking:${value}` });
+      return o.tracking !== value;
+    });
+    return { tracking: trackingClient(value) };
   }
   async function rateBuyer(user, oid, b) {
     const o = await orderOr404(user, oid);

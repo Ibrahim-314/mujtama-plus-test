@@ -646,7 +646,9 @@
   border-radius: 11px;
   font-size: 13.5px;
   font-weight: 700;
-  color: var(--mk-muted, var(--muted));
+  /* v2.212: the unselected option was --mk-muted on --mk-sunken (4.17–4.4 : 1, under WCAG AA 4.5 : 1 — the cause of the M5-4 en/ar
+     axe «color-contrast» failures on «اخصم» / «Set to»); --mk-text-2 keeps the selected / unselected difference and passes AA */
+  color: var(--mk-text-2, var(--text-2));
 }
 .m52-segs input:checked + span {
   background: var(--mk-surface, var(--card));

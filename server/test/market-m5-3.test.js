@@ -99,7 +99,7 @@ test("finance: the audit example (53 · 15 · 3 · 0.8 · 34.2 · 27 · 7.2), eq
   const lA = await listing(S, 10), lB = await listing(S, 20), lC = await listing(S, 15), lD = await listing(S, 8), lE = await listing(S, 5), lF = await listing(S, 7);
   const A = await order(B1, lA); await payIntent(B1, A.intent); await act(S, A.order.id, "cancel", { reason: "نفدت الكمية" }); // paid → seller cancels: full refund
   const B = await order(B1, lB); await payIntent(B1, B.intent); await act(S, B.order.id, "ship", { tracking: "SA1" }); await act(S, B.order.id, "deliver"); await act(B1, B.order.id, "confirm"); // released
-  const C = await order(B2, lC); await payIntent(B2, C.intent); await act(S, C.order.id, "deliver");
+  const C = await order(B2, lC); await payIntent(B2, C.intent); await act(S, C.order.id, "ship"); await act(S, C.order.id, "deliver"); /* v2.212 (H3): shipped first */
   H.app.ctx.rl.w.clear(); const d = await B2.req("POST", `/api/market/orders/${C.order.id}/dispute`, { reason: "damaged", text: "وصل المنتج متضرراً من جهة" }); assert.equal(d.status, 200, d.error);
   const rs = await admin.req("POST", `/api/admin/market/disputes/${d.dispute.id}/resolve`, { resolution: "split", buyerAmount: 5 }); assert.equal(rs.status, 200, rs.error); // partial refund 5
   const D = await order(B2, lD); await payIntent(B2, D.intent); // held
@@ -176,7 +176,7 @@ test("attention: approved priority order, real counts, no zero rows", async () =
   H.app.ctx.rl.w.clear(); const dsp = await B2.req("POST", `/api/market/orders/${od.order.id}/dispute`, { reason: "not_received", text: "لم يصلني الطلب حتى الآن" }); assert.equal(dsp.status, 200, dsp.error);
   // return request on a delivered order
   const lr = await listing(S, 3, 10, "منتج عليه طلب استرجاع");
-  const or = await order(B1, lr); await payIntent(B1, or.intent); await act(S, or.order.id, "deliver");
+  const or = await order(B1, lr); await payIntent(B1, or.intent); await act(S, or.order.id, "ship"); await act(S, or.order.id, "deliver"); /* v2.212 (H3) */
   H.app.ctx.rl.w.clear(); const rq = await B1.req("POST", `/api/market/v6/orders/${or.order.id}/return`, { reason: "damaged", details: "وصل المنتج مكسوراً من الطرف" }); assert.equal(rq.status, 200, rq.error);
   // pending price offer
   const lo = await listing(S, 6, 10, "منتج عليه عرض سعر");
