@@ -66,3 +66,10 @@ This is a static map only. It does not claim that any suite passes, that coverag
 - The latest observed push run for the Phase 2 head commit (run 50091354880) is marked failed but returned no jobs. The associated pull_request event has no workflow run. The earlier temporary diagnostic run also returned no jobs. No lint/test/build/E2E step has therefore been demonstrated as executed by this workflow.
 - The workflow file's existence on a feature branch, or its enabled state in the Actions API, is not evidence that its jobs ran successfully.
 - Required next verification: resolve why GitHub is creating zero jobs; then trigger a valid run and confirm both quality and e2e jobs, their step results, and artifacts/logs. Do not mark CI as operational until that evidence exists.
+
+
+## 9. Refreshed inventory and build-freshness evidence
+
+On the Phase 4 branch tree, the current inventory is 209 files under tests/e2e/, 40 under tests/unit/, and 5 under tests/visual/ (254 entries total, including harness/helper files and visual assets; these are not 254 runnable test cases). The current JS/MJS source counts are 208 E2E files and 40 unit files.
+
+A targeted static comparison confirmed that tools/build.mjs recursively copies nabd/engine/ and assets/explore/ into dist, while tests/e2e/harness.js ensureBuild() does not include either tree in its recursive freshness scan. This is recorded as REPO-012 in FINDINGS-REGISTER.md. REPO-001 is the same underlying build-freshness gap; the new finding gives it a dedicated test-harness location and verification recipe. No fix or runtime reproduction was performed.
