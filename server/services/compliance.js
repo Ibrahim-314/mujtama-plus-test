@@ -220,7 +220,7 @@ module.exports = (ctx) => {
         done.push(d.user_id);
       } catch (e) {
         log.error("account erasure failed", { dsr: d.id, err: e.message });
-        await db.run("UPDATE dsr_requests SET status='scheduled', updated_at=$1, meta=$2 WHERE id=$3", [now(), { ...(d.meta || {}), lastError: e.message }, d.id]);
+        await db.run("UPDATE dsr_requests SET status='scheduled', updated_at=$1, meta=$2 WHERE id=$3", [now(), { ...(d.meta || {}), lastError: "تعذّر إكمال خطوة من خطوات حذف البيانات؛ سيُعاد المحاولة." }, d.id]);
       }
     }
     return done;
@@ -229,7 +229,21 @@ module.exports = (ctx) => {
   async function eraseUser(uid) {
     const T = await tables(), steps = {}, t = now();
     const u = await db.get("SELECT * FROM users WHERE id=$1", [uid]); if (!u) throw new Error("user not found");
-    const run = async (label, sql, p = [uid]) => { try { steps[label] = (await db.run(sql, p)).changes; } catch (e) { steps[label] = "error: " + e.message; log.warn?.("erase step failed", { label, err: e.message }); } };
+    const run = async (label, sql, p = [uid]) => {
+      try { steps[label] = (await db.run(sql, p)).changes; }
+      catch (e) {
+        log.warn?.("erase step failed", { label, err: e.message });
+        throw new Error("account erasure step failed: " + label, { cause: e });
+      }
+    };
+    // AI attachments contain both extracted personal text and private file blobs. Remove them before any
+    // other erasure step; if storage or metadata deletion fails, keep the account request retryable.
+    if (T.has("ai_attachments")) {
+      const removeAI = ctx.aiCore?.attachments?.removeUser;
+      if (typeof removeAI !== "function") throw new Error("account erasure step failed: ai_attachments service unavailable");
+      await removeAI(uid);
+      steps.ai_attachments = "removed";
+    }
     // 1) media blobs (opt-in) before the media rows lose their keys
     if (T.has("media")) {
       if (env("COMPLIANCE_DELETE_MEDIA_BLOBS", "0") === "1") { let n = 0; for (const m of await db.all("SELECT storage_key FROM media WHERE owner=$1", [uid])) { try { await ctx.storage.del(m.storage_key); n++; } catch { } } steps.media_blobs = n; }
