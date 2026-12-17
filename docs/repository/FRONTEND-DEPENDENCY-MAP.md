@@ -186,3 +186,12 @@ The material non-API asset/path findings were:
 No `new Worker(...)` or dynamic `import(...)` pattern was found in these 121 root-level JS files. This is a bounded source scan, not a whole-repository proof: nested JS under `server/`, `video/`, `nabd/`, `tools/` and test fixtures were not included in this specific pass.
 
 **Move constraint:** preserve `vendor/` at the public URL `/vendor/` unless all four QR-loader call sites and the build copy rule are changed together. Preserve `public/whatsnew.json`, the server-owned `/ops-ui.js` route and the SSR `/cv/{handle}` route independently of any client source organization.
+
+## 17. Existing browser-test coverage relevant to reorganization
+
+Two focused E2E suites were inspected (not executed in this mapping pass):
+
+- `tests/e2e/chunk-once-v281.e2e.test.js` exercises first-load behavior for lazy chunks, including the clips viewer and a lazy v1.2 route. It asserts that route/chunk arrival does not mount the screen repeatedly and that no page errors occur.
+- `tests/e2e/pwa.e2e.test.js` explicitly runs against the real server and production build with the service worker enabled. It checks the manifest and an icon URL, SW control, arrival of the lazy PWA module, offline feed caching, queued offline drafts, the share target, and the app screen.
+
+These tests provide useful regression anchors for the loader and PWA paths, but they are not a complete visual or route-by-route test of all 79 top-level JS chunk groups and 25 top-level CSS chunk groups. A future move must run these suites plus the full required build, unit, server and E2E checks. No tests were run as part of this documentation-only pass.
