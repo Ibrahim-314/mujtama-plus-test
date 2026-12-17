@@ -8,6 +8,7 @@
 "طلب استلام أو تسليم في الموقع: سلّمه للمشتري ثم أكّد التسليم، بلا شركة شحن ولا رقم تتبع.": "Pickup or on-site order: hand it to the buyer, then confirm delivery. No carrier or tracking number needed.",
 "منتج رقمي: يصلك تلقائياً في «مشترياتي» بعد الدفع.": "Digital product: it reaches you automatically in «My purchases» after payment.",
 "منتج رقمي: يُسلَّم تلقائياً للمشتري بعد الدفع، ولا يحتاج شحناً ولا تسليماً يدوياً.": "Digital product: delivered to the buyer automatically after payment. No shipping or manual delivery.",
+"طريقة تسليم هذا الطلب القديم غير معروفة، فلا يُشحن ولا يُؤكَّد تسليمه من هنا. تقدر تلغيه ويُسترد المبلغ للمشتري، أو تفتح نزاعاً.": "This older order has no known delivery method, so it can't be shipped or marked delivered here. You can cancel it (the buyer is refunded) or open a dispute.",
 "المبلغ محجوز بالضمان. سلّم الطلب للمشتري ثم أكّد التسليم.": "The amount is held in escrow. Hand the order to the buyer, then confirm delivery.",
 "المبلغ محجوز بالضمان. المنتج الرقمي يُسلَّم تلقائياً بعد الدفع.": "The amount is held in escrow. The digital product is delivered automatically after payment.",
 "مبلغك محفوظ بالضمان، والبائع يجهّز طلبك للتسليم.": "Your payment is held in escrow, and the seller is preparing your order for hand-over.",

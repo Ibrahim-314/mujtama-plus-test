@@ -233,6 +233,93 @@ test("review: the next step by how the order was PLACED — ship / pickup / on-s
   assert.ok(await ledgerBalanced()); assert.ok(await journalsBalanced());
 });
 
+test("final review: «shipped» is not proof of shipping — tracking, canTrack, ship / deliver and the next step follow the order's delivery in every status; unknown old orders get nothing unsafe; retries log once", async () => {
+  const rl = () => H.app.ctx.rl.w.clear();
+  const track = async (oid, number, c = S) => { rl(); return c.req("POST", `/api/market/plus/orders/${oid}/tracking`, { carrier: "smsa", number }); };
+  const extras = async (oid, c = S) => { rl(); return c.req("GET", `/api/market/plus/orders/${oid}`); };
+  const page = async (oid, c = S) => { rl(); return (await c.req("GET", `/api/market/orders/${oid}`)).order; };
+  const item = async (oid) => (await list(S, "section=all&q=" + oid)).items.find((x) => x.id === oid);
+  const sd = (a) => a.filter((x) => ["ship", "deliver"].includes(x));
+  const kinds = async (oid, k) => (await events(oid)).filter((e) => e.kind === k);
+  // an order that was «shipped» before v2.212 although it was not a shipping order (no created event: the legacy path)
+  const legacyShipped = async (oid) => { await db().run("DELETE FROM market_order_events WHERE order_id=$1", [oid]); await db().run("UPDATE market_orders SET status='shipped', shipped_at=$1 WHERE id=$2", [new Date().toISOString(), oid]); };
+
+  // 1. shipping order in paid_held: tracking can be added; canTrack; deliver hidden before shipping (7)
+  const ls = await listing(S, 9, { delivery: "shipping" }), os = await paidOrder(B1, ls);
+  assert.equal((await extras(os)).canTrack, true);
+  assert.ok(!(await track(os, "SM11110001")).error);
+  assert.deepEqual(sd((await page(os)).actions), ["ship"]); assert.equal((await act(S, os, "deliver")).status, 409);
+  // 12. the same number twice logs once; ship retried → 409, one «shipped» event
+  assert.ok(!(await track(os, "SM11110001")).error); assert.equal((await kinds(os, "tracking")).length, 1);
+  assert.ok(!(await act(S, os, "ship")).error); assert.equal((await act(S, os, "ship")).status, 409); assert.equal((await kinds(os, "shipped")).length, 1);
+  // 2. shipping order in shipped: the seller can change the number (a new event), the buyer cannot; 8. deliver shows after shipping
+  assert.equal((await extras(os)).canTrack, true); assert.equal((await extras(os, B1)).canTrack, false);
+  assert.ok(!(await track(os, "SM22220002")).error); assert.equal((await orow(os)).tracking, "smsa:SM22220002"); assert.equal((await kinds(os, "tracking")).length, 2);
+  assert.equal((await track(os, "SM33330003", B1)).status, 403);
+  assert.deepEqual([sd((await page(os)).actions), (await item(os)).next], [["deliver"], "deliver"]);
+  assert.ok(!(await act(S, os, "deliver")).error); assert.equal((await act(S, os, "deliver")).status, 409); assert.equal((await kinds(os, "delivered")).length, 1);
+  assert.equal((await track(os, "SM44440004")).status, 409, "no tracking after delivery");
+
+  // 3 + 4. pickup / on-site orders in «shipped» (old data): tracking refused (add and change), no canTrack; delivered from shipped allowed
+  for (const d of ["pickup", "onsite"]) {
+    const l = await listing(S, 9, { delivery: d }), o = await paidOrder(B2, l);
+    await legacyShipped(o);
+    await db().run("UPDATE market_orders SET tracking='smsa:OLD12345' WHERE id=$1", [o]);
+    const t1 = await track(o, "SM55550005"); assert.equal(t1.status, 409, d); assert.equal(t1.code, "no_shipping");
+    assert.equal((await orow(o)).tracking, "smsa:OLD12345", "the old value stays as it was");
+    assert.equal((await extras(o)).canTrack, false, d);
+    assert.equal((await act(S, o, "ship")).status, 409);
+    assert.deepEqual([sd((await page(o)).actions), (await item(o)).next], [["deliver"], "deliver"], d);
+    assert.ok(!(await act(S, o, "deliver")).error, d);
+    const e = await kinds(o, "delivered"); assert.equal(e.length, 1); assert.equal(J(e[0].meta).manual, undefined, "from shipped, not a hand-over from paid");
+  }
+  // 6. pickup in paid_held: only the manual hand-over (no ship, no tracking), retried → one event
+  const lp = await listing(S, 9, { delivery: "pickup" }), op = await paidOrder(B3, lp);
+  assert.deepEqual([sd((await page(op)).actions), (await item(op)).next, (await extras(op)).canTrack], [["deliver"], "handover", false]);
+  assert.equal((await track(op, "SM66660006")).status, 409);
+  assert.ok(!(await act(S, op, "deliver")).error); assert.equal((await act(S, op, "deliver")).status, 409);
+  const ep = await kinds(op, "delivered"); assert.equal(ep.length, 1); assert.equal(J(ep[0].meta).manual, true);
+
+  // 5 + 9. digital: no ship / deliver / tracking in paid_held, in «shipped» (old data) and once delivered
+  const ld = await listing(S, 9, { delivery: "shipping" }), od = await paidOrder(B1, ld);
+  await db().run("UPDATE market_order_events SET meta=$1 WHERE order_id=$2 AND kind='created'", [JSON.stringify({ delivery: "digital", kind: "digital", qty: 1 }), od]);
+  for (const st of ["paid_held", "shipped", "delivered"]) {
+    await db().run("UPDATE market_orders SET status=$1 WHERE id=$2", [st, od]);
+    assert.equal((await track(od, "SM77770007")).status, 409, st);
+    assert.equal((await extras(od)).canTrack, false, st);
+    assert.deepEqual(sd((await page(od)).actions), [], st);
+    assert.equal((await item(od)).next, null, st);
+    assert.equal((await act(S, od, "ship")).status, 409, st); assert.equal((await act(S, od, "deliver")).status, 409, st);
+  }
+  assert.equal((await kinds(od, "delivered")).length, 0); assert.equal((await kinds(od, "tracking")).length, 0);
+  await db().run("UPDATE market_orders SET status='paid_held' WHERE id=$1", [od]);
+
+  // 10. an old order whose delivery cannot be told (no created event, a listing delivery the app does not know): no tracking, no
+  // ship, no delivery straight from paid; cancel / dispute stay; once it is «shipped» (old data) it can be delivered, still no tracking
+  const lu = await listing(S, 9, { delivery: "shipping" }), ou = await paidOrder(B2, lu);
+  await db().run("DELETE FROM market_order_events WHERE order_id=$1", [ou]);
+  let unk = true; try { await db().run("UPDATE market_listings SET delivery='courier_legacy' WHERE id=$1", [lu]); } catch { unk = false; }
+  if (!unk) await db().run("UPDATE market_order_events SET meta='{}' WHERE order_id=$1", [ou]);
+  assert.ok(unk, "the listing column accepts an unknown legacy value");
+  const pu = await page(ou);
+  assert.deepEqual([pu.delivery, sd(pu.actions), (await item(ou)).next, (await extras(ou)).canTrack], ["unknown", [], null, false]);
+  assert.ok(pu.actions.includes("cancel") && pu.actions.includes("dispute"));
+  assert.equal((await track(ou, "SM88880008")).status, 409);
+  const su = await act(S, ou, "ship"); assert.equal(su.status, 409); assert.equal(su.code, "delivery_unknown");
+  const du = await act(S, ou, "deliver"); assert.equal(du.status, 409); assert.equal(du.code, "delivery_unknown");
+  assert.deepEqual([(await orow(ou)).status, await esc(ou)], ["paid_held", "held"]);
+  await db().run("UPDATE market_orders SET status='shipped', shipped_at=$1 WHERE id=$2", [new Date().toISOString(), ou]);
+  assert.equal((await track(ou, "SM99990009")).status, 409); assert.equal((await extras(ou)).canTrack, false);
+  assert.deepEqual(sd((await page(ou)).actions), ["deliver"]);
+  assert.ok(!(await act(S, ou, "deliver")).error);
+
+  // 11. the buyer cannot reach any seller step through the API
+  const ob = await paidOrder(B3, await listing(S, 9, { delivery: "shipping" }));
+  assert.equal((await act(B3, ob, "ship")).status, 403); assert.equal((await act(B3, ob, "deliver")).status, 403);
+  assert.equal((await track(ob, "SM12120012", B3)).status, 403);
+  assert.ok(await ledgerBalanced()); assert.ok(await journalsBalanced());
+});
+
 test("H2: no new return on a completed order (clear message); delivered orders still can; older return records untouched", async () => {
   const lid = await listing(S, 9);
   const oc = await delivered(B1, lid); assert.ok(!(await act(B1, oc, "confirm")).error);

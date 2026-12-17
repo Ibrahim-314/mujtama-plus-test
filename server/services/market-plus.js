@@ -467,7 +467,8 @@ module.exports = (ctx) => {
   async function orderExtras(user, oid) {
     const o = await orderOr404(user, oid), seller = o.seller_id === user.id;
     // v2.212 (review): no carrier / tracking for an order placed for pickup / on-site or a digital one (how it was placed, not the listing now)
-    const ships = o.status !== "paid_held" || !ctx.services.marketOrders || (await ctx.services.marketOrders.flow(o)) === "ship";
+    // (final review) from the order's delivery, never from its status: «shipped» is not proof that an order ships
+    const ships = !ctx.services.marketOrders || (await ctx.services.marketOrders.flow(o)) === "ship";
     const mine = seller ? await db.get("SELECT rating, text, created_at FROM market_buyer_reviews WHERE order_id=$1", [o.id]) : null;
     return { tracking: trackingClient(o.tracking), carriers: Object.entries(CARRIERS).map(([k, [n]]) => ({ id: k, name: n })), role: seller ? "seller" : o.buyer_id === user.id ? "buyer" : "admin",
       buyerRating: await buyerStats(o.buyer_id), myBuyerReview: mine ? { rating: Number(mine.rating), text: mine.text || "" } : null,
@@ -478,7 +479,10 @@ module.exports = (ctx) => {
     const o = await orderOr404(user, oid);
     if (o.seller_id !== user.id) throw E.forbid("للبائع فقط");
     if (!["paid_held", "shipped"].includes(o.status)) throw fail(409, "order_state", "الشحنة تُضاف قبل التسليم");
-    if (o.status === "paid_held" && ctx.services.marketOrders && (await ctx.services.marketOrders.flow(o)) !== "ship") throw fail(409, "no_shipping", "هذا الطلب لا يُشحن، فلا يحتاج شركة شحن ولا رقم تتبع");
+    // (final review) a carrier and a tracking number only for an order placed for shipping — in paid_held AND shipped
+    const fl = ctx.services.marketOrders ? await ctx.services.marketOrders.flow(o) : "ship";
+    if (fl === "digital") throw fail(409, "digital_auto", "المنتج الرقمي يُسلَّم تلقائياً، فلا يحتاج شركة شحن ولا رقم تتبع");
+    if (fl !== "ship") throw fail(409, "no_shipping", "هذا الطلب لا يُشحن، فلا يحتاج شركة شحن ولا رقم تتبع");
     const carrier = CARRIERS[b.carrier] ? b.carrier : "other", number = one(b.number, 60).replace(/[^\w\- ]/g, "");
     if (number.length < 4) throw fail(400, "tracking_invalid", "رقم الشحنة غير صالح");
     // v2.212 (M5-5): conditional on the order still being before delivery; the buyer was told once at «shipped», so editing the number

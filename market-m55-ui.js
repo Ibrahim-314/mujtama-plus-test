@@ -187,9 +187,10 @@
     if (role === "seller" && o.status === "paid_held" && o.delivery === "ship" && (o.actions || []).includes("ship")) notes.push(["i", "truck", "هذا طلب يُشحن: اشحنه وأضف رقم التتبع أولاً، وبعدها تقدر تؤكد التسليم."]);
     if (role === "seller" && o.status === "paid_held" && o.delivery === "hand") notes.push(["i", "mapPin", "طلب استلام أو تسليم في الموقع: سلّمه للمشتري ثم أكّد التسليم، بلا شركة شحن ولا رقم تتبع."]);
     if (o.status === "paid_held" && o.delivery === "digital") notes.push(["i", "info", role === "buyer" ? "منتج رقمي: يصلك تلقائياً في «مشترياتي» بعد الدفع." : "منتج رقمي: يُسلَّم تلقائياً للمشتري بعد الدفع، ولا يحتاج شحناً ولا تسليماً يدوياً."]);
+    if (role === "seller" && o.status === "paid_held" && o.delivery === "unknown") notes.push(["i", "info", "طريقة تسليم هذا الطلب القديم غير معروفة، فلا يُشحن ولا يُؤكَّد تسليمه من هنا. تقدر تلغيه ويُسترد المبلغ للمشتري، أو تفتح نزاعاً."]);
     // the line under the status says what THIS order needs (the generic line speaks of shipping)
     const nx = pg.querySelector(".mk0-next") || pg.querySelector(".mk4-next span"); // M0 moves the line into its status card
-    if (nx && o.status === "paid_held" && o.delivery && o.delivery !== "ship") nx.textContent = role === "seller"
+    if (nx && o.status === "paid_held" && (o.delivery === "hand" || o.delivery === "digital")) nx.textContent = role === "seller"
       ? (o.delivery === "hand" ? "المبلغ محجوز بالضمان. سلّم الطلب للمشتري ثم أكّد التسليم." : "المبلغ محجوز بالضمان. المنتج الرقمي يُسلَّم تلقائياً بعد الدفع.")
       : (o.delivery === "hand" ? "مبلغك محفوظ بالضمان، والبائع يجهّز طلبك للتسليم." : "مبلغك محفوظ بالضمان، والمنتج الرقمي يصلك في «مشترياتي».");
     const sth = pg.querySelector("#mk0-sth");

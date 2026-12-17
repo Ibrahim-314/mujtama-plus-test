@@ -60,7 +60,8 @@ module.exports = (ctx) => {
     const m = parse(ev?.meta);
     const meta = await q.get("SELECT ship_to FROM market_order_meta WHERE order_id=$1", [o.id]).catch(() => null);
     const l = m.delivery ? null : await q.get("SELECT delivery, kind FROM market_listings WHERE id=$1", [o.listing_id]);
-    const delivery = m.delivery || l?.delivery || "shipping", kind = m.kind || l?.kind || "product";
+    // v2.212 (final review): no default — an order with neither a recorded nor a known listing delivery is «unknown», never «shipping»
+    const delivery = m.delivery || l?.delivery || null, kind = m.kind || l?.kind || null;
     return { delivery, kind, shipsTo: !!meta?.ship_to };
   }
   /** H3 (v2.212): a physical order that ships (delivery «shipping», or a shipping address on the order) is «shipped» before «delivered»;
@@ -69,8 +70,10 @@ module.exports = (ctx) => {
   /** v2.212 (review): how THIS order reaches the buyer, from what the order recorded when it was placed (never the listing's current
    *  setting when the order has it): "ship" (prepare → ship with carrier + tracking → delivered), "hand" (pickup / on-site: handed over,
    *  delivered straight from paid, logged manual; no carrier, no tracking), "digital" (delivered automatically on payment by the digital
-   *  store; no shipping, no manual delivery) */
-  const flowOf = (d) => (d.kind === "digital" || d.delivery === "digital" ? "digital" : d.shipsTo || d.delivery === "shipping" ? "ship" : "hand");
+   *  store; no shipping, no manual delivery), "unknown" (an old order whose delivery cannot be told with confidence: no tracking, no
+   *  shipping and no delivery straight from paid — the seller can still cancel (refund) or open a dispute; a «shipped» one can be delivered) */
+  const HAND = ["pickup", "onsite"];
+  const flowOf = (d) => (d.kind === "digital" || d.delivery === "digital" ? "digital" : d.shipsTo || d.delivery === "shipping" ? "ship" : HAND.includes(d.delivery) ? "hand" : "unknown");
   async function flow(o, q = db) { return flowOf(await deliveryOf(o, q)); }
   const LEGACY = [["created", "pending_payment", "created_at"], ["paid", "paid_held", "paid_at"], ["shipped", "shipped", "shipped_at"], ["delivered", "delivered", "delivered_at"], ["disputed", "disputed", "disputed_at"], ["completed", "completed", "completed_at"], ["cancelled", "cancelled", "cancelled_at"], ["refunded", "refunded", "refunded_at"]];
   async function history(viewer, oid) {
@@ -123,7 +126,7 @@ module.exports = (ctx) => {
     // the delivery each order was placed with (its «created» event), the listing's only for orders placed before v2.212
     const placed = new Map((await map("SELECT order_id, meta FROM market_order_events WHERE kind='created' AND order_id IN ({IN})", oids)).map((r) => [r.order_id, parse(r.meta)]));
     const shipTo = new Set((await map("SELECT order_id FROM market_order_meta WHERE ship_to IS NOT NULL AND order_id IN ({IN})", oids)).map((r) => r.order_id));
-    const flowIn = (o) => { const m = placed.get(o.id) || {}, l = ls.get(o.listing_id) || {}; return flowOf({ delivery: m.delivery || l.delivery || "shipping", kind: m.kind || l.kind || "product", shipsTo: shipTo.has(o.id) }); };
+    const flowIn = (o) => { const m = placed.get(o.id) || {}, l = ls.get(o.listing_id) || {}; return flowOf({ delivery: m.delivery || l.delivery || null, kind: m.kind || l.kind || null, shipsTo: shipTo.has(o.id) }); };
     const covers = new Map();
     const refs = [...ls.values()].map((l) => { let a = []; try { a = Array.isArray(l.images) ? l.images : JSON.parse(l.images || "[]"); } catch { } return [l.id, a[0]]; }).filter(([, r]) => r?.id);
     const media = new Map((await map("SELECT id, storage_key, variants FROM media WHERE id IN ({IN})", refs.map(([, r]) => r.id))).map((m) => [m.id, m]));
@@ -136,7 +139,7 @@ module.exports = (ctx) => {
         if (ret && RETURN_SELLER.includes(ret)) return "return";
       }
       if (o.status === "paid_held") return f === "ship" ? (o.section === "preparing" ? "ship" : "prepare") : f === "hand" ? "handover" : null;
-      if (o.status === "shipped") return "deliver";
+      if (o.status === "shipped") return f === "digital" ? null : "deliver";
       return null;
     };
     const items = page.map((o) => {

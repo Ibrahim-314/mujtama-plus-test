@@ -307,6 +307,51 @@ test("the list's next step matches the order page's actions for every order of t
   }
 });
 
+/* ---------- final review: «shipped» is not proof of shipping; an old order whose delivery is unknown gets nothing unsafe ---------- */
+test("final review: an old pickup order already «shipped», a digital one in «shipped», an unknown old order — no tracking form, the right step (list, page, API, AR + EN)", async () => {
+  O.LU = await mkListing({ title: "مبخرة خشب قديمة", delivery: "shipping" });
+  await db().run("UPDATE market_listings SET delivery='courier_legacy' WHERE id=$1", [O.LU]);
+  const t = new Date(Date.now() - 3 * 864e5).toISOString();
+  // shipped before v2.212 although it was a pickup order (no created event: the listing says pickup), with an old tracking value
+  await row("mo_e2e_oldpick", "shipped", t, { lid: O.LP, title: "سلة تمر خلاص", shipped: t });
+  await db().run("UPDATE market_orders SET tracking='smsa:OLD12345' WHERE id='mo_e2e_oldpick'");
+  await row("mo_e2e_digship", "shipped", t, { lid: O.LD, title: "دليل التصوير الرقمي", shipped: t }); await ev("mo_e2e_digship", { delivery: "digital", kind: "digital", qty: 1 });
+  await row("mo_e2e_unk", "paid_held", t, { lid: O.LU, title: "مبخرة خشب قديمة" });
+  // API: tracking refused in «shipped» for a non-shipping order, and for the unknown one; the old value is kept
+  for (const oid of ["mo_e2e_oldpick", "mo_e2e_digship", "mo_e2e_unk"]) {
+    assert.equal((await call("POST", `/api/market/plus/orders/${oid}/tracking`, { carrier: "smsa", number: "SM10002000" })).status, 409, oid);
+    assert.equal((await call("GET", `/api/market/plus/orders/${oid}`)).body.canTrack, false, oid);
+  }
+  assert.equal((await db().get("SELECT tracking FROM market_orders WHERE id='mo_e2e_oldpick'")).tracking, "smsa:OLD12345");
+  const sd = (a) => a.filter((x) => ["ship", "deliver"].includes(x));
+  assert.deepEqual([(await listApi("mo_e2e_oldpick"))[0].next, sd((await orderApi("mo_e2e_oldpick")).actions)], ["deliver", ["deliver"]]);
+  assert.deepEqual([(await listApi("mo_e2e_digship"))[0].next, sd((await orderApi("mo_e2e_digship")).actions)], [null, []]);
+  const u = await orderApi("mo_e2e_unk");
+  assert.deepEqual([u.delivery, sd(u.actions), (await listApi("mo_e2e_unk"))[0].next], ["unknown", [], null]);
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_unk/ship", { carrier: "smsa", number: "SM10002000" })).status, 409);
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_unk/deliver", {})).status, 409);
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_digship/deliver", {})).status, 409);
+  // UI: no tracking form on any of them; the old pickup order shows «delivered», the digital one nothing; the unknown one says why
+  await go("#/market/orders/mo_e2e_oldpick", () => !!document.querySelector(".m55-hx, .mk-tl"));
+  assert.equal(await hasForm(), false); assert.ok(await P.$('[data-mk-act="deliver"]')); assert.equal(await P.$('[data-mk-act="ship"]'), null);
+  await go("#/market/orders/mo_e2e_digship", () => !!document.querySelector(".m55-hx, .mk-tl"));
+  assert.equal(await hasForm(), false); assert.equal(await P.$('[data-mk-act="deliver"]'), null); assert.equal(await P.$('[data-mk-act="ship"]'), null);
+  await go("#/market/orders/mo_e2e_unk", () => !!document.querySelector(".m55-notes"));
+  assert.equal(await hasForm(), false); assert.equal(await P.$('[data-mk-act="deliver"]'), null); assert.equal(await P.$('[data-mk-act="ship"]'), null);
+  assert.match(await text(".m55-notes"), /طريقة تسليم هذا الطلب القديم غير معروفة/);
+  await setLang("en");
+  await go("#/market/orders/mo_e2e_unk", () => !!document.querySelector(".m55-notes"));
+  await P.waitForTimeout(300);
+  assert.match(await text(".m55-notes"), /no known delivery method/);
+  assert.equal(await hasForm(), false);
+  await setLang("ar");
+  // the delivered old pickup order: «delivered» from «shipped», logged once, no hand-over flag
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_oldpick/deliver", {})).status, 200);
+  assert.equal((await call("POST", "/api/market/orders/mo_e2e_oldpick/deliver", {})).status, 409);
+  const ds = await db().all("SELECT meta FROM market_order_events WHERE order_id='mo_e2e_oldpick' AND kind='delivered'");
+  assert.equal(ds.length, 1);
+});
+
 test("loading error → retry", async () => {
   let fail = true;
   await P.route("**/api/market/seller/orders**", (route) => (fail ? route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"x"}' }) : route.continue()));
