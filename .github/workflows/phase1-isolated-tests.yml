@@ -6,13 +6,10 @@ on:
       - fix/phase1-account-erasure-v2212
     paths:
       - ".github/workflows/phase1-isolated-tests.yml"
-      - "server/services/compliance.js"
-      - "server/ai-core/attachments.js"
-      - "server/lib/compliance-lib.js"
-      - "server/test/compliance.test.js"
       - "server/**"
       - "package.json"
       - "package-lock.json"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,12 +22,11 @@ jobs:
   compliance-tests:
     name: Account erasure and AI attachment safety
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       CI: "true"
       LOG_SILENT: "1"
-      # Intentionally no TEST_DATABASE_URL:
-      # server/test/helpers.js defaults to isolated in-memory SQLite.
+      # No TEST_DATABASE_URL: tests use isolated in-memory SQLite.
     steps:
       - name: Check out PR branch
         uses: actions/checkout@v4
@@ -41,13 +37,50 @@ jobs:
           node-version: "22"
           cache: npm
 
-      - name: Show runtime versions
+      - name: Capture runner and runtime diagnostics
         run: |
-          node --version
-          npm --version
+          mkdir -p ci-diagnostics
+          {
+            echo "Commit: $GITHUB_SHA"
+            echo "Runner: $RUNNER_OS"
+            node --version
+            npm --version
+            echo "TEST_DATABASE_URL is intentionally unset"
+          } 2>&1 | tee ci-diagnostics/runtime.txt
 
       - name: Install locked dependencies
-        run: npm ci
+        id: install
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee ci-diagnostics/npm-ci.log
 
       - name: Run focused compliance tests
-        run: node --test --test-concurrency=1 server/test/compliance.test.js
+        id: compliance
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 server/test/compliance.test.js 2>&1 | tee ci-diagnostics/compliance-test.log
+
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase1-ci-diagnostics
+          path: ci-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Enforce test result
+        if: always()
+        run: |
+          if [ "${{ steps.install.outcome }}" != "success" ]; then
+            echo "Dependency installation failed. Inspect phase1-ci-diagnostics artifact."
+            exit 1
+          fi
+          if [ "${{ steps.compliance.outcome }}" != "success" ]; then
+            echo "Compliance tests failed. Inspect phase1-ci-diagnostics artifact."
+            exit 1
+          fi
+          echo "Focused compliance tests passed."
