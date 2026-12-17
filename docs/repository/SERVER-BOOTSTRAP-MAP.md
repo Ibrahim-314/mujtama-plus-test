@@ -86,3 +86,7 @@ Each step needs a before/after test baseline and a focused regression test. No e
 ## 7. Related register
 
 See [`FINDINGS-REGISTER.md`](./FINDINGS-REGISTER.md) for confirmed defects, potential issues and move constraints. Structural ordering constraints in this document should be carried into the implementation checklist before any server refactor begins.
+
+## 8. Service registration count cross-check
+
+A static comparison of the tracked tree and `server/server.js` found 116 service source files, 114 direct `ctx.services.*` assignments and 115 unique service-module require references in the bootstrap. One require is the conditional `seed` module (not assigned to `ctx.services`). The remaining service file not referenced directly by `server.js` is `services/explore-album.js`; this is recorded as potential REPO-002 in the findings register, not declared dead code. Indirect imports, route ownership and focused Explore tests must be checked before any cleanup decision.
