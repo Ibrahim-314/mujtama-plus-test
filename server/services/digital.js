@@ -82,8 +82,10 @@ module.exports = (ctx, opts = {}) => {
     if (!ext) name += sig.ext;
     const fid = id("dgf"), key = `dg_${fid}_${crypto.randomBytes(9).toString("hex")}${sig.ext === ".zip" && ZIP_EXT[ext] ? "." + ext : sig.ext}`;
     const role = req.query?.role === "preview" ? "preview" : "file";
-    await ctx.storage.put(key, buf, mime); // db driver: per-file / total caps → 413
-    await db.run("INSERT INTO digital_files(id,seller_id,storage_key,name,mime,size,sha256,role,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)", [fid, user.id, key, name, mime, buf.length, hash, role, nowIso()]);
+    await (ctx.erasureGuard || { write: (_u, fn) => fn() }).write(user.id, async () => {
+      await ctx.storage.put(key, buf, mime); // db driver: per-file / total caps → 413
+      await db.run("INSERT INTO digital_files(id,seller_id,storage_key,name,mime,size,sha256,role,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)", [fid, user.id, key, name, mime, buf.length, hash, role, nowIso()]);
+    }, async () => { await ctx.storage.del(key); await db.run("DELETE FROM digital_files WHERE id=$1 AND seller_id=$2", [fid, user.id]); });
     return { file: fileClient(await db.get("SELECT * FROM digital_files WHERE id=$1", [fid])), usage: { used: await sellerUsage(user.id), max: cfg.sellerMax } };
   }
   async function myFiles(user) {
@@ -95,8 +97,13 @@ module.exports = (ctx, opts = {}) => {
     const used = await db.all("SELECT p.listing_id FROM digital_products p WHERE p.seller_id=$1 AND (p.files LIKE $2 OR p.preview_file=$3)", [user.id, `%"${f.id}"%`, f.id]);
     for (const u of used) if (await db.get("SELECT 1 x FROM digital_entitlements WHERE listing_id=$1 AND status='active'", [u.listing_id])) throw fail(409, "file_in_use", "لا يمكن حذف ملف اشتراه أحد — المشترون يحتاجونه");
     if (used.length) throw fail(409, "file_in_use", "أزل الملف من المنتج أولاً");
+    // v2.212.1: the file first; the row is marked deleted only once it is gone. A failure leaves the row live (key intact) and
+    // the seller can simply delete again. Blocked files are kept on purpose (copyright / abuse evidence).
+    if (!Number(f.blocked)) {
+      try { await ctx.storage.del(f.storage_key); }
+      catch (e) { logger.error?.("digital file delete failed; kept for retry", { file: f.id, code: e?.code || e?.status || "error" }); throw fail(503, "file_delete_failed", "تعذّر حذف الملف الآن. حاول مرة أخرى."); }
+    }
     await db.run("UPDATE digital_files SET deleted_at=$1 WHERE id=$2", [nowIso(), f.id]);
-    if (!Number(f.blocked)) await ctx.storage.del?.(f.storage_key).catch(() => null);
     return { ok: true };
   }
 

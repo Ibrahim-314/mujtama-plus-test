@@ -188,8 +188,23 @@ function createDbStorage(localDir, { db, log = console, env = process.env } = {}
       await db.run("INSERT INTO blobs(key,mime,size,sha256,data,created_at) VALUES($1,$2,0,'deleted',$3,$4) ON CONFLICT(key) DO UPDATE SET mime=excluded.mime, size=0, sha256='deleted', data=excluded.data, created_at=excluded.created_at", [key, TOMBSTONE, Buffer.alloc(0), new Date().toISOString()]);
       unlinkStrict(diskFile(key));
       try { await db.run("DELETE FROM blobs WHERE key=$1 AND mime=$2", [key, TOMBSTONE]); }
-      catch (e) { log.warn?.("storage tombstone kept (harmless: bytes and disk copy are gone)", { key, err: e.message }); }
+      catch (e) { log.error?.("storage tombstone kept; purgeTombstones() retries it", { key, err: e.message }); }
       return true;
+    },
+    /** observability: how many deletions are not fully finished, and since when */
+    async tombstones() {
+      const r = await db.get("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM blobs WHERE mime=$1", [TOMBSTONE]);
+      return { count: Number(r.n), oldest: r.oldest || null };
+    },
+    /** retry every unfinished deletion: disk copy (absent = fine) then the tombstone row. Hourly job + admin storage report. */
+    async purgeTombstones(limit = 500) {
+      const out = { checked: 0, removed: 0, failed: 0 };
+      for (const r of await db.all(`SELECT key FROM blobs WHERE mime=$1 ORDER BY created_at LIMIT ${Math.max(1, Math.min(5000, limit | 0))}`, [TOMBSTONE])) {
+        out.checked++;
+        try { unlinkStrict(diskFile(r.key)); await db.run("DELETE FROM blobs WHERE key=$1 AND mime=$2", [r.key, TOMBSTONE]); out.removed++; }
+        catch (e) { out.failed++; log.error?.("tombstone purge failed", { key: r.key, err: e.message }); }
+      }
+      return out;
     },
     /** keys whose deletion did not finish (disk copy still to remove) */
     async pendingDeletes() { return (await db.all("SELECT key FROM blobs WHERE mime=$1", [TOMBSTONE])).map(r => r.key); },

@@ -45,7 +45,8 @@ const MSG = {
 };
 
 /** @param {{ db: any, storage: any, perms: any, now: () => string, newId: (p: string) => string, logger?: any }} d */
-module.exports = function createAttachments({ db, storage, perms, now, newId, logger = console }) {
+module.exports = function createAttachments({ db, storage, perms, now, newId, logger = console, guard = null }) {
+  const G = guard || { write: (_u, fn) => fn() }; // v2.212.1 erasure guard (lib/erasure-guard.js)
   const { fail } = perms;
   const err = (code, status) => fail(status, code, MSG[code] || MSG.file_unsupported);
   const view = (r) => ({ id: r.id, kind: r.kind, type: r.type, label: F.LABEL[r.type] || r.type, mime: r.mime, name: r.name, size: Number(r.size),
@@ -93,21 +94,23 @@ module.exports = function createAttachments({ db, storage, perms, now, newId, lo
     catch (e) { if (e instanceof F.FileError) throw Object.assign(err(e.code, e.status), e.limit ? { details: { limit: e.limit } } : {}); logger.warn?.("ai-core attachment check failed", { code: "server" }); throw err("file_corrupt", 422); }
     const id = newId("aiatt");
     const key = info.store ? `aif/${id}_${crypto.randomBytes(9).toString("hex")}` : null;
-    if (key) {
-      if (!storage?.put) throw fail(503, "storage_unavailable", "التخزين غير متاح الآن.");
-      await storage.put(key, info.store, info.mime); // db driver: per-file / total caps → 413 (the existing guards)
-    }
-    const text = info.text ? info.text.slice(0, F.LIMITS.docChars) : null;
-    try {
-    await db.run(`INSERT INTO ai_attachments(id,user_id,conversation_id,message_id,kind,type,mime,name,size,sha256,storage_key,width,height,pages,chars,extract_status,extracted,send_mode,position,created_at,sent_at)
-      VALUES($1,$2,$3,NULL,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NULL,NULL,$17,NULL)`,
-    [id, user.id, conversationId || null, info.kind, info.type, info.mime, info.name, info.size, info.sha256, key, info.width || null, info.height || null, info.pages || null, info.chars || null, info.extract, text, now()]);
-    } catch (e) {
-      // v2.212.1: the file is stored but its row is not → remove the file now; if even that fails it is an aif/ orphan with no
-      // row, which sweepOrphans() finds and removes later. The member gets the original error either way.
-      if (key) await Promise.resolve().then(() => storage.del(key)).catch((de) => logger.error?.("ai-core attachment orphaned after a failed insert", { attachment: id, code: de?.code || de?.status || "storage" }));
-      throw e;
-    }
+    await G.write(user.id, async () => {
+      if (key) {
+        if (!storage?.put) throw fail(503, "storage_unavailable", "التخزين غير متاح الآن.");
+        await storage.put(key, info.store, info.mime); // db driver: per-file / total caps → 413 (the existing guards)
+      }
+      const text = info.text ? info.text.slice(0, F.LIMITS.docChars) : null;
+      try {
+      await db.run(`INSERT INTO ai_attachments(id,user_id,conversation_id,message_id,kind,type,mime,name,size,sha256,storage_key,width,height,pages,chars,extract_status,extracted,send_mode,position,created_at,sent_at)
+        VALUES($1,$2,$3,NULL,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NULL,NULL,$17,NULL)`,
+      [id, user.id, conversationId || null, info.kind, info.type, info.mime, info.name, info.size, info.sha256, key, info.width || null, info.height || null, info.pages || null, info.chars || null, info.extract, text, now()]);
+      } catch (e) {
+        // v2.212.1: the file is stored but its row is not → remove the file now; if even that fails it is an aif/ orphan with no
+        // row, which sweepOrphans() finds and removes later. The member gets the original error either way.
+        if (key) await Promise.resolve().then(() => storage.del(key)).catch((de) => logger.error?.("ai-core attachment orphaned after a failed insert", { attachment: id, code: de?.code || de?.status || "storage" }));
+        throw e;
+      }
+    }, () => purgeRows(user.id, [{ id, storage_key: key }]));
     return view(await db.get("SELECT * FROM ai_attachments WHERE id=$1 AND user_id=$2", [id, user.id]));
   }
   async function own(uid, id) {

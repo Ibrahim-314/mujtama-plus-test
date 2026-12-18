@@ -82,10 +82,13 @@ module.exports = (ctx) => {
     const kind = req.query.kind === "cover" ? "cover" : "avatar";
     if (!req.rawBody?.length || req.rawBody.length > 10 * 1024 * 1024) throw E.bad("الصورة أكبر من ١٠ ميغابايت");
     let out; try { out = await IMG.process(req.rawBody, kind); } catch (e) { throw E.bad("صيغة الصورة غير مدعومة"); }
-    const urls = {};
-    for (const [w, buf] of Object.entries(out.variants)) { const key = IMG.key(req.user.id, kind, w); await storage.put(key, buf, "image/webp"); urls[w] = storage.publicUrl(key); }
-    if (kind === "avatar") await db.run("UPDATE users SET avatar=$1, avatar_hash=$2 WHERE id=$3", [urls, out.ahash, req.user.id]);
-    else await db.run("UPDATE users SET cover=$1 WHERE id=$2", [urls, req.user.id]);
+    const urls = {}, keys = [];
+    // v2.212.1: guarded — an account that starts erasing meanwhile gets its new pf- files removed again (erasure-guard)
+    await (ctx.erasureGuard || { write: (_u, fn) => fn() }).write(req.user.id, async () => {
+      for (const [w, buf] of Object.entries(out.variants)) { const key = IMG.key(req.user.id, kind, w); keys.push(key); await storage.put(key, buf, "image/webp"); urls[w] = storage.publicUrl(key); }
+      if (kind === "avatar") await db.run("UPDATE users SET avatar=$1, avatar_hash=$2 WHERE id=$3", [urls, out.ahash, req.user.id]);
+      else await db.run("UPDATE users SET cover=$1 WHERE id=$2", [urls, req.user.id]);
+    }, async () => { for (const k of keys) await storage.del(k); });
     ctx.cache.del("card:"); ctx.bus.emit("PROFILE_UPDATED", { user: req.user.id, image: kind });
     return { [kind]: urls };
   }), { raw: true });

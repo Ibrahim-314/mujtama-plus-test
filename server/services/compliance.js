@@ -225,6 +225,45 @@ module.exports = (ctx) => {
     }
     return done;
   }
+  /** v2.212.1 — one pass over every place a file of `uid` can live; returns how many files/records it removed (0 = clean).
+   *  Throws on the first failure; what was removed before it stays removed (deleting an absent file is not a failure). */
+  async function eraseFiles(uid, steps) {
+    const T = await tables(); let found = 0;
+    if (T.has("ai_attachments")) {
+      const removeAI = ctx.aiCore?.attachments?.removeUser;
+      if (typeof removeAI !== "function") throw new Error("account erasure step failed: ai_attachments service unavailable");
+      const n = Number(await removeAI(uid)) || 0; found += n; steps.ai_attachments = "removed";
+    }
+    if (T.has("media")) {
+      const media = ctx.services.media;
+      if (typeof media?.eraseOwnerFiles !== "function") throw new Error("account erasure step failed: media service unavailable");
+      const r = await media.eraseOwnerFiles(uid);
+      found += r.files + r.uploads + r.media; steps.media_blobs = r.files; steps.media = r.media; steps.upload_sessions = r.uploads;
+    }
+    const store = ctx.storage;
+    if (typeof store?.list !== "function" || typeof store?.del !== "function") throw new Error("account erasure step failed: storage cannot list/delete");
+    let pf = 0; for (const f of await store.list(`pf-${uid}-`)) { await store.del(f.key); pf++; } // pf-<uid>-…: uids are [a-z0-9_]
+    found += pf; steps.profile_images = pf;
+    if (T.has("chat_blobs")) {
+      let n = 0;
+      for (const b of await db.all("SELECT id FROM chat_blobs WHERE owner=$1", [uid])) { await store.del("chat/" + b.id); await db.run("DELETE FROM chat_blobs WHERE id=$1 AND owner=$2", [b.id, uid]); n++; }
+      found += n; steps.chat_blobs = n;
+    }
+    return found;
+  }
+  /** safety net: accounts erased in the last 30 days that still own a file (e.g. a racing upload in another process whose own
+   *  clean-up failed). Runs hourly; every pass is logged with its counts so it can be monitored. */
+  async function reconcileErased() {
+    const since = new Date(Date.now() - 30 * L.DAY).toISOString(), out = { checked: 0, removed: 0, failed: 0 };
+    const rows = await db.all("SELECT DISTINCT user_id FROM dsr_requests WHERE kind='delete' AND status='completed' AND completed_at >= $1", [since]);
+    for (const r of rows) {
+      out.checked++;
+      try { out.removed += await eraseFiles(r.user_id, {}); }
+      catch (e) { out.failed++; log.error("erasure reconcile failed", { user: r.user_id, err: e.message }); }
+    }
+    if (out.removed || out.failed) log.warn("erasure reconcile found leftovers", out);
+    return out;
+  }
   /** irreversible: personal data removed, content text scrubbed, the users row kept as «مستخدم محذوف» so references stay valid */
   async function eraseUser(uid) {
     const T = await tables(), steps = {}, t = now();
@@ -236,34 +275,18 @@ module.exports = (ctx) => {
         throw new Error("account erasure step failed: " + label, { cause: e });
       }
     };
-    // AI attachments contain both extracted personal text and private file blobs. Remove them before any
-    // other erasure step; if storage or metadata deletion fails, keep the account request retryable.
-    if (T.has("ai_attachments")) {
-      const removeAI = ctx.aiCore?.attachments?.removeUser;
-      if (typeof removeAI !== "function") throw new Error("account erasure step failed: ai_attachments service unavailable");
-      await removeAI(uid);
-      steps.ai_attachments = "removed";
-    }
     // 1) every FILE the account owns, before any row loses the keys that find it (v2.212.1: always, not opt-in).
-    //    Each step throws on the first file it cannot remove → the request goes back to 'scheduled' and is retried whole;
-    //    what was already removed is simply absent next time (deletion of an absent file is not a failure).
-    if (T.has("media")) {
-      const media = ctx.services.media;
-      if (typeof media?.eraseOwnerFiles !== "function") throw new Error("account erasure step failed: media service unavailable");
-      const r = await media.eraseOwnerFiles(uid);
-      steps.media_blobs = r.files; steps.media = r.media; steps.upload_sessions = r.uploads;
-    }
-    const store = ctx.storage;
-    //    profile pictures and covers: pf-<uid>-<kind>-<rand>-<w>.webp (uids are [a-z0-9_], so the prefix is this account only)
-    if (typeof store?.list === "function" && typeof store?.del === "function") {
-      let n = 0; for (const f of await store.list(`pf-${uid}-`)) { await store.del(f.key); n++; }
-      steps.profile_images = n;
-    } else throw new Error("account erasure step failed: storage cannot list/delete");
-    //    chat attachments this account sent: file first, then its row (a failure keeps the row for the retry)
-    if (T.has("chat_blobs")) {
-      let n = 0;
-      for (const b of await db.all("SELECT id FROM chat_blobs WHERE owner=$1", [uid])) { await store.del("chat/" + b.id); await db.run("DELETE FROM chat_blobs WHERE id=$1 AND owner=$2", [b.id, uid]); n++; }
-      steps.chat_blobs = n;
+    //    The request is already 'processing', so the erasure guard refuses new uploads; in-flight ones in this process are
+    //    drained first, and a racing one in another process removes its own file when it re-checks (lib/erasure-guard.js).
+    //    Then the files are removed and the scan is repeated until a pass finds nothing new: the erasure never completes while
+    //    a file of the account can still be found. Any failure throws → the request returns to 'scheduled' and is retried.
+    await ctx.erasureGuard?.drain?.(uid);
+    let pass = 0;
+    for (;;) {
+      const found = await eraseFiles(uid, pass === 0 ? steps : {});
+      if (!found) break;
+      if (++pass >= 3) throw new Error("account erasure step failed: files keep appearing for this account");
+      await ctx.erasureGuard?.drain?.(uid);
     }
     // 2) content: scrub text, keep ids so threads and counts stay consistent
     if (T.has("post_versions")) await run("post_versions", "DELETE FROM post_versions WHERE post_id IN (SELECT id FROM posts WHERE author=$1)");
@@ -601,9 +624,10 @@ ${list.length ? `<table><thead><tr><th scope="col">الفترة</th><th scope="c
   if (env("COMPLIANCE_JOBS", "1") !== "0" && ctx.scheduler) {
     ctx.scheduler.every("compliance.reportSync", 120e3, () => syncReportUpdates());
     ctx.scheduler.every("compliance.deletions", 10 * 60e3, () => processDueDeletions());
+    ctx.scheduler.every("compliance.erasureReconcile", 3600e3, () => reconcileErased()); // v2.212.1 safety net
     ctx.scheduler.every("compliance.transparency", 6 * 3600e3, () => transparencyJob());
     ctx.scheduler.every("compliance.retention", 24 * 3600e3, () => retentionRun({ enforce: enforceAllowed(), by: "system" }));
   }
 
-  return { ssr, hasConsent, consents, buildTransparency, generateTransparency, transparencyJob, syncReportUpdates, processDueDeletions, eraseUser, retentionRun, accountLog, myReports, registerDecisionSource, register };
+  return { reconcileErased, eraseFiles, ssr, hasConsent, consents, buildTransparency, generateTransparency, transparencyJob, syncReportUpdates, processDueDeletions, eraseUser, retentionRun, accountLog, myReports, registerDecisionSource, register };
 };
