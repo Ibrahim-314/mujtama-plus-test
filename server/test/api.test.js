@@ -11,7 +11,7 @@ class Client {
   }
 }
 const A = new Client(), B = new Client();
-test.before(async () => { require("../lib/core").LIMITS.post = [14, 60e3]; process.env.LOG_SILENT = "1"; if (process.env.TEST_DATABASE_URL) { const { Client } = require("pg"); const c = new Client({ connectionString: process.env.TEST_DATABASE_URL }); await c.connect(); await c.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public"); await c.end(); } app = await createApp({ databaseUrl: process.env.TEST_DATABASE_URL || "sqlite::memory:", storageDir: require("os").tmpdir() + "/mp-st-" + Date.now(), fakeVideoMs: 200, adaptiveRateLimits: false }); await new Promise(r => app.server.listen(0, r)); base = "http://127.0.0.1:" + app.server.address().port; });
+test.before(async () => { require("../lib/core").LIMITS.post = [14, 60e3]; process.env.LOG_SILENT = "1"; if (process.env.TEST_DATABASE_URL) { const { Client } = require("pg"); const c = new Client({ connectionString: process.env.TEST_DATABASE_URL }); await c.connect(); await c.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public"); await c.end(); } app = await createApp({ databaseUrl: process.env.TEST_DATABASE_URL || "sqlite::memory:", storageDir: require("os").tmpdir() + "/mp-st-" + Date.now(), fakeVideoMs: 200, testFirstAccountAdmin: true, adaptiveRateLimits: false }); await new Promise(r => app.server.listen(0, r)); base = "http://127.0.0.1:" + app.server.address().port; });
 test.after(async () => app.close());
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
