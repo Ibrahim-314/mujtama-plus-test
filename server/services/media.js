@@ -462,7 +462,10 @@ module.exports = (ctx) => {
     let v = "ok";
     if (mm) {
       const r = await db.get("SELECT m.status AS ms, u.status AS us FROM media m LEFT JOIN users u ON u.id=m.owner WHERE m.id=$1", [mm[1]]);
-      if (r && (["deleted", "purged"].includes(r.ms) || r.us === "deleted")) v = "deny";
+      // v2.213.1: no media row → deny. Every /media/md_ file is written by ingest together with its row (media.js), and
+      // erasure keeps the row (status deleted/purged), so a file without a row is an orphan (a lost row, a half-finished
+      // upload, a copied blob): never public. Healthy media always has its row, so nothing that works today breaks.
+      if (!r || ["deleted", "purged"].includes(r.ms) || r.us === "deleted") v = "deny";
     } else {
       const r = await db.get("SELECT status FROM users WHERE id=$1", [pm[1]]);
       if (!r || r.status === "deleted") v = "deny"; // a profile image whose account no longer exists is never public

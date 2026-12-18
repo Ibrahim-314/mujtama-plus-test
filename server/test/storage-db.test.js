@@ -47,6 +47,9 @@ test.before(async () => {
 test.after(async () => { await stop(); fs.rmSync(tmp, { recursive: true, force: true }); });
 test.beforeEach(() => app.ctx.rl.w.clear());
 
+// v2.213.1: /media/md_<id> is served only when its media row exists (an orphan file is 404), so files planted on disk
+// by these storage tests get the row a real upload always has.
+const mediaRow = (app, mid, owner) => app.ctx.db.run("INSERT INTO media(id,owner,kind,mime,size,storage_key,status,variants,created_at) VALUES($1,$2,'image','image/png',1,$3,'ready',$4,$5) ON CONFLICT DO NOTHING", [mid, owner, mid + ".png", {}, new Date().toISOString()]);
 test("migration 013 created the blobs table and the db driver is active", async () => {
   assert.equal(app.ctx.storage.kind, "db");
   assert.ok((await app.ctx.db.all("SELECT id FROM schema_migrations")).some(r => r.id === "013_blobs"));
@@ -114,7 +117,7 @@ test("deleting a chat message removes its blob row (disappearing content stays g
 
 test("read-through: a disk-only file is served, copied into the database, and the disk file is kept", async () => {
   const legacy = png(1200), name = "md_legacyfile01.png";
-  fs.writeFileSync(path.join(storageDir, name), legacy);
+  fs.writeFileSync(path.join(storageDir, name), legacy); await mediaRow(app, "md_legacyfile01", A.id);
   assert.equal(await app.ctx.db.get("SELECT 1 AS x FROM blobs WHERE key=$1", [name]), undefined);
   const r = await A.get("/media/" + name, { Range: "bytes=0-15" });
   assert.equal(r.status, 206); assert.ok(Buffer.from(await r.arrayBuffer()).equals(legacy.subarray(0, 16)));
@@ -132,7 +135,7 @@ test("read-through: a disk-only file is served, copied into the database, and th
 });
 
 test("video pipeline outputs are persisted to the database (persistOutputs) and sources re-materialised (ensureLocal)", async () => {
-  const media = app.ctx.services.media, mid = "md_vidtest0001";
+  const media = app.ctx.services.media, mid = "md_vidtest0001"; await mediaRow(app, mid, A.id);
   fs.writeFileSync(path.join(storageDir, `${mid}_360.m3u8`), "#EXTM3U\n");
   fs.writeFileSync(path.join(storageDir, `${mid}_360_000.ts`), crypto.randomBytes(900));
   fs.writeFileSync(path.join(storageDir, "md_other_poster.jpg"), "x");
@@ -207,6 +210,7 @@ test("import script: tar and directory imports are idempotent, verified, and nev
   for (const [k, v] of Object.entries(before)) assert.equal(after[k], v, "existing rows untouched: " + k);
   assert.equal(after["chat/cb_imp00001"], crypto.createHash("sha256").update(files["chat/cb_imp00001"]).digest("hex"));
   for (const k of Object.keys(files)) assert.ok(fs.existsSync(path.join(src, k)), "source files kept");
+  await mediaRow(app, "md_imp00001", A.id);
   const r = await A.get("/media/md_imp00001.png"); assert.equal(r.status, 200); assert.ok(Buffer.from(await r.arrayBuffer()).equals(files["md_imp00001.png"]));
   const orig = await A.get("/media/" + state.img.key); assert.ok(Buffer.from(await orig.arrayBuffer()).equals(state.img.img), "existing key not overwritten");
 });

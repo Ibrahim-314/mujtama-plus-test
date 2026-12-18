@@ -34,13 +34,25 @@ module.exports = (ctx) => {
    * admin exists, by one conditional UPDATE (so parallel sign-ins cannot both win). Demo accounts (u_demo*) and developer
    * bots (created without a Pi uid) never qualify. ADMIN_BOOTSTRAP_HANDLE is kept for local development only: ignored when
    * NODE_ENV=production (a handle can be registered by anyone after a reset). Existing admins are untouched. */
+  /* v2.213.1: every automatic promotion goes through promoteIfNoAdmin. On PostgreSQL a bare
+   * "UPDATE … WHERE NOT EXISTS (admin)" is NOT enough under READ COMMITTED: two transactions promoting two different rows
+   * each see a snapshot without the other's uncommitted admin and both succeed. So the check and the update run in one
+   * transaction that first takes a transaction-scoped advisory lock (pg_advisory_xact_lock): a second promotion waits until
+   * the first commits, then its NOT EXISTS sees that admin and changes nothing. SQLite has a single writer and runs the
+   * statement atomically inside db.tx's serialized transaction. */
+  const ADMIN_PROMOTE_LOCK = 72130001;
+  async function promoteIfNoAdmin(userId, cond = "", params = []) {
+    return db.tx(async (t) => {
+      if (db.dialect === "postgres") await t.get(`SELECT pg_advisory_xact_lock(${ADMIN_PROMOTE_LOCK}) AS l`);
+      const r = await t.run(`UPDATE users SET role='admin' WHERE id=$1 ${cond} AND NOT EXISTS (SELECT 1 FROM users a WHERE a.role='admin')`, [userId, ...params]);
+      return !!(r && r.changes);
+    });
+  }
   async function bootstrapAdmin(userId, verifiedPiUid) {
     const want = String(process.env.ADMIN_BOOTSTRAP_PI_UID || "").trim();
     if (!want || !verifiedPiUid || String(verifiedPiUid) !== want || String(userId).startsWith("u_demo")) return false;
-    const r = await db.run(`UPDATE users SET role='admin' WHERE id=$1 AND pi_uid=$2 AND role='user' AND COALESCE(status,'active')='active'
-      AND NOT EXISTS (SELECT 1 FROM users a WHERE a.role='admin')`, [userId, want]);
-    const ok = !!(r && (r.changes || r.rowCount));
-    if (ok) ctx.audit?.("admin_bootstrap", userId, "ADMIN_BOOTSTRAP_PI_UID", userId);
+    const ok = await promoteIfNoAdmin(userId, "AND pi_uid=$2 AND role='user' AND COALESCE(status,'active')='active'", [want]);
+    if (ok) await ctx.audit?.("admin_bootstrap", userId, "ADMIN_BOOTSTRAP_PI_UID", userId);
     return ok;
   }
   async function createUser({ name, handle, password, piUid }) {
@@ -51,13 +63,11 @@ module.exports = (ctx) => {
      * createApp({ testFirstAccountAdmin: true }) through test/helpers.js. There is NO environment variable for it, so a
      * deployed server can never turn it on; the production path is covered by test/phase0-v2213.test.js with it off. */
     if (config.testFirstAccountAdmin === true && !config.seedOnly && process.env.NODE_ENV !== "production" && !u.id.startsWith("u_demo"))
-      await db.run(`UPDATE users SET role='admin' WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM users a WHERE a.role='admin')
-        AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id<>$1 AND SUBSTR(o.id,1,6)<>'u_demo' AND (o.created_at < $2 OR (o.created_at = $2 AND o.id < $1)))`, [u.id, u.created_at]);
+      await promoteIfNoAdmin(u.id, "AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id<>$1 AND SUBSTR(o.id,1,6)<>'u_demo' AND (o.created_at < $2 OR (o.created_at = $2 AND o.id < $1)))", [u.created_at]);
     if (!config.seedOnly && process.env.NODE_ENV !== "production") { // local development only (see above)
       const boot = String(process.env.ADMIN_BOOTSTRAP_HANDLE || "").trim();
       if (boot && boot.toLowerCase() === String(handle).toLowerCase() && !u.id.startsWith("u_demo")) {
-        await db.run("UPDATE users SET role='admin' WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM users a WHERE a.role='admin')", [u.id]);
-        if ((await db.get("SELECT role FROM users WHERE id=$1", [u.id]))?.role === "admin") ctx.audit?.("admin_bootstrap", u.id, "ADMIN_BOOTSTRAP_HANDLE (dev)", u.id);
+        if (await promoteIfNoAdmin(u.id)) await ctx.audit?.("admin_bootstrap", u.id, "ADMIN_BOOTSTRAP_HANDLE (dev)", u.id);
       }
     }
     const row = await db.get("SELECT * FROM users WHERE id=$1", [u.id]);
@@ -197,5 +207,5 @@ module.exports = (ctx) => {
   r.get("/api/users/:handle", async (req) => profile(req.user, req.params.handle));
   r.put("/api/follows/:id", A(async (req) => ({ ok: true, state: (await follow(req.user, req.params.id)) === "requested" ? "requested" : "following" })));
   r.del("/api/follows/:id", A(async (req) => (await unfollow(req.user, req.params.id), { ok: true })));
-  return { resolve, pub, createUser, sessionFor };
+  return { resolve, pub, createUser, sessionFor, promoteIfNoAdmin, bootstrapAdmin };
 };
