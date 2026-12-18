@@ -475,8 +475,9 @@ test("account deletion: re-auth + confirm, grace period, cancel, then anonymisat
   assert.equal(p.status, "deleted");
   assert.equal(p.text, "");
   assert.ok(!(await db().get("SELECT 1 x FROM follows WHERE src=$1", [C.id])));
-  assert.equal((await db().get("SELECT status FROM media WHERE id='m_cmpdel01'")).status, "deleted");
-  assert.ok(await H.app.ctx.storage.get("cmpdel1.png"), "media blobs untouched without COMPLIANCE_DELETE_MEDIA_BLOBS=1");
+  // v2.212.1: erasure always removes the account's files (no opt-in); the row stays, 'purged', so references remain valid
+  assert.equal((await db().get("SELECT status FROM media WHERE id='m_cmpdel01'")).status, "purged");
+  assert.equal(await H.app.ctx.storage.get("cmpdel1.png"), null, "media file deleted with the account");
   const d = await db().get("SELECT * FROM dsr_requests WHERE id=$1", [s2.id]);
   assert.equal(d.status, "completed");
   assert.deepEqual(

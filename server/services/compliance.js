@@ -7,7 +7,7 @@
  * 3. Data-subject requests — export (JSON or ZIP), account deletion with a grace period then anonymisation (cancellable),
  *    and free-text requests (correction / objection / question) with the PDPL 30-day deadline.
  * 4. Retention — per-type rules (lib/compliance-lib.js RETENTION) with admin overrides; DRY-RUN unless RETENTION_ENFORCE=1;
- *    media blobs are only ever deleted with RETENTION_MEDIA_BLOBS=1 (retention) / COMPLIANCE_DELETE_MEDIA_BLOBS=1 (erasure).
+ *    media blobs are deleted by retention only with RETENTION_MEDIA_BLOBS=1; account erasure always deletes the account's files (v2.212.1).
  * 5. PDPL support — consent history, purposes + processing register, breach log (72-hour clock), rights endpoints.
  * 6–7. Plain-language Terms / Privacy / Retention documents (lib/compliance-policies.js) at /api/legal and /legal/*.
  * 8. Account decision log — platform decisions + community moderation + account status, with reasons and appeal links.
@@ -244,20 +244,26 @@ module.exports = (ctx) => {
       await removeAI(uid);
       steps.ai_attachments = "removed";
     }
-    // 1) media blobs (opt-in) before the media rows lose their keys
+    // 1) every FILE the account owns, before any row loses the keys that find it (v2.212.1: always, not opt-in).
+    //    Each step throws on the first file it cannot remove → the request goes back to 'scheduled' and is retried whole;
+    //    what was already removed is simply absent next time (deletion of an absent file is not a failure).
     if (T.has("media")) {
-      if (env("COMPLIANCE_DELETE_MEDIA_BLOBS", "0") === "1") {
-        let n = 0;
-        for (const m of await db.all("SELECT storage_key FROM media WHERE owner=$1", [uid])) {
-          if (!m.storage_key) continue;
-          if (typeof ctx.storage?.del !== "function") throw new Error("media storage unavailable");
-          await ctx.storage.del(m.storage_key);
-          n++;
-        }
-        steps.media_blobs = n;
-      }
-      else steps.media_blobs = "kept (COMPLIANCE_DELETE_MEDIA_BLOBS≠1)";
-      await run("media", "UPDATE media SET status='deleted' WHERE owner=$1");
+      const media = ctx.services.media;
+      if (typeof media?.eraseOwnerFiles !== "function") throw new Error("account erasure step failed: media service unavailable");
+      const r = await media.eraseOwnerFiles(uid);
+      steps.media_blobs = r.files; steps.media = r.media; steps.upload_sessions = r.uploads;
+    }
+    const store = ctx.storage;
+    //    profile pictures and covers: pf-<uid>-<kind>-<rand>-<w>.webp (uids are [a-z0-9_], so the prefix is this account only)
+    if (typeof store?.list === "function" && typeof store?.del === "function") {
+      let n = 0; for (const f of await store.list(`pf-${uid}-`)) { await store.del(f.key); n++; }
+      steps.profile_images = n;
+    } else throw new Error("account erasure step failed: storage cannot list/delete");
+    //    chat attachments this account sent: file first, then its row (a failure keeps the row for the retry)
+    if (T.has("chat_blobs")) {
+      let n = 0;
+      for (const b of await db.all("SELECT id FROM chat_blobs WHERE owner=$1", [uid])) { await store.del("chat/" + b.id); await db.run("DELETE FROM chat_blobs WHERE id=$1 AND owner=$2", [b.id, uid]); n++; }
+      steps.chat_blobs = n;
     }
     // 2) content: scrub text, keep ids so threads and counts stay consistent
     if (T.has("post_versions")) await run("post_versions", "DELETE FROM post_versions WHERE post_id IN (SELECT id FROM posts WHERE author=$1)");
@@ -270,6 +276,7 @@ module.exports = (ctx) => {
     // 3) rows that only describe the person: delete (owned communities keep their owner membership so they stay manageable)
     for (const m of L.DATA_MAP) {
       if (m.erase !== "delete" || !T.has(m.t) || m.t === "post_versions") continue;
+      if (m.t === "ai_attachments" || m.t === "chat_blobs" || m.t === "upload_sessions") continue; // removed file-first in step 1 (keeps its own step result)
       if (m.t === "memberships") { await run("memberships", "DELETE FROM memberships WHERE user_id=$1 AND role<>'owner'"); continue; }
       await run(m.t, `DELETE FROM ${m.t} WHERE ${m.user}`);
     }
@@ -433,7 +440,11 @@ module.exports = (ctx) => {
         if (mode !== "enforce" || !row.matched) continue;
         if (r.action === "media") {
           if (env("RETENTION_MEDIA_BLOBS", "0") !== "1") { row.skipped = "media blobs need RETENTION_MEDIA_BLOBS=1"; continue; }
-          for (const m of await db.all(`SELECT id, storage_key FROM media WHERE ${where} LIMIT ${batch}`, [cut])) { try { await ctx.storage.del(m.storage_key); } catch { } await db.run("UPDATE media SET status='purged' WHERE id=$1", [m.id]); row.affected++; }
+          for (const m of await db.all(`SELECT id, storage_key FROM media WHERE ${where} LIMIT ${batch}`, [cut])) { // v2.212.1: original + every output; 'purged' only once all are gone (a failure is logged and retried next run)
+            const M = ctx.services.media; let ok = true;
+            for (const f of M?.mediaFileNames ? await M.mediaFileNames(m) : [m.storage_key]) { try { if (M?.dropStored) await M.dropStored(f); else await ctx.storage.del(f); } catch (e) { ok = false; log.error("retention media delete failed", { media: m.id, code: e.code || e.status || "error" }); } }
+            if (!ok) { row.failed = (row.failed || 0) + 1; continue; }
+            await db.run("UPDATE media SET status='purged' WHERE id=$1", [m.id]); row.affected++; }
         } else if (!r.key) row.affected = (await db.run(`DELETE FROM ${r.t} WHERE ${where}`, [cut])).changes;
         else for (let i = 0; i < maxBatches; i++) {
           const sub = `SELECT ${r.key} FROM ${r.t} WHERE ${where} LIMIT ${batch}`;

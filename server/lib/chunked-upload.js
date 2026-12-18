@@ -24,7 +24,12 @@ function createChunkStore(o) {
   };
   const expired = (m, t = Date.now()) => t - (m.updatedAt || m.createdAt || 0) > ttlMs;
   const expectedLen = (m, i) => (i < m.total - 1 ? m.chunkSize : m.size - (m.total - 1) * m.chunkSize);
-  function drop(uid) { mem.delete(uid); try { fs.rmSync(updir(uid), { recursive: true, force: true }); } catch { /* already gone */ } }
+  /** best-effort removal (expiry paths): an absent dir is fine (force); any other failure is logged, never silent */
+  function drop(uid) { mem.delete(uid); try { fs.rmSync(updir(uid), { recursive: true, force: true }); } catch (e) { (o.log || console).warn?.("upload temp dir not removed", { upload: uid, code: e && e.code }); } }
+  /** strict removal (account erasure): absent = fine, any other failure throws so the caller can retry */
+  function remove(uid) { if (!ID_RE.test(String(uid))) return false; mem.delete(uid); const d = updir(uid), was = fs.existsSync(d); fs.rmSync(d, { recursive: true, force: true }); return was; }
+  /** every upload dir whose manifest names `owner` (also disk-only sessions with no upload_sessions row) */
+  function ownedBy(owner) { const out = []; for (const e of /** @type {string[]} */ (list(undefined))) { if (!ID_RE.test(e)) continue; mem.delete(e); const m = load(e); if (m && m.owner === owner) out.push(e); } return out; }
   /** remove expired (or broken) upload dirs; returns how many were removed */
   function sweep(t = Date.now()) {
     let n = 0;
@@ -65,7 +70,7 @@ function createChunkStore(o) {
     m.done = result; m.updatedAt = Date.now(); save(m);
   }
   const view = (m) => ({ uploadId: m.id, filename: m.filename, mime: m.mime, kind: m.kind, size: m.size, chunkSize: m.chunkSize, totalChunks: m.total, received: [...m.received], missing: missing(m), expiresAt: new Date((m.updatedAt || m.createdAt) + ttlMs).toISOString(), completed: !!m.done, ...(m.done ? { media: m.done } : {}) });
-  return { dir, chunkSize, ttlMs, init, get, putChunk, missing, expectedLen, assemble, finish, drop, sweep, view };
+  return { dir, chunkSize, ttlMs, init, get, putChunk, missing, expectedLen, assemble, finish, drop, remove, ownedBy, sweep, view };
 }
 
 module.exports = { createChunkStore };

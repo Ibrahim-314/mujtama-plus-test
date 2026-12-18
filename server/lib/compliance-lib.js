@@ -799,7 +799,7 @@ const SYSTEM_RECORDS = [
     t: "blobs / storage",
     purpose: "service",
     category: "ملفات الوسائط",
-    retention: "تُحذف فقط بإعداد صريح (COMPLIANCE_DELETE_MEDIA_BLOBS / RETENTION_MEDIA_BLOBS)"
+    retention: "تُحذف ملفات الحساب كلها عند حذفه (الوسائط ومخرجاتها وصور الملف ومرفقات المحادثات وجلسات الرفع)؛ وما سواها بالاستبقاء الصريح (RETENTION_MEDIA_BLOBS)"
   }
 ];
 

@@ -289,7 +289,9 @@ async function createApp(overrides = {}) {
     // event reminders, recurrence and status now run as a leased scheduled job (services/events-plus.js)
     // location trends are a leased 5-minute scheduled job in services/trends.js (Phase 23)
     job("reputation", 30 * 60e3, () => ctx.services.reputation.reputationJob()),
-    job("sessionCleanup", 3600e3, () => db.run("DELETE FROM sessions WHERE expires_at < $1", [now()]))
+    job("sessionCleanup", 3600e3, () => db.run("DELETE FROM sessions WHERE expires_at < $1", [now()])),
+    // v2.212.1: aif/ files with no ai_attachments row (older than 1 h) — see ai-core/attachments.js sweepOrphans
+    job("aiAttachmentOrphans", 6 * 3600e3, () => ctx.aiCore?.attachments?.sweepOrphans?.())
   ];
   if (!overrides.worker && process.env.MEDIA_WORKER !== "external") ctx.queue.start(overrides.queuePollMs || 1000);
   const server = http.createServer(handle);
