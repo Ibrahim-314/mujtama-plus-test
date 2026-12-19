@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Open knowledge library «المكتبة المعرفية المفتوحة» (phase 75), platform-wide — separate from the per-community wiki / Q&A of
  * phase 18 (services/knowledge.js). No keys.
  *  1. Open contributions: any signed-in member writes an article (title, summary, body in lightweight Markdown — the shared
@@ -42,7 +43,7 @@ module.exports = (ctx, opts = {}) => {
   const ph = (a, o = 0) => a.map((_, i) => "$" + (i + 1 + o)).join(",");
   const admin = (fn) => A(async (req) => { if (req.user.role !== "admin") throw E.forbid("للإدارة فقط"); return fn(req); });
   const notify = async (uid, kind, ref, actor = null) => { try { await ctx.services.notify?.notify(uid, kind, { ref, actor }); } catch { /* best effort */ } };
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const fail = (status, code, msg) => Object.assign(status === 403 ? E.forbid(msg) : status === 409 ? E.conflict(msg) : E.bad(msg), { code });
   const parse = (v, d) => { try { return v ? JSON.parse(v) : d; } catch { return d; } };
   const n = async (sql, a = []) => Number((await db.get(sql, a))?.n || 0);

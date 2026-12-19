@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Study groups and circles «حلقات» (phase 71). A study group is a phase 16 community (membership, roles, moderation, posts,
  * join rules) plus a study_groups row — nothing about communities is duplicated.
  *  1. Group types: «group» (مجموعة دراسة) and «halaqa» (حلقة: teacher(s) + students, recitation / memorisation tracking).
@@ -77,7 +78,7 @@ module.exports = (ctx, opts = {}) => {
   const isoNow = () => new Date(clock()).toISOString();
   const C = () => ctx.services.communities;
   const parse = (v, d) => { if (v && typeof v === "object") return v; try { return v ? JSON.parse(v) : d; } catch { return d; } };
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const notify = async (uid, kind, ref) => { try { await ctx.services.notify?.notify(uid, kind, { ref }); } catch { /* best effort */ } };
   const ph = (a, o = 0) => a.map((_, i) => "$" + (i + 1 + o)).join(",");
 

@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Nearby events and places on a map (phase 66).
  *  1. Approximate location, opt-in: the device turns its position into a 5-character geohash (≈ 5 km cell) and sends only
  *     that — or the member picks a city. Stored in geo_prefs only when they switch it on; one tap deletes it. Longer hashes
@@ -33,7 +34,7 @@ module.exports = (ctx, opts = {}) => {
   const ATTR = str(env.MAP_ATTRIBUTION || "", 200) || "© مساهمو OpenStreetMap";
   const isStaff = (u) => !!u && ["admin", "moderator"].includes(u.role);
   const staff = (fn) => A(async (req, res) => { if (!isStaff(req.user)) throw E.forbid("للمشرفين فقط"); return fn(req, res); });
-  const isMinor = async (uid) => { if (!uid) return false; try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { if (!uid) return false; try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const notify = async (uid, kind, ref) => { try { await ctx.services.notify?.notify(uid, kind, { ref }); } catch { /* best effort */ } };
   const cityOf = (lat, lng, address) => { const n = G.nearestCity(lat, lng, 60); if (n) return { city: n.city, country: geo.resolve(n.city).country }; const r = geo.resolve(address || ""); return { city: r.city, country: r.country }; };
   const normName = (s) => AR.normalize(String(s || "")).replace(/\s+/g, " ").trim();

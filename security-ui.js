@@ -20,7 +20,8 @@
     const { publicKey: o } = await api("POST", "/api/auth/passkey/options", handle ? { handle } : {});
     o.challenge = b64uToBuf(o.challenge); o.allowCredentials = (o.allowCredentials || []).map(c => ({ ...c, id: b64uToBuf(c.id) }));
     const cred = await navigator.credentials.get({ publicKey: o }); const r = cred.response;
-    return api("POST", "/api/auth/passkey", { id: cred.id, response: { clientDataJSON: bufToB64u(r.clientDataJSON), authenticatorData: bufToB64u(r.authenticatorData), signature: bufToB64u(r.signature) } });
+    const code = document.getElementById("a-code")?.value.trim() || undefined; // v2.214: a passkey without user verification needs the 2FA code
+    return api("POST", "/api/auth/passkey", { id: cred.id, code, response: { clientDataJSON: bufToB64u(r.clientDataJSON), authenticatorData: bufToB64u(r.authenticatorData), signature: bufToB64u(r.signature) } });
   }
 
   /* ---------- Sign-in: second factor + passkeys ---------- */
@@ -45,7 +46,10 @@
       };
       $("#pk-login")?.addEventListener("click", async () => {
         try { await loginWithPasskey($("#a-handle").value.trim() || undefined); await start(); }
-        catch (e) { err.textContent = e.name === "NotAllowedError" ? "أُلغيت العملية" : e.message; }
+        catch (e) {
+          if (e.code === "2fa_required" && !$("#a-code")) { $("#a-pass").insertAdjacentHTML("afterend", `<label class="u-db u-mt10 muted">رمز التحقق</label><input id="a-code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" placeholder="123456 أو رمز احتياطي" maxlength="11">`); $("#a-code").focus(); err.textContent = "أدخل رمز التحقق ثم أعد الدخول بمفتاح المرور"; }
+          else err.textContent = e.name === "NotAllowedError" ? "أُلغيت العملية" : e.message;
+        }
       });
     });
   }

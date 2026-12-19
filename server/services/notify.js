@@ -110,7 +110,7 @@ module.exports = (ctx) => {
     const delayMs = d.action === "defer" ? Math.max(0, d.until - Date.now()) : 0;
     for (const s of subs) {
       const did = await delivery(n, "push", s.id, d.action === "defer" ? "deferred" : "queued");
-      await queue.enqueue("notify.push", { did, sub: s.id, n, stored }, { delayMs });
+      await queue.enqueue("notify.push", { did, sub: s.id, uid: n.user, n, stored }, { delayMs });
     }
     return subs.length;
   }
@@ -133,8 +133,12 @@ module.exports = (ctx) => {
 
   queue.on("notify.push", async (p, job) => {
     const { did, n, stored } = p;
-    const sub = await db.get("SELECT * FROM push_subscriptions WHERE id=$1", [p.sub]);
-    if (!sub) return setDelivery(did, "gone", null, job.attempts);
+    /* v2.214 (security phase 1, push ownership): the job is bound to the recipient. The subscription is read by id AND owner, so
+     * an endpoint re-registered to another account (ON CONFLICT re-assigns it and rotates its id) never receives this
+     * notification: the job finds no row and ends as «gone». Jobs queued before v2.214 carry no uid; their owner is n.user. */
+    const owner = p.uid || n?.user;
+    const sub = owner ? await db.get("SELECT * FROM push_subscriptions WHERE id=$1 AND user_id=$2", [p.sub, owner]) : null;
+    if (!sub) return setDelivery(did, "gone", "subscription not owned by recipient", job.attempts);
     if (stored && !p.test) { const row = await db.get("SELECT read FROM notifications WHERE id=$1", [n.id]); if (!row || row.read) return setDelivery(did, "skipped", "already read", job.attempts); }
     if (!p.test) { // settings may have changed while the job waited
       const st = await settings(n.user), d = L.pushDecision(new Date(), st.quiet, n.importance);
@@ -199,7 +203,7 @@ module.exports = (ctx) => {
     if (cnt >= 20) await db.run("DELETE FROM push_subscriptions WHERE id=(SELECT id FROM push_subscriptions WHERE user_id=$1 ORDER BY created_at LIMIT 1)", [user.id]);
     const sid = id("ps");
     await db.run(`INSERT INTO push_subscriptions(id,user_id,endpoint,p256dh,auth,ua,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)
-      ON CONFLICT (endpoint) DO UPDATE SET user_id=$2, p256dh=$4, auth=$5, ua=$6, fail_count=0`, [sid, user.id, endpoint, p256dh, auth, String(ua || "").slice(0, 200), now()]);
+      ON CONFLICT (endpoint) DO UPDATE SET id=CASE WHEN push_subscriptions.user_id=$2 THEN push_subscriptions.id ELSE $1 END, user_id=$2, p256dh=$4, auth=$5, ua=$6, fail_count=0`, [sid, user.id, endpoint, p256dh, auth, String(ua || "").slice(0, 200), now()]);
     return { ok: true, subscriptions: Number((await db.get("SELECT COUNT(*) n FROM push_subscriptions WHERE user_id=$1", [user.id])).n) };
   }
 
@@ -252,7 +256,7 @@ module.exports = (ctx) => {
   r.post("/api/push/test", A(async (req) => {
     const subs = await db.all("SELECT id FROM push_subscriptions WHERE user_id=$1", [req.user.id]); if (!subs.length) throw E.bad("فعّل الإشعارات على هذا الجهاز أولاً");
     const n = { id: id("nt"), user: req.user.id, kind: "test", importance: 50, groupKey: "test" };
-    for (const s of subs) await queue.enqueue("notify.push", { did: await delivery(n, "push", s.id, "queued"), sub: s.id, n, test: true });
+    for (const s of subs) await queue.enqueue("notify.push", { did: await delivery(n, "push", s.id, "queued"), sub: s.id, uid: req.user.id, n, test: true });
     return { ok: true, devices: subs.length };
   }));
   r.get("/api/notify/stats", A(async (req) => {
