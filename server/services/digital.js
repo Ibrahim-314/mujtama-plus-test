@@ -248,7 +248,7 @@ module.exports = (ctx, opts = {}) => {
     return { allowed: false, reason: "policy" };
   }
   async function library(user) {
-    const rows = await db.all(`SELECT e.*, o.status AS order_status, l.title FROM digital_entitlements e JOIN market_orders o ON o.id=e.order_id JOIN market_listings l ON l.id=e.listing_id WHERE e.buyer_id=$1 ORDER BY e.granted_at DESC LIMIT 200`, [user.id]);
+    const rows = await db.all(`SELECT e.*, o.status AS order_status, COALESCE(o.title, l.title) AS title FROM digital_entitlements e JOIN market_orders o ON o.id=e.order_id JOIN market_listings l ON l.id=e.listing_id WHERE e.buyer_id=$1 ORDER BY e.granted_at DESC LIMIT 200`, [user.id]);
     const items = [];
     for (const e of rows) {
       const p = await productRow(e.listing_id), l = await I().getListing(e.listing_id);
@@ -269,7 +269,7 @@ module.exports = (ctx, opts = {}) => {
     const o = await I().getOrder(e.order_id), p = await productRow(e.listing_id);
     if (e.status !== "active" || !o || ["refunded", "cancelled"].includes(o.status) || !p || p.status === "blocked") throw fail(403, "revoked", "لم يعد هذا المنتج متاحاً للتنزيل");
     const fid = String(b?.fileId || ""); if (!parse(p.files, []).includes(fid)) throw E.bad("الملف غير موجود في المنتج");
-    const f = await db.get("SELECT * FROM digital_files WHERE id=$1 AND blocked=0", [fid]); if (!f) throw fail(410, "file_gone", "الملف غير متاح");
+    const f = await db.get("SELECT * FROM digital_files WHERE id=$1 AND blocked=0 AND deleted_at IS NULL", [fid]); if (!f) throw fail(410, "file_gone", "الملف غير متاح");
     if (!rl.hit("default", "dglink:" + user.id)) throw E.rate();
     const r = await db.run("UPDATE digital_entitlements SET downloads=downloads+1, last_download_at=$1 WHERE id=$2 AND status='active' AND downloads < download_limit", [nowIso(), e.id]);
     if (!r.changes) throw fail(429, "download_limit", `استنفدت عدد مرات التنزيل (${e.download_limit}) — تواصل مع البائع`);
@@ -283,7 +283,7 @@ module.exports = (ctx, opts = {}) => {
     if (!req.user || req.user.id !== d.buyer_id) throw fail(403, "not_owner", "الرابط خاص بحساب المشتري");
     const e = await db.get("SELECT * FROM digital_entitlements WHERE id=$1", [d.entitlement_id]), o = e && (await I().getOrder(e.order_id));
     if (!e || e.status !== "active" || !o || ["refunded", "cancelled"].includes(o.status)) throw fail(403, "revoked", "لم يعد هذا المنتج متاحاً للتنزيل");
-    const f = await db.get("SELECT * FROM digital_files WHERE id=$1 AND blocked=0", [d.file_id]); if (!f) throw fail(410, "file_gone", "الملف غير متاح");
+    const f = await db.get("SELECT * FROM digital_files WHERE id=$1 AND blocked=0 AND deleted_at IS NULL", [d.file_id]); if (!f) throw fail(410, "file_gone", "الملف غير متاح");
     await db.run("UPDATE digital_downloads SET fetched=fetched+1 WHERE id=$1", [d.id]);
     return stream(res, f);
   }
@@ -409,5 +409,88 @@ module.exports = (ctx, opts = {}) => {
   R.get("/api/admin/digital/reports", admin(async (req) => adminReports(req.query || {})));
   R.post("/api/admin/digital/reports/:id/resolve", admin(async (req) => resolve(req.user, req.params.id, req.body)));
 
-  return { enabled, deliver, settle, config: cfg, TYPES };
+
+  /* ======================= 6. v2.212.1 — retention after a seller deletes their account =======================
+   * Policy (owner decision 2026-12-19):
+   *  - at erasure: every product of the seller is retired (no longer sold; the market hides the listing and clears its text), its
+   *    preview/sample go; every file NOT needed by a live purchase is deleted now (file first, then the row is marked deleted);
+   *    files a live purchase needs are kept for buyers only, for RETAIN_MS (12 months) from the erasure;
+   *  - 30 days before the end every buyer with a live entitlement is notified once; the purge never happens less than 30 days after
+   *    that notice, and never while an obligation stands (open dispute, disputed order, escrow still held, open report);
+   *  - at the end: the files are deleted (file first), the entitlements become 'expired' (rows kept as the proof of purchase with the
+   *    order and payment records), the retention row records purged_at;
+   *  - moderation-blocked files are evidence: never part of the above, kept until evidence_until (EVIDENCE_MS, default 24 months)
+   *    and then deleted only when no report about them is still open. They are never served (/media denies dg_, downloads need blocked=0).
+   * Every step is idempotent and retried by the daily job; a storage failure leaves the row and its key so nothing is orphaned. */
+  const RETAIN_MS = num("DIGITAL_RETENTION_DAYS", 365) * DAY, NOTICE_MS = 30 * DAY, EVIDENCE_MS = num("DIGITAL_EVIDENCE_DAYS", 730) * DAY;
+  const LIVE_ORDER = "o.status NOT IN ('refunded','cancelled','expired')";
+  /** file ids a live purchase (or an order that can still become one) of this seller needs, across ALL their products */
+  async function neededFiles(uid) {
+    const ps = await db.all(`SELECT p.listing_id, p.files FROM digital_products p WHERE p.seller_id=$1 AND (
+        EXISTS (SELECT 1 FROM digital_entitlements e JOIN market_orders o ON o.id=e.order_id WHERE e.listing_id=p.listing_id AND e.status='active' AND ${LIVE_ORDER})
+        OR EXISTS (SELECT 1 FROM market_orders o WHERE o.listing_id=p.listing_id AND ${LIVE_ORDER} AND NOT EXISTS (SELECT 1 FROM digital_entitlements e WHERE e.order_id=o.id AND e.status<>'active')))`, [uid]);
+    return new Set(ps.flatMap((p) => parse(p.files, [])));
+  }
+  async function dropFile(f) {
+    await ctx.storage.del(f.storage_key); // strict: absent = fine, anything else throws and the row keeps its key for the retry
+    await db.run("UPDATE digital_files SET deleted_at=$1 WHERE id=$2 AND deleted_at IS NULL", [nowIso(), f.id]);
+  }
+  async function retainForErasedSeller(uid) {
+    const t = clock(), at = t.toISOString(), out = { retired: 0, deleted: 0, kept: 0, evidence: 0 };
+    out.retired = (await db.run("UPDATE digital_products SET status='retired', sample_text=NULL, updated_at=$2 WHERE seller_id=$1 AND status NOT IN ('blocked','retired')", [uid, at])).changes;
+    const keep = await neededFiles(uid);
+    for (const f of await db.all("SELECT * FROM digital_files WHERE seller_id=$1 AND deleted_at IS NULL", [uid])) {
+      if (Number(f.blocked)) { await db.run("UPDATE digital_files SET evidence_until=COALESCE(evidence_until,$1) WHERE id=$2", [new Date(t.getTime() + EVIDENCE_MS).toISOString(), f.id]); out.evidence++; continue; }
+      if (keep.has(f.id)) { out.kept++; continue; }
+      await dropFile(f); out.deleted++;
+    }
+    await db.run("UPDATE digital_products SET preview_file=NULL WHERE seller_id=$1 AND preview_file IS NOT NULL", [uid]);
+    if (out.kept) await db.run("INSERT INTO digital_retention(seller_id,erased_at,retain_until,created_at,updated_at) VALUES($1,$2,$3,$2,$2) ON CONFLICT (seller_id) DO NOTHING", [uid, at, new Date(t.getTime() + RETAIN_MS).toISOString()]);
+    return out;
+  }
+  async function obligations(uid) {
+    const o = [];
+    if (await db.get("SELECT 1 x FROM market_disputes d JOIN market_orders o ON o.id=d.order_id JOIN digital_products p ON p.listing_id=o.listing_id WHERE p.seller_id=$1 AND d.status<>'resolved' LIMIT 1", [uid])) o.push("open_dispute");
+    if (await db.get("SELECT 1 x FROM market_orders o JOIN digital_products p ON p.listing_id=o.listing_id WHERE p.seller_id=$1 AND o.status='disputed' LIMIT 1", [uid])) o.push("disputed_order");
+    if (await db.get("SELECT 1 x FROM market_escrow s JOIN market_orders o ON o.id=s.order_id JOIN digital_products p ON p.listing_id=o.listing_id WHERE p.seller_id=$1 AND s.state='held' LIMIT 1", [uid])) o.push("escrow_held");
+    // an open report on a product buyers still hold (reports on other products concern moderation evidence, handled separately)
+    if (await db.get("SELECT 1 x FROM digital_reports r JOIN digital_products p ON p.listing_id=r.listing_id WHERE p.seller_id=$1 AND r.status='open' AND EXISTS (SELECT 1 FROM digital_entitlements e WHERE e.listing_id=p.listing_id AND e.status='active') LIMIT 1", [uid])) o.push("open_report");
+    return o;
+  }
+  async function retentionRun({ at = clock() } = {}) {
+    const now = at instanceof Date ? at : new Date(at), iso = now.toISOString(), out = { notified: 0, purged: 0, held: 0, failed: 0, evidence: 0 };
+    for (const r of await db.all("SELECT * FROM digital_retention WHERE purged_at IS NULL ORDER BY retain_until LIMIT 200")) {
+      const end = Date.parse(new Date(r.retain_until).toISOString());
+      try {
+        if (!r.notice_at && now.getTime() >= end - NOTICE_MS) {
+          const buyers = await db.all(`SELECT DISTINCT e.buyer_id, e.listing_id FROM digital_entitlements e JOIN market_orders o ON o.id=e.order_id WHERE e.seller_id=$1 AND e.status='active' AND ${LIVE_ORDER}`, [r.seller_id]);
+          for (const b of buyers) await ctx.services.notify?.notify?.(b.buyer_id, "digital_retention_notice", { ref: b.listing_id });
+          await db.run("UPDATE digital_retention SET notice_at=$1, updated_at=$1 WHERE seller_id=$2 AND notice_at IS NULL", [iso, r.seller_id]);
+          out.notified += buyers.length; continue; // the purge is never in the same run as the notice
+        }
+        if (!r.notice_at) continue;
+        const purgeAt = Math.max(end, Date.parse(new Date(r.notice_at).toISOString()) + NOTICE_MS);
+        if (now.getTime() < purgeAt) continue;
+        const why = await obligations(r.seller_id);
+        if (why.length) { await db.run("UPDATE digital_retention SET last_error=$1, updated_at=$2 WHERE seller_id=$3", ["held:" + why.join(","), iso, r.seller_id]); out.held++; continue; }
+        for (const f of await db.all("SELECT * FROM digital_files WHERE seller_id=$1 AND deleted_at IS NULL AND blocked=0", [r.seller_id])) await dropFile(f);
+        await db.run("UPDATE digital_entitlements SET status='expired', revoked_at=$1, revoke_reason='seller_retention_ended' WHERE seller_id=$2 AND status='active'", [iso, r.seller_id]);
+        await db.run("UPDATE digital_retention SET purged_at=$1, last_error=NULL, updated_at=$1 WHERE seller_id=$2", [iso, r.seller_id]);
+        out.purged++;
+      } catch (e) {
+        out.failed++; logger.error?.("digital retention step failed; retried next run", { seller: r.seller_id, err: e.message });
+        await db.run("UPDATE digital_retention SET attempts=attempts+1, last_error=$1, updated_at=$2 WHERE seller_id=$3", [String(e.message).slice(0, 200), iso, r.seller_id]).catch(() => { });
+      }
+    }
+    // moderation evidence of erased sellers: its own period, then only when no report about the product is still open
+    for (const f of await db.all("SELECT * FROM digital_files WHERE blocked=1 AND deleted_at IS NULL AND evidence_until IS NOT NULL AND evidence_until <= $1 LIMIT 200", [iso])) {
+      const open = await db.get(`SELECT 1 x FROM digital_reports r JOIN digital_products p ON p.listing_id=r.listing_id WHERE r.status='open' AND (p.files LIKE $1 OR p.preview_file=$2) LIMIT 1`, [`%"${f.id}"%`, f.id]);
+      if (open) continue;
+      try { await dropFile(f); out.evidence++; } catch (e) { out.failed++; logger.error?.("evidence purge failed; retried next run", { file: f.id, err: e.message }); }
+    }
+    return out;
+  }
+  if ((opts.jobs !== undefined ? opts.jobs : env.DIGITAL_JOBS !== "0") && ctx.scheduler) ctx.scheduler.every("digital.retention", 24 * 3600e3, () => retentionRun());
+
+  return { enabled, deliver, settle, config: cfg, TYPES, retainForErasedSeller, retentionRun, neededFiles };
 };

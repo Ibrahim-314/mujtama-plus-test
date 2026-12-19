@@ -16,6 +16,7 @@ const { E, str, oneOf, id, now, verifyPassword, verifyPasswordAsync } = require(
 const { SEC_HEADERS } = require("../lib/http");
 const L = require("../lib/compliance-lib");
 const P = require("../lib/compliance-policies");
+const crypto = require("node:crypto");
 const { log } = require("../lib/log");
 
 module.exports = (ctx) => {
@@ -208,20 +209,42 @@ module.exports = (ctx) => {
     await ctx.audit("DELETION_CANCELLED", user.id, null, user.id);
     return { ok: true };
   }
-  async function processDueDeletions() {
-    const due = await db.all("SELECT * FROM dsr_requests WHERE kind='delete' AND status='scheduled' AND scheduled_for <= $1 ORDER BY scheduled_for LIMIT 20", [now()]);
+  /* v2.212.1 — deletion requests are claimed with a LEASE (lease_owner + lease_until, migration 110), not a bare status flip:
+   *  - claim = one conditional UPDATE: 'scheduled' and due, OR 'processing' whose lease has EXPIRED (its worker died). Atomic on SQLite
+   *    and PostgreSQL alike, so two workers can never both own a request.
+   *  - the live worker renews its lease every LEASE/3 while it erases; a request whose lease is still valid is never touched.
+   *  - a legacy 'processing' row (claimed before migration 110, no lease) counts as abandoned only once updated_at is older than LEASE.
+   *  - completion and the failure path are conditional on still owning the lease: a worker that lost it (stalled past the lease and
+   *    was taken over) never marks the request completed or rescheduled behind the new owner's back.
+   *  - every erasure step is idempotent (files absent = fine, UPDATE/DELETE by user id), so a taken-over request simply runs again
+   *    from the start and only completes after every step has succeeded. */
+  const WORKER = `w_${process.pid}_${crypto.randomBytes(6).toString("hex")}`;
+  const LEASE_MS = Math.max(5e3, +(process.env.COMPLIANCE_ERASURE_LEASE_MS || 10 * 60e3));
+  const claimable = (nowP, staleP) => `kind='delete' AND ((status='scheduled' AND scheduled_for <= ${nowP}) OR (status='processing' AND ((lease_until IS NOT NULL AND lease_until < ${nowP}) OR (lease_until IS NULL AND updated_at < ${staleP}))))`;
+  async function processDueDeletions({ worker = WORKER, leaseMs = LEASE_MS } = {}) {
+    const t0 = now(), stale = new Date(Date.now() - leaseMs).toISOString();
+    const due = await db.all(`SELECT * FROM dsr_requests WHERE ${claimable("$1", "$2")} ORDER BY scheduled_for LIMIT 20`, [t0, stale]);
     const done = [];
     for (const d of due) {
-      const claim = await db.run("UPDATE dsr_requests SET status='processing', updated_at=$1 WHERE id=$2 AND status='scheduled'", [now(), d.id]);
-      if (!claim.changes) continue;
+      const t = now(), until = new Date(Date.now() + leaseMs).toISOString(), staleNow = new Date(Date.now() - leaseMs).toISOString();
+      const claim = await db.run(`UPDATE dsr_requests SET status='processing', lease_owner=$1, lease_until=$2, attempts=attempts+1, updated_at=$3 WHERE id=$4 AND ${claimable("$3", "$5")}`, [worker, until, t, d.id, staleNow]);
+      if (!claim.changes) continue; // another worker got it first, or its lease is still alive
+      if (d.status === "processing") log.warn("account erasure recovered from an expired lease", { dsr: d.id, previous: d.lease_owner || "legacy" });
+      let lost = false;
+      const beat = setInterval(() => {
+        db.run("UPDATE dsr_requests SET lease_until=$1 WHERE id=$2 AND lease_owner=$3 AND status='processing'", [new Date(Date.now() + leaseMs).toISOString(), d.id, worker])
+          .then((r) => { if (!r.changes) lost = true; }).catch((e) => log.warn("erasure lease renewal failed", { dsr: d.id, err: e.message }));
+      }, Math.max(1e3, Math.floor(leaseMs / 3)));
+      beat.unref?.();
       try {
-        const steps = await eraseUser(d.user_id);
-        await db.run("UPDATE dsr_requests SET status='completed', completed_at=$1, updated_at=$1, meta=$2 WHERE id=$3", [now(), { ...(d.meta || {}), steps }, d.id]);
-        done.push(d.user_id);
+        const steps = await eraseUser(d.user_id, { alive: () => { if (lost) throw new Error("erasure lease lost to another worker"); } });
+        const fin = await db.run("UPDATE dsr_requests SET status='completed', completed_at=$1, updated_at=$1, lease_until=NULL, meta=$2 WHERE id=$3 AND lease_owner=$4 AND status='processing'", [now(), { ...(d.meta || {}), steps }, d.id, worker]);
+        if (fin.changes) done.push(d.user_id);
+        else log.warn("account erasure finished after losing its lease; the new owner completes it", { dsr: d.id });
       } catch (e) {
         log.error("account erasure failed", { dsr: d.id, err: e.message });
-        await db.run("UPDATE dsr_requests SET status='scheduled', updated_at=$1, meta=$2 WHERE id=$3", [now(), { ...(d.meta || {}), lastError: "تعذّر إكمال خطوة من خطوات حذف البيانات؛ سيُعاد المحاولة." }, d.id]);
-      }
+        await db.run("UPDATE dsr_requests SET status='scheduled', lease_owner=NULL, lease_until=NULL, updated_at=$1, meta=$2 WHERE id=$3 AND lease_owner=$4 AND status='processing'", [now(), { ...(d.meta || {}), lastError: "تعذّر إكمال خطوة من خطوات حذف البيانات؛ سيُعاد المحاولة." }, d.id, worker]);
+      } finally { clearInterval(beat); }
     }
     return done;
   }
@@ -265,7 +288,7 @@ module.exports = (ctx) => {
     return out;
   }
   /** irreversible: personal data removed, content text scrubbed, the users row kept as «مستخدم محذوف» so references stay valid */
-  async function eraseUser(uid) {
+  async function eraseUser(uid, { alive = () => {} } = {}) {
     const T = await tables(), steps = {}, t = now();
     const u = await db.get("SELECT * FROM users WHERE id=$1", [uid]); if (!u) throw new Error("user not found");
     const run = async (label, sql, p = [uid]) => {
@@ -288,6 +311,9 @@ module.exports = (ctx) => {
       if (++pass >= 3) throw new Error("account erasure step failed: files keep appearing for this account");
       await ctx.erasureGuard?.drain?.(uid);
     }
+    // 1b) digital products: retire them, delete every file no live purchase needs, keep the rest for buyers (12 months, see digital.js §6)
+    if (T.has("digital_products") && typeof ctx.services.digital?.retainForErasedSeller === "function") steps.digital = await ctx.services.digital.retainForErasedSeller(uid);
+    alive();
     // 2) content: scrub text, keep ids so threads and counts stay consistent
     if (T.has("post_versions")) await run("post_versions", "DELETE FROM post_versions WHERE post_id IN (SELECT id FROM posts WHERE author=$1)");
     if (T.has("post_hashtags")) await run("post_hashtags", "DELETE FROM post_hashtags WHERE post_id IN (SELECT id FROM posts WHERE author=$1)");
@@ -296,6 +322,7 @@ module.exports = (ctx) => {
     await run("posts", `UPDATE posts SET status='deleted', text='', title=NULL, data=NULL, location=NULL${pc.has("updated_at") ? ", updated_at=$2" : ""} WHERE author=$1`, pc.has("updated_at") ? [uid, t] : [uid]);
     await run("comments", "UPDATE comments SET status='deleted', text='' WHERE author=$1");
     if (T.has("messages")) { const mc = await columns("messages"); await run("messages", `UPDATE messages SET text=''${mc.has("payload") ? ", payload=NULL" : ""}${mc.has("meta") ? ", meta=NULL" : ""}${mc.has("deleted_at") ? ", deleted_at=$2" : ""} WHERE sender=$1`, mc.has("deleted_at") ? [uid, t] : [uid]); }
+    alive();
     // 3) rows that only describe the person: delete (owned communities keep their owner membership so they stay manageable)
     for (const m of L.DATA_MAP) {
       if (m.erase !== "delete" || !T.has(m.t) || m.t === "post_versions") continue;
@@ -304,6 +331,7 @@ module.exports = (ctx) => {
       await run(m.t, `DELETE FROM ${m.t} WHERE ${m.user}`);
     }
     for (const extra of ["sessions", "push_subscriptions", "email_tokens", "webauthn_challenges"]) if (T.has(extra) && steps[extra] === undefined) await run(extra, `DELETE FROM ${extra} WHERE user_id=$1`);
+    alive();
     // 4) the account itself
     const uc = await columns("users"), /** @type {Array<[string, any]>} */ set = [["name", L.DELETED_NAME], ["handle", L.anonHandle(id("x").slice(2))], ["status", "deleted"], ["bio", ""], ["prefs", "{}"]];
     for (const c of ["password_hash", "pi_uid", "email", "email_verified_at", "avatar", "cover", "avatar_hash", "location", "country", "links", "expertise", "pinned", "pinned_posts", "sections", "badge", "verified", "privacy"]) if (uc.has(c)) set.push([c, null]);

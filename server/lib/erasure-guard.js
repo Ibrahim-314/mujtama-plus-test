@@ -16,18 +16,29 @@ const { HttpError } = require("./core");
 
 module.exports = function createErasureGuard(db, { log = console } = {}) {
   const inflight = new Map(); // uid → count
+  /* does dsr_requests exist? Asked of the catalogue (sqlite_master / to_regclass), never inferred from a failed query: a database
+   * blip must not be mistaken for "no such table". Only a definite answer is cached; an error propagates (→ the write is refused
+   * with 503 and nothing is written) and the next call asks again. */
   let hasDsr = null;
+  async function dsrTable() {
+    if (hasDsr !== null) return hasDsr;
+    const r = db.dialect === "postgres"
+      ? await db.get("SELECT to_regclass('dsr_requests') IS NOT NULL AS x")
+      : await db.get("SELECT COUNT(*) AS x FROM sqlite_master WHERE type='table' AND name='dsr_requests'");
+    hasDsr = !!Number(r?.x === true ? 1 : r?.x);
+    return hasDsr;
+  }
   async function erasing(uid) {
     if (!uid) return false;
-    if (hasDsr === null) {
-      try { await db.get("SELECT 1 AS x FROM dsr_requests WHERE 1=0"); hasDsr = true; } catch { hasDsr = false; }
-    }
-    if (hasDsr && (await db.get("SELECT 1 AS x FROM dsr_requests WHERE user_id=$1 AND kind='delete' AND status='processing'", [uid]))) return true;
+    if ((await dsrTable()) && (await db.get("SELECT 1 AS x FROM dsr_requests WHERE user_id=$1 AND kind='delete' AND status='processing'", [uid]))) return true;
     const u = await db.get("SELECT status FROM users WHERE id=$1", [uid]);
     return !!u && u.status === "deleted";
   }
+  const unavailable = (e) => Object.assign(new HttpError(503, "تعذّر التحقق من حالة الحساب الآن؛ حاول مرة أخرى.", "account_state_unavailable"), { cause: e });
+  /** erasing(uid), but a failure to find out is a retryable 503 — never a silent "not erasing" */
+  async function check(uid) { try { return await erasing(uid); } catch (e) { log.warn?.("erasure guard: state check failed", { user: uid, err: e?.message }); throw unavailable(e); } }
   const refuse = () => new HttpError(409, "حسابك قيد الحذف؛ لا يمكن رفع ملفات جديدة.", "account_deleting");
-  async function assertWritable(uid) { if (await erasing(uid)) throw refuse(); }
+  async function assertWritable(uid) { if (await check(uid)) throw refuse(); }
   const hold = (uid) => inflight.set(uid, (inflight.get(uid) || 0) + 1);
   const release = (uid) => { const n = (inflight.get(uid) || 1) - 1; if (n > 0) inflight.set(uid, n); else inflight.delete(uid); };
   /** @template T @param {string} uid @param {() => Promise<T>} fn @param {(r: T) => Promise<any>} [undo] @returns {Promise<T>} */
@@ -36,12 +47,14 @@ module.exports = function createErasureGuard(db, { log = console } = {}) {
     hold(uid);
     try {
       const r = await fn();
-      if (await erasing(uid)) {
+      let gone, err = null;
+      try { gone = await check(uid); } catch (e) { gone = true; err = e; } // cannot confirm the account is live → do not keep the write
+      if (gone) {
         if (undo) {
           try { await undo(r); }
           catch (e) { log.error?.("erasure guard: undo failed; left for the erasure verification / reconcile", { user: uid, code: e?.code || e?.status || "error" }); }
         }
-        throw refuse();
+        throw err || refuse();
       }
       return r;
     } finally { release(uid); }
@@ -56,5 +69,5 @@ module.exports = function createErasureGuard(db, { log = console } = {}) {
       await new Promise((r) => setTimeout(r, 25));
     }
   }
-  return { erasing, assertWritable, write, track, drain, inflight: (uid) => inflight.get(uid) || 0 };
+  return { erasing: check, assertWritable, write, track, drain, inflight: (uid) => inflight.get(uid) || 0 };
 };

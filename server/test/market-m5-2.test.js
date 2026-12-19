@@ -240,5 +240,5 @@ test("M5-2 added no migration: 107 is followed only by M5-4's 108_market_stock a
     .readdirSync(path.join(__dirname, "..", "migrations"))
     .filter(f => /^\d+_/.test(f))
     .sort();
-  assert.deepEqual(files.slice(files.indexOf("107_market_v6.js")), ["107_market_v6.js", "108_market_stock.js", "109_market_order_events.js"]); // v2.211 «M5-4», v2.212 «M5-5» (both approved)
+  assert.deepEqual(files.slice(files.indexOf("107_market_v6.js")), ["107_market_v6.js", "108_market_stock.js", "109_market_order_events.js", "110_erasure_lease_digital_retention.js"]); // v2.211 «M5-4», v2.212 «M5-5» (both approved), v2.212.1 erasure/retention (not a market migration)
 });

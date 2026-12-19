@@ -103,6 +103,8 @@ test("R4: a write in another process finishing after the erasure completed remov
     let gate; const open = new Promise((r) => { gate = r; });
     const st = S(), del0 = st.del;
     const w = G2.write(U.id, async () => { await open; await st.put(key, PNG, "image/webp"); }, () => st.del(key));
+    w.catch(() => { }); // observed below; never an unhandled rejection
+    await until(() => G2.inflight(U.id) === 1, 5000, "the other process passed its first check"); // its write is now in flight
     assert.deepEqual(await svc.processDueDeletions(), [U.id], "erasure completes (the other process's write is invisible to it)");
     if (failUndo) st.del = async (k) => { if (k === key) throw new Error("storage down"); return del0.call(st, k); };
     gate();
