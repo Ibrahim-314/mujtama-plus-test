@@ -116,6 +116,7 @@ const KINDS = {
   market_order_new: { tab: "interactions", imp: 70, ch: { inapp: 1, push: 1, email: 0 }, v: ["طلب منتجك في السوق", "طلبا منتجك في السوق", "طلبوا منتجك في السوق"], label: "طلبات السوق الجديدة" },
   market_order_paid: { tab: "interactions", imp: 80, ch: { inapp: 1, push: 1, email: 0 }, v: ["دفع ثمن طلبه؛ المبلغ محفوظ لدى الضمان", "دفعا ثمن طلباتهما", "دفعوا ثمن طلباتهم"], label: "مدفوعات طلبات السوق" },
   market_order_shipped: { tab: "system", imp: 65, ch: { inapp: 1, push: 1, email: 0 }, v: ["شحن طلبك من السوق"], label: "شحن طلبات السوق" },
+  digital_retention_notice: { tab: "system", imp: 80, ch: { inapp: 1, push: 1, email: 0 }, v: ["حذف البائع حسابه؛ نزّل مشترياتك الرقمية منه خلال ٣٠ يوماً قبل حذف ملفاتها نهائياً"], label: "مهلة تنزيل المشتريات الرقمية" },
   market_order_delivered: { tab: "system", imp: 70, ch: { inapp: 1, push: 1, email: 0 }, v: ["أكّد تسليم طلبك؛ أكّد الاستلام أو افتح نزاعاً"], label: "تسليم طلبات السوق" },
   market_order_completed: { tab: "system", imp: 60, ch: { inapp: 1, push: 1, email: 0 }, v: ["اكتمل طلب في السوق وأُفرج عن المبلغ"], label: "اكتمال طلبات السوق", system: 1 },
   market_review: { tab: "interactions", imp: 55, ch: { inapp: 1, push: 1, email: 0 }, group: 1, v: ["قيّم تعاملك معه في السوق", "قيّما تعاملك في السوق", "قيّموا تعاملك في السوق"], label: "تقييمات السوق" },

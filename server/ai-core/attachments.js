@@ -45,23 +45,42 @@ const MSG = {
 };
 
 /** @param {{ db: any, storage: any, perms: any, now: () => string, newId: (p: string) => string, logger?: any }} d */
-module.exports = function createAttachments({ db, storage, perms, now, newId, logger = console }) {
+module.exports = function createAttachments({ db, storage, perms, now, newId, logger = console, guard = null }) {
+  const G = guard || { write: (_u, fn) => fn() }; // v2.212.1 erasure guard (lib/erasure-guard.js)
   const { fail } = perms;
   const err = (code, status) => fail(status, code, MSG[code] || MSG.file_unsupported);
   const view = (r) => ({ id: r.id, kind: r.kind, type: r.type, label: F.LABEL[r.type] || r.type, mime: r.mime, name: r.name, size: Number(r.size),
     ...(r.width ? { width: Number(r.width), height: Number(r.height) } : {}), ...(r.pages ? { pages: Number(r.pages) } : {}),
     ...(r.kind === "document" ? { chars: Number(r.chars) || 0, text: r.extract_status, truncated: Number(r.chars) > F.LIMITS.docChars || r.send_mode === "text_cut" } : {}),
     ...(r.send_mode ? { sent: r.send_mode === "text_cut" ? "text" : r.send_mode } : {}), preview: r.kind === "image" ? `/api/ai-core/attachments/${r.id}/content` : null, createdAt: r.created_at });
-  const del = async (rows) => { for (const r of rows) { if (r.storage_key) await storage?.del?.(r.storage_key).catch(() => null); } };
+  /* v2.212.1 deletion: per row, the FILE first and only then its metadata row. A row whose file could not be removed stays
+   * (with its storage_key) so the same call can be retried; every row is attempted, then the call throws if any failed.
+   * storage.del resolves when the file is gone or was already absent, and rejects on a real failure (lib/storage.js). */
+  async function purgeRows(uid, rows, extra = "") {
+    const failed = [];
+    for (const r of rows) {
+      try {
+        if (r.storage_key) {
+          if (typeof storage?.del !== "function") throw new Error("attachment storage unavailable");
+          await storage.del(r.storage_key);
+        }
+        await db.run(`DELETE FROM ai_attachments WHERE id=$1 AND user_id=$2${extra}`, [r.id, uid]);
+      } catch (e) {
+        failed.push(r.id);
+        logger.error?.("ai-core attachment delete failed", { attachment: r.id, code: e?.code || e?.status || "storage" }); // no name, no bytes, no text
+      }
+    }
+    if (failed.length) throw Object.assign(new Error(`ai attachment deletion incomplete: ${failed.length} of ${rows.length}`), { code: "attachment_delete_incomplete", status: 503, failed });
+    return rows.length;
+  }
 
   /** unsent uploads older than 24 h (this member's — cheap, runs on each upload) */
   async function sweep(uid) {
     const before = new Date(Date.parse(now()) - 864e5).toISOString();
     const old = await db.all("SELECT id, storage_key FROM ai_attachments WHERE user_id=$1 AND message_id IS NULL AND created_at < $2 LIMIT 200", [uid, before]);
     if (!old.length) return 0;
-    await del(old);
-    for (const r of old) await db.run("DELETE FROM ai_attachments WHERE id=$1 AND user_id=$2 AND message_id IS NULL", [r.id, uid]);
-    return old.length;
+    // runs on every upload: a failure is logged per row by purgeRows and retried by the next sweep; it never blocks the upload
+    try { return await purgeRows(uid, old, " AND message_id IS NULL"); } catch (e) { return old.length - (e?.failed?.length || 0); }
   }
   /** check + store one file. Nothing is sent to any provider here. */
   async function upload(user, buf, { name, conversationId } = {}) {
@@ -75,14 +94,23 @@ module.exports = function createAttachments({ db, storage, perms, now, newId, lo
     catch (e) { if (e instanceof F.FileError) throw Object.assign(err(e.code, e.status), e.limit ? { details: { limit: e.limit } } : {}); logger.warn?.("ai-core attachment check failed", { code: "server" }); throw err("file_corrupt", 422); }
     const id = newId("aiatt");
     const key = info.store ? `aif/${id}_${crypto.randomBytes(9).toString("hex")}` : null;
-    if (key) {
-      if (!storage?.put) throw fail(503, "storage_unavailable", "التخزين غير متاح الآن.");
-      await storage.put(key, info.store, info.mime); // db driver: per-file / total caps → 413 (the existing guards)
-    }
-    const text = info.text ? info.text.slice(0, F.LIMITS.docChars) : null;
-    await db.run(`INSERT INTO ai_attachments(id,user_id,conversation_id,message_id,kind,type,mime,name,size,sha256,storage_key,width,height,pages,chars,extract_status,extracted,send_mode,position,created_at,sent_at)
-      VALUES($1,$2,$3,NULL,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NULL,NULL,$17,NULL)`,
-    [id, user.id, conversationId || null, info.kind, info.type, info.mime, info.name, info.size, info.sha256, key, info.width || null, info.height || null, info.pages || null, info.chars || null, info.extract, text, now()]);
+    await G.write(user.id, async () => {
+      if (key) {
+        if (!storage?.put) throw fail(503, "storage_unavailable", "التخزين غير متاح الآن.");
+        await storage.put(key, info.store, info.mime); // db driver: per-file / total caps → 413 (the existing guards)
+      }
+      const text = info.text ? info.text.slice(0, F.LIMITS.docChars) : null;
+      try {
+      await db.run(`INSERT INTO ai_attachments(id,user_id,conversation_id,message_id,kind,type,mime,name,size,sha256,storage_key,width,height,pages,chars,extract_status,extracted,send_mode,position,created_at,sent_at)
+        VALUES($1,$2,$3,NULL,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NULL,NULL,$17,NULL)`,
+      [id, user.id, conversationId || null, info.kind, info.type, info.mime, info.name, info.size, info.sha256, key, info.width || null, info.height || null, info.pages || null, info.chars || null, info.extract, text, now()]);
+      } catch (e) {
+        // v2.212.1: the file is stored but its row is not → remove the file now; if even that fails it is an aif/ orphan with no
+        // row, which sweepOrphans() finds and removes later. The member gets the original error either way.
+        if (key) await Promise.resolve().then(() => storage.del(key)).catch((de) => logger.error?.("ai-core attachment orphaned after a failed insert", { attachment: id, code: de?.code || de?.status || "storage" }));
+        throw e;
+      }
+    }, () => purgeRows(user.id, [{ id, storage_key: key }]));
     return view(await db.get("SELECT * FROM ai_attachments WHERE id=$1 AND user_id=$2", [id, user.id]));
   }
   async function own(uid, id) {
@@ -94,7 +122,7 @@ module.exports = function createAttachments({ db, storage, perms, now, newId, lo
   async function remove(user, id) {
     const r = await own(user.id, id);
     if (r.message_id) throw fail(409, "attachment_sent", "أُرسل هذا المرفق مع رسالة؛ يُحذف بحذف المحادثة.");
-    await del([r]); await db.run("DELETE FROM ai_attachments WHERE id=$1 AND user_id=$2", [r.id, user.id]);
+    try { await purgeRows(user.id, [r]); } catch { throw fail(503, "attachment_delete_failed", "تعذّر حذف المرفق الآن. حاول مرة أخرى."); }
     return { ok: true };
   }
   /** the owner's own image, back to the owner's session only (preview in the chat history) */
@@ -184,12 +212,29 @@ module.exports = function createAttachments({ db, storage, perms, now, newId, lo
     for (const r of rows) { if (!out.has(r.message_id)) out.set(r.message_id, []); out.get(r.message_id).push(view(r)); }
     return out;
   }
-  async function removeConversation(uid, convId, t = db) {
-    const rows = await t.all("SELECT id, storage_key FROM ai_attachments WHERE user_id=$1 AND conversation_id=$2", [uid, convId]);
-    await t.run("DELETE FROM ai_attachments WHERE user_id=$1 AND conversation_id=$2", [uid, convId]);
-    return rows;
+  /** a conversation's attachments: files then rows, BEFORE the conversation itself is deleted (conversations.remove). If one
+   * fails the call throws and the conversation stays, so the member (or a retry) can delete it again; nothing loses its record. */
+  async function removeConversation(uid, convId) {
+    const rows = await db.all("SELECT id, storage_key FROM ai_attachments WHERE user_id=$1 AND conversation_id=$2", [uid, convId]);
+    return purgeRows(uid, rows);
   }
-  async function removeUser(uid) { const rows = await db.all("SELECT id, storage_key FROM ai_attachments WHERE user_id=$1", [uid]); await del(rows); await db.run("DELETE FROM ai_attachments WHERE user_id=$1", [uid]); }
-  return { upload, remove, serve, resolve, plan, parts, claim, release, forMessages, removeConversation, removeUser, purge: del, sweep, view, IMG, PDF_NATIVE, MSG, LIMITS: F.LIMITS };
+  /** account erasure: every attachment of the account; throws (rows kept) if any file could not be removed */
+  async function removeUser(uid) { const rows = await db.all("SELECT id, storage_key FROM ai_attachments WHERE user_id=$1", [uid]); return purgeRows(uid, rows); }
+  /** files under aif/ with NO ai_attachments row (a crash between put and insert, a failed compensation): removed only when
+   * older than `minAgeMs` (default 1 h — never an upload still between its put and its insert). dryRun lists without deleting. */
+  async function sweepOrphans({ minAgeMs = 3600e3, dryRun = false } = {}) {
+    if (typeof storage?.list !== "function") return { found: 0, removed: 0, failed: 0, skipped: "storage cannot list" };
+    const cut = Date.now() - minAgeMs, out = { found: 0, removed: 0, failed: 0, keys: [] };
+    for (const f of await storage.list("aif/")) {
+      if (!(f.at && f.at < cut)) continue;
+      if (await db.get("SELECT 1 AS x FROM ai_attachments WHERE storage_key=$1", [f.key])) continue;
+      out.found++; out.keys.push(f.key);
+      if (dryRun) continue;
+      try { await storage.del(f.key); out.removed++; } catch (e) { out.failed++; logger.error?.("ai-core orphan delete failed", { code: e?.code || e?.status || "storage" }); }
+    }
+    return out;
+  }
+  const purge = (uid, rows) => purgeRows(uid, rows);
+  return { upload, remove, serve, resolve, plan, parts, claim, release, forMessages, removeConversation, removeUser, purge, sweep, sweepOrphans, view, IMG, PDF_NATIVE, MSG, LIMITS: F.LIMITS };
 };
 module.exports.IMG = IMG; module.exports.PDF_NATIVE = PDF_NATIVE; module.exports.MSG = MSG;

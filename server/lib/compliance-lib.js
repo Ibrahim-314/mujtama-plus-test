@@ -130,6 +130,15 @@ const DATA_MAP = [
     retention: "حتى تحذفها أو تحذف حسابك (الملفات نفسها تُحذف فقط إذا فُعّل ذلك صراحةً)",
     erase: "scrub"
   },
+  {
+    t: "ai_attachments",
+    user: "user_id=$1",
+    cols: ["id", "conversation_id", "message_id", "kind", "type", "mime", "name", "size", "sha256", "width", "height", "pages", "chars", "extract_status", "extracted", "send_mode", "position", "created_at", "sent_at"],
+    purpose: "service",
+    category: "ملفاتك ونصوصها المستخرجة في مساعد الذكاء الاصطناعي",
+    retention: "حتى تحذف المرفق أو المحادثة أو الحساب",
+    erase: "delete"
+  },
   { t: "drafts", user: "user_id=$1", purpose: "service", category: "المسودات", retention: "حتى تنشرها أو تحذفها", erase: "delete" },
   { t: "post_templates", user: "user_id=$1", purpose: "service", category: "قوالب المنشورات", retention: "حتى تحذفها", erase: "delete" },
   { t: "collections", user: "owner=$1", purpose: "service", category: "المجموعات والمحفوظات", retention: "حتى تحذفها", erase: "delete" },
@@ -642,7 +651,8 @@ const DATA_MAP = [
   // phase 58 — digital products (purchases are financial; files and products are your content)
   { t: "digital_entitlements", user: "buyer_id=$1", cols: ["id", "listing_id", "license_key", "downloads", "status", "granted_at"], purpose: "legal", category: "مشترياتك من المنتجات الرقمية", retention: "حسب الأنظمة المالية", erase: "keep" },
   { t: "digital_products", user: "seller_id=$1", cols: ["listing_id", "ptype", "status", "created_at"], purpose: "service", category: "منتجاتك الرقمية المعروضة للبيع", retention: "طوال وجود الحساب", erase: "keep" },
-  { t: "digital_files", user: "seller_id=$1", cols: ["id", "name", "mime", "size", "created_at"], purpose: "service", category: "ملفات منتجاتك الرقمية", retention: "طوال وجود المنتج", erase: "keep" },
+  { t: "digital_files", user: "seller_id=$1", cols: ["id", "name", "mime", "size", "created_at"], purpose: "service", category: "ملفات منتجاتك الرقمية", retention: "طوال وجود المنتج؛ بعد حذف الحساب: تُحذف فوراً إلا ما يحتاجه مشترٍ (١٢ شهراً)، وأدلة الإشراف مدة مستقلة", erase: "keep" },
+  { t: "digital_retention", user: "seller_id=$1", cols: ["erased_at", "retain_until", "notice_at", "purged_at"], purpose: "legal", category: "مدة الاحتفاظ بملفات مشتريك بعد حذف حسابك", retention: "حتى انتهاء ١٢ شهراً من حذف الحساب", erase: "keep" },
   { t: "digital_reports", user: "reporter_id=$1", cols: ["id", "listing_id", "reason", "details", "created_at"], purpose: "moderation", category: "بلاغاتك عن المنتجات الرقمية", retention: "حسب سياسة الإشراف", erase: "keep" },
   // phase 54 — beta testing (membership, activity days, feedback, surveys)
   { t: "beta_members", user: "user_id=$1", cols: ["cohort_id", "source", "quota", "invites_used", "badge", "joined_at", "activated_at"], purpose: "service", category: "عضويتك في النسخة التجريبية", retention: "حتى نهاية البرنامج التجريبي", erase: "delete" },
@@ -790,7 +800,7 @@ const SYSTEM_RECORDS = [
     t: "blobs / storage",
     purpose: "service",
     category: "ملفات الوسائط",
-    retention: "تُحذف فقط بإعداد صريح (COMPLIANCE_DELETE_MEDIA_BLOBS / RETENTION_MEDIA_BLOBS)"
+    retention: "تُحذف ملفات الحساب كلها عند حذفه (الوسائط ومخرجاتها وصور الملف ومرفقات المحادثات وجلسات الرفع)؛ وما سواها بالاستبقاء الصريح (RETENTION_MEDIA_BLOBS)"
   }
 ];
 

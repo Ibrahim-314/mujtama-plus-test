@@ -1,42 +1,78 @@
-# Security audit — phase 50 (launch readiness)
+# تدقيق الأمان — مجتمع بلس
 
-**Status:** internal automated audit done. **External penetration test: PENDING** (cannot be bought from this environment;
-no vendor, budget or contract exists). Do not describe the app as "externally audited" until it has been done.
+**الحالة:** توجد لقطة تدقيق آلية تاريخية مؤرخة في 2026-10-16. لا تمثل هذه اللقطة تدقيقاً حديثاً للإصدار الحالي، ولا اختبار اختراق خارجياً.
 
-## What ran (local only, never production)
-`node tools/security-audit.mjs --json docs/security/audit-latest.json` boots an in-memory server on 127.0.0.1 and runs:
+**اختبار اختراق خارجي:** غير منفذ بحسب المعلومات المتاحة في هذه الوثيقة. لا تصف التطبيق بأنه مختبَر اختراقياً أو مدقق خارجياً قبل وجود تقرير مستقل موثق.
 
-| Check | Result (2026-10-16, base v2.15.0 + p50) |
+## 1. ما الذي تثبته اللقطة التاريخية؟
+
+الملف `audit-latest.json` يسجل فحصاً محلياً لخادم داخل الذاكرة بتاريخ 2026-10-16 وعلى أساس إصدار قديم. سجّل:
+- فحصاً لـ 589 مسار API و1,497 طلباً.
+- عدم ظهور نتائج HIGH أو MEDIUM في ذلك التشغيل.
+- ثلاث ملاحظات LOW متعلقة بترويسات HSTS وسياسة CSP.
+- تعذّر فحص تبعيات الخادم وقتها بسبب عدم وجود lockfile.
+
+هذه النتائج تخص ذلك التشغيل فقط. لا تنقلها إلى الإصدار الحالي ولا تستخدمها كضمان أمني.
+
+## 2. تحديثات المستودع بعد اللقطة
+
+أضيف لاحقاً ملف `server/package-lock.json` إلى المستودع، وتزامنت بياناته مع `server/package.json` في فرع أعمال الصيانة. لذلك لم تعد ملاحظة «لا يوجد lockfile» وصفاً دقيقاً لحالة ذلك الفرع.
+
+لكن وجود lockfile لا يثبت أن `npm audit` شُغّل بنجاح أو أن التبعيات خالية من الثغرات. يلزم تشغيل فحص جديد على commit حديث وتوثيق النتيجة وتاريخها.
+
+## 3. نقاط يجب إعادة التحقق منها
+
+| المجال | المطلوب |
 |---|---|
-| `npm audit --omit=dev` (root) | 0 vulnerabilities |
-| `npm audit` (server/) | not run: server/ has no lockfile (ENOLOCK). Gap, see below |
-| CSP on HTML + API | present; scripts `'self'` + Pi SDK + sha256 hashes only; no `unsafe-eval`; `object-src 'none'`, `base-uri 'self'`, `frame-ancestors` set |
-| nosniff / Referrer-Policy / Permissions-Policy | present |
-| Session cookie | HttpOnly; SameSite=Lax (dev) / None+Secure (production, needed for Pi Browser frames) |
-| CSRF | every state-changing route without `X-Requested-With: mujtama` is refused (except documented beacon / Pi-token routes) |
-| Authz probe | 589 API routes × (anonymous, ordinary user against another user's ids, no CSRF header), 1,497 requests |
+| التبعيات | تشغيل `npm audit` للجذر والخادم باستخدام lockfiles الحالية، ومعالجة النتائج وفق أثرها |
+| الترويسات | التحقق من HSTS وCSP والترويسات الأمنية على عنوان بيئة الاختبار المنشورة، لا افتراض أن طبقة الاستضافة تضيفها |
+| المصادقة والجلسات | إعادة تشغيل اختبارات الجلسات وCSRF و2FA وWebAuthn |
+| الصلاحيات | اختبار IDOR ببيانات وأجسام طلبات صحيحة لكل مجموعة حساسة |
+| المدفوعات | مراجعة تدفقات approve/complete والإلغاء والتسوية والتكرار والتزامن |
+| المتجر والرصيد | مراجعة الطلبات والاسترجاع والنزاعات وسلامة دفتر القيود |
+| WebSocket وSSE | اختبار المصادقة والصلاحيات وانتهاء الجلسة والعزل بين المستخدمين |
+| الملفات | اختبار رفع الملفات والتحقق من النوع والحجم والتخزين والوصول |
+| الخصوصية | مراجعة التصدير والحذف والاحتفاظ بالبيانات وسجلات التدقيق |
+| النشر | فحص إعدادات Render والبيئة الفعلية دون كشف الأسرار |
 
-### Findings and fixes
-| Sev | Finding | Status |
-|---|---|---|
-| HIGH | `POST /api/auth/passkey` and `POST /api/security/passkeys` returned **500** on malformed `clientDataJSON` (JSON.parse threw outside the try) | **Fixed** in `server/services/security.js` (`takeChallenge` → 400 `bad_request`) |
-| HIGH (tool) | First probe run lost the probe user's session at `POST /api/auth/sign-out-all`, which masked every later authenticated probe | Fixed in the tool (skip session-ending routes, re-login + retry). Re-run: 0 high |
-| LOW | No `Strict-Transport-Security` from the app | Accepted: TLS ends at the Railway edge. Check HSTS at the edge before launch (`curl -I https://<prod>`). Adding it in-app is a 1-line change to `SEC_HEADERS` behind `NODE_ENV=production` |
-| LOW | CSP `style-src 'unsafe-inline'` | Accepted: lazy chunks inject `<style>`. Scripts stay hash/self-only |
-| INFO | 501 `not_configured` on Pi/e-mail webhook routes when not configured | Expected |
+## 4. حدود التدقيق الآلي
 
-After the fixes: **0 high · 0 medium · 3 low**. Raw output: `docs/security/audit-latest.json`.
+الفحص الآلي لا يعوض اختباراً يدوياً من مختص. كما أن اختبار المسارات بقيم فارغة أو معرفات تجريبية لا يكفي لإثبات سلامة منطق الأعمال أو منع إساءة استخدام المدفوعات أو التلاعب بالتزامن.
 
-## Known limits of this audit (hand these to the external testers)
-- The probe fills path params with sample ids and sends empty bodies. It catches crashes, missing auth, admin routes open to users, and missing CSRF checks. It does **not** do business-logic abuse (payments, escrow, refunds), race conditions, IDOR with valid bodies on every route, or fuzzing.
-- WebSocket (`/ws`) and SSE (`/api/stream`) were not probed beyond the connection.
-- server/ dependencies have no lockfile, so `npm audit` cannot run there. Generate one (`npm i --package-lock-only` in server/) and audit before launch.
-- Ticket attachments use the existing public-by-unguessable-name `/media/*` URLs. They are not access-controlled per ticket. Warn users not to attach IDs or documents (the UI says so).
-- No DAST against a deployed staging host (OWASP ZAP baseline etc.). This should be part of the external test.
+لا تضع بيانات أعضاء حقيقية أو مفاتيح إنتاج في اختبارات CI. استخدم قواعد بيانات وحسابات اختبار معزولة.
 
-## External pen-test: what to buy (pending)
-Scope: web app + REST API + WebSocket on a staging copy; Pi payment flows (approve/complete/cancel, webhooks, reconciliation);
-marketplace escrow + disputes; paid content gating; E2EE key handling; minors' protections; admin/staff panels; rate limits;
-file upload (magic bytes, image processing). Deliverable: report with CVSS + retest. Track it in ROADMAP Phase 50 item 1.
+## 5. تشغيل الفحص
 
-See also `docs/security/OWASP-CHECKLIST.md`.
+الأمر الأساسي الموجود في المشروع:
+
+```bash
+node tools/security-audit.mjs
+```
+
+وفحص التبعيات، بعد تثبيت الاعتماديات:
+
+```bash
+npm audit --omit=dev
+npm audit --prefix server --omit=dev
+```
+
+هذه أوامر موصى بها لإعادة الفحص، وليست إقراراً بأنها شُغّلت أو نجحت في هذا التحديث.
+
+## 6. اختبار اختراق خارجي
+
+قبل إطلاق واسع أو التعامل مع أموال ومدفوعات فعلية، يلزم اختبار مستقل يشمل:
+- تطبيق الويب وواجهات API.
+- الصلاحيات والهوية والجلسات.
+- المدفوعات والتسويات والرصيد والمتجر.
+- WebSocket وSSE.
+- رفع الملفات ومعالجتها.
+- لوحة الإدارة والموظفين.
+- الخصوصية وحذف الحساب والبيانات.
+
+يجب أن يتضمن التقرير درجات خطورة واضحة، وأدلة إعادة إنتاج آمنة، وإعادة اختبار بعد الإصلاح.
+
+## 7. مراجع
+
+- [قائمة OWASP](OWASP-CHECKLIST.md)
+- [اللقطة التاريخية](audit-latest.json)
+- [الدليل الهندسي](../ENGINEERING.md)

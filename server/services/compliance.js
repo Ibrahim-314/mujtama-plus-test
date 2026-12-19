@@ -7,7 +7,7 @@
  * 3. Data-subject requests — export (JSON or ZIP), account deletion with a grace period then anonymisation (cancellable),
  *    and free-text requests (correction / objection / question) with the PDPL 30-day deadline.
  * 4. Retention — per-type rules (lib/compliance-lib.js RETENTION) with admin overrides; DRY-RUN unless RETENTION_ENFORCE=1;
- *    media blobs are only ever deleted with RETENTION_MEDIA_BLOBS=1 (retention) / COMPLIANCE_DELETE_MEDIA_BLOBS=1 (erasure).
+ *    media blobs are deleted by retention only with RETENTION_MEDIA_BLOBS=1; account erasure always deletes the account's files (v2.212.1).
  * 5. PDPL support — consent history, purposes + processing register, breach log (72-hour clock), rights endpoints.
  * 6–7. Plain-language Terms / Privacy / Retention documents (lib/compliance-policies.js) at /api/legal and /legal/*.
  * 8. Account decision log — platform decisions + community moderation + account status, with reasons and appeal links.
@@ -16,6 +16,7 @@ const { E, str, oneOf, id, now, verifyPassword, verifyPasswordAsync } = require(
 const { SEC_HEADERS } = require("../lib/http");
 const L = require("../lib/compliance-lib");
 const P = require("../lib/compliance-policies");
+const crypto = require("node:crypto");
 const { log } = require("../lib/log");
 
 module.exports = (ctx) => {
@@ -208,34 +209,142 @@ module.exports = (ctx) => {
     await ctx.audit("DELETION_CANCELLED", user.id, null, user.id);
     return { ok: true };
   }
-  async function processDueDeletions() {
-    const due = await db.all("SELECT * FROM dsr_requests WHERE kind='delete' AND status='scheduled' AND scheduled_for <= $1 ORDER BY scheduled_for LIMIT 20", [now()]);
+  /* v2.212.1 — deletion requests are claimed with a LEASE (lease_owner + lease_until, migration 110), not a bare status flip:
+   *  - claim = one conditional UPDATE: 'scheduled' and due, OR 'processing' whose lease has EXPIRED (its worker died). Atomic on SQLite
+   *    and PostgreSQL alike, so two workers can never both own a request.
+   *  - the live worker renews its lease every LEASE/3 while it erases; a request whose lease is still valid is never touched.
+   *  - a legacy 'processing' row (claimed before migration 110, no lease) counts as abandoned only once updated_at is older than LEASE.
+   *  - completion and the failure path are conditional on still owning the lease: a worker that lost it (stalled past the lease and
+   *    was taken over) never marks the request completed or rescheduled behind the new owner's back.
+   *  - every erasure step is idempotent (files absent = fine, UPDATE/DELETE by user id), so a taken-over request simply runs again
+   *    from the start and only completes after every step has succeeded. */
+  class LeaseLost extends Error { constructor() { super("erasure lease lost"); this.name = "LeaseLost"; } }
+  const WORKER = `w_${process.pid}_${crypto.randomBytes(6).toString("hex")}`;
+  const LEASE_MS = Math.max(5e3, +(process.env.COMPLIANCE_ERASURE_LEASE_MS || 10 * 60e3));
+  const claimable = (nowP, staleP) => `kind='delete' AND ((status='scheduled' AND scheduled_for <= ${nowP}) OR (status='processing' AND ((lease_until IS NOT NULL AND lease_until < ${nowP}) OR (lease_until IS NULL AND updated_at < ${staleP}))))`;
+  async function processDueDeletions({ worker = WORKER, leaseMs = LEASE_MS } = {}) {
+    const t0 = now(), stale = new Date(Date.now() - leaseMs).toISOString();
+    const due = await db.all(`SELECT * FROM dsr_requests WHERE ${claimable("$1", "$2")} ORDER BY scheduled_for LIMIT 20`, [t0, stale]);
     const done = [];
     for (const d of due) {
-      const claim = await db.run("UPDATE dsr_requests SET status='processing', updated_at=$1 WHERE id=$2 AND status='scheduled'", [now(), d.id]);
-      if (!claim.changes) continue;
+      const t = now(), until = new Date(Date.now() + leaseMs).toISOString(), staleNow = new Date(Date.now() - leaseMs).toISOString();
+      const claim = await db.run(`UPDATE dsr_requests SET status='processing', lease_owner=$1, lease_until=$2, attempts=attempts+1, updated_at=$3 WHERE id=$4 AND ${claimable("$3", "$5")}`, [worker, until, t, d.id, staleNow]);
+      if (!claim.changes) continue; // another worker got it first, or its lease is still alive
+      if (d.status === "processing") log.warn("account erasure recovered from an expired lease", { dsr: d.id, previous: d.lease_owner || "legacy" });
+      /* ownership: a renewal that fails for ANY reason (no row changed, a database error, a dropped connection) marks the lease
+       * lost for good — the worker cannot know whether another one took over in the meantime. Renewals are serialised (the next is
+       * scheduled only after the previous one finished), and before every sensitive step the worker re-reads its claim from the
+       * database (owner, still 'processing', lease not expired). A worker that lost its lease neither completes nor reschedules:
+       * the lease simply expires and the next worker resumes from the start (every step is idempotent). */
+      let lost = false, stopped = false, timer = null;
+      const loseLease = (why) => { if (!lost) log.warn("erasure lease lost; stopping this worker", { dsr: d.id, worker, why }); lost = true; };
+      const every = Math.max(1e3, Math.floor(leaseMs / 3));
+      const beat = async () => {
+        if (stopped || lost) return;
+        try {
+          // v2.212.1 (pre-merge round) — an expired lease is never revived by a late renewal: renew only while the current lease is still valid
+          const r = await db.run("UPDATE dsr_requests SET lease_until=$1 WHERE id=$2 AND lease_owner=$3 AND status='processing' AND lease_until IS NOT NULL AND lease_until > $4", [new Date(Date.now() + leaseMs).toISOString(), d.id, worker, now()]);
+          if (!r.changes) loseLease("renewal changed no row");
+        } catch (e) { loseLease("renewal failed: " + e.message); }
+        if (!stopped && !lost) { timer = setTimeout(beat, every); timer.unref?.(); }
+      };
+      timer = setTimeout(beat, every); timer.unref?.();
+      const alive = async () => {
+        if (lost) throw new LeaseLost();
+        let row;
+        try { row = await db.get("SELECT lease_owner, lease_until, status FROM dsr_requests WHERE id=$1", [d.id]); }
+        catch (e) { loseLease("ownership check failed: " + e.message); throw new LeaseLost(); }
+        if (!row || row.lease_owner !== worker || row.status !== "processing" || !row.lease_until || Date.parse(new Date(row.lease_until).toISOString()) <= Date.now()) { loseLease("ownership check: not the owner any more"); throw new LeaseLost(); }
+      };
       try {
-        const steps = await eraseUser(d.user_id);
-        await db.run("UPDATE dsr_requests SET status='completed', completed_at=$1, updated_at=$1, meta=$2 WHERE id=$3", [now(), { ...(d.meta || {}), steps }, d.id]);
-        done.push(d.user_id);
+        const steps = await eraseUser(d.user_id, { alive });
+        await alive();
+        const fin = await db.run("UPDATE dsr_requests SET status='completed', completed_at=$1, updated_at=$1, lease_until=NULL, meta=$2 WHERE id=$3 AND lease_owner=$4 AND status='processing' AND lease_until > $1", [now(), { ...(d.meta || {}), steps }, d.id, worker]);
+        if (fin.changes) done.push(d.user_id);
+        else log.warn("account erasure finished after losing its lease; the next owner completes it", { dsr: d.id });
       } catch (e) {
-        log.error("account erasure failed", { dsr: d.id, err: e.message });
-        await db.run("UPDATE dsr_requests SET status='scheduled', updated_at=$1, meta=$2 WHERE id=$3", [now(), { ...(d.meta || {}), lastError: e.message }, d.id]);
-      }
+        if (lost || e instanceof LeaseLost) log.warn("account erasure stopped: lease lost; left for the next owner", { dsr: d.id, worker });
+        else {
+          log.error("account erasure failed", { dsr: d.id, err: e.message });
+          // v2.212.1 (pre-merge round) — rescheduling also needs a lease that is STILL VALID: a worker whose lease expired no longer owns the request,
+          // even when no other worker has claimed it yet, so it leaves the row untouched and the next claim recovers it.
+          const t2 = now();
+          const back = await db.run("UPDATE dsr_requests SET status='scheduled', lease_owner=NULL, lease_until=NULL, updated_at=$1, meta=$2 WHERE id=$3 AND lease_owner=$4 AND status='processing' AND lease_until IS NOT NULL AND lease_until > $1", [t2, { ...(d.meta || {}), lastError: "تعذّر إكمال خطوة من خطوات حذف البيانات؛ سيُعاد المحاولة." }, d.id, worker]);
+          if (!back.changes) log.warn("account erasure failed after its lease expired; left for the next owner", { dsr: d.id, worker });
+        }
+      } finally { stopped = true; if (timer) clearTimeout(timer); }
     }
     return done;
   }
+  /** v2.212.1 — one pass over every place a file of `uid` can live; returns how many files/records it removed (0 = clean).
+   *  Throws on the first failure; what was removed before it stays removed (deleting an absent file is not a failure). */
+  async function eraseFiles(uid, steps) {
+    const T = await tables(); let found = 0;
+    if (T.has("ai_attachments")) {
+      const removeAI = ctx.aiCore?.attachments?.removeUser;
+      if (typeof removeAI !== "function") throw new Error("account erasure step failed: ai_attachments service unavailable");
+      const n = Number(await removeAI(uid)) || 0; found += n; steps.ai_attachments = "removed";
+    }
+    if (T.has("media")) {
+      const media = ctx.services.media;
+      if (typeof media?.eraseOwnerFiles !== "function") throw new Error("account erasure step failed: media service unavailable");
+      const r = await media.eraseOwnerFiles(uid);
+      found += r.files + r.uploads + r.media; steps.media_blobs = r.files; steps.media = r.media; steps.upload_sessions = r.uploads;
+    }
+    const store = ctx.storage;
+    if (typeof store?.list !== "function" || typeof store?.del !== "function") throw new Error("account erasure step failed: storage cannot list/delete");
+    let pf = 0; for (const f of await store.list(`pf-${uid}-`)) { await store.del(f.key); pf++; } // pf-<uid>-…: uids are [a-z0-9_]
+    found += pf; steps.profile_images = pf;
+    if (T.has("chat_blobs")) {
+      let n = 0;
+      for (const b of await db.all("SELECT id FROM chat_blobs WHERE owner=$1", [uid])) { await store.del("chat/" + b.id); await db.run("DELETE FROM chat_blobs WHERE id=$1 AND owner=$2", [b.id, uid]); n++; }
+      found += n; steps.chat_blobs = n;
+    }
+    return found;
+  }
+  /** safety net: accounts erased in the last 30 days that still own a file (e.g. a racing upload in another process whose own
+   *  clean-up failed). Runs hourly; every pass is logged with its counts so it can be monitored. */
+  async function reconcileErased() {
+    const since = new Date(Date.now() - 30 * L.DAY).toISOString(), out = { checked: 0, removed: 0, failed: 0 };
+    const rows = await db.all("SELECT DISTINCT user_id FROM dsr_requests WHERE kind='delete' AND status='completed' AND completed_at >= $1", [since]);
+    for (const r of rows) {
+      out.checked++;
+      try { out.removed += await eraseFiles(r.user_id, {}); }
+      catch (e) { out.failed++; log.error("erasure reconcile failed", { user: r.user_id, err: e.message }); }
+    }
+    if (out.removed || out.failed) log.warn("erasure reconcile found leftovers", out);
+    return out;
+  }
   /** irreversible: personal data removed, content text scrubbed, the users row kept as «مستخدم محذوف» so references stay valid */
-  async function eraseUser(uid) {
+  async function eraseUser(uid, { alive = async () => {} } = {}) {
     const T = await tables(), steps = {}, t = now();
     const u = await db.get("SELECT * FROM users WHERE id=$1", [uid]); if (!u) throw new Error("user not found");
-    const run = async (label, sql, p = [uid]) => { try { steps[label] = (await db.run(sql, p)).changes; } catch (e) { steps[label] = "error: " + e.message; log.warn?.("erase step failed", { label, err: e.message }); } };
-    // 1) media blobs (opt-in) before the media rows lose their keys
-    if (T.has("media")) {
-      if (env("COMPLIANCE_DELETE_MEDIA_BLOBS", "0") === "1") { let n = 0; for (const m of await db.all("SELECT storage_key FROM media WHERE owner=$1", [uid])) { try { await ctx.storage.del(m.storage_key); n++; } catch { } } steps.media_blobs = n; }
-      else steps.media_blobs = "kept (COMPLIANCE_DELETE_MEDIA_BLOBS≠1)";
-      await run("media", "UPDATE media SET status='deleted' WHERE owner=$1");
+    const run = async (label, sql, p = [uid]) => {
+      await alive(); // ownership re-checked before every change
+      try { steps[label] = (await db.run(sql, p)).changes; }
+      catch (e) {
+        log.warn?.("erase step failed", { label, err: e.message });
+        throw new Error("account erasure step failed: " + label, { cause: e });
+      }
+    };
+    // 1) every FILE the account owns, before any row loses the keys that find it (v2.212.1: always, not opt-in).
+    //    The request is already 'processing', so the erasure guard refuses new uploads; in-flight ones in this process are
+    //    drained first, and a racing one in another process removes its own file when it re-checks (lib/erasure-guard.js).
+    //    Then the files are removed and the scan is repeated until a pass finds nothing new: the erasure never completes while
+    //    a file of the account can still be found. Any failure throws → the request returns to 'scheduled' and is retried.
+    await ctx.erasureGuard?.drain?.(uid);
+    let pass = 0;
+    for (;;) {
+      await alive();
+      const found = await eraseFiles(uid, pass === 0 ? steps : {});
+      if (!found) break;
+      if (++pass >= 3) throw new Error("account erasure step failed: files keep appearing for this account");
+      await ctx.erasureGuard?.drain?.(uid);
     }
+    // 1b) digital products: retire them, delete every file no live purchase needs, keep the rest for buyers (12 months, see digital.js §6)
+    if (T.has("digital_products") && typeof ctx.services.digital?.retainForErasedSeller === "function") await alive();
+    if (T.has("digital_products") && typeof ctx.services.digital?.retainForErasedSeller === "function") steps.digital = await ctx.services.digital.retainForErasedSeller(uid);
+    await alive();
     // 2) content: scrub text, keep ids so threads and counts stay consistent
     if (T.has("post_versions")) await run("post_versions", "DELETE FROM post_versions WHERE post_id IN (SELECT id FROM posts WHERE author=$1)");
     if (T.has("post_hashtags")) await run("post_hashtags", "DELETE FROM post_hashtags WHERE post_id IN (SELECT id FROM posts WHERE author=$1)");
@@ -244,13 +353,16 @@ module.exports = (ctx) => {
     await run("posts", `UPDATE posts SET status='deleted', text='', title=NULL, data=NULL, location=NULL${pc.has("updated_at") ? ", updated_at=$2" : ""} WHERE author=$1`, pc.has("updated_at") ? [uid, t] : [uid]);
     await run("comments", "UPDATE comments SET status='deleted', text='' WHERE author=$1");
     if (T.has("messages")) { const mc = await columns("messages"); await run("messages", `UPDATE messages SET text=''${mc.has("payload") ? ", payload=NULL" : ""}${mc.has("meta") ? ", meta=NULL" : ""}${mc.has("deleted_at") ? ", deleted_at=$2" : ""} WHERE sender=$1`, mc.has("deleted_at") ? [uid, t] : [uid]); }
+    await alive();
     // 3) rows that only describe the person: delete (owned communities keep their owner membership so they stay manageable)
     for (const m of L.DATA_MAP) {
       if (m.erase !== "delete" || !T.has(m.t) || m.t === "post_versions") continue;
+      if (m.t === "ai_attachments" || m.t === "chat_blobs" || m.t === "upload_sessions") continue; // removed file-first in step 1 (keeps its own step result)
       if (m.t === "memberships") { await run("memberships", "DELETE FROM memberships WHERE user_id=$1 AND role<>'owner'"); continue; }
       await run(m.t, `DELETE FROM ${m.t} WHERE ${m.user}`);
     }
     for (const extra of ["sessions", "push_subscriptions", "email_tokens", "webauthn_challenges"]) if (T.has(extra) && steps[extra] === undefined) await run(extra, `DELETE FROM ${extra} WHERE user_id=$1`);
+    await alive();
     // 4) the account itself
     const uc = await columns("users"), /** @type {Array<[string, any]>} */ set = [["name", L.DELETED_NAME], ["handle", L.anonHandle(id("x").slice(2))], ["status", "deleted"], ["bio", ""], ["prefs", "{}"]];
     for (const c of ["password_hash", "pi_uid", "email", "email_verified_at", "avatar", "cover", "avatar_hash", "location", "country", "links", "expertise", "pinned", "pinned_posts", "sections", "badge", "verified", "privacy"]) if (uc.has(c)) set.push([c, null]);
@@ -410,7 +522,11 @@ module.exports = (ctx) => {
         if (mode !== "enforce" || !row.matched) continue;
         if (r.action === "media") {
           if (env("RETENTION_MEDIA_BLOBS", "0") !== "1") { row.skipped = "media blobs need RETENTION_MEDIA_BLOBS=1"; continue; }
-          for (const m of await db.all(`SELECT id, storage_key FROM media WHERE ${where} LIMIT ${batch}`, [cut])) { try { await ctx.storage.del(m.storage_key); } catch { } await db.run("UPDATE media SET status='purged' WHERE id=$1", [m.id]); row.affected++; }
+          for (const m of await db.all(`SELECT id, storage_key FROM media WHERE ${where} LIMIT ${batch}`, [cut])) { // v2.212.1: original + every output; 'purged' only once all are gone (a failure is logged and retried next run)
+            const M = ctx.services.media; let ok = true;
+            for (const f of M?.mediaFileNames ? await M.mediaFileNames(m) : [m.storage_key]) { try { if (M?.dropStored) await M.dropStored(f); else await ctx.storage.del(f); } catch (e) { ok = false; log.error("retention media delete failed", { media: m.id, code: e.code || e.status || "error" }); } }
+            if (!ok) { row.failed = (row.failed || 0) + 1; continue; }
+            await db.run("UPDATE media SET status='purged' WHERE id=$1", [m.id]); row.affected++; }
         } else if (!r.key) row.affected = (await db.run(`DELETE FROM ${r.t} WHERE ${where}`, [cut])).changes;
         else for (let i = 0; i < maxBatches; i++) {
           const sub = `SELECT ${r.key} FROM ${r.t} WHERE ${where} LIMIT ${batch}`;
@@ -567,9 +683,10 @@ ${list.length ? `<table><thead><tr><th scope="col">الفترة</th><th scope="c
   if (env("COMPLIANCE_JOBS", "1") !== "0" && ctx.scheduler) {
     ctx.scheduler.every("compliance.reportSync", 120e3, () => syncReportUpdates());
     ctx.scheduler.every("compliance.deletions", 10 * 60e3, () => processDueDeletions());
+    ctx.scheduler.every("compliance.erasureReconcile", 3600e3, () => reconcileErased()); // v2.212.1 safety net
     ctx.scheduler.every("compliance.transparency", 6 * 3600e3, () => transparencyJob());
     ctx.scheduler.every("compliance.retention", 24 * 3600e3, () => retentionRun({ enforce: enforceAllowed(), by: "system" }));
   }
 
-  return { ssr, hasConsent, consents, buildTransparency, generateTransparency, transparencyJob, syncReportUpdates, processDueDeletions, eraseUser, retentionRun, accountLog, myReports, registerDecisionSource, register };
+  return { reconcileErased, eraseFiles, ssr, hasConsent, consents, buildTransparency, generateTransparency, transparencyJob, syncReportUpdates, processDueDeletions, eraseUser, retentionRun, accountLog, myReports, registerDecisionSource, register };
 };

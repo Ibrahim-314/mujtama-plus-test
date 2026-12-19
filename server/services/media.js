@@ -3,6 +3,7 @@
  * processing pipeline (transcode via ffmpeg when available) that emits VIDEO_PROCESSED. */
 const fs = require("node:fs"), path = require("node:path"), { execFile } = require("node:child_process");
 const { E, id, now, HttpError } = require("../lib/core");
+const { TOMBSTONE, unlinkStrict } = require("../lib/storage");
 const IMGMETA = require("../lib/imgmeta");
 const SIG = [
   { mime: "image/jpeg", kind: "image", ext: ".jpg", test: b => b[0] === 0xff && b[1] === 0xd8 },
@@ -37,6 +38,10 @@ module.exports = (ctx) => {
    * database is the durable copy: uploads and processed outputs are written there too, sources are
    * materialised back to disk before processing, and /media/ is served from the database. */
   const disk = new LocalStorage(config.storageDir), durable = ctx.storage && ctx.storage.kind === "db" ? ctx.storage : null;
+  // v2.212.1: every file this service creates for an account goes through the erasure guard (lib/erasure-guard.js)
+  const G = ctx.erasureGuard || { write: (_u, fn) => fn(), assertWritable: async () => {}, erasing: async () => false, track: (_u, fn) => fn() };
+  const GONE = new Set(["deleted", "purged"]);
+  const LOG = ctx.log || require("../lib/log").log;
   const storage = {
     async put(key, buf, mime) { key = path.basename(key); if (durable) await durable.put(key, buf, mime); await disk.put(key, buf); },
     path: (key) => disk.path(key),
@@ -90,10 +95,12 @@ module.exports = (ctx) => {
      * and keep their real displayed width/height so the client can reserve the aspect ratio before load */
     let dims = null;
     if (sig.kind === "image") { const s = await IMGMETA.sanitize(buf); buf = s.buf; if (s.width && s.height) dims = { width: s.width, height: s.height }; }
-    await storage.put(key, buf, sig.mime);
     const status = sig.kind === "image" ? "ready" : "processing";
-    await db.run("INSERT INTO media(id,owner,kind,mime,size,storage_key,status,variants,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)", [mid, user.id, sig.kind, sig.mime, buf.length, key, status, { original: storage.url(key), ...(dims || {}) }, now()]);
-    if (sig.kind !== "image") await ctx.queue.enqueue(sig.kind, { mid });
+    await G.write(user.id, async () => {
+      await storage.put(key, buf, sig.mime);
+      await db.run("INSERT INTO media(id,owner,kind,mime,size,storage_key,status,variants,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)", [mid, user.id, sig.kind, sig.mime, buf.length, key, status, { original: storage.url(key), ...(dims || {}) }, now()]);
+      if (sig.kind !== "image") await ctx.queue.enqueue(sig.kind, { mid });
+    }, () => removeMediaItem({ id: mid, storage_key: key }, user.id)); // erasure started meanwhile → files first, then the row
     return { id: mid, kind: sig.kind, url: storage.url(key), status, ...(dims || {}) };
   }
 
@@ -208,12 +215,16 @@ module.exports = (ctx) => {
     if (!rl.hit("upload", user.id)) throw E.rate();
     const v = { ...(m.variants || {}) }; if (t) v.trim = t; else delete v.trim; delete v.error;
     if (m.status === "processing") { await db.run("UPDATE media SET variants=$1 WHERE id=$2", [v, mid]); return { id: m.id, status: "processing", trim: t }; }
-    await db.run("UPDATE media SET status='processing', variants=$1 WHERE id=$2", [v, mid]);
+    await G.assertWritable(user.id); await db.run(`UPDATE media SET status='processing', variants=$1 WHERE id=$2 AND status NOT IN ('deleted','purged')`, [v, mid]);
     await ctx.queue.enqueue("video", { mid });
     return { id: m.id, status: "processing", trim: t };
   }
   async function processVideo({ mid }) {
     const m = await db.get("SELECT * FROM media WHERE id=$1", [mid]); if (!m) return;
+    if (GONE.has(m.status) || (await G.erasing(m.owner))) return; // v2.212.1: never produce outputs for a deleted item / erasing account
+    return G.track(m.owner, () => processVideoRun(m, mid));
+  }
+  async function processVideoRun(m, mid) {
     await cleanOutputs(mid); // a retry starts clean: nothing from an earlier attempt is left behind or double-counted
     try {
       /* v2.82 «قص قبل النشر»: a trim {start,end} (seconds) set by the creator cuts a working copy first; every rung, the poster and
@@ -277,11 +288,11 @@ module.exports = (ctx) => {
       await ff(["-ss", at, "-i", src, "-frames:v", "1", "-vf", `scale=-2:${even(Math.min(720, info.height || 720))}`, "-q:v", "4", storage.path(`${mid}_poster.jpg`)]);
       variants.poster = storage.url(`${mid}_poster.jpg`);
       // v2.82: a WebP copy of the poster (≈30–40% smaller); the JPEG stays the fallback. Best-effort.
-      await ff(["-i", storage.path(`${mid}_poster.jpg`), "-c:v", "libwebp", "-quality", "72", storage.path(`${mid}_poster.webp`)]).then(() => { if (fsize(storage.path(`${mid}_poster.webp`))) variants.posterWebp = storage.url(`${mid}_poster.webp`); }).catch(e => { dropFiles(mid, ["_poster.webp"]); ctx.log?.warn?.(`media ${mid}: webp poster skipped: ${e.message}`); });
+      await ff(["-i", storage.path(`${mid}_poster.jpg`), "-c:v", "libwebp", "-quality", "72", storage.path(`${mid}_poster.webp`)]).then(() => { if (fsize(storage.path(`${mid}_poster.webp`))) variants.posterWebp = storage.url(`${mid}_poster.webp`); }).catch(e => { dropFiles(mid, ["_poster.webp"]); LOG.warn(`media ${mid}: webp poster skipped: ${e.message}`); });
       // v2.70: extras are best-effort — a failure is logged and skipped, never fails the job
-      const pv = await makePreview(mid, src, info).catch(e => { dropFiles(mid, ["_preview.mp4"]); ctx.log?.warn?.(`media ${mid}: preview skipped: ${e.message}`); return null; });
+      const pv = await makePreview(mid, src, info).catch(e => { dropFiles(mid, ["_preview.mp4"]); LOG.warn(`media ${mid}: preview skipped: ${e.message}`); return null; });
       if (pv) variants.preview = pv;
-      const sb = await makeStoryboard(mid, src, info).catch(e => { dropFiles(mid, ["_storyboard.jpg", "_storyboard.vtt"]); ctx.log?.warn?.(`media ${mid}: storyboard skipped: ${e.message}`); return null; });
+      const sb = await makeStoryboard(mid, src, info).catch(e => { dropFiles(mid, ["_storyboard.jpg", "_storyboard.vtt"]); LOG.warn(`media ${mid}: storyboard skipped: ${e.message}`); return null; });
       if (sb) variants.storyboard = sb;
       if (trim) dropFiles(mid, ["_trimsrc.mp4"]); // the working cut is not an output
       variants.outputBytes = outputFiles(mid).reduce((n, f) => n + fsize(path.join(disk.dir, f)), 0);
@@ -289,8 +300,10 @@ module.exports = (ctx) => {
       await persistOutputs(mid);
       // a trim changed while this job ran: process again from the new range instead of publishing the old cut
       const latest = await db.get("SELECT variants FROM media WHERE id=$1", [mid]);
-      if (JSON.stringify(validTrim(latest?.variants?.trim)) !== JSON.stringify(trim)) return processVideo({ mid });
-      await db.run("UPDATE media SET status='ready', variants=$1 WHERE id=$2", [variants, mid]);
+      if (JSON.stringify(validTrim(latest?.variants?.trim)) !== JSON.stringify(trim)) return processVideoRun(m, mid);
+      // v2.212.1: 'ready' only while the item is still live; an item erased while ffmpeg ran loses the outputs just written
+      const ok = await db.run(`UPDATE media SET status='ready', variants=$1 WHERE id=$2 AND status NOT IN ('deleted','purged')`, [variants, mid]);
+      if (!ok.changes || (await G.erasing(m.owner))) { await removeMediaItem(m, m.owner, { keepRow: true }); return; }
     } catch (e) {
       dropFiles(mid, ["_trimsrc.mp4"]);
       await cleanOutputs(mid); // never leave half a ladder (or half-copied blobs) eating the storage quota
@@ -302,6 +315,10 @@ module.exports = (ctx) => {
   /* ---- audio: AAC + waveform, then transcription ---- */
   async function processAudio({ mid }) {
     const m = await db.get("SELECT * FROM media WHERE id=$1", [mid]); if (!m) return;
+    if (GONE.has(m.status) || (await G.erasing(m.owner))) return;
+    return G.track(m.owner, () => processAudioRun(m, mid));
+  }
+  async function processAudioRun(m, mid) {
     const src = await ensureLocal(m.storage_key), info = await probe(src);
     await ff(["-i", src, "-vn", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", storage.path(`${mid}.m4a`)]);
     const pcm = await ff(["-i", src, "-ac", "1", "-ar", "4000", "-f", "s16le", "-"], { encoding: "buffer" });
@@ -310,7 +327,8 @@ module.exports = (ctx) => {
     const top = Math.max(1, ...peaks);
     const variants = { ...(m.variants || {}), original: storage.url(m.storage_key), m4a: storage.url(`${mid}.m4a`), duration: info.duration, waveform: peaks.map(p => Math.round(p / top * 100) / 100), transcript: asr.available ? "pending" : "unavailable" };
     await persistOutputs(mid);
-    await db.run("UPDATE media SET status='ready', variants=$1 WHERE id=$2", [variants, mid]);
+    const ok = await db.run(`UPDATE media SET status='ready', variants=$1 WHERE id=$2 AND status NOT IN ('deleted','purged')`, [variants, mid]);
+    if (!ok.changes || (await G.erasing(m.owner))) { await removeMediaItem(m, m.owner, { keepRow: true }); return; }
     if (asr.available) await ctx.queue.enqueue("transcribe", { mid });
     bus.emit("MEDIA_READY", { media: mid });
   }
@@ -329,7 +347,7 @@ module.exports = (ctx) => {
   async function markFailed(mid, err) {
     const m = await db.get("SELECT * FROM media WHERE id=$1", [mid]); if (!m || m.status === "ready") return;
     const reason = /storage_full|ممتلئة/.test(String(err || "")) ? "storage_full" : /file_too_large|أكبر من الحد/.test(String(err || "")) ? "too_large" : "processing";
-    await db.run("UPDATE media SET status='failed', variants=$1 WHERE id=$2", [{ ...(m.variants || {}), error: reason }, mid]);
+    await db.run(`UPDATE media SET status='failed', variants=$1 WHERE id=$2 AND status NOT IN ('deleted','purged')`, [{ ...(m.variants || {}), error: reason }, mid]);
     for (const p of await postsWaitingOn(mid)) { const f = p.data.audio?.mediaId === mid ? "audio" : "video"; await db.run("UPDATE posts SET data=$1 WHERE id=$2", [{ ...p.data, [f]: { ...p.data[f], status: "failed", error: reason } }, p.id]); }
     ctx.cache?.del?.("feed:");
     bus.emit("MEDIA_FAILED", { media: mid, owner: m.owner, reason });
@@ -343,7 +361,7 @@ module.exports = (ctx) => {
     if (m.status !== "failed") return { id: m.id, kind: m.kind, status: m.status };
     if (!rl.hit("upload", user.id)) throw E.rate();
     const v = { ...(m.variants || {}) }; delete v.error;
-    await db.run("UPDATE media SET status='processing', variants=$1 WHERE id=$2", [v, mid]);
+    await G.assertWritable(user.id); await db.run(`UPDATE media SET status='processing', variants=$1 WHERE id=$2 AND status NOT IN ('deleted','purged')`, [v, mid]);
     for (const p of await postsWaitingOn(mid)) { const f = p.data.audio?.mediaId === mid ? "audio" : "video"; const d = { ...p.data[f], status: "processing" }; delete d.error; await db.run("UPDATE posts SET data=$1 WHERE id=$2", [{ ...p.data, [f]: d }, p.id]); }
     await ctx.queue.enqueue(m.kind, { mid });
     return { id: m.id, kind: m.kind, status: "processing" };
@@ -365,7 +383,8 @@ module.exports = (ctx) => {
     const m = await db.get("SELECT * FROM media WHERE id=$1 AND owner=$2 AND kind='video'", [mid, user.id]); if (!m) throw E.nf();
     if (!raw?.length || raw.length > 512 * 1024) throw E.bad("ملف الترجمة كبير أو فارغ");
     lang = /^[a-z]{2}$/.test(lang || "") ? lang : "ar";
-    const key = `${mid}_cc_${lang}.vtt`; await storage.put(key, Buffer.from(toVtt(raw.toString("utf8"))), "text/vtt");
+    const key = `${mid}_cc_${lang}.vtt`;
+    await G.write(user.id, () => storage.put(key, Buffer.from(toVtt(raw.toString("utf8"))), "text/vtt"), () => dropStored(key));
     const fresh = await db.get("SELECT variants FROM media WHERE id=$1", [mid]);
     const captions = [...((fresh.variants || {}).captions || []).filter(c => c.lang !== lang), { lang, label: lang === "ar" ? "العربية" : lang === "en" ? "English" : lang, url: storage.url(key) }];
     await db.run("UPDATE media SET variants=$1 WHERE id=$2", [{ ...fresh.variants, captions }, mid]);
@@ -442,16 +461,52 @@ module.exports = (ctx) => {
   const MID = /^\/?(?:media\/)?(md_[a-z0-9]{4,40})/i, gateCache = new Map(), GATE_TTL = 10e3;
   async function privateRefs(mid) {
     const hit = gateCache.get(mid); if (hit && hit.until > Date.now()) return hit.v;
-    const m = await db.get("SELECT id, owner FROM media WHERE id=$1", [mid]);
-    const v = !m ? null : { owner: m.owner, cids: (await db.all("SELECT DISTINCT p.community AS cid FROM posts p JOIN communities c ON c.id=p.community WHERE p.author=$1 AND c.type<>'public' AND CAST(p.data AS TEXT) LIKE $2", [m.owner, "%" + mid + "%"])).map(r => r.cid) };
+    const m = await db.get("SELECT id, owner, status FROM media WHERE id=$1", [mid]);
+    // v2.212.1 (pre-merge round): a deleted / purged item is never served, whatever copy of its files storage may still hold
+    const v = !m ? null : GONE.has(m.status) ? { owner: m.owner, gone: true, cids: [] } : { owner: m.owner, cids: (await db.all("SELECT DISTINCT p.community AS cid FROM posts p JOIN communities c ON c.id=p.community WHERE p.author=$1 AND c.type<>'public' AND CAST(p.data AS TEXT) LIKE $2", [m.owner, "%" + mid + "%"])).map(r => r.cid) };
     if (gateCache.size > 5000) gateCache.clear();
     gateCache.set(mid, { v, until: Date.now() + GATE_TTL });
     return v;
   }
   for (const ev of ["POST_CREATED", "POST_UPDATED"]) bus.on(ev, () => gateCache.clear()); // a new / edited post may make a media id private: never serve it from a stale "public" entry
+  /* v2.212.1 (pre-merge round): MEDIA_DELETED { media: [ids], reason } — emitted once items were marked deleted; a node that receives
+   * it drops those cached community-gate entries (this node drops them synchronously before emitting, see eraseOwnerFiles). Ids only,
+   * no owner. It is an optimisation, never the guarantee: the existence/status checks below read the database on every request. */
+  const forgetGate = (ids) => { for (const id of ids || []) gateCache.delete(String(id)); };
+  bus.on("MEDIA_DELETED", (e) => forgetGate(e && e.media));
+  /* v2.213 (phase 0) + v2.212.1 integration: media of a deleted account, an md_ file without its media row, a media row marked
+   * deleted/purged, and a profile image (/media/pf-<uid>-…) of an account that is deleted or does not exist are never served — even
+   * while the blob still exists. Answers 404 (existence is not leaked). Active members' media is unchanged.
+   * NO CACHE, on purpose: the deletion event cannot be the guarantee (on NATS the bus uses a queue group, so an event reaches ONE node of
+   * the cluster; with NATS down or absent other nodes never hear it). A cached "ok" — for md_ or for pf- — would let another node serve
+   * a deleted account's files for up to the cache's lifetime. So every request does one primary-key read (md_: media joined to its
+   * owner; pf-: users). A database error throws: the request fails and nothing is served (fail closed).
+   * Order on /media/ (server.js): goneGate → paid mediaGate → communityGate → serve. */
+  const PF = /^\/?(?:media\/)?pf-(u_[a-z0-9]+)-/i;
+  async function goneGate(name) {
+    const n = String(name || ""), mm = MID.exec(n), pm = mm ? null : PF.exec(n);
+    if (!mm && !pm) return "ok";
+    if (mm) {
+      const r = await db.get("SELECT m.status AS ms, u.status AS us FROM media m LEFT JOIN users u ON u.id=m.owner WHERE m.id=$1", [mm[1]]);
+      // no media row → deny: every /media/md_ file is written by ingest together with its row, and erasure keeps the row
+      // (deleted/purged), so a file without a row is an orphan (a lost row, a half-finished upload, a copied blob)
+      if (!r || GONE.has(r.ms) || r.us === "deleted" || r.us == null) { gateCache.delete(mm[1]); return "deny"; }
+      return "ok";
+    }
+    const r = await db.get("SELECT status FROM users WHERE id=$1", [pm[1]]);
+    return !r || r.status === "deleted" ? "deny" : "ok"; // a profile image whose account no longer exists is never public
+  }
+  /** the community gate's own direct check of the media record (no cache): missing / deleted / purged → gone */
+  async function mediaRecordGone(mid) {
+    const r = await db.get("SELECT status FROM media WHERE id=$1", [mid]);
+    if (!r || GONE.has(r.status)) { gateCache.delete(mid); return true; }
+    return false;
+  }
   async function communityGate(req, name) {
     const mm = MID.exec(String(name || "")); if (!mm) return "public";
-    const ref = await privateRefs(mm[1]); if (!ref || !ref.cids.length) return "public";
+    if (await mediaRecordGone(mm[1])) return "deny";
+    const ref = await privateRefs(mm[1]); if (!ref || ref.gone) return "deny"; // the row vanished since goneGate read it
+    if (!ref.cids.length) return "public";
     const user = req.user || (await ctx.services.users.resolve(req).catch(() => null));
     if (!user) return "deny";
     if (user.role === "admin" || user.id === ref.owner) return "private";
@@ -481,9 +536,10 @@ module.exports = (ctx) => {
   /** expired sessions: temp chunk files + rows; plus orphan dirs (chunks.sweep) */
   async function sweepUploads(t = Date.now()) {
     let n = 0;
-    try { n += chunks.sweep(t); } catch { /* best effort */ }
-    const rows = await db.all("SELECT id FROM upload_sessions WHERE expires_at < $1", [new Date(t).toISOString()]).catch(() => []);
-    for (const r of rows) { chunks.drop(r.id); await sess.del(r.id).catch(() => { }); n++; }
+    try { n += chunks.sweep(t); } catch (e) { LOG.warn("upload sweep failed", { code: e.code || "error" }); }
+    const rows = await db.all("SELECT id FROM upload_sessions WHERE expires_at < $1", [new Date(t).toISOString()]);
+    // the row goes only after its temp dir is gone, so a dir that could not be removed stays traceable for the next sweep
+    for (const r of rows) { try { chunks.remove(r.id); await sess.del(r.id); n++; } catch (e) { LOG.warn("expired upload not removed", { upload: r.id, code: e.code || "error" }); } }
     return n;
   }
   /** owner-scoped session lookup: unknown/expired → 404, someone else's → 403 */
@@ -508,9 +564,12 @@ module.exports = (ctx) => {
     if (durable && durable.usage) { const u = await durable.usage().catch(() => null); if (u && u.total + size > u.maxTotal) throw new HttpError(413, "مساحة التخزين ممتلئة مؤقتاً", "storage_full"); }
     if (!rl.hit("upload", user.id)) throw E.rate();
     const filename = [...String(b.filename || "file")].filter(c => c.charCodeAt(0) >= 32 && c !== "/" && c !== "\\").join("").slice(0, 200) || "file";
-    const m = chunks.init({ owner: user.id, filename, mime, kind, size });
-    if (!m) throw new HttpError(429, "لديك رفعات غير مكتملة كثيرة، أكملها أو انتظر", "too_many_uploads");
-    try { await sess.insert(m); } catch (e) { chunks.drop(m.id); throw e; }
+    const m = await G.write(user.id, async () => {
+      const m = chunks.init({ owner: user.id, filename, mime, kind, size });
+      if (!m) throw new HttpError(429, "لديك رفعات غير مكتملة كثيرة، أكملها أو انتظر", "too_many_uploads");
+      try { await sess.insert(m); } catch (e) { chunks.drop(m.id); throw e; }
+      return m;
+    }, async (m) => { chunks.remove(m.id); await sess.del(m.id); });
     return chunks.view(m);
   }
   async function chunkPut(user, uid, index, buf) {
@@ -520,8 +579,10 @@ module.exports = (ctx) => {
     const want = chunks.expectedLen(m, i);
     if (!buf || buf.length > m.chunkSize) throw new HttpError(413, "الجزء أكبر من الحجم المسموح", "chunk_too_large");
     if (buf.length !== want) throw E.bad(`حجم الجزء غير صحيح (المتوقع ${want} بايت)`);
-    chunks.putChunk(m, i, buf);
-    await sess.touch(m).catch(() => { }); // a legacy (disk-only) session has no row: nothing to update
+    await G.write(user.id, async () => {
+      chunks.putChunk(m, i, buf);
+      await sess.touch(m).catch(() => { }); // a legacy (disk-only) session has no row: nothing to update
+    }, async () => { chunks.remove(m.id); await sess.del(m.id); });
     return { uploadId: m.id, index: i, received: m.received.length, totalChunks: m.total };
   }
   async function chunkComplete(user, uid) {
@@ -561,7 +622,7 @@ module.exports = (ctx) => {
   async function storageFiles() {
     const map = new Map(); // name → {size, at}
     try { for (const f of fs.readdirSync(disk.dir)) { const st = fs.statSync(path.join(disk.dir, f)); if (st.isFile()) map.set(f, { size: st.size, at: st.mtimeMs, disk: true }); } } catch { }
-    if (durable) for (const r of await db.all("SELECT key, size, created_at FROM blobs").catch(() => [])) { const o = map.get(r.key) || { size: Number(r.size), at: new Date(r.created_at).getTime() }; o.db = true; map.set(r.key, o); }
+    if (durable) for (const r of await db.all("SELECT key, size, created_at FROM blobs WHERE mime<>$1", [TOMBSTONE]).catch(() => [])) { const o = map.get(r.key) || { size: Number(r.size), at: new Date(r.created_at).getTime() }; o.db = true; map.set(r.key, o); }
     return map;
   }
   let textCols = null;
@@ -594,7 +655,7 @@ module.exports = (ctx) => {
     for (const [f, o] of files) { const k = kindOfFile(f); byKind[k] ||= { files: 0, bytes: 0 }; byKind[k].files++; byKind[k].bytes += o.size; }
     const total = [...files.values()].reduce((n, o) => n + o.size, 0);
     const counts = await db.all("SELECT kind, status, COUNT(*) n FROM media GROUP BY kind, status").catch(() => []);
-    const out = { total, files: files.size, byKind, media: counts.map(r => ({ kind: r.kind, status: r.status, n: Number(r.n) })), db: durable ? await durable.usage().catch(() => null) : null, mp4Policy: skipMp4WhenHls() ? "360" : "720" };
+    const out = { total, files: files.size, byKind, media: counts.map(r => ({ kind: r.kind, status: r.status, n: Number(r.n) })), db: durable ? await durable.usage().catch(() => null) : null, tombstones: durable ? await durable.tombstones() : null, mp4Policy: skipMp4WhenHls() ? "360" : "720" };
     if (!orphans) return out;
     const ids = new Set((await db.all("SELECT id FROM media").catch(() => [])).map(r => r.id));
     const loose = [];
@@ -605,25 +666,75 @@ module.exports = (ctx) => {
     out.orphans = { files: loose.slice(0, 500), unused, bytes: loose.reduce((n, x) => n + x.bytes, 0) + unused.reduce((n, x) => n + x.bytes, 0) };
     return out;
   }
-  async function dropStored(name) { if (durable && durable.del) await durable.del(name).catch(() => { }); try { fs.rmSync(disk.path(name), { force: true }); } catch { } }
+  /** v2.212.1: strict — the durable row (tombstone-safe) and the working disk copy; absent = fine, any other failure throws */
+  async function dropStored(name) { name = path.basename(String(name || "")); if (!name) return; if (durable) await durable.del(name); unlinkStrict(disk.path(name)); }
+  /** every stored name of one media item: its storage_key, the original `mid.ext` and every output `mid_*` (HLS playlists and
+   * segments, MP4 ladder, preview, poster jpg/webp, storyboard sprite + VTT, captions, trim working copy) — on disk and in the
+   * durable store. Ids are [a-z0-9] only, so the prefixes `mid_` / `mid.` can never match another media item. */
+  async function mediaFileNames(m) {
+    const names = new Set(), pre = [m.id + "_", m.id + "."];
+    if (m.storage_key) names.add(path.basename(m.storage_key));
+    try { for (const f of fs.readdirSync(disk.dir)) if (pre.some(p => f.startsWith(p))) names.add(f); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    if (durable) for (const p of pre) for (const f of await durable.list(p)) names.add(f.key);
+    return [...names];
+  }
+  /** one item's files (strict), then — unless keepRow — its row. A failure keeps the row (owner + key) for erasure/reconcile. */
+  async function removeMediaItem(m, owner, { keepRow = false } = {}) {
+    for (const f of await mediaFileNames(m)) await dropStored(f);
+    if (!keepRow) await db.run("DELETE FROM media WHERE id=$1 AND owner=$2", [m.id, owner]);
+  }
+  /** account erasure: removes the FILES of every media item the account owns (not only the row status). Each item is first
+   * marked 'deleted' (served as 404 at once); once all its files are gone it becomes 'purged'. A file that cannot be removed
+   * leaves its item 'deleted' with its id and storage_key intact, and the call throws — a retry finds the same files again. */
+  async function eraseOwnerFiles(uid) {
+    const rows = await db.all("SELECT id, kind, storage_key, status FROM media WHERE owner=$1 AND status<>'purged'", [uid]);
+    if (rows.length) {
+      await db.run("UPDATE media SET status='deleted' WHERE owner=$1 AND status<>'purged'", [uid]); // throws → nothing below runs, cache untouched
+      // v2.212.1 (pre-merge round): only after the rows are 'deleted', and before any file is removed — drop this node's cached
+      // gate entries now (the bus delivers asynchronously) and tell every node. Payload: media ids + reason only.
+      const ids = rows.map((r) => r.id);
+      forgetGate(ids);
+      bus.emit("MEDIA_DELETED", { media: ids, reason: "account_erasure" });
+    }
+    let files = 0, items = 0; const failed = [];
+    for (const m of rows) {
+      let ok = true;
+      for (const f of await mediaFileNames(m)) {
+        try { await dropStored(f); files++; }
+        catch (e) { ok = false; failed.push(f); LOG.error("media file delete failed", { media: m.id, file: f, code: e.code || e.status || "error" }); }
+      }
+      if (ok) { await db.run("UPDATE media SET status='purged', variants=$1 WHERE id=$2 AND owner=$3", [{ purgedAt: now(), reason: "account_erasure", kind: m.kind }, m.id, uid]); items++; }
+    }
+    // resumable uploads that never became media: DB sessions and disk-only manifests of this account
+    const ups = new Set([...(await db.all("SELECT id FROM upload_sessions WHERE owner=$1", [uid])).map(r => r.id), ...chunks.ownedBy(uid)]);
+    let uploads = 0;
+    for (const u of ups) {
+      try { chunks.remove(u); await db.run("DELETE FROM upload_sessions WHERE id=$1 AND owner=$2", [u, uid]); uploads++; }
+      catch (e) { failed.push("upload:" + u); LOG.error("upload session delete failed", { upload: u, code: e.code || "error" }); }
+    }
+    if (failed.length) throw Object.assign(new Error(`media erasure incomplete: ${failed.length} file(s) not deleted`), { code: "media_erasure_incomplete", failed });
+    return { media: items, files, uploads };
+  }
   /** deletes only what a fresh dry run still reports AND the admin confirmed by name/id */
   async function cleanOrphans(user, b) {
     const want = { files: new Set(Array.isArray(b.files) ? b.files.map(String) : []), unused: new Set(Array.isArray(b.unused) ? b.unused.map(String) : []) };
     if (!want.files.size && !want.unused.size) throw E.bad("لا شيء محدد للحذف");
     const r = await storageReport({ orphans: true }); let files = 0, media = 0, bytes = 0;
-    for (const f of r.orphans.files) if (want.files.has(f.name)) { await dropStored(f.name); files++; bytes += f.bytes; }
+    let failed = 0;
+    for (const f of r.orphans.files) if (want.files.has(f.name)) { try { await dropStored(f.name); files++; bytes += f.bytes; } catch (e) { failed++; LOG.error("orphan file delete failed", { file: f.name, code: e.code || "error" }); } }
     for (const u of r.orphans.unused) if (want.unused.has(u.id)) {
       const m = await db.get("SELECT * FROM media WHERE id=$1", [u.id]); if (!m) continue;
-      await cleanOutputs(u.id); await dropStored(path.basename(m.storage_key));
+      let ok = true; for (const f of await mediaFileNames(m)) { try { await dropStored(f); } catch (e) { ok = false; failed++; LOG.error("orphan media delete failed", { media: m.id, code: e.code || "error" }); } }
+      if (!ok) continue; // the row keeps its id and key: the next cleanup finds the same files
       await db.run("UPDATE media SET status='purged', variants=$1 WHERE id=$2", [{ purgedAt: now(), purgedBy: user.id, kind: m.kind }, u.id]);
       media++; bytes += u.bytes;
     }
-    ctx.audit?.("storage_orphans_cleaned", "media", `${files} files, ${media} media, ${bytes} bytes`, user.id);
-    return { files, media, bytes };
+    ctx.audit?.("storage_orphans_cleaned", "media", `${files} files, ${media} media, ${bytes} bytes${failed ? `, ${failed} failed` : ""}`, user.id);
+    return { files, media, bytes, failed };
   }
   const adminOnly = (fn) => ctx.requireUser(async (req) => { if (req.user.role !== "admin") throw E.forbid(); return fn(req); });
   ctx.router.get("/api/admin/storage", adminOnly(async (req) => ({ storage: await storageReport({ orphans: req.query.orphans === "1" }) })));
   ctx.router.post("/api/admin/storage/cleanup", adminOnly(async (req) => ({ cleaned: await cleanOrphans(req.user, req.body || {}) })));
   ctx.router.get("/api/admin/queue", ctx.requireUser(async (req) => { if (req.user.role !== "admin") throw E.forbid(); return { stats: await ctx.queue.stats(), failed: await db.all("SELECT id, kind, attempts, error, created_at FROM media_jobs WHERE status='failed' ORDER BY created_at DESC LIMIT 20"), asr: asr.available }; }));
-  return { storageReport, cleanOrphans, setTrim, validTrim, serve, communityGate, parseRange, limits, ingest, chunks, sweepUploads, markFailed, retry, processVideo, ladderFor, segFor, isFaststart, cleanOutputs, processAudio, finishVideoPost, finishMediaPost, toVtt, storage, ensureLocal, persistOutputs };
+  return { eraseOwnerFiles, mediaFileNames, dropStored, storageReport, cleanOrphans, setTrim, validTrim, serve, communityGate, goneGate, parseRange, limits, ingest, chunks, sweepUploads, markFailed, retry, processVideo, ladderFor, segFor, isFaststart, cleanOutputs, processAudio, finishVideoPost, finishMediaPost, toVtt, storage, ensureLocal, persistOutputs };
 };
