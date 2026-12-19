@@ -84,11 +84,11 @@ test("migration 109: market_order_events with ikey UNIQUE and an order+date inde
   assert.ok(idx.some((i) => Number(i.unique) === 1 && /ikey/.test(i.name)), "ikey unique");
   const lid = await listing(S, 5); const oid = await paidOrder(B1, lid);
   const n0 = Number((await db().get("SELECT COUNT(*) AS n FROM market_orders")).n);
-  assert.deepEqual(await mig.down(db(), 1), ["109_market_order_events"]);
+  assert.deepEqual(await mig.down(db(), 2), ["110_erasure_lease_digital_retention", "109_market_order_events"]); // v2.212.1: 110 sits on top
   await assert.rejects(() => db().get("SELECT 1 FROM market_order_events"));
   assert.equal(Number((await db().get("SELECT COUNT(*) AS n FROM market_orders")).n), n0, "no order lost");
   assert.ok(await db().get("SELECT 1 FROM market_stock_moves LIMIT 1"), "108 untouched");
-  assert.deepEqual(await mig.up(db()), ["109_market_order_events"]);
+  assert.deepEqual(await mig.up(db()), ["109_market_order_events", "110_erasure_lease_digital_retention"]);
   assert.equal((await orow(oid)).status, "paid_held");
 });
 

@@ -268,10 +268,15 @@ module.exports = (ctx) => {
     if (emoji && m.sender !== user.id) bus.emit("MESSAGE_REACTED", { conv: m.conv, message: mid, actor: user.id, owner: m.sender, emoji });
     return { reactions };
   }
+  /** v2.212.1: per attachment, the FILE first and only then its row. A file that cannot be removed keeps its row (id → key
+   * chat/<id>) and is logged; sweep() retries every row whose message is gone. Returns the ids that failed. */
   async function dropBlobs(where, args) {
-    const blobs = await db.all(`SELECT id FROM chat_blobs WHERE ${where}`, args);
-    for (const b of blobs) await ctx.storage.del("chat/" + b.id).catch(() => { });
-    if (blobs.length) await db.run(`DELETE FROM chat_blobs WHERE id IN (${inList(blobs.map(b => b.id))})`, blobs.map(b => b.id));
+    const blobs = await db.all(`SELECT id FROM chat_blobs WHERE ${where}`, args), failed = [];
+    for (const b of blobs) {
+      try { await ctx.storage.del("chat/" + b.id); await db.run("DELETE FROM chat_blobs WHERE id=$1", [b.id]); }
+      catch (e) { failed.push(b.id); require("../lib/log").log.error("chat attachment delete failed; kept for retry", { blob: b.id, code: e?.code || e?.status || "error" }); }
+    }
+    return failed;
   }
   async function deleteForEveryone(user, mid) {
     const m = await db.get("SELECT m.id, m.conv, m.sender, m.created_at, m.deleted_at, c.kind FROM messages m JOIN conversations c ON c.id=m.conv WHERE m.id=$1", [mid]);
@@ -312,8 +317,10 @@ module.exports = (ctx) => {
     if (c.e2ee || req.query.enc === "1") enc = 1; // opaque ciphertext: the server cannot (and must not) inspect it
     else { const hit = MAGIC.find(([, t]) => t(buf)); if (!hit) throw E.bad("نوع ملف غير مدعوم"); mime = hit[0]; }
     const bid = id("cb");
-    await ctx.storage.put("chat/" + bid, buf, mime);
-    await db.run("INSERT INTO chat_blobs(id,conv,owner,mime,size,enc,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)", [bid, cid, user.id, mime, buf.length, enc, now()]);
+    await (ctx.erasureGuard || { write: (_u, fn) => fn() }).write(user.id, async () => {
+      await ctx.storage.put("chat/" + bid, buf, mime);
+      await db.run("INSERT INTO chat_blobs(id,conv,owner,mime,size,enc,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)", [bid, cid, user.id, mime, buf.length, enc, now()]);
+    }, async () => { await ctx.storage.del("chat/" + bid); await db.run("DELETE FROM chat_blobs WHERE id=$1 AND owner=$2", [bid, user.id]); });
     return { blob: { id: bid, mime, size: buf.length, enc: !!enc } };
   }
   async function serveBlob(user, bid, res) {
@@ -337,6 +344,8 @@ module.exports = (ctx) => {
       for (const cid of new Set(gone.map(g => g.conv))) await fanout(cid, "chat", { type: "expired", conv: cid, msgs: gone.filter(g => g.conv === cid).map(g => g.id) }).catch(() => { });
     }
     await dropBlobs("msg IS NULL AND created_at < $1", [iso(Date.now() - 864e5)]); // abandoned uploads
+    // retry: attachments whose message was deleted or has expired but whose file could not be removed earlier
+    await dropBlobs("msg IS NOT NULL AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.id=chat_blobs.msg AND m.deleted_at IS NULL) LIMIT 200", []);
     return gone.length;
   }
   ctx.scheduler.every("chatExpiry", 30e3, sweep);

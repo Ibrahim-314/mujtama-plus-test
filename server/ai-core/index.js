@@ -34,7 +34,7 @@ module.exports = function createAICore(ctx, opts = {}) {
   const usage = require("./usage")({ db, now, newId });
   const isMinor = async (uid) => { try { return !!(await ctx.services?.minors?.isMinorUser?.(uid)); } catch { return false; } };
   // v2.191 (phase 4): image / file input — stored in the app's existing storage, sent only with the member's own send
-  const attachments = require("./attachments")({ db, storage: ctx.storage, perms, now, newId, logger });
+  const attachments = require("./attachments")({ db, storage: ctx.storage, perms, now, newId, logger, guard: ctx.erasureGuard });
   const router = require("./router")({ db, registry, connections, perms, usage, isMinor, fetchImpl, referer: env.PUBLIC_ORIGIN, clock, attachments });
   const conversations = require("./conversations")({ db, router, perms, now, newId, connections, attachments });
   const consumers = require("./consumers")();

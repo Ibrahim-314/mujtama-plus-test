@@ -56,6 +56,7 @@ async function createApp(overrides = {}) {
   const ctx = { db, bus, cache, rl, realtime, router, config, services: {}, STREAM, scale };
   ctx.policy = require("./lib/policy").createPolicy(db);
   ctx.storage = require("./lib/storage").createStorage(config.storageDir, { db, log, driver: config.storageDriver }); // STORAGE_DRIVER=db keeps media in the database
+  ctx.erasureGuard = require("./lib/erasure-guard")(db, { log }); // v2.212.1: no upload can outlive an account erasure
   ctx.queue = require("./lib/queue").createQueue(db, { log });
   ctx.analytics = require("./lib/analytics").createAnalytics({ log });
   ctx.scheduler = require("./lib/scheduler").createScheduler(db, { log });
@@ -289,7 +290,11 @@ async function createApp(overrides = {}) {
     // event reminders, recurrence and status now run as a leased scheduled job (services/events-plus.js)
     // location trends are a leased 5-minute scheduled job in services/trends.js (Phase 23)
     job("reputation", 30 * 60e3, () => ctx.services.reputation.reputationJob()),
-    job("sessionCleanup", 3600e3, () => db.run("DELETE FROM sessions WHERE expires_at < $1", [now()]))
+    job("sessionCleanup", 3600e3, () => db.run("DELETE FROM sessions WHERE expires_at < $1", [now()])),
+    // v2.212.1: aif/ files with no ai_attachments row (older than 1 h) — see ai-core/attachments.js sweepOrphans
+    job("aiAttachmentOrphans", 6 * 3600e3, () => ctx.aiCore?.attachments?.sweepOrphans?.()),
+    // v2.212.1: finish deletions whose final tombstone-row delete failed (result in ctx.jobsState.storageTombstones)
+    job("storageTombstones", 3600e3, async () => { const r = await ctx.storage.purgeTombstones?.(); if (r?.failed) throw new Error(`${r.failed} tombstone(s) not purged`); })
   ];
   if (!overrides.worker && process.env.MEDIA_WORKER !== "external") ctx.queue.start(overrides.queuePollMs || 1000);
   const server = http.createServer(handle);

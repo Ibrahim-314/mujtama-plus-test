@@ -112,9 +112,12 @@ test("deleting a chat message removes its blob row (disappearing content stays g
   assert.equal((await B.get(`/api/chat/blobs/${up.blob.id}`)).status, 404);
 });
 
+/* v2.212.1 (pre-merge round): /media/md_* is served only for an item with a live media record (goneGate), so files these tests
+ * write straight to storage get the record a real upload would have had. */
+const mediaRow = (id, key, kind = "image", mime = "image/png") => app.ctx.db.run("INSERT INTO media(id,owner,kind,mime,size,storage_key,status,variants,created_at) VALUES($1,$2,$3,$4,1,$5,'ready','{}',$6) ON CONFLICT (id) DO NOTHING", [id, A.id, kind, mime, key, new Date().toISOString()]);
 test("read-through: a disk-only file is served, copied into the database, and the disk file is kept", async () => {
   const legacy = png(1200), name = "md_legacyfile01.png";
-  fs.writeFileSync(path.join(storageDir, name), legacy);
+  fs.writeFileSync(path.join(storageDir, name), legacy); await mediaRow("md_legacyfile01", name);
   assert.equal(await app.ctx.db.get("SELECT 1 AS x FROM blobs WHERE key=$1", [name]), undefined);
   const r = await A.get("/media/" + name, { Range: "bytes=0-15" });
   assert.equal(r.status, 206); assert.ok(Buffer.from(await r.arrayBuffer()).equals(legacy.subarray(0, 16)));
@@ -136,7 +139,7 @@ test("video pipeline outputs are persisted to the database (persistOutputs) and 
   fs.writeFileSync(path.join(storageDir, `${mid}_360.m3u8`), "#EXTM3U\n");
   fs.writeFileSync(path.join(storageDir, `${mid}_360_000.ts`), crypto.randomBytes(900));
   fs.writeFileSync(path.join(storageDir, "md_other_poster.jpg"), "x");
-  await media.persistOutputs(mid);
+  await media.persistOutputs(mid); await mediaRow(mid, `${mid}.mp4`, "video", "video/mp4");
   const keys = (await app.ctx.db.all("SELECT key FROM blobs WHERE key LIKE $1 ORDER BY key", [mid + "%"])).map(r => r.key);
   assert.deepEqual(keys, [`${mid}_360.m3u8`, `${mid}_360_000.ts`]);
   const ts = await A.get(`/media/${mid}_360.m3u8`); assert.equal(ts.status, 200); assert.equal(ts.headers.get("content-type"), require("../lib/http").MIME[".m3u8"] || "application/octet-stream"); await ts.arrayBuffer();
@@ -207,6 +210,7 @@ test("import script: tar and directory imports are idempotent, verified, and nev
   for (const [k, v] of Object.entries(before)) assert.equal(after[k], v, "existing rows untouched: " + k);
   assert.equal(after["chat/cb_imp00001"], crypto.createHash("sha256").update(files["chat/cb_imp00001"]).digest("hex"));
   for (const k of Object.keys(files)) assert.ok(fs.existsSync(path.join(src, k)), "source files kept");
+  await mediaRow("md_imp00001", "md_imp00001.png");
   const r = await A.get("/media/md_imp00001.png"); assert.equal(r.status, 200); assert.ok(Buffer.from(await r.arrayBuffer()).equals(files["md_imp00001.png"]));
   const orig = await A.get("/media/" + state.img.key); assert.ok(Buffer.from(await orig.arrayBuffer()).equals(state.img.img), "existing key not overwritten");
 });
