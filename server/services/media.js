@@ -461,16 +461,22 @@ module.exports = (ctx) => {
   const MID = /^\/?(?:media\/)?(md_[a-z0-9]{4,40})/i, gateCache = new Map(), GATE_TTL = 10e3;
   async function privateRefs(mid) {
     const hit = gateCache.get(mid); if (hit && hit.until > Date.now()) return hit.v;
-    const m = await db.get("SELECT id, owner FROM media WHERE id=$1", [mid]);
-    const v = !m ? null : { owner: m.owner, cids: (await db.all("SELECT DISTINCT p.community AS cid FROM posts p JOIN communities c ON c.id=p.community WHERE p.author=$1 AND c.type<>'public' AND CAST(p.data AS TEXT) LIKE $2", [m.owner, "%" + mid + "%"])).map(r => r.cid) };
+    const m = await db.get("SELECT id, owner, status FROM media WHERE id=$1", [mid]);
+    // v2.212.1 (pre-merge round): a deleted / purged item is never served, whatever copy of its files storage may still hold
+    const v = !m ? null : GONE.has(m.status) ? { owner: m.owner, gone: true, cids: [] } : { owner: m.owner, cids: (await db.all("SELECT DISTINCT p.community AS cid FROM posts p JOIN communities c ON c.id=p.community WHERE p.author=$1 AND c.type<>'public' AND CAST(p.data AS TEXT) LIKE $2", [m.owner, "%" + mid + "%"])).map(r => r.cid) };
     if (gateCache.size > 5000) gateCache.clear();
     gateCache.set(mid, { v, until: Date.now() + GATE_TTL });
     return v;
   }
   for (const ev of ["POST_CREATED", "POST_UPDATED"]) bus.on(ev, () => gateCache.clear()); // a new / edited post may make a media id private: never serve it from a stale "public" entry
+  /* v2.212.1 (pre-merge round): MEDIA_DELETED { media: [ids], reason } — emitted once items were marked deleted; every node drops
+   * their cached gate entries (this node also drops them synchronously before emitting, see eraseOwnerFiles). Ids only, no owner. */
+  const forgetGate = (ids) => { for (const id of ids || []) gateCache.delete(String(id)); };
+  bus.on("MEDIA_DELETED", (e) => forgetGate(e && e.media));
   async function communityGate(req, name) {
     const mm = MID.exec(String(name || "")); if (!mm) return "public";
-    const ref = await privateRefs(mm[1]); if (!ref || !ref.cids.length) return "public";
+    const ref = await privateRefs(mm[1]); if (ref && ref.gone) return "deny";
+    if (!ref || !ref.cids.length) return "public";
     const user = req.user || (await ctx.services.users.resolve(req).catch(() => null));
     if (!user) return "deny";
     if (user.role === "admin" || user.id === ref.owner) return "private";
@@ -652,7 +658,14 @@ module.exports = (ctx) => {
    * leaves its item 'deleted' with its id and storage_key intact, and the call throws — a retry finds the same files again. */
   async function eraseOwnerFiles(uid) {
     const rows = await db.all("SELECT id, kind, storage_key, status FROM media WHERE owner=$1 AND status<>'purged'", [uid]);
-    if (rows.length) await db.run("UPDATE media SET status='deleted' WHERE owner=$1 AND status<>'purged'", [uid]);
+    if (rows.length) {
+      await db.run("UPDATE media SET status='deleted' WHERE owner=$1 AND status<>'purged'", [uid]); // throws → nothing below runs, cache untouched
+      // v2.212.1 (pre-merge round): only after the rows are 'deleted', and before any file is removed — drop this node's cached
+      // gate entries now (the bus delivers asynchronously) and tell every node. Payload: media ids + reason only.
+      const ids = rows.map((r) => r.id);
+      forgetGate(ids);
+      bus.emit("MEDIA_DELETED", { media: ids, reason: "account_erasure" });
+    }
     let files = 0, items = 0; const failed = [];
     for (const m of rows) {
       let ok = true;
