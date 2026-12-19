@@ -146,3 +146,18 @@ test("G5: private-community rules unchanged — member / uploader 200, outsider 
   await db().run("UPDATE media SET status='deleted' WHERE id=$1", [m.id]);
   assert.equal(await st(memb.cookie), 404, "member after delete"); assert.equal(await st(owner.cookie), 404, "uploader after delete");
 });
+
+test("G6: profile images (pf-) — live account served (GET/Range/HEAD); missing or deleted account → 404; database error → not served", async () => {
+  const u = await mk("mdg_g6"), st = H.app.ctx.storage;
+  const key = `pf-${u.id}-avatar-${"e".repeat(10)}-128.webp`, ghost = `pf-u_nosuchacct9-avatar-${"f".repeat(10)}-128.webp`;
+  await st.put(key, PNG, "image/webp"); await st.put(ghost, PNG, "image/webp");
+  const three = async (k) => { const out = []; for (const [m, h] of [["GET", {}], ["GET", { Range: "bytes=0-9" }], ["HEAD", {}]]) { const r = await fetch(H.base + "/media/" + k, { method: m, headers: h }); await r.arrayBuffer(); out.push(r.status); } return out; };
+  assert.deepEqual(await three(key), [200, 206, 200]);
+  assert.deepEqual(await three(ghost), [404, 404, 404], "account does not exist");
+  const d = db(), get0 = d.get;
+  d.get = async function (sql, params) { if (/SELECT status FROM users WHERE id/.test(sql)) throw new Error("simulated database failure"); return get0.call(this, sql, params); };
+  try { const r = await fetch(H.base + "/media/" + key); const b = Buffer.from(await r.arrayBuffer()); assert.ok(r.status >= 500, "fails closed: " + r.status); assert.ok(!b.equals(PNG)); }
+  finally { d.get = get0; }
+  await d.run("UPDATE users SET status='deleted' WHERE id=$1", [u.id]); // no event at all
+  assert.deepEqual(await three(key), [404, 404, 404], "deleted account → 404 at once");
+});

@@ -470,24 +470,41 @@ module.exports = (ctx) => {
   }
   for (const ev of ["POST_CREATED", "POST_UPDATED"]) bus.on(ev, () => gateCache.clear()); // a new / edited post may make a media id private: never serve it from a stale "public" entry
   /* v2.212.1 (pre-merge round): MEDIA_DELETED { media: [ids], reason } — emitted once items were marked deleted; a node that receives
-   * it drops those cached gate entries (this node drops them synchronously before emitting, see eraseOwnerFiles). Ids only, no owner.
-   * It is an optimisation, not the guarantee: goneGate reads the status on every request. */
+   * it drops those cached community-gate entries (this node drops them synchronously before emitting, see eraseOwnerFiles). Ids only,
+   * no owner. It is an optimisation, never the guarantee: the existence/status checks below read the database on every request. */
   const forgetGate = (ids) => { for (const id of ids || []) gateCache.delete(String(id)); };
   bus.on("MEDIA_DELETED", (e) => forgetGate(e && e.media));
-  /* v2.212.1 (pre-merge round): the existence + status check of an md_ item never trusts the gate cache. MEDIA_DELETED is only a
-   * hint: on NATS the bus uses a queue group (each event reaches ONE node of the cluster), and with NATS down another node never hears
-   * it, so a node's cached "allowed" entry could outlive the deletion for up to GATE_TTL. One primary-key read per request closes that
-   * window on every node, whatever the cache or the bus does:
-   *   no row (an md_ file with no record) → deny · 'deleted' / 'purged' → deny · any other status → continue to the community check ·
-   *   a database error throws: the request fails and nothing is served (fail closed). */
-  async function goneGate(mid) {
+  /* v2.213 (phase 0) + v2.212.1 integration: media of a deleted account, an md_ file without its media row, a media row marked
+   * deleted/purged, and a profile image (/media/pf-<uid>-…) of an account that is deleted or does not exist are never served — even
+   * while the blob still exists. Answers 404 (existence is not leaked). Active members' media is unchanged.
+   * NO CACHE, on purpose: the deletion event cannot be the guarantee (on NATS the bus uses a queue group, so an event reaches ONE node of
+   * the cluster; with NATS down or absent other nodes never hear it). A cached "ok" — for md_ or for pf- — would let another node serve
+   * a deleted account's files for up to the cache's lifetime. So every request does one primary-key read (md_: media joined to its
+   * owner; pf-: users). A database error throws: the request fails and nothing is served (fail closed).
+   * Order on /media/ (server.js): goneGate → paid mediaGate → communityGate → serve. */
+  const PF = /^\/?(?:media\/)?pf-(u_[a-z0-9]+)-/i;
+  async function goneGate(name) {
+    const n = String(name || ""), mm = MID.exec(n), pm = mm ? null : PF.exec(n);
+    if (!mm && !pm) return "ok";
+    if (mm) {
+      const r = await db.get("SELECT m.status AS ms, u.status AS us FROM media m LEFT JOIN users u ON u.id=m.owner WHERE m.id=$1", [mm[1]]);
+      // no media row → deny: every /media/md_ file is written by ingest together with its row, and erasure keeps the row
+      // (deleted/purged), so a file without a row is an orphan (a lost row, a half-finished upload, a copied blob)
+      if (!r || GONE.has(r.ms) || r.us === "deleted" || r.us == null) { gateCache.delete(mm[1]); return "deny"; }
+      return "ok";
+    }
+    const r = await db.get("SELECT status FROM users WHERE id=$1", [pm[1]]);
+    return !r || r.status === "deleted" ? "deny" : "ok"; // a profile image whose account no longer exists is never public
+  }
+  /** the community gate's own direct check of the media record (no cache): missing / deleted / purged → gone */
+  async function mediaRecordGone(mid) {
     const r = await db.get("SELECT status FROM media WHERE id=$1", [mid]);
     if (!r || GONE.has(r.status)) { gateCache.delete(mid); return true; }
     return false;
   }
   async function communityGate(req, name) {
     const mm = MID.exec(String(name || "")); if (!mm) return "public";
-    if (await goneGate(mm[1])) return "deny";
+    if (await mediaRecordGone(mm[1])) return "deny";
     const ref = await privateRefs(mm[1]); if (!ref || ref.gone) return "deny"; // the row vanished since goneGate read it
     if (!ref.cids.length) return "public";
     const user = req.user || (await ctx.services.users.resolve(req).catch(() => null));
@@ -719,5 +736,5 @@ module.exports = (ctx) => {
   ctx.router.get("/api/admin/storage", adminOnly(async (req) => ({ storage: await storageReport({ orphans: req.query.orphans === "1" }) })));
   ctx.router.post("/api/admin/storage/cleanup", adminOnly(async (req) => ({ cleaned: await cleanOrphans(req.user, req.body || {}) })));
   ctx.router.get("/api/admin/queue", ctx.requireUser(async (req) => { if (req.user.role !== "admin") throw E.forbid(); return { stats: await ctx.queue.stats(), failed: await db.all("SELECT id, kind, attempts, error, created_at FROM media_jobs WHERE status='failed' ORDER BY created_at DESC LIMIT 20"), asr: asr.available }; }));
-  return { eraseOwnerFiles, mediaFileNames, dropStored, storageReport, cleanOrphans, setTrim, validTrim, serve, communityGate, parseRange, limits, ingest, chunks, sweepUploads, markFailed, retry, processVideo, ladderFor, segFor, isFaststart, cleanOutputs, processAudio, finishVideoPost, finishMediaPost, toVtt, storage, ensureLocal, persistOutputs };
+  return { eraseOwnerFiles, mediaFileNames, dropStored, storageReport, cleanOrphans, setTrim, validTrim, serve, communityGate, goneGate, parseRange, limits, ingest, chunks, sweepUploads, markFailed, retry, processVideo, ladderFor, segFor, isFaststart, cleanOutputs, processAudio, finishVideoPost, finishMediaPost, toVtt, storage, ensureLocal, persistOutputs };
 };

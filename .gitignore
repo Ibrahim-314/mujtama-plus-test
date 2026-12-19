@@ -22,3 +22,12 @@ ltr-leftovers.json
 /server/storage/
 /secrets/
 /ops/pgbouncer/pgbouncer.env
+
+# v2.213.0 integration: local SQLite databases (default server/data.sqlite, its WAL/SHM journals) and secret env files
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+.env.*
+!.env.example

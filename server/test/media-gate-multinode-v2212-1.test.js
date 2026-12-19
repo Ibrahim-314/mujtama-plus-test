@@ -8,6 +8,10 @@
  *   N1 real NATS, file deletion fails: B 404 at once, file still stored; the event reached exactly one node (queue group).
  *   N2 real NATS, file deletion succeeds: B 404, files gone.
  *   N3 real NATS stopped mid-run: A erases while disconnected → B 404 at once.
+ *   PF1 profile images (pf-<uid>-…), no NATS: B served (and would have cached) an avatar + cover → A runs the REAL account erasure
+ *       (status 'deleted', USER_ANONYMISED) while a copy stays in storage → B 404 at once on GET / Range / HEAD, without the event.
+ *   PF2 profile images, REAL NATS: four accounts erased on A; USER_ANONYMISED reaches exactly one node each time (queue group:
+ *       sometimes A only, sometimes B only) → B 404 every time; then NATS is stopped and a fifth erasure → B 404 too.
  * The guarantee under test: no node serves a deleted item, whatever happens to the event.
  * PostgreSQL isolation: this file never drops or touches any shared schema or database. It refuses to run unless TEST_DATABASE_URL
  * points at a loopback host and a database whose name contains "test" (and differs from DATABASE_URL). It then creates its OWN
@@ -93,6 +97,7 @@ async function pair(natsUrl) { await clean(); const A = await startNode(natsUrl)
 
 let seq = 0;
 async function member(node) {
+  await node.call({ cmd: "rlClear" }, "rl");
   const handle = "mn" + process.pid.toString(36) + (++seq);
   const r = await fetch(node.base + "/api/auth/register", { method: "POST", headers: { "X-Requested-With": "mujtama", "Content-Type": "application/json", Origin: node.base }, body: JSON.stringify({ name: "عضو " + handle, handle, password: "secret123" }) });
   const j = await r.json(); assert.equal(r.status, 200, JSON.stringify(j));
@@ -102,7 +107,15 @@ async function upload(node, u) {
   const r = await fetch(node.base + "/api/media", { method: "POST", headers: { Cookie: u.cookie, "X-Requested-With": "mujtama", "Content-Type": "application/octet-stream", Origin: node.base }, body: PNG });
   const j = await r.json(); assert.equal(r.status, 200, JSON.stringify(j)); return j.media;
 }
-const status = (node, url) => fetch(node.base + url).then(async (r) => { await r.arrayBuffer(); return r.status; });
+const status = (node, url, method = "GET", headers = {}) => fetch(node.base + url, { method, headers }).then(async (r) => { await r.arrayBuffer(); return r.status; });
+/** GET, Range and HEAD statuses of one url on one node */
+const three = async (node, url) => [await status(node, url), await status(node, url, "GET", { Range: "bytes=0-9" }), await status(node, url, "HEAD")];
+/** a profile image + cover of `u` written into the shared storage, as identity.js names them */
+function plantPf(u) {
+  const names = [`pf-${u.id}-avatar-${"a".repeat(10)}-128.webp`, `pf-${u.id}-cover-${"c".repeat(10)}-640.webp`];
+  fs.mkdirSync(STDIR, { recursive: true }); for (const n of names) fs.writeFileSync(path.join(STDIR, n), Buffer.concat([PNG, Buffer.alloc(64)]));
+  return names.map((n) => "/media/" + n);
+}
 const fileOf = (m) => path.join(STDIR, path.basename(m.url));
 async function received(...ns) { await sleep(500); let s = 0; for (const n of ns) s += (await n.call({ cmd: "info" }, "info")).received; return s; }
 
@@ -186,5 +199,46 @@ test("N1-N3 (REAL NATS, 2 processes): file deletion fails / succeeds / NATS stop
     // a healthy item of another member is unaffected on both nodes
     const u4 = await member(A), m4 = await upload(A, u4);
     assert.equal(await status(B, m4.url), 200); assert.equal(await status(A, m4.url), 200);
+  } finally { await nats.stop().catch(() => { }); }
+});
+
+/* ---------------- profile images (pf-) of an erased account ---------------- */
+test("PF1 (no NATS, 2 processes): avatar + cover served on B → A erases the account (copy stays in storage) → B 404 on GET/Range/HEAD at once", async () => {
+  const { A, B } = await pair(null);
+  const alive = await member(A), gone = await member(A);
+  const [ka] = plantPf(alive), kg = plantPf(gone);
+  for (const u of [ka, ...kg]) { assert.deepEqual(await three(B, u), [200, 206, 200], "before: " + u); assert.deepEqual(await three(B, u), [200, 206, 200], "again (any cache primed): " + u); }
+  const e = await A.call({ cmd: "eraseUser", uid: gone.id, keepPf: true }, "erasedUser"); assert.equal(e.ok, true, e.err); assert.equal(e.status, "deleted");
+  for (const u of kg) { assert.ok(fs.existsSync(path.join(STDIR, path.basename(u))), "copy still in storage: " + u); assert.deepEqual(await three(B, u), [404, 404, 404], "B after erasure: " + u); assert.deepEqual(await three(A, u), [404, 404, 404], "A: " + u); }
+  assert.equal((await B.call({ cmd: "info" }, "info")).got.USER_ANONYMISED, 0, "B never received the event");
+  assert.deepEqual(await three(B, ka), [200, 206, 200], "a live member's avatar is unchanged");
+});
+
+test("PF2 (REAL NATS, 2 processes): the event reaches ONE node per erasure; B refuses every time; then NATS down → B still refuses", { skip: !NATS_BIN && "nats-server binary not installed" }, async () => {
+  const nats = await startNats();
+  try {
+    const { A, B } = await pair(nats.url); assert.equal(A.bus, "nats"); assert.equal(B.bus, "nats");
+    const alive = await member(A); const [ka] = plantPf(alive);
+    const seen = [];
+    for (let i = 0; i < 4; i++) {
+      const g = await member(A), kg = plantPf(g);
+      for (const u of kg) assert.deepEqual(await three(B, u), [200, 206, 200]);
+      const a0 = (await A.call({ cmd: "info" }, "info")).got.USER_ANONYMISED, b0 = (await B.call({ cmd: "info" }, "info")).got.USER_ANONYMISED;
+      const e = await A.call({ cmd: "eraseUser", uid: g.id, keepPf: true }, "erasedUser"); assert.equal(e.ok, true, e.err);
+      for (const u of kg) assert.deepEqual(await three(B, u), [404, 404, 404], `erasure ${i + 1}: B refuses ${u} at once`);
+      await sleep(500);
+      const a1 = (await A.call({ cmd: "info" }, "info")).got.USER_ANONYMISED, b1 = (await B.call({ cmd: "info" }, "info")).got.USER_ANONYMISED;
+      assert.equal((a1 - a0) + (b1 - b0), 1, "USER_ANONYMISED delivered to exactly one node of the cluster");
+      seen.push(a1 - a0 === 1 ? "A" : "B");
+      for (const u of kg) assert.deepEqual(await three(B, u), [404, 404, 404]);
+    }
+    process.stderr.write(`# PF2 USER_ANONYMISED delivered to: ${seen.join(",")}\n`);
+    // NATS goes down
+    const g5 = await member(A), k5 = plantPf(g5);
+    for (const u of k5) assert.deepEqual(await three(B, u), [200, 206, 200]);
+    await nats.stop(); await sleep(300);
+    const e5 = await A.call({ cmd: "eraseUser", uid: g5.id, keepPf: true }, "erasedUser"); assert.equal(e5.ok, true, e5.err);
+    for (const u of k5) { assert.ok(fs.existsSync(path.join(STDIR, path.basename(u)))); assert.deepEqual(await three(B, u), [404, 404, 404], "NATS down: B refuses " + u); }
+    assert.deepEqual(await three(B, ka), [200, 206, 200], "a live member's avatar is unchanged");
   } finally { await nats.stop().catch(() => { }); }
 });
