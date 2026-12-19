@@ -12,6 +12,7 @@
  * Bearer-token routes are exempt from the cookie CSRF header (route opt apiToken) and never read the session cookie. */
 const { E, HttpError, str, now, id, Classifier } = require("../lib/core");
 const L = require("../lib/devapi-lib");
+const NG = require("../lib/net-guard"), WS = require("../lib/webhook-secrets");
 const { log } = require("../lib/log");
 
 module.exports = (ctx, opts = {}) => {
@@ -25,6 +26,11 @@ module.exports = (ctx, opts = {}) => {
     allowPrivate: opts.allowPrivateUrls ?? (env.DEVAPI_ALLOW_PRIVATE_URLS === "1" || env.NODE_ENV !== "production"),
     maxApps: 20, maxKeys: 20, maxHooks: 10
   };
+  /* v2.214: webhook network policy (lib/net-guard) and sealed signing secrets (lib/webhook-secrets). Tests inject a DNS lookup,
+   * an address policy and an HTTP transport; production uses node's resolver, the public-address policy and node:http(s). */
+  const net = { lookup: opts.lookup, isPublic: opts.isPublicIp || NG.publicIp, transport: opts.transport };
+  const addrPolicy = () => (cfg.allowPrivate ? () => true : net.isPublic);
+  const resolveHook = (url) => NG.resolve(new URL(url).hostname, { lookup: net.lookup, isPublic: addrPolicy() });
   const rw = new L.RateWindow();
   const J = (s, d = []) => { if (Array.isArray(s) || (s && typeof s === "object")) return s; try { return JSON.parse(s); } catch { return d; } };
   const fail = (status, code, msg) => new HttpError(status, msg, code);
@@ -390,8 +396,10 @@ module.exports = (ctx, opts = {}) => {
     const events = (Array.isArray(req.body.events) ? req.body.events : []).filter((e) => L.EVENTS[e]);
     if (!events.length) throw E.bad("اختر حدثاً واحداً على الأقل");
     if (+(await db.get("SELECT COUNT(*) AS n FROM devapi_webhooks WHERE app_id=$1", [a.id])).n >= cfg.maxHooks) throw E.conflict("بلغت الحد الأقصى");
+    try { await resolveHook(url); } catch { throw E.bad("رابط Webhook غير صالح (https وعنوان عام)"); } // v2.214: every A/AAAA record checked at registration
     const secret = L.secretToken("whsec_"), wid = id("wh");
-    await db.run("INSERT INTO devapi_webhooks(id,app_id,url,secret,events,status,created_at) VALUES($1,$2,$3,$4,$5,'active',$6)", [wid, a.id, url, secret, JSON.stringify([...new Set(events)]), now()]);
+    let sealed; try { sealed = WS.seal(secret, wid, env); } catch { throw fail(503, "webhook_key_missing", "تسجيل Webhook غير متاح حالياً"); } // never stored in clear
+    await db.run("INSERT INTO devapi_webhooks(id,app_id,url,secret,events,status,created_at) VALUES($1,$2,$3,$4,$5,'active',$6)", [wid, a.id, url, sealed, JSON.stringify([...new Set(events)]), now()]);
     return { webhook: { id: wid, url, events }, secret, note: "سرّ التوقيع يظهر مرة واحدة" };
   }));
   async function myHook(user, wid) { const w = await db.get("SELECT * FROM devapi_webhooks WHERE id=$1", [wid]); if (!w) throw E.nf(); await myApp(user, w.app_id); return w; }
@@ -488,21 +496,47 @@ module.exports = (ctx, opts = {}) => {
       if (!d || d.status !== "pending") return;
       const n = d.attempts + 1, ts = Math.floor(Date.now() / 1000);
       let code = null, err = null;
+      let key = null, pinned = null;
       if (d.wstatus !== "active") err = "webhook disabled";
       else if (!L.checkUrl(d.url, { allowPrivate: cfg.allowPrivate })) err = "url not allowed";
       else {
+        try { key = await signingSecret(d.webhook_id, d.secret); } catch (e) { err = "signing secret unavailable (" + (e.code || "error") + ")"; } // never sent unsigned
+        if (!err) { try { pinned = await resolveHook(d.url); } catch (e) { err = e.code === "address_not_allowed" ? "address not allowed" : "dns: " + String(e?.code || e?.message || e).slice(0, 80); } } // checked again at send time
+      }
+      if (!err) {
         try {
-          const res = await fetch(d.url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(cfg.timeoutMs), body: d.body,
-            headers: { "Content-Type": "application/json", "User-Agent": "Mujtama-Webhooks/1", "X-Mujtama-Event": d.event, "X-Mujtama-Delivery": d.id, "X-Mujtama-Signature": `t=${ts},v1=${L.sign(d.secret, ts, d.body)}` } });
-          code = res.status; await res.arrayBuffer().catch(() => null);
+          const res = await NG.request(d.url, { method: "POST", body: d.body, timeoutMs: cfg.timeoutMs, pinned, transport: net.transport,
+            headers: { "Content-Type": "application/json", "User-Agent": "Mujtama-Webhooks/1", "X-Mujtama-Event": d.event, "X-Mujtama-Delivery": d.id, "X-Mujtama-Signature": `t=${ts},v1=${L.sign(key, ts, d.body)}` } });
+          code = res.status; // a 3xx is never followed: it is a failed delivery like any non-2xx
           if (code < 200 || code >= 300) err = "HTTP " + code;
-        } catch (e) { err = String(e?.name === "TimeoutError" ? "timeout" : e?.cause?.code || e?.message || e).slice(0, 200); }
+        } catch (e) { err = String(e?.name === "TimeoutError" ? "timeout" : e?.cause?.code || e?.code || e?.message || e).slice(0, 200); }
       }
       if (!err) await db.run("UPDATE devapi_deliveries SET status='ok', attempts=$1, last_code=$2, last_error=NULL, delivered_at=$3, next_at=NULL WHERE id=$4", [n, code, now(), did]);
       else if (n >= cfg.maxAttempts || d.wstatus !== "active") await db.run("UPDATE devapi_deliveries SET status='failed', attempts=$1, last_code=$2, last_error=$3, next_at=NULL WHERE id=$4", [n, code, err, did]);
       else await db.run("UPDATE devapi_deliveries SET attempts=$1, last_code=$2, last_error=$3, next_at=$4 WHERE id=$5", [n, code, err, iso(L.backoff(n, cfg.backoffMs)), did]);
     } finally { inflight.delete(did); }
   }
+  /** the plain signing secret of a webhook: opened from its sealed value (re-sealed with the current key when it was sealed with a
+   * previous one). A legacy clear-text value (before v2.214) is sealed in place first; without a key it is refused, not used. */
+  async function signingSecret(wid, stored) {
+    if (!WS.isSealed(stored)) {
+      const sealed = WS.seal(stored, wid, env); // throws without a key → the delivery is refused
+      await db.run("UPDATE devapi_webhooks SET secret=$1 WHERE id=$2 AND secret=$3", [sealed, wid, stored]);
+      return stored;
+    }
+    const { plain, stale } = WS.open(stored, wid, env);
+    if (stale) await db.run("UPDATE devapi_webhooks SET secret=$1 WHERE id=$2 AND secret=$3", [WS.seal(plain, wid, env), wid, stored]).catch(() => { });
+    return plain;
+  }
+  /** seal every legacy clear-text secret (startup; idempotent; skipped without a key) */
+  async function sealLegacySecrets() {
+    let n = 0;
+    for (const w of await db.all("SELECT id, secret FROM devapi_webhooks WHERE secret NOT LIKE 'whk1:%'")) {
+      try { const r = await db.run("UPDATE devapi_webhooks SET secret=$1 WHERE id=$2 AND secret=$3", [WS.seal(w.secret, w.id, env), w.id, w.secret]); n += r.changes || 0; } catch { return n; }
+    }
+    return n;
+  }
+  if (opts.jobs !== false) setImmediate(() => sealLegacySecrets().catch((e) => log.error("devapi: sealing legacy webhook secrets failed", { err: e?.message })));
   async function deliverDue(limit = 50) {
     const rows = await db.all("SELECT id FROM devapi_deliveries WHERE status='pending' AND next_at <= $1 ORDER BY next_at LIMIT $2", [now(), limit]);
     for (const x of rows) await attempt(x.id);
@@ -549,5 +583,5 @@ module.exports = (ctx, opts = {}) => {
     await botEvents(c.text, row.community, c.author, { post: row.id, comment: c.id });
   });
 
-  return { spec, deliverDue, attempt, ssr, resolveToken, publicPosts, cfg, defs };
+  return { spec, deliverDue, attempt, ssr, resolveToken, publicPosts, cfg, defs, sealLegacySecrets, signingSecret };
 };

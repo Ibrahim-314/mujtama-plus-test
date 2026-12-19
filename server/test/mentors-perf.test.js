@@ -63,9 +63,11 @@ test("mentorPage: minor review authors batched into ONE age_profiles query; outp
   try { assert.deepEqual(v1, await body(anon(), "/api/mentors/pf_mentor")); } finally { MIN().minorIds = real; }
 });
 
-test("mentorPage: minorIds failure degrades like isMinor failure (nobody masked, no throw)", async () => {
+/* v2.214 (security phase 1): the old expectation here («nobody masked») was the fail-open this phase removes — an age lookup
+ * failure must never unmask a minor. Now: the page still loads, every reviewer is masked as «متعلّم». */
+test("mentorPage: minorIds failure fails closed — every reviewer masked, page still loads", async () => {
   const real = MIN().minorIds; MIN().minorIds = async () => { throw new Error("db down"); };
-  try { const pg = await body(anon(), "/api/mentors/pf_mentor"); assert.equal(pg.reviews.length, 8); } finally { MIN().minorIds = real; }
+  try { const pg = await body(anon(), "/api/mentors/pf_mentor"); assert.equal(pg.reviews.length, 8); assert.ok(pg.reviews.every((r) => r.by.name === "متعلّم"), "all masked"); } finally { MIN().minorIds = real; }
 });
 
 test("directory + sessions(): query count does not grow with rows (no N+1)", async () => {

@@ -15,8 +15,27 @@ const normEmail = (e) => String(e || "").trim().toLowerCase();
 
 module.exports = (ctx) => {
   const { db, mailer, queue, config } = ctx;
-  const origin = (req) => process.env.PUBLIC_ORIGIN || (req ? `${req.headers["x-forwarded-proto"] && config.trustProxy ? req.headers["x-forwarded-proto"] : "http"}://${req.headers.host}` : "http://localhost:" + (config.port || 8080));
-  let lastOrigin = null; const originOf = (req) => (lastOrigin = origin(req)); const bgOrigin = () => process.env.PUBLIC_ORIGIN || lastOrigin || origin();
+  /* v2.214 (security phase 1, reset links): every link in a mail is built from a TRUSTED origin, never from the request's Host
+   * (or X-Forwarded-Host/Proto) header — an attacker who sends «Host: evil.example» to /api/auth/forgot must not get the victim's
+   * reset token delivered inside a link to evil.example. Trusted = PUBLIC_ORIGIN (validated: http(s), no path/query/credentials).
+   * Without it: in production the token-bearing mails (reset, verify) are refused with 503 origin_not_configured before any
+   * lookup (same answer for every account, so nothing is enumerated); outside production the local origin is used. */
+  const LOCAL = () => "http://localhost:" + (config.port || 8080);
+  function configuredOrigin() {
+    const raw = String(process.env.PUBLIC_ORIGIN || "").trim(); if (!raw) return null;
+    let u; try { u = new URL(raw); } catch { return undefined; }
+    if (!/^https?:$/.test(u.protocol) || u.username || u.password || (u.pathname && u.pathname !== "/") || u.search || u.hash) return undefined;
+    if (process.env.NODE_ENV === "production" && u.protocol !== "https:") return undefined;
+    return u.origin;
+  }
+  function trustedOrigin() {
+    const o = configuredOrigin();
+    if (o) return o;
+    if (process.env.NODE_ENV === "production" || o === undefined) throw new HttpError(503, "إرسال روابط البريد غير متاح حالياً", "origin_not_configured");
+    return LOCAL();
+  }
+  const originOf = () => trustedOrigin();
+  const bgOrigin = () => { try { return trustedOrigin(); } catch { return configuredOrigin() || LOCAL(); } }; // links in non-secret mails only
 
   /* tiny per-key limiter for mail-sending endpoints (5 per hour) */
   const hits = new Map();
@@ -106,9 +125,16 @@ module.exports = (ctx) => {
 
   /* ---------- one-time tokens ---------- */
   async function issue(userId, kind, email, ttlMs) {
-    const t = token();
-    await db.run("DELETE FROM email_tokens WHERE user_id=$1 AND kind=$2 AND used_at IS NULL", [userId, kind]);
-    await db.run("INSERT INTO email_tokens(token_hash,user_id,kind,email,expires_at,created_at) VALUES($1,$2,$3,$4,$5,$6)", [sha(t), userId, kind, email, new Date(Date.now() + ttlMs).toISOString(), now()]);
+    const t = token(), exp = new Date(Date.now() + ttlMs).toISOString();
+    /* v2.214 (security phase 1, item 9): «replace the previous link» is ONE serialized unit per account+kind. Before, the
+     * DELETE and the INSERT were two independent statements: two concurrent «forgot» requests could interleave
+     * (A deletes, B deletes, A inserts, B inserts) and leave two valid links. PostgreSQL: the account's row is locked for the
+     * transaction (SELECT … FOR UPDATE); SQLite: transactions are serialized on the single connection. */
+    await db.tx(async (x) => {
+      if (db.dialect === "postgres") await x.get("SELECT id FROM users WHERE id=$1 FOR UPDATE", [userId]);
+      await x.run("DELETE FROM email_tokens WHERE user_id=$1 AND kind=$2 AND used_at IS NULL", [userId, kind]);
+      await x.run("INSERT INTO email_tokens(token_hash,user_id,kind,email,expires_at,created_at) VALUES($1,$2,$3,$4,$5,$6)", [sha(t), userId, kind, email, exp, now()]);
+    });
     return t;
   }
   async function consume(t, kind) {
@@ -120,7 +146,7 @@ module.exports = (ctx) => {
 
   /* ---------- account email + verification ---------- */
   async function sendVerify(user, req) {
-    const t = await issue(user.id, "verify", user.email, 24 * 3600e3), o = originOf(req);
+    const o = originOf(req), t = await issue(user.id, "verify", user.email, 24 * 3600e3); // origin first: no token issued without a trusted link
     return enqueue({ to: user.email, userId: user.id, kind: "verify", transactional: true, ...T.verify({ name: user.name, url: `${o}/api/email/verify?t=${t}`, origin: o }) });
   }
   async function setEmail(req) {
@@ -143,9 +169,10 @@ module.exports = (ctx) => {
   async function forgot(req) {
     const login = normEmail(str(req.body.login || req.body.email || req.body.handle, 120, { required: true }));
     if (limited("forgot:" + req.ip, 10) || limited("forgot:" + login)) throw E.rate();
+    const o = trustedOrigin(); // v2.214: before the lookup, so a missing PUBLIC_ORIGIN answers the same for every account
     const u = await db.get("SELECT * FROM users WHERE (LOWER(handle)=$1 OR email=$1) AND status='active'", [login]);
     if (u?.email && u.email_verified_at) {
-      const t = await issue(u.id, "reset", u.email, 3600e3), o = originOf(req);
+      const t = await issue(u.id, "reset", u.email, 3600e3);
       await enqueue({ to: u.email, userId: u.id, kind: "reset", transactional: true, ...T.reset({ name: u.name, url: `${o}/#/reset?t=${t}`, origin: o, ip: String(req.ip || "").replace(/^::ffff:/, ""), device: ctx.services.security?.describeUA(req.headers["user-agent"]) }) });
     }
     return { ok: true, message: "إن كان الحساب مرتبطاً ببريد مؤكد فستصلك رسالة خلال دقائق" }; // same answer either way: no account enumeration
@@ -309,5 +336,5 @@ module.exports = (ctx) => {
     return { ...dnsStatus(), last7d: (await db.all("SELECT status, COUNT(*) n FROM email_log WHERE created_at > $1 GROUP BY status", [since])).map(x => ({ status: x.status, n: Number(x.n) })) };
   }));
 
-  return { sendNow, enqueue, sendSecurity, sendNotification, sendWeekly, weeklyTemplate, suppress, suppression, signToken, readToken, applyUnsubscribe, normalizeEvents, applyEvent, dnsStatus, prefs, savePrefs };
+  return { issue, consume, sendNow, enqueue, sendSecurity, sendNotification, sendWeekly, weeklyTemplate, suppress, suppression, signToken, readToken, applyUnsubscribe, normalizeEvents, applyEvent, dnsStatus, prefs, savePrefs };
 };

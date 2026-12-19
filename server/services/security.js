@@ -24,11 +24,35 @@ module.exports = (ctx) => {
     if (!code) throw need2fa();
     if (!rl.hit("login", "2fa:" + user.id)) throw E.rate();
     const c = String(code).trim().toLowerCase();
+    /* v2.214 (security phase 1): a code counts only when THIS request consumed it. TOTP: compare-and-set on last_step (two
+     * parallel requests with the same code → one UPDATE changes the row, the other changes nothing and is refused). Backup
+     * code: removed by an atomic consume (useBackupCode); the session is issued only after the consume succeeded. */
     const st = TOTP.verify(t.secret, c, { lastStep: t.last_step ?? null });
-    if (st !== null) { await db.run("UPDATE user_2fa SET last_step=$1 WHERE user_id=$2", [st, user.id]); return true; }
-    const codes = t.backup_codes || []; const h = sha(c.replace(/\s/g, ""));
-    if (codes.includes(h)) { await db.run("UPDATE user_2fa SET backup_codes=$1 WHERE user_id=$2", [codes.filter(x => x !== h), user.id]); ctx.audit("2fa_backup_used", user.id, null, user.id); return true; }
+    if (st !== null) {
+      const r = await db.run("UPDATE user_2fa SET last_step=$1 WHERE user_id=$2 AND enabled=1 AND (last_step IS NULL OR last_step < $1)", [st, user.id]);
+      if (r.changes === 1) return true;
+      throw new HttpError(401, "رمز التحقق استُخدم للتو، انتظر الرمز التالي", "2fa_invalid");
+    }
+    const h = sha(c.replace(/\s/g, ""));
+    if ((t.backup_codes || []).includes(h) && (await useBackupCode(user.id, h))) { ctx.audit("2fa_backup_used", user.id, null, user.id); return true; }
     throw new HttpError(401, "رمز التحقق غير صحيح", "2fa_invalid");
+  }
+  /** atomically remove one backup code; true only for the request that removed it. PostgreSQL: row lock (SELECT … FOR UPDATE)
+   * inside a transaction. SQLite: compare-and-set on the stored list (one writer; the UPDATE only applies to the exact list
+   * that was read, so a second request that read the same list changes nothing). */
+  async function useBackupCode(userId, h) {
+    if (db.dialect === "postgres") return db.tx(async (x) => {
+      const row = await x.get("SELECT backup_codes FROM user_2fa WHERE user_id=$1 AND enabled=1 FOR UPDATE", [userId]);
+      const codes = row?.backup_codes || []; if (!codes.includes(h)) return false;
+      return (await x.run("UPDATE user_2fa SET backup_codes=$1 WHERE user_id=$2", [codes.filter((v) => v !== h), userId])).changes === 1;
+    });
+    for (let i = 0; i < 5; i++) {
+      const row = await db.get("SELECT backup_codes FROM user_2fa WHERE user_id=$1 AND enabled=1", [userId]);
+      const codes = row?.backup_codes || []; if (!codes.includes(h)) return false;
+      const r = await db.run("UPDATE user_2fa SET backup_codes=$1 WHERE user_id=$2 AND backup_codes=$3", [codes.filter((v) => v !== h), userId, codes]);
+      if (r.changes === 1) return true; // otherwise the list changed under us: read again
+    }
+    return false;
   }
   /* New-device alert: fingerprint = UA family + /24 network. First device is silent. */
   async function noteDevice(user, req) {
@@ -107,6 +131,9 @@ module.exports = (ctx) => {
       if (st === null) throw new HttpError(400, "الرمز غير صحيح، تأكد من وقت جهازك", "2fa_invalid");
       const codes = newCodes();
       await db.run("UPDATE user_2fa SET enabled=1, last_step=$1, backup_codes=$2 WHERE user_id=$3", [st, codes.map(c => sha(c)), req.user.id]);
+      /* v2.214: this session just proved the second factor, so it (and only it) is marked MFA. Other sessions keep mfa=0: for
+       * staff under the 2FA policy they stay locked out of staff powers until they sign in again with the code. */
+      if (req.user.session_sid) await db.run("UPDATE sessions SET mfa=1 WHERE user_id=$1 AND sid=$2", [req.user.id, req.user.session_sid]);
       ctx.audit("2fa_enabled", req.user.id, null, req.user.id);
       has2fa.delete(req.user.id);
       return { enabled: true, backupCodes: codes };
@@ -169,7 +196,7 @@ module.exports = (ctx) => {
   let pol = { at: 0, v: null };
   async function policy() {
     if (pol.v && Date.now() - pol.at < 30e3) return pol.v;
-    const r = await db.get("SELECT value FROM provider_settings WHERE name='security_policy'").catch(() => null);
+    const r = await db.get("SELECT value FROM provider_settings WHERE name='security_policy'"); // v2.214: a read error throws (and is not cached), never «policy off»
     let v = {};
     try {
       v = JSON.parse(r?.value || "{}") || {};
@@ -191,12 +218,18 @@ module.exports = (ctx) => {
     has2fa.set(uid, { v, at: Date.now() });
     return v;
   }
+  /* v2.214 (security phase 1): the policy is satisfied by the SESSION, never by the account. Before, an account that had 2FA
+   * enabled passed with any session (one signed in with the password alone, or opened before 2FA was turned on). Now only a
+   * session that completed a second factor (sessions.mfa: password + TOTP/backup code, a passkey with user verification, Pi,
+   * or the session that enabled 2FA) keeps staff powers. If the policy cannot be read, staff powers are withheld for this
+   * request (fail closed) and the failure is not cached. */
   async function gate(row) {
     if (!row || !STAFF.has(row.role)) return row;
-    const p = await policy().catch(() => null);
+    const locked = () => ({ ...row, role: "user", staff_locked: row.role });
+    let p; try { p = await policy(); } catch { return locked(); }
     if (!p?.staff2fa || !p.enforceAt || Date.now() < Date.parse(p.enforceAt)) return row;
-    if (Number(row.session_mfa) || row.session_mfa === true || (await enabled2fa(row.id))) return row; // a Pi or 2FA-verified session satisfies the policy
-    return { ...row, role: "user", staff_locked: row.role };
+    if (Number(row.session_mfa) === 1 || row.session_mfa === true) return row;
+    return locked();
   }
   const fails = new Map();
   function noteFailed(u) {
@@ -329,41 +362,88 @@ module.exports = (ctx) => {
     if (typeof c !== "string" || !c) throw E.bad("بيانات مفتاح المرور غير صالحة");
     const row = await db.get("SELECT * FROM webauthn_challenges WHERE challenge=$1 AND kind=$2 AND expires_at > $3", [c, kind, now()]);
     if (!row) throw E.bad("انتهت صلاحية الطلب، حاول مرة أخرى");
-    await db.run("DELETE FROM webauthn_challenges WHERE challenge=$1", [c]); return row;
+    // v2.214: single use — only the request whose DELETE removed the row may continue (two parallel requests: one wins)
+    const del = await db.run("DELETE FROM webauthn_challenges WHERE challenge=$1 AND kind=$2", [c, kind]);
+    if (del.changes !== 1) throw E.bad("انتهت صلاحية الطلب، حاول مرة أخرى");
+    return row;
+  }
+  /* v2.214 (security phase 1): recent re-authentication before adding or removing a passkey.
+   * POST /api/security/reauth { purpose: "passkey_add" | "passkey_remove", password | code | piAccessToken } proves the user
+   * again (password; TOTP/backup code when 2FA is on; a fresh Pi token whose server-verified uid is this account's) and returns
+   * a single-use grant bound to this user, this session and this purpose, valid REAUTH_TTL (5 min). The grant is stored
+   * hashed in webauthn_challenges (kind "reauth:<purpose>:<sid>"), and consumed with the same single-use DELETE. */
+  const REAUTH_TTL = 5 * 60e3, PURPOSES = new Set(["passkey_add", "passkey_remove"]);
+  const reauthKind = (purpose, sid) => `reauth:${purpose}:${sid || "-"}`;
+  async function proveAgain(user, b) {
+    if (!rl.hit("login", "reauth:" + user.id)) throw E.rate();
+    if (typeof b.password === "string" && b.password && user.password_hash && (await require("../lib/core").verifyPasswordAsync(b.password, user.password_hash))) return "password";
+    if (b.code && (await enabled2fa(user.id))) { await checkSecondFactor(user, b.code); return "2fa"; }
+    if (typeof b.piAccessToken === "string" && b.piAccessToken && ctx.services.pi?.verify) {
+      const me = await ctx.services.pi.verify(b.piAccessToken).catch(() => null);
+      const u = await db.get("SELECT pi_uid FROM users WHERE id=$1", [user.id]);
+      if (me?.uid && u?.pi_uid && String(me.uid) === String(u.pi_uid)) return "pi";
+    }
+    throw new HttpError(401, "تعذّر التحقق، أعد إدخال كلمة المرور أو رمز التحقق", "reauth_failed");
+  }
+  R.post("/api/security/reauth", ctx.requireUser(async (req) => {
+    const purpose = String(req.body?.purpose || ""); if (!PURPOSES.has(purpose)) throw E.bad("غرض غير معروف");
+    const how = await proveAgain(req.user, req.body || {});
+    const tok = WA.b64u(crypto.randomBytes(32));
+    await db.run("DELETE FROM webauthn_challenges WHERE expires_at < $1", [now()]);
+    await db.run("INSERT INTO webauthn_challenges(challenge,user_id,kind,expires_at) VALUES($1,$2,$3,$4)", [sha(tok), req.user.id, reauthKind(purpose, req.user.session_sid), new Date(Date.now() + REAUTH_TTL).toISOString()]);
+    ctx.audit("reauth", req.user.id, `${purpose}:${how}`, req.user.id);
+    return { reauth: tok, purpose, expiresIn: REAUTH_TTL / 1000 };
+  }));
+  /** consume the grant for this purpose (single use, same user, same session, not expired) or refuse with 403 reauth_required */
+  async function useReauth(req, purpose) {
+    const tok = String(req.body?.reauth || req.headers["x-reauth"] || "");
+    const need = () => new HttpError(403, "أكّد هويتك أولاً", "reauth_required");
+    if (!tok) throw need();
+    const r = await db.run("DELETE FROM webauthn_challenges WHERE challenge=$1 AND user_id=$2 AND kind=$3 AND expires_at > $4", [sha(tok), req.user.id, reauthKind(purpose, req.user.session_sid), now()]);
+    if (r.changes !== 1) throw need();
   }
   R.post("/api/security/passkeys/options", ctx.requireUser(async (req) => {
+    await useReauth(req, "passkey_add"); // v2.214: the registration challenge is only issued after a fresh re-authentication
     const { rpId } = rp(req); const existing = await db.all("SELECT id FROM passkeys WHERE user_id=$1", [req.user.id]);
     return { publicKey: { challenge: await challenge("reg", req.user.id), rp: { id: rpId, name: "مجتمع بلس" }, user: { id: WA.b64u(Buffer.from(req.user.id)), name: req.user.handle, displayName: req.user.name },
       pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], timeout: 60000, attestation: "none",
-      authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" }, excludeCredentials: existing.map(k => ({ type: "public-key", id: k.id })) } };
+      authenticatorSelection: { residentKey: "preferred", userVerification: "required" }, excludeCredentials: existing.map(k => ({ type: "public-key", id: k.id })) } };
   }));
   R.post("/api/security/passkeys", ctx.requireUser(async (req) => {
     const resp = req.body.response || {}; const row = await takeChallenge(resp.clientDataJSON, "reg");
     if (row.user_id !== req.user.id) throw E.forbid();
-    let v; try { v = WA.verifyRegistration({ response: resp, challenge: row.challenge, ...rp(req) }); } catch (e) { throw E.bad("تعذر التحقق من مفتاح المرور: " + e.message); }
+    let v; try { v = WA.verifyRegistration({ response: resp, challenge: row.challenge, ...rp(req), requireUV: true }); } catch (e) { throw E.bad("تعذر التحقق من مفتاح المرور: " + e.message); }
     await db.run("INSERT INTO passkeys(id,user_id,public_key,alg,sign_count,name,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)", [v.credentialId, req.user.id, v.publicKey, v.alg, v.signCount, str(req.body.name, 40) || "مفتاح مرور", now()]);
     ctx.audit("passkey_added", req.user.id, null, req.user.id);
     return { id: v.credentialId };
   }));
-  R.del("/api/security/passkeys/:id", ctx.requireUser(async (req) => { const r = await db.run("DELETE FROM passkeys WHERE id=$1 AND user_id=$2", [req.params.id, req.user.id]); if (!r.changes) throw E.nf(); ctx.audit("passkey_removed", req.user.id, null, req.user.id); return { ok: true }; }));
+  R.del("/api/security/passkeys/:id", ctx.requireUser(async (req) => { await useReauth(req, "passkey_remove"); const r = await db.run("DELETE FROM passkeys WHERE id=$1 AND user_id=$2", [req.params.id, req.user.id]); if (!r.changes) throw E.nf(); ctx.audit("passkey_removed", req.user.id, null, req.user.id); return { ok: true }; }));
   R.post("/api/auth/passkey/options", async (req) => {
     if (!rl.hit("login", req.ip)) throw E.rate();
     let allow = [];
     if (req.body.handle) { const u = await db.get("SELECT id FROM users WHERE LOWER(handle)=LOWER($1)", [String(req.body.handle)]); if (u) allow = (await db.all("SELECT id FROM passkeys WHERE user_id=$1", [u.id])).map(k => ({ type: "public-key", id: k.id })); }
-    return { publicKey: { challenge: await challenge("auth"), rpId: rp(req).rpId, timeout: 60000, userVerification: "preferred", allowCredentials: allow } };
+    return { publicKey: { challenge: await challenge("auth"), rpId: rp(req).rpId, timeout: 60000, userVerification: "required", allowCredentials: allow } };
   });
   R.post("/api/auth/passkey", async (req, res) => {
     if (!rl.hit("login", req.ip)) throw E.rate();
     const resp = req.body.response || {}; const row = await takeChallenge(resp.clientDataJSON, "auth");
     const key = await db.get("SELECT * FROM passkeys WHERE id=$1", [String(req.body.id || "")]); if (!key) throw new HttpError(401, "مفتاح المرور غير معروف", "bad_credentials");
     let v; try { v = WA.verifyAssertion({ response: resp, challenge: row.challenge, ...rp(req), publicKey: key.public_key, alg: key.alg, signCount: key.sign_count }); } catch (e) { throw new HttpError(401, "فشل التحقق من مفتاح المرور", "bad_credentials"); }
-    await db.run("UPDATE passkeys SET sign_count=$1, last_used_at=$2 WHERE id=$3", [v.signCount, now(), key.id]);
+    /* v2.214: the counter only moves forward — compare-and-set against the value this request read (an authenticator without a
+     * counter always reports 0 and keeps 0). A parallel or replayed assertion that lost the race changes nothing and is refused. */
+    const cas = await db.run("UPDATE passkeys SET sign_count=$1, last_used_at=$2 WHERE id=$3 AND sign_count=$4 AND ($1 > $4 OR $1 = 0)", [v.signCount, now(), key.id, key.sign_count]);
+    if (cas.changes !== 1) throw new HttpError(401, "فشل التحقق من مفتاح المرور", "bad_credentials");
     const u = await db.get("SELECT * FROM users WHERE id=$1", [key.user_id]); if (!u || u.status !== "active") throw E.forbid("الحساب موقوف");
-    await ctx.services.users.sessionFor(res, u, req, { mfa: true });
+    /* v2.214: a passkey is a second factor only with user verification (UV: PIN / biometrics on the device). UP alone (a touch)
+     * is possession only: with 2FA enabled the account's code is then required, and the session is never marked MFA by it. */
+    let mfa = !!v.uv;
+    if (!mfa && (await enabled2fa(u.id))) { if (!req.body.code) throw need2fa(); mfa = await checkSecondFactor(u, req.body.code); }
+    await ctx.services.users.sessionFor(res, u, req, { mfa });
     return { user: ctx.services.users.pub(u) };
   });
 
   return {
+    clearPolicyCache: () => { pol = { at: 0, v: null }; }, // v2.214: tests and the policy editor drop the 30 s cache
     checkSecondFactor,
     noteDevice,
     describeUA,

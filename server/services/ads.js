@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Ethical ads — الإعلانات الأخلاقية (phase 40). Built on the Pi service (purpose `ads`, prepaid budget), the shared
  * double-entry ledger (lib/ledger.js), the ranking feed (insertion), automod (pre-publication check), notify, compliance
  * and minors. Contract: docs/integration/p40-contract.md · design: docs/ADS.md.
@@ -116,7 +117,7 @@ module.exports = (ctx, opts = {}) => {
   async function isMinor(uid) {
     const m = ctx.services.minors; // registered last
     if (!uid || !m?.isMinorUser) return false;
-    try { return !!(await m.isMinorUser(uid)); } catch { return false; }
+    try { return !!(await m.isMinorUser(uid)); } catch (e) { return failClosed("minor")(e); }
   }
   const minorRestricted = () => fail(403, "minor_restricted", "الإعلانات غير متاحة لمن هم دون ١٨ سنة");
 
@@ -563,8 +564,8 @@ module.exports = (ctx, opts = {}) => {
   }
   async function blockedSet(uid) {
     const out = new Set();
-    for (const r of await db.all("SELECT owner, target FROM user_blocks WHERE owner=$1 OR target=$1", [uid]).catch(() => [])) out.add(r.owner === uid ? r.target : r.owner);
-    for (const r of await db.all("SELECT id, prefs FROM users WHERE prefs IS NOT NULL AND id IN (SELECT DISTINCT advertiser_id FROM ad_campaigns WHERE status='active')").catch(() => [])) if ((parseJson(r.prefs, {})?.blocked || []).includes(uid)) out.add(r.id);
+    for (const r of await db.all("SELECT owner, target FROM user_blocks WHERE owner=$1 OR target=$1", [uid]).catch(failClosed("block"))) out.add(r.owner === uid ? r.target : r.owner);
+    for (const r of await db.all("SELECT id, prefs FROM users WHERE prefs IS NOT NULL AND id IN (SELECT DISTINCT advertiser_id FROM ad_campaigns WHERE status='active')").catch(failClosed("block"))) if ((parseJson(r.prefs, {})?.blocked || []).includes(uid)) out.add(r.id);
     return out;
   }
   async function freqCounts(hashes) {

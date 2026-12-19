@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* AI subscriptions & entitlements — «مجتمع بلس Plus» (phase 41, generic for phase 42+). Contract: docs/integration/p41-contract.md.
  * • Plans bundle feature keys (v2.188: `ai_hub` = «مركز الذكاء بحسابك الخاص», `studio_extended`). Monthly period (AI_PERIOD_DAYS).
  *   v2.188 «Mujtama+ AI Core»: the app-paid AI parts were removed from this file — the translate / assistant feature keys (migration
@@ -63,7 +64,7 @@ module.exports = (ctx, opts = {}) => {
   async function isMinor(uid) {
     const m = ctx.services.minors;
     if (!uid || !m?.isMinorUser) return false;
-    try { return !!(await m.isMinorUser(uid)); } catch { return false; }
+    try { return !!(await m.isMinorUser(uid)); } catch (e) { return failClosed("minor")(e); }
   }
 
   /* ======================= plans ======================= */

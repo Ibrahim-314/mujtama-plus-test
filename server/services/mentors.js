@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Mentorship «إرشاد وربط الخبراء بالمتعلمين» (phase 74). Free; no external service, no new keys.
  *  1. Expert profiles: any adult member opens a mentor profile (headline, bio, up to 5 topics from a fixed list, languages,
  *     session length 30/45/60/90 min, free or a Pi price, time zone, open / paused) and a weekly availability grid in their
@@ -66,19 +67,21 @@ module.exports = (ctx, opts = {}) => {
   const parse = (v, d) => { if (v && typeof v === "object") return v; try { return v ? JSON.parse(v) : d; } catch { return d; } };
   const ph = (a, o = 0) => a.map((_, i) => "$" + (i + 1 + o)).join(",");
   const notify = async (uid, kind, ref, actor = null) => { try { await ctx.services.notify?.notify(uid, kind, { ref, actor }); } catch { /* best effort */ } };
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   /** ids of minors among `ids` in ONE age_profiles query (minors.minorIds); falls back to per-id isMinor when absent. Same answers as isMinor. */
-  const minorSetOf = async (ids) => { const m = ctx.services.minors; if (typeof m?.minorIds !== "function") { const out = new Set(); for (const id of new Set(ids.filter(Boolean))) if (await isMinor(id)) out.add(id); return out; } try { return await m.minorIds(ids); } catch { return new Set(); } };
-  const blocked = async (a, b) => { try { return !!(await ctx.services.tips?.blockedBetween?.(a, b)); } catch { return false; } };
+  /* v2.214 (security phase 1): when ages cannot be read, every id counts as a minor (masked / treated with minor rules) — fail
+   * closed for privacy without blocking a public read; never «nobody is a minor». */
+  const minorSetOf = async (ids) => { const all = () => new Set(ids.filter(Boolean)); const m = ctx.services.minors; if (typeof m?.minorIds !== "function") { try { const out = new Set(); for (const id of new Set(ids.filter(Boolean))) if (await isMinor(id)) out.add(id); return out; } catch { return all(); } } try { return await m.minorIds(ids); } catch { return all(); } };
+  const blocked = async (a, b) => { try { return !!(await ctx.services.tips?.blockedBetween?.(a, b)); } catch (e) { return failClosed("block")(e); } };
   /** every user id in a block relation with uid (either direction; prefs.blocked + user_blocks), two queries for list filters */
   const blockSet = async (uid, rows = []) => {
     const out = new Set();
     try {
       const me = await db.get("SELECT prefs FROM users WHERE id=$1", [uid]);
       for (const x of parse(me?.prefs, {})?.blocked || []) out.add(x);
-      for (const r of await db.all("SELECT owner, target FROM user_blocks WHERE owner=$1 OR target=$1", [uid]).catch(() => [])) out.add(r.owner === uid ? r.target : r.owner);
+      for (const r of await db.all("SELECT owner, target FROM user_blocks WHERE owner=$1 OR target=$1", [uid]).catch(failClosed("block"))) out.add(r.owner === uid ? r.target : r.owner);
       for (const r of rows) if ((parse(r.prefs, {})?.blocked || []).includes(uid)) out.add(r.user_id);
-    } catch { /* best effort, same as blocked() */ }
+    } catch (e) { return failClosed("block")(e); } // v2.214: an unanswerable block check refuses, never lists
     return out;
   };
   const piOn = () => !!ctx.services.pi?.enabled?.();

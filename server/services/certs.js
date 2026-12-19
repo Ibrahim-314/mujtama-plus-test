@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Verifiable certificates «شهادات قابلة للتحقق» (phase 73). Free; no external service, no new keys in the environment.
  *  1. Issuance (idempotent, one per kind + reference + holder):
  *       course  ← bus COURSE_COMPLETED (phase 72: every published lesson done, quizzes passed)
@@ -42,7 +43,7 @@ module.exports = (ctx, opts = {}) => {
   const inflight = new Set();
   const track = (fn) => (e) => { const p = Promise.resolve().then(() => fn(e)).catch((err) => ctx.log?.error?.("certs handler failed", { err: err.message })).finally(() => inflight.delete(p)); inflight.add(p); return p; };
   const notify = async (uid, kind, ref) => { try { await ctx.services.notify?.notify(uid, kind, { ref }); } catch { /* best effort */ } };
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
 
   /* ---------- signing key ---------- */
   let sealP = null, keyP = null;

@@ -33,6 +33,12 @@ module.exports = (ctx) => {
   async function conv(cid) { const c = await db.get("SELECT * FROM conversations WHERE id=$1", [cid]); if (!c) throw E.nf(); return c; }
   async function membership(cid, uid) { return db.get("SELECT conv, user_id, state, role, last_read_at, joined_at FROM conversation_members WHERE conv=$1 AND user_id=$2", [cid, uid]); }
   async function need(cid, uid) { const m = await membership(cid, uid); if (!m) throw E.forbid(); return m; }
+  /* v2.214 (security phase 1, chat privacy): a member whose state is not «accepted» (a 1:1 message request or a group
+   * invitation not yet accepted) reads NO message of the conversation: no history, no last-message preview, no unread count,
+   * no search hit, no attachment, no live message content (only a «conv changed» nudge). info() still names the members and
+   * the title so the request can be accepted or declined. Accepting (POST /api/conversations/:id/accept, or replying) opens
+   * the conversation under its normal rules. */
+  async function needAccepted(cid, uid) { const m = await need(cid, uid); if (m.state !== "accepted") throw E.forbid("اقبل الطلب أولاً"); return m; }
   const members = (cid) => db.all("SELECT user_id, state, role, last_read_at, joined_at FROM conversation_members WHERE conv=$1", [cid]);
   const people = async (ids) => ids.length ? db.all(`SELECT id, name, handle, color, avatar FROM users WHERE id IN (${inList(ids)})`, ids) : [];
   const fanout = async (cid, type, data, { except = null, acceptedOnly = false } = {}) => {
@@ -73,7 +79,7 @@ module.exports = (ctx) => {
       conversations: convs.map(c => {
         const ms = mem.filter(x => x.conv === c.id).map(x => x.user_id), l = last.find(x => x.conv === c.id);
         return { id: c.id, kind: c.kind || "dm", title: c.title, owner: c.owner, e2ee: !!c.e2ee, ttl: Number(c.ttl || 0), updatedAt: c.updated_at, state: c.state, role: c.role, members: ms, peer: c.kind === "group" ? null : ms.find(x => x !== user.id) || null,
-          last: l ? shapeMessage(l, c) : null, unread: Number(unread.find(x => x.conv === c.id)?.n || 0) };
+          last: l && c.state === "accepted" ? shapeMessage(l, c) : null, unread: c.state === "accepted" ? Number(unread.find(x => x.conv === c.id)?.n || 0) : 0 };
       }),
       people: await people(uids)
     };
@@ -169,7 +175,7 @@ module.exports = (ctx) => {
     const AR = require("../lib/arabic"), AN = require("../lib/search-analyzer");
     q = String(q || "").trim().slice(0, 100); const words = AN.words(q).filter((w) => !AR.STOP.has(w)); if (!words.length) return { results: [] };
     const forms = words.map((w) => [...new Set([w, AN.base(w), ...[...AN.forms(w)].map(([f]) => f)])].filter((x) => x && x.length > 1));
-    const convs = await db.all(`SELECT c.id, c.kind, c.title FROM conversations c JOIN conversation_members m ON m.conv=c.id AND m.user_id=$1 WHERE (c.e2ee IS NULL OR c.e2ee=0)`, [user.id]);
+    const convs = await db.all(`SELECT c.id, c.kind, c.title FROM conversations c JOIN conversation_members m ON m.conv=c.id AND m.user_id=$1 AND m.state='accepted' WHERE (c.e2ee IS NULL OR c.e2ee=0)`, [user.id]);
     if (!convs.length) return { results: [] };
     const ids = convs.map((c) => c.id), t = now(), out = [];
     const rows = await db.all(`SELECT id, conv, sender, text, created_at FROM messages WHERE conv IN (${inList(ids)}) AND deleted_at IS NULL AND (expires_at IS NULL OR expires_at > $${ids.length + 1}) AND kind='text' AND text <> '' ORDER BY created_at DESC LIMIT 5000`, [...ids, t]);
@@ -186,6 +192,7 @@ module.exports = (ctx) => {
   async function history(user, cid, q) {
     const c = await conv(cid); const me = await need(cid, user.id);
     const limit = Math.min(Math.max(+q.limit || 50, 1), 100), t = now();
+    if (me.state !== "accepted") return { messages: [], reads: {}, state: me.state, more: false }; // v2.214: a pending member reads nothing
     const rows = await db.all(`SELECT * FROM messages WHERE conv=$1 AND (expires_at IS NULL OR expires_at > $2)${q.before ? " AND created_at < $4" : ""} ORDER BY created_at DESC LIMIT $3`, q.before ? [cid, t, limit, q.before] : [cid, t, limit]);
     rows.reverse();
     const reacts = await reactionsFor(rows.map(r => r.id));
@@ -250,7 +257,7 @@ module.exports = (ctx) => {
     await db.run("UPDATE conversation_members SET last_read_at=$1 WHERE conv=$2 AND user_id=$3", [at, cid, user.id]);
     const row = await db.get("SELECT * FROM messages WHERE id=$1", [mid]);
     const msg = { ...shapeMessage(row, c, []), ...(replyTo ? { reply: replyPreview(await db.get("SELECT id, sender, kind, text, payload, deleted_at FROM messages WHERE id=$1", [replyTo])) } : {}) };
-    for (const o of others) realtime.send(o.user_id, "chat", { type: "message", message: msg });
+    for (const o of others) realtime.send(o.user_id, "chat", o.state === "accepted" ? { type: "message", message: msg } : { type: "conv", conv: cid }); // v2.214: a pending member gets a nudge, never content
     bus.emit("MESSAGE_RECEIVED", { conv: cid, message: mid, from: user.id, to: others.map(o => o.user_id), kind, encrypted: !!payload, group: c.kind === "group", title: c.title || null,
       preview: payload ? null : kind === "text" ? text.slice(0, 120) : null, request: others.filter(o => o.state === "request").map(o => o.user_id) });
     bus.emit("MESSAGE_SENT", { conv: cid, actor: user.id, message: mid });
@@ -288,7 +295,7 @@ module.exports = (ctx) => {
     await db.run("UPDATE messages SET text='', payload=NULL, meta=NULL, deleted_at=$1 WHERE id=$2", [now(), mid]);
     await db.run("DELETE FROM message_reactions WHERE msg=$1", [mid]);
     await dropBlobs("msg=$1", [mid]);
-    await fanout(m.conv, "chat", { type: "delete", conv: m.conv, msg: mid, by: user.id }, { except: user.id });
+    await fanout(m.conv, "chat", { type: "delete", conv: m.conv, msg: mid, by: user.id }, { except: user.id, acceptedOnly: true });
     bus.emit("MESSAGE_DELETED", { conv: m.conv, message: mid, actor: user.id });
     return { ok: true };
   }
@@ -325,7 +332,7 @@ module.exports = (ctx) => {
   }
   async function serveBlob(user, bid, res) {
     const b = await db.get("SELECT * FROM chat_blobs WHERE id=$1", [bid]); if (!b) throw E.nf();
-    await need(b.conv, user.id);
+    await needAccepted(b.conv, user.id); // v2.214: no attachment before the request/invitation is accepted
     const buf = await ctx.storage.get("chat/" + bid); if (!buf) throw E.nf();
     const { SEC_HEADERS } = require("../lib/http");
     res.writeHead(200, { ...SEC_HEADERS, "Content-Type": b.mime, "Content-Length": buf.length, "Cache-Control": "private, max-age=86400", "Content-Disposition": "inline" });

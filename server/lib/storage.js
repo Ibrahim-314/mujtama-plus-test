@@ -41,6 +41,18 @@ function s3Sign({ method, url, body = "", region, accessKey, secretKey, contentT
  * is served from disk and copied into the database; the disk file is never deleted by that copy. */
 const KEY_RE = /^[\w.-]{1,120}(\/[\w.-]{1,120})?$/;
 const validKey = key => typeof key === "string" && KEY_RE.test(key) && !key.split("/").some(p => p === "." || p === "..");
+/** v2.214 (security phase 1): the absolute path of `key` under `root`, or an Error when it would leave `root`. Real containment
+ * (path.resolve + path.relative), not a string prefix: "/data/storage-old/x" starts with "/data/storage" but is outside it.
+ * Absolute keys, "..", empty segments, NUL and backslashes are refused before the path is ever built. */
+function containedPath(root, key) {
+  const k = String(key ?? "");
+  if (!k || k.includes("\0") || k.includes("\\") || path.isAbsolute(k) || /^[a-zA-Z]:/.test(k) || k.split("/").some((p) => p === "" || p === "." || p === "..")) throw new Error("bad key");
+  const base = path.resolve(root), f = path.resolve(base, k), rel = path.relative(base, f);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) throw new Error("bad key");
+  return f;
+}
+/** traversal-free key for a remote (S3) store: same segment rules, no filesystem involved */
+const safeRemoteKey = (key) => { containedPath("/r", key); return key; };
 function mimeOf(key) {
   const { MIME } = require("./http");
   return MIME[path.extname(key).toLowerCase()] || "application/octet-stream";
@@ -56,7 +68,9 @@ function unlinkStrict(file) {
 }
 /** files under `dir` whose key starts with `prefix` (one sub-directory level, as KEY_RE allows) */
 function listLocal(dir, prefix) {
-  const slash = prefix.lastIndexOf("/"), sub = slash >= 0 ? prefix.slice(0, slash) : "", base = path.join(dir, sub), out = [];
+  const slash = prefix.lastIndexOf("/"), sub = slash >= 0 ? prefix.slice(0, slash) : "", out = [];
+  if (String(prefix).includes("..") || path.isAbsolute(String(prefix))) throw new Error("bad prefix"); // v2.214
+  const base = sub ? containedPath(dir, sub) : path.resolve(dir);
   let names = [];
   try { names = fs.readdirSync(base); } catch (e) { if (e && e.code === "ENOENT") return out; throw e; }
   for (const n of names) {
@@ -78,11 +92,7 @@ function createDbStorage(localDir, { db, log = console, env = process.env } = {}
     warnPct = +(env.STORAGE_DB_WARN_PCT || 80);
   const cdn = env.MEDIA_CDN_URL;
   let warned = false;
-  const diskFile = key => {
-    const f = path.normalize(path.join(localDir, key));
-    if (!f.startsWith(path.normalize(localDir) + path.sep)) throw new Error("bad key");
-    return f;
-  };
+  const diskFile = key => containedPath(localDir, key); // v2.214: real containment
   const onDisk = key => {
     try {
       const f = diskFile(key),
@@ -235,7 +245,7 @@ function createStorage(localDir, opts = {}) {
     const region = process.env.S3_REGION || "auto",
       accessKey = secret("S3_ACCESS_KEY"),
       secretKey = secret("S3_SECRET_KEY");
-    const url = key => `${endpoint.replace(/\/$/, "")}/${bucket}/${key}`;
+    const url = key => `${endpoint.replace(/\/$/, "")}/${bucket}/${safeRemoteKey(key)}`; // v2.214: no "..", absolute or empty segments
     return {
       kind: "s3",
       async put(key, body, contentType) {
@@ -281,11 +291,9 @@ function createStorage(localDir, opts = {}) {
     };
   }
   fs.mkdirSync(localDir, { recursive: true });
-  const file = key => {
-    const f = path.normalize(path.join(localDir, key));
-    if (!f.startsWith(path.normalize(localDir))) throw new Error("bad key");
-    return f;
-  };
+  /* v2.214 (security phase 1): every key is a validKey AND really inside localDir. The old check was a bare string prefix
+   * ("/data/storage-old/x".startsWith("/data/storage")), so "../storage-old/x" read, wrote and deleted next to the root. */
+  const file = key => { if (!validKey(key)) throw new Error("bad key"); return containedPath(localDir, key); };
   return {
     kind: "local",
     async put(key, body) {
@@ -293,8 +301,10 @@ function createStorage(localDir, opts = {}) {
       fs.writeFileSync(file(key), body);
     },
     async get(key) {
+      if (!validKey(key)) return null; // never read; same answer as the db driver
+      const f = file(key);
       try {
-        return fs.readFileSync(file(key));
+        return fs.readFileSync(f);
       } catch {
         return null;
       }
@@ -309,4 +319,4 @@ function createStorage(localDir, opts = {}) {
     publicUrl: key => (cdn ? `${cdn.replace(/\/$/, "")}/${key}` : `/media/${key}`)
   };
 }
-module.exports = { createStorage, createDbStorage, s3Sign, validKey, mimeOf, TOMBSTONE, unlinkStrict };
+module.exports = { createStorage, createDbStorage, s3Sign, validKey, mimeOf, TOMBSTONE, unlinkStrict, containedPath };

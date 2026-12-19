@@ -13,6 +13,9 @@ module.exports = (ctx) => {
 
   /* ---- Messaging ---- */
   async function member(conv, uid) { return !!(await db.get("SELECT 1 x FROM conversation_members WHERE conv=$1 AND user_id=$2", [conv, uid])); }
+  /** v2.214: the legacy routes follow chat.js — only an «accepted» member sends or marks read; a request stays a request */
+  async function accepted(conv, uid) { return !!(await db.get("SELECT 1 x FROM conversation_members WHERE conv=$1 AND user_id=$2 AND state='accepted'", [conv, uid])); }
+  const REQUEST_CAP = 3; // same cap as services/chat.js while the other side has not accepted
   async function openConversation(user, b) {
     const other = await db.get("SELECT id, prefs, privacy FROM users WHERE id=$1", [b.user]); if (!other || other.id === user.id) throw E.bad();
     if ((other.prefs?.blocked || []).includes(user.id)) throw E.forbid();
@@ -30,7 +33,9 @@ module.exports = (ctx) => {
   }
   async function send(user, b) {
     if (!rl.hit("message", user.id)) throw E.rate();
-    if (!(await member(b.conv, user.id))) throw E.forbid();
+    if (!(await accepted(b.conv, user.id))) throw E.forbid();
+    if (await db.get("SELECT 1 x FROM conversation_members WHERE conv=$1 AND user_id<>$2 AND state='request'", [b.conv, user.id])
+      && Number((await db.get("SELECT COUNT(*) n FROM messages WHERE conv=$1 AND sender=$2", [b.conv, user.id])).n) >= REQUEST_CAP) throw E.forbid("بانتظار قبول طلب المراسلة");
     if ((await db.get("SELECT e2ee FROM conversations WHERE id=$1", [b.conv]))?.e2ee) throw E.bad("هذه المحادثة مشفرة: أرسل من واجهة المحادثة"); // Phase 27: never accept plaintext here
     const text = str(b.text, 4000, { required: true });
     const m = { id: acceptId(b.id, "ms"), conv: b.conv, from: user.id, text, at: now() };
@@ -40,7 +45,7 @@ module.exports = (ctx) => {
     bus.emit("MESSAGE_SENT", { conv: m.conv, actor: user.id, message: m.id });
     return m;
   }
-  async function markRead(user, conv) { if (!(await member(conv, user.id))) throw E.forbid(); await db.run("UPDATE messages SET read_at=$1 WHERE conv=$2 AND sender<>$3 AND read_at IS NULL", [now(), conv, user.id]); }
+  async function markRead(user, conv) { if (!(await member(conv, user.id))) throw E.forbid(); if (!(await accepted(conv, user.id))) return; /* reading a request never tells the sender */ await db.run("UPDATE messages SET read_at=$1 WHERE conv=$2 AND sender<>$3 AND read_at IS NULL", [now(), conv, user.id]); }
 
   const r = ctx.router, A = ctx.requireUser;
   r.post("/api/conversations", A(async (req) => ({ conversation: await openConversation(req.user, req.body) })));
