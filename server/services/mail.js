@@ -125,9 +125,16 @@ module.exports = (ctx) => {
 
   /* ---------- one-time tokens ---------- */
   async function issue(userId, kind, email, ttlMs) {
-    const t = token();
-    await db.run("DELETE FROM email_tokens WHERE user_id=$1 AND kind=$2 AND used_at IS NULL", [userId, kind]);
-    await db.run("INSERT INTO email_tokens(token_hash,user_id,kind,email,expires_at,created_at) VALUES($1,$2,$3,$4,$5,$6)", [sha(t), userId, kind, email, new Date(Date.now() + ttlMs).toISOString(), now()]);
+    const t = token(), exp = new Date(Date.now() + ttlMs).toISOString();
+    /* v2.214 (security phase 1, item 9): «replace the previous link» is ONE serialized unit per account+kind. Before, the
+     * DELETE and the INSERT were two independent statements: two concurrent «forgot» requests could interleave
+     * (A deletes, B deletes, A inserts, B inserts) and leave two valid links. PostgreSQL: the account's row is locked for the
+     * transaction (SELECT … FOR UPDATE); SQLite: transactions are serialized on the single connection. */
+    await db.tx(async (x) => {
+      if (db.dialect === "postgres") await x.get("SELECT id FROM users WHERE id=$1 FOR UPDATE", [userId]);
+      await x.run("DELETE FROM email_tokens WHERE user_id=$1 AND kind=$2 AND used_at IS NULL", [userId, kind]);
+      await x.run("INSERT INTO email_tokens(token_hash,user_id,kind,email,expires_at,created_at) VALUES($1,$2,$3,$4,$5,$6)", [sha(t), userId, kind, email, exp, now()]);
+    });
     return t;
   }
   async function consume(t, kind) {
@@ -329,5 +336,5 @@ module.exports = (ctx) => {
     return { ...dnsStatus(), last7d: (await db.all("SELECT status, COUNT(*) n FROM email_log WHERE created_at > $1 GROUP BY status", [since])).map(x => ({ status: x.status, n: Number(x.n) })) };
   }));
 
-  return { sendNow, enqueue, sendSecurity, sendNotification, sendWeekly, weeklyTemplate, suppress, suppression, signToken, readToken, applyUnsubscribe, normalizeEvents, applyEvent, dnsStatus, prefs, savePrefs };
+  return { issue, consume, sendNow, enqueue, sendSecurity, sendNotification, sendWeekly, weeklyTemplate, suppress, suppression, signToken, readToken, applyUnsubscribe, normalizeEvents, applyEvent, dnsStatus, prefs, savePrefs };
 };

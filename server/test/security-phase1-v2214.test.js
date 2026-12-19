@@ -436,6 +436,28 @@ test("9 reset link: a forged Host never reaches the mail; production without PUB
   }
 });
 
+test("9 reset tokens: concurrent «forgot» requests leave exactly ONE usable link (replace-then-insert serialized)", async () => {
+  const u = await mk("rs_conc");
+  await db().run("UPDATE users SET email='rs-conc@example.test', email_verified_at=$1 WHERE id=$2", [new Date().toISOString(), u.id]);
+  const saved = process.env.PUBLIC_ORIGIN; process.env.PUBLIC_ORIGIN = "https://mujtama.example";
+  try {
+    H.app.ctx.rl.w.clear();
+    const rs = await Promise.all([1, 2, 3].map(() => fetch(H.base + "/api/auth/forgot", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama", Origin: H.base }, body: JSON.stringify({ login: "rs_conc" }) }).then((r) => r.status)));
+    assert.deepEqual(rs, [200, 200, 200]);
+    await H.app.ctx.queue.drain(5000).catch(() => { }); await sleep(50);
+    const payloads = (await db().all("SELECT payload FROM media_jobs WHERE kind='mail.send' ORDER BY created_at DESC LIMIT 20")).map((r) => JSON.stringify(r.payload)).filter((p) => p.includes("rs-conc@example.test"));
+    const links = payloads.map((p) => /[?&]t=([A-Za-z0-9_-]+)/.exec(p)?.[1]).filter(Boolean);
+    assert.equal(links.length, 3, "three mails went out");
+    const live = await db().all("SELECT token_hash FROM email_tokens WHERE user_id=$1 AND kind='reset' AND used_at IS NULL", [u.id]);
+    assert.equal(live.length, 1, "only one reset link is live after three concurrent requests");
+    const results = [];
+    for (const t of links) results.push((await fetch(H.base + "/api/auth/reset", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama", Origin: H.base }, body: JSON.stringify({ token: t, password: "newsecret123" }) })).status);
+    assert.equal(results.filter((x) => x === 200).length, 1, "exactly one of the mailed links resets the password: " + results.join(","));
+  } finally {
+    if (saved === undefined) delete process.env.PUBLIC_ORIGIN; else process.env.PUBLIC_ORIGIN = saved;
+  }
+});
+
 /* =========================== 10. webhook SSRF and DNS rebinding =========================== */
 test("10 net-guard: private, loopback, link-local, multicast, reserved, IPv4-mapped/NAT64/6to4 refused; public allowed", () => {
   for (const ip of ["10.0.0.1", "127.0.0.1", "169.254.169.254", "172.16.5.5", "192.168.0.1", "100.64.1.1", "0.0.0.0", "224.0.0.1", "240.0.0.1", "198.18.0.1", "::1", "::", "fe80::1", "fc00::1", "fd00::5", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "::ffff:a00:1", "64:ff9b::a00:1", "2002:a00:1::1", "2001:db8::1", "ff02::1"]) assert.equal(NG.publicIp(ip), false, ip);
