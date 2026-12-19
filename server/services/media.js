@@ -474,20 +474,22 @@ module.exports = (ctx) => {
    * It is an optimisation, not the guarantee: goneGate reads the status on every request. */
   const forgetGate = (ids) => { for (const id of ids || []) gateCache.delete(String(id)); };
   bus.on("MEDIA_DELETED", (e) => forgetGate(e && e.media));
-  /* v2.212.1 (pre-merge round): the deleted/purged check never trusts the gate cache. MEDIA_DELETED is only a hint: on NATS the bus
-   * uses a queue group (each event reaches ONE node of the cluster), and with NATS down another node never hears it, so a node's
-   * cached "allowed" entry could outlive the deletion for up to GATE_TTL. One primary-key read per request closes that window on
-   * every node, whatever the bus does. No row → unchanged ("public"); a database error throws (the request fails, nothing served). */
+  /* v2.212.1 (pre-merge round): the existence + status check of an md_ item never trusts the gate cache. MEDIA_DELETED is only a
+   * hint: on NATS the bus uses a queue group (each event reaches ONE node of the cluster), and with NATS down another node never hears
+   * it, so a node's cached "allowed" entry could outlive the deletion for up to GATE_TTL. One primary-key read per request closes that
+   * window on every node, whatever the cache or the bus does:
+   *   no row (an md_ file with no record) → deny · 'deleted' / 'purged' → deny · any other status → continue to the community check ·
+   *   a database error throws: the request fails and nothing is served (fail closed). */
   async function goneGate(mid) {
     const r = await db.get("SELECT status FROM media WHERE id=$1", [mid]);
-    if (r && GONE.has(r.status)) { gateCache.delete(mid); return true; }
+    if (!r || GONE.has(r.status)) { gateCache.delete(mid); return true; }
     return false;
   }
   async function communityGate(req, name) {
     const mm = MID.exec(String(name || "")); if (!mm) return "public";
     if (await goneGate(mm[1])) return "deny";
-    const ref = await privateRefs(mm[1]); if (ref && ref.gone) return "deny";
-    if (!ref || !ref.cids.length) return "public";
+    const ref = await privateRefs(mm[1]); if (!ref || ref.gone) return "deny"; // the row vanished since goneGate read it
+    if (!ref.cids.length) return "public";
     const user = req.user || (await ctx.services.users.resolve(req).catch(() => null));
     if (!user) return "deny";
     if (user.role === "admin" || user.id === ref.owner) return "private";

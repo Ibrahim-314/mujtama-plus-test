@@ -8,7 +8,13 @@
  *   N1 real NATS, file deletion fails: B 404 at once, file still stored; the event reached exactly one node (queue group).
  *   N2 real NATS, file deletion succeeds: B 404, files gone.
  *   N3 real NATS stopped mid-run: A erases while disconnected → B 404 at once.
- * The guarantee under test: no node serves a deleted item, whatever happens to the event. */
+ * The guarantee under test: no node serves a deleted item, whatever happens to the event.
+ * PostgreSQL isolation: this file never drops or touches any shared schema or database. It refuses to run unless TEST_DATABASE_URL
+ * points at a loopback host and a database whose name contains "test" (and differs from DATABASE_URL). It then creates its OWN
+ * uniquely named database (a schema is not enough here: migration 100 resolves tables as "public.<name>", so a private schema next to
+ * a populated public schema would be migrated wrongly), hands only that database to both app processes, PROVES from inside each process
+ * that it is connected to that database and that every application table resolves there, and finally drops only that database.
+ */
 const test = require("node:test"), assert = require("node:assert");
 const fs = require("node:fs"), os = require("node:os"), path = require("node:path"), net = require("node:net");
 const { fork, spawn, spawnSync } = require("node:child_process");
@@ -18,6 +24,25 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "mp-multinode-"));
 const STDIR = path.join(ROOT, "storage"), SQLITE = path.join(ROOT, "db.sqlite");
 const PG = !!process.env.TEST_DATABASE_URL;
+const DBNAME = ("mp_mnode_test_" + process.pid.toString(36) + "_" + require("node:crypto").randomBytes(4).toString("hex")).toLowerCase();
+let pgUrl = null; // the URL of this file's own database, handed to both processes
+/** refuse anything that cannot be proven to be a throw-away local test database */
+function pgGuard() {
+  const u = new URL(process.env.TEST_DATABASE_URL), db = decodeURIComponent(u.pathname.replace(/^\//, ""));
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  if (!["127.0.0.1", "localhost", "::1"].includes(host)) throw new Error(`refusing to run: TEST_DATABASE_URL host "${host}" is not loopback — isolation cannot be proven`);
+  if (!/test/i.test(db)) throw new Error(`refusing to run: database "${db}" is not named as a test database`);
+  if (process.env.DATABASE_URL) { const p = new URL(process.env.DATABASE_URL); if (p.hostname === u.hostname && p.port === u.port && p.pathname === u.pathname) throw new Error("refusing to run: TEST_DATABASE_URL is the same database as DATABASE_URL"); }
+  return u;
+}
+async function pgAdmin(fn, url = process.env.TEST_DATABASE_URL) { const { Client } = require("pg"); const c = new Client({ connectionString: url }); await c.connect(); try { return await fn(c); } finally { await c.end(); } }
+async function pgCreateDb() {
+  const u = pgGuard();
+  try { await pgAdmin((c) => c.query(`CREATE DATABASE "${DBNAME}"`)); }
+  catch (e) { throw new Error(`refusing to run: cannot create a private test database (${e.message}) — isolation cannot be proven`); }
+  u.pathname = "/" + DBNAME; pgUrl = u.toString();
+}
+async function pgDropDb() { if (!pgUrl) return; await pgAdmin((c) => c.query(`DROP DATABASE IF EXISTS "${DBNAME}" WITH (FORCE)`)); pgUrl = null; }
 const NATS_BIN = process.env.NATS_SERVER_BIN || (spawnSync("sh", ["-c", "command -v nats-server"]).stdout.toString().trim() || null);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -29,7 +54,8 @@ async function startNats() {
 }
 const nodes = [];
 async function startNode(natsUrl) {
-  const env = { ...process.env, MP_TEST_STORAGE_DIR: STDIR, MP_TEST_SQLITE: SQLITE }; delete env.NATS_URL; if (natsUrl) env.NATS_URL = natsUrl;
+  const env = { ...process.env, MP_TEST_STORAGE_DIR: STDIR, MP_TEST_SQLITE: SQLITE }; delete env.NATS_URL; delete env.DATABASE_URL; if (natsUrl) env.NATS_URL = natsUrl;
+  if (PG) env.TEST_DATABASE_URL = pgUrl; // this file's own database only
   const cp = fork(path.join(__dirname, "fixtures", "media-node.js"), [], { env, stdio: ["ignore", "ignore", "pipe", "ipc"] });
   const q = []; let wake = null;
   cp.on("message", (m) => { q.push(m); wake?.(); });
@@ -47,11 +73,23 @@ async function startNode(natsUrl) {
 }
 async function clean() {
   for (const n of nodes.splice(0)) await n.stop();
-  if (PG) { const { Client } = require("pg"); const c = new Client({ connectionString: process.env.TEST_DATABASE_URL }); await c.connect(); await c.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public"); await c.end(); }
+  if (PG) { await pgDropDb(); await pgCreateDb(); } // only this file's own database, recreated empty
   else for (const f of [SQLITE, SQLITE + "-wal", SQLITE + "-shm"]) fs.rmSync(f, { force: true });
 }
 /** two nodes on the same database; A is started first so it runs the migrations alone */
-async function pair(natsUrl) { await clean(); const A = await startNode(natsUrl); const B = await startNode(natsUrl); return { A, B }; }
+/** PostgreSQL: each process proves from its own pool that it works in this file's database and nowhere else */
+async function proveIsolation(...ns) {
+  if (!PG) return;
+  const shared = decodeURIComponent(new URL(process.env.TEST_DATABASE_URL).pathname.slice(1));
+  for (const n of ns) {
+    const p = await n.call({ cmd: "schema" }, "schema");
+    assert.equal(p.database, DBNAME, "current_database() of the app process is this file's own database");
+    assert.notEqual(p.database, shared, "not the shared test database");
+    assert.ok(p.tables > 50, "the migrations created the application tables here: " + p.tables);
+    assert.deepEqual(p.elsewhere, [], "every application table resolves in this database's current schema");
+  }
+}
+async function pair(natsUrl) { await clean(); const A = await startNode(natsUrl); const B = await startNode(natsUrl); await proveIsolation(A, B); return { A, B }; }
 
 let seq = 0;
 async function member(node) {
@@ -68,7 +106,23 @@ const status = (node, url) => fetch(node.base + url).then(async (r) => { await r
 const fileOf = (m) => path.join(STDIR, path.basename(m.url));
 async function received(...ns) { await sleep(500); let s = 0; for (const n of ns) s += (await n.call({ cmd: "info" }, "info")).received; return s; }
 
-test.after(async () => { await clean().catch(() => { }); fs.rmSync(ROOT, { recursive: true, force: true }); });
+test.before(() => { if (PG) pgGuard(); }); // stops the whole file with a clear message when isolation cannot be proven
+test.after(async () => { for (const n of nodes.splice(0)) await n.stop(); if (PG) await pgDropDb(); fs.rmSync(ROOT, { recursive: true, force: true }); });
+
+test("P0 (PostgreSQL only): the test runs in its own database; the shared one and every other database are untouched", { skip: !PG && "needs TEST_DATABASE_URL" }, async () => {
+  const list = () => pgAdmin(async (c) => (await c.query("SELECT datname FROM pg_database ORDER BY 1")).rows.map((r) => r.datname));
+  const sharedTables = () => pgAdmin(async (c) => (await c.query("SELECT schemaname || '.' || tablename AS t FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema') ORDER BY 1")).rows.map((r) => r.t));
+  const before = await list(), sharedBefore = await sharedTables();
+  const { A } = await pair(null); // proveIsolation ran inside pair()
+  const u = await member(A); await upload(A, u);
+  assert.equal(await pgAdmin(async (c) => (await c.query("SELECT count(*)::int AS n FROM media")).rows[0].n, pgUrl), 1, "the upload landed in the private database");
+  assert.deepEqual(await sharedTables(), sharedBefore, "no table created or dropped in the shared test database");
+  for (const n of nodes.splice(0)) await n.stop();
+  await pgDropDb();
+  const after = await list();
+  assert.ok(!after.includes(DBNAME), "private database dropped");
+  assert.deepEqual(after, before.filter((x) => x !== DBNAME), "every other database is still there");
+});
 
 /* ---------------- without NATS: each node has its own in-process bus ---------------- */
 test("M1 (no NATS, 2 processes): B cached 'allowed' → A erases (file deletion fails) → B's next request is 404, file still stored", async () => {

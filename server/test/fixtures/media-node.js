@@ -2,6 +2,7 @@
  * the SQLite file MP_TEST_SQLITE) and the same storage directory as its sibling, optionally connects to a REAL nats-server (NATS_URL),
  * serves HTTP on a random port, and runs commands sent over IPC:
  *   { cmd: "info" }                    → { bus adapter, bus stats, MEDIA_DELETED events this process received }
+ *   { cmd: "schema" }                  → PostgreSQL isolation proof: current_database(), current_schema(), tables, any resolving elsewhere
  *   { cmd: "erase", uid, failUnlink }  → media.eraseOwnerFiles(uid); failUnlink makes every md_ file unlink fail (the file stays)
  *   { cmd: "failUpdateOnce" }          → the next "UPDATE media SET status='deleted'" throws
  * Never used outside the tests; never pointed at anything but a throw-away test database. */
@@ -18,6 +19,13 @@ const { createApp } = require("../../server");
   process.on("message", async (m) => {
     try {
       if (m.cmd === "info") process.send({ ev: "info", bus: ctx.scale.adapters.bus, stats: ctx.bus.stats || null, received });
+      else if (m.cmd === "schema") { // PostgreSQL isolation proof, from this process's own pool
+        const cur = (await ctx.db.get("SELECT current_schema() AS s")).s, database = (await ctx.db.get("SELECT current_database() AS d")).d;
+        const tabs = (await ctx.db.all("SELECT c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=current_schema() AND c.relkind='r'")).map((r) => r.t);
+        const elsewhere = [];
+        for (const t of tabs) { const r = await ctx.db.get("SELECT n.nspname AS s FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.oid=to_regclass($1)", [t]); if (!r || r.s !== cur) elsewhere.push(t); }
+        process.send({ ev: "schema", database, current: cur, tables: tabs.length, elsewhere });
+      }
       else if (m.cmd === "failUpdateOnce") {
         const d = ctx.db, run0 = d.run;
         d.run = async function (sql, params) { if (/UPDATE media SET status='deleted'/.test(sql)) { d.run = run0; throw new Error("simulated database failure"); } return run0.call(this, sql, params); };

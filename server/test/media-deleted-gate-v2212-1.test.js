@@ -43,7 +43,7 @@ function recorder(mid, { failUpdate = false, failUnlink = false } = {}) {
 }
 
 test.before(async () => { H = await boot(); });
-test.after(() => H.app.close());
+test.after(async () => { await new Promise((r) => setTimeout(r, 500)); await H.app.close(); }); // let the post hooks of G5 settle
 
 test("C1: erasure marks media deleted → MEDIA_DELETED (ids only) before any file → the next request is 404 though the file is still stored", async () => {
   const u = await mk("mdg_c1"), m = await upload(u);
@@ -89,4 +89,60 @@ test("C2: the status update fails → no event, cache untouched, no file deleted
   // the retry succeeds normally
   assert.deepEqual(await M().eraseOwnerFiles(u.id), { media: 1, files: 1, uploads: 0 });
   assert.equal((await get(m.url)).status, 404);
+});
+
+/* ---------------- goneGate: existence + status on every request (v2.212.1 pre-merge review) ---------------- */
+const fileExists = (m) => fs.existsSync(M().storage.path(m.url.replace(/^\/media\//, "")));
+const fetchRaw = (url, headers = {}, cookie = "") => fetch(H.base + url, { headers: { ...(cookie ? { Cookie: cookie } : {}), ...headers } });
+
+test("G1: an md_ file with NO media record (file present in storage) → 404, even right after a cached 'allowed'", async () => {
+  const u = await mk("mdg_g1"), m = await upload(u);
+  assert.equal((await get(m.url)).status, 200); // gate entry cached as allowed
+  await db().run("DELETE FROM media WHERE id=$1", [m.id]);
+  assert.ok(fileExists(m), "the file is still in storage");
+  assert.equal((await get(m.url)).status, 404, "missing record → refused");
+  const r = await fetchRaw(m.url, { Range: "bytes=0-9" }); assert.equal(r.status, 404, "Range too"); await r.arrayBuffer();
+});
+
+test("G2: 'deleted' and 'purged' records with the file still present → 404 (no event, cache warm)", async () => {
+  for (const st of ["deleted", "purged"]) {
+    const u = await mk("mdg_g2" + st), m = await upload(u);
+    assert.equal((await get(m.url)).status, 200);
+    await db().run("UPDATE media SET status=$1 WHERE id=$2", [st, m.id]); // written directly: no MEDIA_DELETED, the cached entry is still there
+    assert.ok(fileExists(m));
+    assert.equal((await get(m.url)).status, 404, st);
+  }
+});
+
+test("G3: a healthy item keeps working unchanged (200, Range 206, HEAD, public cache headers)", async () => {
+  const u = await mk("mdg_g3"), m = await upload(u);
+  for (let i = 0; i < 3; i++) { const r = await fetchRaw(m.url); assert.equal(r.status, 200); assert.ok(Buffer.from(await r.arrayBuffer()).equals(PNG)); assert.match(r.headers.get("cache-control"), /public/); }
+  const rr = await fetchRaw(m.url, { Range: "bytes=0-9" }); assert.equal(rr.status, 206); assert.ok(Buffer.from(await rr.arrayBuffer()).equals(PNG.subarray(0, 10)));
+  const h = await fetch(H.base + m.url, { method: "HEAD" }); assert.equal(h.status, 200); await h.arrayBuffer();
+});
+
+test("G4: the status read fails (database error) → the file is NOT served", async () => {
+  const u = await mk("mdg_g4"), m = await upload(u);
+  assert.equal((await get(m.url)).status, 200); // cached as allowed: the failure must not fall back to it
+  const d = db(), get0 = d.get;
+  d.get = async function (sql, params) { if (/SELECT status FROM media WHERE id/.test(sql)) throw new Error("simulated database failure"); return get0.call(this, sql, params); };
+  try {
+    const r = await fetchRaw(m.url); const body = Buffer.from(await r.arrayBuffer());
+    assert.ok(r.status >= 500, "fails closed: " + r.status); assert.ok(!body.equals(PNG), "no file bytes");
+    assert.notEqual(r.headers.get("content-type"), "image/png");
+  } finally { d.get = get0; }
+  assert.equal((await get(m.url)).status, 200, "served again once the database answers");
+});
+
+test("G5: private-community rules unchanged — member / uploader 200, outsider / logged-out 404; deleted → 404 for everyone", async () => {
+  const owner = await mk("mdg_g5o"), memb = await mk("mdg_g5m"), out = await mk("mdg_g5x");
+  const pc = (await owner.req("POST", "/api/communities", { name: "نادي خاص للاختبار", type: "private" })).community.id;
+  await db().run("INSERT INTO memberships(community,user_id,role,joined_at,status) VALUES($1,$2,'member',$3,'active')", [pc, memb.id, new Date().toISOString()]);
+  const m = await upload(owner);
+  const p = await owner.req("POST", "/api/posts", { text: "صورة للأعضاء", community: pc, images: [m.url] }); assert.equal(p.status, 200, p.error);
+  const st = async (cookie) => { const r = await fetchRaw(m.url, {}, cookie); await r.arrayBuffer(); return r.status; };
+  assert.equal(await st(memb.cookie), 200, "member"); assert.equal(await st(owner.cookie), 200, "uploader");
+  assert.equal(await st(out.cookie), 404, "outsider"); assert.equal(await st(""), 404, "logged-out");
+  await db().run("UPDATE media SET status='deleted' WHERE id=$1", [m.id]);
+  assert.equal(await st(memb.cookie), 404, "member after delete"); assert.equal(await st(owner.cookie), 404, "uploader after delete");
 });
