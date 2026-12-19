@@ -1,9 +1,18 @@
 name: Phase 1 isolated tests
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/phase1-isolated-tests.yml"
+      - "server/**"
+      - "package.json"
+      - "package-lock.json"
   push:
     branches:
       - fix/phase1-account-erasure-v2212
+      - integration/pr66-pr67-v2213
     paths:
       - ".github/workflows/phase1-isolated-tests.yml"
       - "server/**"
@@ -15,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: phase1-isolated-tests-${{ github.ref }}
+  group: phase1-isolated-tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,14 +41,14 @@ jobs:
           uname -a
 
   compliance-tests:
-    name: Account erasure and AI attachment safety
+    name: Account erasure, storage and media safety
     needs: runner-probe
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       CI: "true"
       LOG_SILENT: "1"
-      # No TEST_DATABASE_URL: tests use isolated in-memory SQLite.
+      # No TEST_DATABASE_URL: tests use isolated SQLite. PostgreSQL-only cases self-skip.
     steps:
       - name: Check out PR branch
         uses: actions/checkout@v4
@@ -69,14 +78,14 @@ jobs:
           set -o pipefail
           npm ci 2>&1 | tee ci-diagnostics/npm-ci.log
 
-      - name: Run focused compliance tests
+      - name: Run complete server API test suite
         id: compliance
         if: steps.install.outcome == 'success'
         continue-on-error: true
         shell: bash
         run: |
           set -o pipefail
-          node --test --test-concurrency=1 server/test/compliance.test.js 2>&1 | tee ci-diagnostics/compliance-test.log
+          node --test --test-concurrency=1 "server/test/*.test.js" 2>&1 | tee ci-diagnostics/server-tests.log
 
       - name: Upload diagnostic logs
         if: always()
@@ -96,7 +105,7 @@ jobs:
             exit 1
           fi
           if [ "${{ steps.compliance.outcome }}" != "success" ]; then
-            echo "Compliance tests failed. Inspect phase1-ci-diagnostics artifact."
+            echo "Server API tests failed. Inspect phase1-ci-diagnostics artifact."
             exit 1
           fi
-          echo "Focused compliance tests passed."
+          echo "Complete server API test suite passed."
