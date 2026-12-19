@@ -1,0 +1,35 @@
+/* An independent app PROCESS for test/media-gate-multinode-v2212-1.test.js: it opens the same test database (TEST_DATABASE_URL, or
+ * the SQLite file MP_TEST_SQLITE) and the same storage directory as its sibling, optionally connects to a REAL nats-server (NATS_URL),
+ * serves HTTP on a random port, and runs commands sent over IPC:
+ *   { cmd: "info" }                    → { bus adapter, bus stats, MEDIA_DELETED events this process received }
+ *   { cmd: "erase", uid, failUnlink }  → media.eraseOwnerFiles(uid); failUnlink makes every md_ file unlink fail (the file stays)
+ *   { cmd: "failUpdateOnce" }          → the next "UPDATE media SET status='deleted'" throws
+ * Never used outside the tests; never pointed at anything but a throw-away test database. */
+const fs = require("node:fs");
+const { createApp } = require("../../server");
+(async () => {
+  const url = process.env.TEST_DATABASE_URL || (process.env.MP_TEST_SQLITE ? "sqlite:" + process.env.MP_TEST_SQLITE : null);
+  if (!url) throw new Error("TEST_DATABASE_URL or MP_TEST_SQLITE required");
+  process.env.LOG_SILENT = "1";
+  const app = await createApp({ databaseUrl: url, storageDir: process.env.MP_TEST_STORAGE_DIR, fakeVideoMs: 200, seedDemo: false, ...(process.env.NATS_URL ? { natsUrl: process.env.NATS_URL } : {}) });
+  await new Promise((r) => app.server.listen(0, "127.0.0.1", r));
+  const ctx = app.ctx; let received = 0;
+  ctx.bus.on("MEDIA_DELETED", () => { received++; });
+  process.on("message", async (m) => {
+    try {
+      if (m.cmd === "info") process.send({ ev: "info", bus: ctx.scale.adapters.bus, stats: ctx.bus.stats || null, received });
+      else if (m.cmd === "failUpdateOnce") {
+        const d = ctx.db, run0 = d.run;
+        d.run = async function (sql, params) { if (/UPDATE media SET status='deleted'/.test(sql)) { d.run = run0; throw new Error("simulated database failure"); } return run0.call(this, sql, params); };
+        process.send({ ev: "armed" });
+      } else if (m.cmd === "erase") {
+        const unlink0 = fs.unlinkSync;
+        if (m.failUnlink) fs.unlinkSync = (f, ...rest) => { if (/md_/.test(String(f))) throw Object.assign(new Error("simulated storage failure"), { code: "EACCES" }); return unlink0.call(fs, f, ...rest); };
+        try { process.send({ ev: "erased", ok: true, r: await ctx.services.media.eraseOwnerFiles(m.uid) }); }
+        catch (e) { process.send({ ev: "erased", ok: false, code: e.code || null, err: e.message }); }
+        finally { fs.unlinkSync = unlink0; }
+      }
+    } catch (e) { process.send({ ev: "error", err: e.message }); }
+  });
+  process.send({ ev: "ready", port: app.server.address().port, bus: ctx.scale.adapters.bus });
+})().catch((e) => { process.send?.({ ev: "error", err: e.message }); process.exit(1); });
