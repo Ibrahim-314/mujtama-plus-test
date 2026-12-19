@@ -1,4 +1,4 @@
-/* v2.212.2 — two last fixes before PR #66:
+/* v2.212.1 (pre-merge round, PR #66) — two last fixes:
  *  (R) a worker whose erasure lease has EXPIRED can no longer reschedule the request (nor revive its lease with a late renewal),
  *      even when no other worker has claimed it yet; the next worker recovers it and completes it.
  *  (M) the buyers' retention after a seller's erasure is 12 CALENDAR months (month ends, February, leap years), and the 30-day
@@ -9,10 +9,10 @@ const { boot } = require("./helpers");
 const { piStub, users, DAY } = require("./pi-stub");
 const { addCalendarMonths } = require("../services/digital");
 const path = require("node:path"), os = require("node:os");
-const STDIR = path.join(os.tmpdir(), "mp-v22122-" + process.pid + "-" + Date.now());
+const STDIR = path.join(os.tmpdir(), "mp-premerge-v22121-" + process.pid + "-" + Date.now());
 
 process.env.LOG_SILENT = "1";
-const stub = piStub("sk_test_v2212_2");
+const stub = piStub("sk_test_premerge_2212_1");
 let H, U;
 const db = () => H.app.ctx.db, S = () => H.app.ctx.services;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

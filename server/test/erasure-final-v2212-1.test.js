@@ -180,7 +180,7 @@ test("D: seller deletes their account — buyers keep 12 months, 30-day notice, 
   const bad = await db().get("SELECT evidence_until FROM digital_files WHERE id=$1", [fBad]); assert.ok(bad.evidence_until);
   const ret = await db().get("SELECT * FROM digital_retention WHERE seller_id=$1", [sel.id]); assert.ok(ret);
   const erased = Date.parse(new Date(ret.erased_at).toISOString()), end = Date.parse(new Date(ret.retain_until).toISOString());
-  // v2.212.2: 12 CALENDAR months (365 or 366 days depending on the dates); the job instants below are relative to that end
+  // v2.212.1 (pre-merge round): 12 CALENDAR months (365 or 366 days depending on the dates); the job instants below are relative to that end
   assert.equal(new Date(end).toISOString(), require("../services/digital").addCalendarMonths(new Date(erased), 12).toISOString(), "12 calendar months");
   const RD = Math.round((end - erased) / DAY);
   // the buyer still downloads, and the library keeps the purchase title though the seller's listing text was cleared

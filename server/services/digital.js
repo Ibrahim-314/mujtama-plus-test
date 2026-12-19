@@ -422,7 +422,7 @@ module.exports = (ctx, opts = {}) => {
    *  - moderation-blocked files are evidence: never part of the above, kept until evidence_until (EVIDENCE_MS, default 24 months)
    *    and then deleted only when no report about them is still open. They are never served (/media denies dg_, downloads need blocked=0).
    * Every step is idempotent and retried by the daily job; a storage failure leaves the row and its key so nothing is orphaned. */
-  /* v2.212.2 — the buyers' retention period is 12 CALENDAR months from the erasure (DIGITAL_RETENTION_MONTHS, default 12), not a fixed
+  /* v2.212.1 (pre-merge round) — the buyers' retention period is 12 CALENDAR months from the erasure (DIGITAL_RETENTION_MONTHS, default 12), not a fixed
    * 365 days: 2027-03-15 → 2028-03-15. A day the target month does not have is clamped to its last day (Jan 31 → Jan 31, 2029-02-29
    * does not exist so 2028-02-29 → 2029-02-28). DIGITAL_RETENTION_DAYS is kept as a legacy override: when it is set explicitly it
    * wins (a fixed number of days, as before). retain_until is computed once at erasure, and both the 30-day notice and the purge
@@ -504,7 +504,7 @@ module.exports = (ctx, opts = {}) => {
 
   return { enabled, deliver, settle, config: cfg, TYPES, retainForErasedSeller, retentionRun, neededFiles, retainUntil };
 };
-/** v2.212.2 — add `n` calendar months in UTC, keeping the time of day; a day the target month lacks becomes its last day. */
+/** v2.212.1 (pre-merge round) — add `n` calendar months in UTC, keeping the time of day; a day the target month lacks becomes its last day. */
 function addCalendarMonths(from, n) {
   const d = new Date(from.getTime()), y = d.getUTCFullYear(), m = d.getUTCMonth() + n, day = d.getUTCDate();
   const ty = y + Math.floor(m / 12), tm = ((m % 12) + 12) % 12, last = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();

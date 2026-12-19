@@ -242,7 +242,7 @@ module.exports = (ctx) => {
       const beat = async () => {
         if (stopped || lost) return;
         try {
-          // v2.212.2 — an expired lease is never revived by a late renewal: renew only while the current lease is still valid
+          // v2.212.1 (pre-merge round) — an expired lease is never revived by a late renewal: renew only while the current lease is still valid
           const r = await db.run("UPDATE dsr_requests SET lease_until=$1 WHERE id=$2 AND lease_owner=$3 AND status='processing' AND lease_until IS NOT NULL AND lease_until > $4", [new Date(Date.now() + leaseMs).toISOString(), d.id, worker, now()]);
           if (!r.changes) loseLease("renewal changed no row");
         } catch (e) { loseLease("renewal failed: " + e.message); }
@@ -266,7 +266,7 @@ module.exports = (ctx) => {
         if (lost || e instanceof LeaseLost) log.warn("account erasure stopped: lease lost; left for the next owner", { dsr: d.id, worker });
         else {
           log.error("account erasure failed", { dsr: d.id, err: e.message });
-          // v2.212.2 — rescheduling also needs a lease that is STILL VALID: a worker whose lease expired no longer owns the request,
+          // v2.212.1 (pre-merge round) — rescheduling also needs a lease that is STILL VALID: a worker whose lease expired no longer owns the request,
           // even when no other worker has claimed it yet, so it leaves the row untouched and the next claim recovers it.
           const t2 = now();
           const back = await db.run("UPDATE dsr_requests SET status='scheduled', lease_owner=NULL, lease_until=NULL, updated_at=$1, meta=$2 WHERE id=$3 AND lease_owner=$4 AND status='processing' AND lease_until IS NOT NULL AND lease_until > $1", [t2, { ...(d.meta || {}), lastError: "تعذّر إكمال خطوة من خطوات حذف البيانات؛ سيُعاد المحاولة." }, d.id, worker]);
