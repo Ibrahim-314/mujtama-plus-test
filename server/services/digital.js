@@ -444,7 +444,9 @@ module.exports = (ctx, opts = {}) => {
       if (keep.has(f.id)) { out.kept++; continue; }
       await dropFile(f); out.deleted++;
     }
-    await db.run("UPDATE digital_products SET preview_file=NULL WHERE seller_id=$1 AND preview_file IS NOT NULL", [uid]);
+    // a preview reference is cleared only once that file is really gone; a kept (blocked) preview stays referenced from its product,
+    // so an open report on the product still protects it and the audit trail product → file → storage key stays intact
+    await db.run("UPDATE digital_products SET preview_file=NULL WHERE seller_id=$1 AND preview_file IN (SELECT id FROM digital_files WHERE seller_id=$1 AND deleted_at IS NOT NULL)", [uid]);
     if (out.kept) await db.run("INSERT INTO digital_retention(seller_id,erased_at,retain_until,created_at,updated_at) VALUES($1,$2,$3,$2,$2) ON CONFLICT (seller_id) DO NOTHING", [uid, at, new Date(t.getTime() + RETAIN_MS).toISOString()]);
     return out;
   }
