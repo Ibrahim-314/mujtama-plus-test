@@ -414,7 +414,7 @@ module.exports = (ctx, opts = {}) => {
    * Policy (owner decision 2026-12-19):
    *  - at erasure: every product of the seller is retired (no longer sold; the market hides the listing and clears its text), its
    *    preview/sample go; every file NOT needed by a live purchase is deleted now (file first, then the row is marked deleted);
-   *    files a live purchase needs are kept for buyers only, for RETAIN_MS (12 months) from the erasure;
+   *    files a live purchase needs are kept for buyers only, for 12 calendar months from the erasure (retainUntil);
    *  - 30 days before the end every buyer with a live entitlement is notified once; the purge never happens less than 30 days after
    *    that notice, and never while an obligation stands (open dispute, disputed order, escrow still held, open report);
    *  - at the end: the files are deleted (file first), the entitlements become 'expired' (rows kept as the proof of purchase with the
@@ -422,7 +422,15 @@ module.exports = (ctx, opts = {}) => {
    *  - moderation-blocked files are evidence: never part of the above, kept until evidence_until (EVIDENCE_MS, default 24 months)
    *    and then deleted only when no report about them is still open. They are never served (/media denies dg_, downloads need blocked=0).
    * Every step is idempotent and retried by the daily job; a storage failure leaves the row and its key so nothing is orphaned. */
-  const RETAIN_MS = num("DIGITAL_RETENTION_DAYS", 365) * DAY, NOTICE_MS = 30 * DAY, EVIDENCE_MS = num("DIGITAL_EVIDENCE_DAYS", 730) * DAY;
+  /* v2.212.2 — the buyers' retention period is 12 CALENDAR months from the erasure (DIGITAL_RETENTION_MONTHS, default 12), not a fixed
+   * 365 days: 2027-03-15 → 2028-03-15. A day the target month does not have is clamped to its last day (Jan 31 → Jan 31, 2029-02-29
+   * does not exist so 2028-02-29 → 2029-02-28). DIGITAL_RETENTION_DAYS is kept as a legacy override: when it is set explicitly it
+   * wins (a fixed number of days, as before). retain_until is computed once at erasure, and both the 30-day notice and the purge
+   * read that stored date. */
+  const RETAIN_DAYS_OVERRIDE = env.DIGITAL_RETENTION_DAYS !== undefined && env.DIGITAL_RETENTION_DAYS !== "" ? num("DIGITAL_RETENTION_DAYS", null) : null;
+  const RETAIN_MONTHS = Math.round(num("DIGITAL_RETENTION_MONTHS", 12));
+  const retainUntil = (from) => (RETAIN_DAYS_OVERRIDE !== null ? new Date(from.getTime() + RETAIN_DAYS_OVERRIDE * DAY) : addCalendarMonths(from, RETAIN_MONTHS));
+  const NOTICE_MS = 30 * DAY, EVIDENCE_MS = num("DIGITAL_EVIDENCE_DAYS", 730) * DAY;
   const LIVE_ORDER = "o.status NOT IN ('refunded','cancelled','expired')";
   /** file ids a live purchase (or an order that can still become one) of this seller needs, across ALL their products */
   async function neededFiles(uid) {
@@ -447,7 +455,7 @@ module.exports = (ctx, opts = {}) => {
     // a preview reference is cleared only once that file is really gone; a kept (blocked) preview stays referenced from its product,
     // so an open report on the product still protects it and the audit trail product → file → storage key stays intact
     await db.run("UPDATE digital_products SET preview_file=NULL WHERE seller_id=$1 AND preview_file IN (SELECT id FROM digital_files WHERE seller_id=$1 AND deleted_at IS NOT NULL)", [uid]);
-    if (out.kept) await db.run("INSERT INTO digital_retention(seller_id,erased_at,retain_until,created_at,updated_at) VALUES($1,$2,$3,$2,$2) ON CONFLICT (seller_id) DO NOTHING", [uid, at, new Date(t.getTime() + RETAIN_MS).toISOString()]);
+    if (out.kept) await db.run("INSERT INTO digital_retention(seller_id,erased_at,retain_until,created_at,updated_at) VALUES($1,$2,$3,$2,$2) ON CONFLICT (seller_id) DO NOTHING", [uid, at, retainUntil(t).toISOString()]);
     return out;
   }
   async function obligations(uid) {
@@ -494,5 +502,12 @@ module.exports = (ctx, opts = {}) => {
   }
   if ((opts.jobs !== undefined ? opts.jobs : env.DIGITAL_JOBS !== "0") && ctx.scheduler) ctx.scheduler.every("digital.retention", 24 * 3600e3, () => retentionRun());
 
-  return { enabled, deliver, settle, config: cfg, TYPES, retainForErasedSeller, retentionRun, neededFiles };
+  return { enabled, deliver, settle, config: cfg, TYPES, retainForErasedSeller, retentionRun, neededFiles, retainUntil };
 };
+/** v2.212.2 — add `n` calendar months in UTC, keeping the time of day; a day the target month lacks becomes its last day. */
+function addCalendarMonths(from, n) {
+  const d = new Date(from.getTime()), y = d.getUTCFullYear(), m = d.getUTCMonth() + n, day = d.getUTCDate();
+  const ty = y + Math.floor(m / 12), tm = ((m % 12) + 12) % 12, last = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(ty, tm, Math.min(day, last), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds()));
+}
+module.exports.addCalendarMonths = addCalendarMonths;

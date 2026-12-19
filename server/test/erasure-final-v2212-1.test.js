@@ -180,7 +180,9 @@ test("D: seller deletes their account — buyers keep 12 months, 30-day notice, 
   const bad = await db().get("SELECT evidence_until FROM digital_files WHERE id=$1", [fBad]); assert.ok(bad.evidence_until);
   const ret = await db().get("SELECT * FROM digital_retention WHERE seller_id=$1", [sel.id]); assert.ok(ret);
   const erased = Date.parse(new Date(ret.erased_at).toISOString()), end = Date.parse(new Date(ret.retain_until).toISOString());
-  assert.ok(Math.abs(end - erased - 365 * DAY) < 5e3, "12 months");
+  // v2.212.2: 12 CALENDAR months (365 or 366 days depending on the dates); the job instants below are relative to that end
+  assert.equal(new Date(end).toISOString(), require("../services/digital").addCalendarMonths(new Date(erased), 12).toISOString(), "12 calendar months");
+  const RD = Math.round((end - erased) / DAY);
   // the buyer still downloads, and the library keeps the purchase title though the seller's listing text was cleared
   const lib = await buy.req("GET", "/api/me/digital/library"); const it = lib.items.find((x) => x.id === ent.id);
   assert.equal(it.status, "active"); assert.equal(it.title, "كتاب مبيع");
@@ -188,26 +190,26 @@ test("D: seller deletes their account — buyers keep 12 months, 30-day notice, 
   const dl = await buy.req("GET", ln.url); assert.equal(dl.status, 200); assert.match(dl.buf.toString(), /book/);
 
   const run = (days) => S().digital.retentionRun({ at: new Date(erased + days * DAY) });
-  assert.deepEqual(await run(330), { notified: 0, purged: 0, held: 0, failed: 0, evidence: 0 }, "11 months: nothing yet");
-  const n1 = await run(336); assert.equal(n1.notified, 1, "30-day notice"); assert.equal(n1.purged, 0);
+  assert.deepEqual(await run(RD - 35), { notified: 0, purged: 0, held: 0, failed: 0, evidence: 0 }, "11 months: nothing yet");
+  const n1 = await run(RD - 29); assert.equal(n1.notified, 1, "30-day notice"); assert.equal(n1.purged, 0);
   assert.ok(await db().get("SELECT 1 AS x FROM notifications WHERE user_id=$1 AND kind='digital_retention_notice'", [buy.id]));
-  assert.equal((await run(337)).notified, 0, "notified once");
-  assert.equal((await run(360)).purged, 0, "before 12 months");
+  assert.equal((await run(RD - 28)).notified, 0, "notified once");
+  assert.equal((await run(RD - 5)).purged, 0, "before 12 months");
   // obligations: the escrow is still held → held
-  let r = await run(366); assert.equal(r.held, 1);
+  let r = await run(RD + 1); assert.equal(r.held, 1);
   assert.match((await db().get("SELECT last_error FROM digital_retention WHERE seller_id=$1", [sel.id])).last_error, /escrow_held/);
   await db().run("UPDATE market_escrow SET state='released' WHERE order_id=$1", [o.order.id]);
   await db().run("UPDATE market_orders SET status='completed' WHERE id=$1", [o.order.id]);
   await db().run("INSERT INTO market_disputes(id,order_id,opened_by,buyer_id,seller_id,reason,status,created_at,updated_at) VALUES('mdp_fin',$1,$2,$2,$3,'not_as_described','open',$4,$4)", [o.order.id, buy.id, sel.id, iso()]);
-  r = await run(367); assert.equal(r.held, 1, "open dispute holds it");
+  r = await run(RD + 2); assert.equal(r.held, 1, "open dispute holds it");
   assert.ok(await ST().get(K.fBook));
   await db().run("UPDATE market_disputes SET status='resolved' WHERE id='mdp_fin'");
   // storage failure → retried
   const st = ST(), del0 = st.del; st.del = async (k) => { if (k === K.fBook) throw new Error("storage down"); return del0.call(st, k); };
-  try { r = await run(368); } finally { st.del = del0; }
+  try { r = await run(RD + 3); } finally { st.del = del0; }
   assert.equal(r.failed, 1); assert.equal((await db().get("SELECT deleted_at FROM digital_files WHERE id=$1", [fBook])).deleted_at, null, "row keeps its key");
   assert.equal((await db().get("SELECT status FROM digital_entitlements WHERE id=$1", [ent.id])).status, "active", "not expired while files remain");
-  r = await run(369); assert.equal(r.purged, 1, JSON.stringify(r));
+  r = await run(RD + 4); assert.equal(r.purged, 1, JSON.stringify(r));
   for (const n of ["fBook", "fShared"]) assert.equal(await ST().get(K[n]), null, n + " gone after 12 months");
   const e2 = await db().get("SELECT * FROM digital_entitlements WHERE id=$1", [ent.id]);
   assert.equal(e2.status, "expired"); assert.equal(e2.revoke_reason, "seller_retention_ended");
