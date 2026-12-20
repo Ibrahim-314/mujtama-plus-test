@@ -137,7 +137,14 @@ test("redemption: pool funding settles through verified Pi U2A; payouts require 
   const f = await admin.req("POST", "/api/admin/points/pool/fund", { amount: 1 }); assert.equal(f.status, 200, f.error); assert.equal(f.intent.amount, 1);
   const adminLink = await db().get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [admin.id]);
   const funded = { user: admin.id, tx: f.intent.id, paymentId: "payment_fund_1", txid: "chain_fund_1", amount: 1, purpose: "fund", refId: f.id, network: "testnet", direction: "out", piUid: adminLink.pi_uid };
-  H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", funded); H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", funded); await new Promise((resolve) => setImmediate(resolve));
+  H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", funded); H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", funded);
+  let fundingRow;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    fundingRow = await db().get("SELECT status, payment_id, txid FROM points_pool_fundings WHERE id=$1", [f.id]);
+    if (fundingRow?.status === "completed") break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.equal(fundingRow?.status, "completed", "verified funding event should settle within one second");
   assert.equal((await admin.req("GET", "/api/admin/points/pool")).poolBalance, 1);
   const fundingRow = await db().get("SELECT status, payment_id, txid FROM points_pool_fundings WHERE id=$1", [f.id]); assert.deepEqual(fundingRow, { status: "completed", payment_id: "payment_fund_1", txid: "chain_fund_1" });
   assert.equal((await kid.req("POST", "/api/points/redeem", { points: 10 })).code, "minor_restricted");
