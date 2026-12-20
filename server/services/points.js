@@ -57,13 +57,22 @@ module.exports = (ctx, opts = {}) => {
 
   /* ---------- settings ---------- */
   let cfgCache = null;
+  async function settingsFrom(q) {
+    const r = await q.get("SELECT value FROM points_settings WHERE key='rules'");
+    const s = parse(r?.value, {});
+    return { ...DEFAULTS, ...s, kinds: Object.fromEntries(EARN_KINDS.map((k) => [k, { ...DEFAULTS.kinds[k], ...(s.kinds?.[k] || {}) }])), redemption: { ...DEFAULTS.redemption, ...(s.redemption || {}) } };
+  }
   async function settings() {
     if (cfgCache && cfgCache.at > Date.now() - 10e3) return cfgCache.v;
-    const r = await db.get("SELECT value FROM points_settings WHERE key='rules'");
-    const s = parse(r?.value, {});
-    const v = { ...DEFAULTS, ...s, kinds: Object.fromEntries(EARN_KINDS.map((k) => [k, { ...DEFAULTS.kinds[k], ...(s.kinds?.[k] || {}) }])), redemption: { ...DEFAULTS.redemption, ...(s.redemption || {}) } };
+    const v = await settingsFrom(db);
     cfgCache = { at: Date.now(), v }; return v;
   }
+  // A shared row lock serializes point mutations across workers and database engines.
+  async function lockPoints(tx) {
+    await tx.run("INSERT INTO points_settings(key,value,updated_at) VALUES('rules','{}',$1) ON CONFLICT (key) DO NOTHING", [nowIso()]);
+    await tx.run("UPDATE points_settings SET updated_at=updated_at WHERE key='rules'");
+  }
+
   async function saveSettings(user, b = {}) {
     const cur = await settings(), next = JSON.parse(JSON.stringify(cur));
     for (const k of EARN_KINDS) if (b.kinds?.[k]) { const x = b.kinds[k]; if (x.points !== undefined) next.kinds[k].points = int(x.points, cur.kinds[k].points, 0, 1000); if (x.dailyCap !== undefined) next.kinds[k].dailyCap = int(x.dailyCap, cur.kinds[k].dailyCap, 0, 100); }
@@ -86,13 +95,34 @@ module.exports = (ctx, opts = {}) => {
   }
 
   /* ---------- balances ---------- */
-  async function recompute(uid, q = db) {
+  async function recomputeLocked(uid, q) {
     const a = await q.get("SELECT COALESCE(SUM(points),0) t, COALESCE(SUM(CASE WHEN redeemable=1 THEN points ELSE 0 END),0) r FROM points_awards WHERE user_id=$1 AND status='active'", [uid]);
     const red = await q.get("SELECT COALESCE(SUM(points),0) p FROM points_redemptions WHERE user_id=$1 AND status IN ('pending','paid')", [uid]);
     const total = Math.max(0, Number(a?.t || 0)), redeemed = Number(red?.p || 0), redeemable = Math.max(0, Number(a?.r || 0) - redeemed), level = levelOf(total);
     const prev = await q.get("SELECT level FROM points_balances WHERE user_id=$1", [uid]);
     await q.run("INSERT INTO points_balances(user_id,total,redeemable,redeemed,level,optout,updated_at) VALUES($1,$2,$3,$4,$5,0,$6) ON CONFLICT (user_id) DO UPDATE SET total=$2, redeemable=$3, redeemed=$4, level=$5, updated_at=$6", [uid, total, redeemable, redeemed, level, nowIso()]);
     return { total, redeemable, redeemed, level, leveledUp: !!prev && level > Number(prev.level) };
+  }
+  async function recompute(uid, q = db) {
+    if (q === db) return db.tx(async (tx) => { await lockPoints(tx); return recomputeLocked(uid, tx); });
+    await lockPoints(q);
+    return recomputeLocked(uid, q);
+  }
+  async function cancelUnsupportedPending(tx, uid) {
+    const active = Number((await tx.get("SELECT COALESCE(SUM(points),0) n FROM points_awards WHERE user_id=$1 AND status='active' AND redeemable=1", [uid]))?.n || 0);
+    const paid = Number((await tx.get("SELECT COALESCE(SUM(points),0) n FROM points_redemptions WHERE user_id=$1 AND status='paid'", [uid]))?.n || 0);
+    let pending = Number((await tx.get("SELECT COALESCE(SUM(points),0) n FROM points_redemptions WHERE user_id=$1 AND status='pending'", [uid]))?.n || 0);
+    const rows = await tx.all("SELECT id, points FROM points_redemptions WHERE user_id=$1 AND status='pending' ORDER BY created_at DESC, id DESC", [uid]);
+    const cancelled = [];
+    for (const row of rows) {
+      if (pending <= Math.max(0, active - paid)) break;
+      const changed = await tx.run("UPDATE points_redemptions SET status='rejected', note=$1, decided_at=$2 WHERE id=$3 AND status='pending'", ["أُلغي الطلب لأن النقاط التي كانت تسنده عُكست", nowIso(), row.id]);
+      if (changed?.changes !== 1) continue;
+      await reverseAll(tx, row.id, "إلغاء حجز استبدال بعد عكس النقاط الداعمة");
+      pending -= Number(row.points || 0);
+      cancelled.push(row.id);
+    }
+    return cancelled;
   }
 
   /* ---------- trust + anti-gaming ---------- */
@@ -105,51 +135,66 @@ module.exports = (ctx, opts = {}) => {
     if (!a || !b) return false; if (a === b) return true;
     try { const m = await ctx.services.integrity?.linkedAccounts?.(a); return !!m?.has?.(b); } catch { return false; }
   }
-  /** one award attempt; returns {awarded, points} or {awarded:false, reason} — idempotent on (user, kind, source) */
+  /** One award attempt, serialized with all other point mutations. */
   async function award(uid, kind, sourceId, o = {}) {
-    const S = await settings(), k = S.kinds[kind];
-    if (!k || !(k.points > 0)) return { awarded: false, reason: "kind_off" };
-    if (await db.get("SELECT 1 x FROM points_awards WHERE user_id=$1 AND kind=$2 AND source_id=$3", [uid, kind, sourceId])) return { awarded: false, reason: "duplicate" };
     const u = await db.get("SELECT id, status, created_at FROM users WHERE id=$1", [uid]);
     if (!u || u.status !== "active") return { awarded: false, reason: "inactive" };
-    const t = Date.parse(nowIso());
-    if (t - Date.parse(u.created_at) < S.minAccountDays * DAY) return { awarded: false, reason: "account_too_new" };
+    const initial = await settings(), t = Date.parse(nowIso());
+    if (t - Date.parse(u.created_at) < initial.minAccountDays * DAY) return { awarded: false, reason: "account_too_new" };
     if ((o.flagged || (await flagged())).has(uid)) return { awarded: false, reason: "integrity_flagged" };
     if (o.counterpart && (await linked(uid, o.counterpart))) return { awarded: false, reason: "linked_accounts" };
-    if ((await trustOf(uid)) < S.minTrust) return { awarded: false, reason: "low_trust" };
-    const today = dayOf(t);
-    const last = await db.get("SELECT MAX(created_at) at FROM points_awards WHERE user_id=$1 AND kind=$2", [uid, kind]);
-    if (last?.at && t - Date.parse(last.at) < S.cooldownSec * 1000) return { awarded: false, reason: "cooldown" };
-    const kindToday = Number((await db.get("SELECT COUNT(*) n FROM points_awards WHERE user_id=$1 AND kind=$2 AND day=$3 AND points > 0", [uid, kind, today]))?.n || 0);
-    if (kindToday >= k.dailyCap) return { awarded: false, reason: "kind_daily_cap" };
-    if (o.counterpart) {
-      const pair = Number((await db.get("SELECT COUNT(*) n FROM points_awards WHERE user_id=$1 AND reason=$2 AND created_at > $3", [uid, "with:" + o.counterpart, new Date(t - 7 * DAY).toISOString()]))?.n || 0);
-      if (pair >= S.pairWeeklyCap) return { awarded: false, reason: "pair_weekly_cap" };
-    }
-    // seasonal campaign: best active campaign for this kind
-    const camps = (await db.all("SELECT * FROM points_campaigns WHERE status='active' AND starts_at <= $1 AND ends_at > $1", [nowIso()])).filter((c) => { const ks = parse(c.kinds, []); return !ks.length || ks.includes(kind); });
-    let pts = k.points, campaign = null;
-    for (const c of camps) { const p = Math.round(k.points * Number(c.multiplier || 1)) + Number(c.bonus || 0); if (p > pts) { pts = p; campaign = c.id; } }
-    const usedToday = Number((await db.get("SELECT COALESCE(SUM(points),0) n FROM points_awards WHERE user_id=$1 AND day=$2 AND points > 0 AND kind<>'adjustment'", [uid, today]))?.n || 0);
-    pts = Math.min(pts, Math.max(0, S.dailyCap - usedToday));
-    if (pts <= 0) return { awarded: false, reason: "daily_cap" };
+    if ((await trustOf(uid)) < initial.minTrust) return { awarded: false, reason: "low_trust" };
     const redeemable = (await isMinor(uid)) ? 0 : 1;
-    const aid = id("pa"), at = nowIso();
-    const r = await db.run("INSERT INTO points_awards(id,user_id,kind,source_id,points,redeemable,status,campaign_id,day,reason,created_at) VALUES($1,$2,$3,$4,$5,$6,'active',$7,$8,$9,$10) ON CONFLICT DO NOTHING",
-      [aid, uid, kind, String(sourceId).slice(0, 120), pts, redeemable, campaign, today, o.counterpart ? "with:" + o.counterpart : (o.reason || null), at]);
-    if (!r?.changes) return { awarded: false, reason: "duplicate" };
-    // v2.47: the same award mints «مجتمع كوين» (MJT) once — capped per day in services/mjt.js; a failure is repaired by its reconcile job
-    let mjt = null; try { mjt = (await ctx.services.mjt?.onAward?.({ id: aid, user_id: uid, kind, points: pts, status: "active", created_at: at })) || null; } catch { /* reconcile retries */ }
-    const bal = await recompute(uid);
-    if (bal.leveledUp) await notify(uid, "points_level_up", { ref: String(bal.level + 1) });
-    ctx.realtime?.send?.(uid, "points", { kind, points: pts, total: bal.total });
-    return { awarded: true, points: pts, redeemable: !!redeemable, campaign, mjt: mjt ? { minted: !!mjt.minted, reason: mjt.reason || null } : null };
+    const result = await db.tx(async (tx) => {
+      await lockPoints(tx);
+      const S = await settingsFrom(tx), k = S.kinds[kind];
+      if (!k || !(k.points > 0)) return { awarded: false, reason: "kind_off" };
+      if (await tx.get("SELECT 1 x FROM points_awards WHERE user_id=$1 AND kind=$2 AND source_id=$3", [uid, kind, sourceId])) return { awarded: false, reason: "duplicate" };
+      const today = dayOf(t), at = nowIso(), ms = Date.parse(at);
+      const last = await tx.get("SELECT MAX(created_at) at FROM points_awards WHERE user_id=$1 AND kind=$2", [uid, kind]);
+      if (last?.at && ms - Date.parse(last.at) < S.cooldownSec * 1000) return { awarded: false, reason: "cooldown" };
+      const kindToday = Number((await tx.get("SELECT COUNT(*) n FROM points_awards WHERE user_id=$1 AND kind=$2 AND day=$3 AND points > 0", [uid, kind, today]))?.n || 0);
+      if (kindToday >= k.dailyCap) return { awarded: false, reason: "kind_daily_cap" };
+      if (o.counterpart) {
+        const pair = Number((await tx.get("SELECT COUNT(*) n FROM points_awards WHERE user_id=$1 AND reason=$2 AND created_at > $3", [uid, "with:" + o.counterpart, new Date(ms - 7 * DAY).toISOString()]))?.n || 0);
+        if (pair >= S.pairWeeklyCap) return { awarded: false, reason: "pair_weekly_cap" };
+      }
+      const camps = (await tx.all("SELECT * FROM points_campaigns WHERE status='active' AND starts_at <= $1 AND ends_at > $1", [at])).filter((x) => { const ks = parse(x.kinds, []); return !ks.length || ks.includes(kind); });
+      let pts = k.points, campaign = null;
+      for (const x of camps) { const p = Math.round(k.points * Number(x.multiplier || 1)) + Number(x.bonus || 0); if (p > pts) { pts = p; campaign = x.id; } }
+      const usedToday = Number((await tx.get("SELECT COALESCE(SUM(points),0) n FROM points_awards WHERE user_id=$1 AND day=$2 AND points > 0 AND kind<>'adjustment'", [uid, today]))?.n || 0);
+      pts = Math.min(pts, Math.max(0, S.dailyCap - usedToday));
+      if (pts <= 0) return { awarded: false, reason: "daily_cap" };
+      const aid = id("pa");
+      const inserted = await tx.run("INSERT INTO points_awards(id,user_id,kind,source_id,points,redeemable,status,campaign_id,day,reason,created_at) VALUES($1,$2,$3,$4,$5,$6,'active',$7,$8,$9,$10) ON CONFLICT DO NOTHING",
+        [aid, uid, kind, String(sourceId).slice(0, 120), pts, redeemable, campaign, today, o.counterpart ? "with:" + o.counterpart : (o.reason || null), at]);
+      if (!inserted?.changes) return { awarded: false, reason: "duplicate" };
+      const balance = await recomputeLocked(uid, tx);
+      return { awarded: true, id: aid, points: pts, redeemable: !!redeemable, campaign, balance, createdAt: at };
+    });
+    if (!result.awarded) return result;
+    let mjt = null;
+    try { mjt = (await ctx.services.mjt?.onAward?.({ id: result.id, user_id: uid, kind, points: result.points, status: "active", created_at: result.createdAt })) || null; } catch { /* reconcile retries */ }
+    if (result.balance.leveledUp) await notify(uid, "points_level_up", { ref: String(result.balance.level + 1) });
+    ctx.realtime?.send?.(uid, "points", { kind, points: result.points, total: result.balance.total });
+    return { awarded: true, points: result.points, redeemable: result.redeemable, campaign: result.campaign, mjt: mjt ? { minted: !!mjt.minted, reason: mjt.reason || null } : null };
   }
   async function reverseSource(sourceId, why) {
-    const rows = await db.all("SELECT id, user_id FROM points_awards WHERE source_id=$1 AND status='active'", [String(sourceId)]);
-    for (const r of rows) { await db.run("UPDATE points_awards SET status='reversed', reason=$1 WHERE id=$2", [why, r.id]); await recompute(r.user_id); try { await ctx.services.mjt?.onAwardReversed?.(r.id); } catch { /* reconcile retries */ } }
+    const rows = await db.tx(async (tx) => {
+      await lockPoints(tx);
+      const found = await tx.all("SELECT id, user_id FROM points_awards WHERE source_id=$1 AND status='active'", [String(sourceId)]);
+      const users = new Set();
+      for (const row of found) {
+        const changed = await tx.run("UPDATE points_awards SET status='reversed', reason=$1 WHERE id=$2 AND status='active'", [why, row.id]);
+        if (changed?.changes) users.add(row.user_id);
+      }
+      for (const uid of users) { await cancelUnsupportedPending(tx, uid); await recomputeLocked(uid, tx); }
+      return found;
+    });
+    for (const row of rows) { try { await ctx.services.mjt?.onAwardReversed?.(row.id); } catch { /* reconcile retries */ } }
     return rows.length;
   }
+
   bus.on("CONTENT_REMOVED", (e) => { if (e?.post) reverseSource(e.post, "content_removed").catch(() => { }); });
 
   /* ---------- the scan: find quality contributions that happened ---------- */
@@ -284,17 +329,15 @@ module.exports = (ctx, opts = {}) => {
     const month = monthOf(nowIso());
     const rid = id("pr");
     await db.tx(async (tx) => {
-      // Serialize every redemption against the shared rules row. This protects the
-      // global monthly pool cap as well as per-user limits across PostgreSQL workers.
-      await tx.run("UPDATE points_settings SET updated_at=updated_at WHERE key='rules'");
-      const lockedRules = await tx.get("SELECT value FROM points_settings WHERE key='rules'");
-      const lockedSettings = { ...DEFAULTS, ...parse(lockedRules?.value, {}), redemption: { ...DEFAULTS.redemption, ...(parse(lockedRules?.value, {}).redemption || {}) } };
+      // Serialize redemptions with awards, reversals and balance updates.
+      await lockPoints(tx);
+      const lockedSettings = await settingsFrom(tx);
       if (!lockedSettings.redemption.enabled || !(lockedSettings.redemption.rate > 0)) throw fail(409, "redemption_unavailable", "الاستبدال غير متاح حالياً");
       const lockedAmount = Math.floor((points * U) / lockedSettings.redemption.rate);
       if (!(lockedAmount > 0)) throw E.bad("عدد النقاط قليل جداً");
       const mineMonth = Number((await tx.get("SELECT COUNT(*) n FROM points_redemptions WHERE user_id=$1 AND month=$2 AND status IN ('pending','paid')", [user.id, month]))?.n || 0);
       if (mineMonth >= lockedSettings.redemption.perUserMonthly) throw fail(429, "monthly_limit", "وصلت إلى حد الاستبدال لهذا الشهر");
-      const bal = await recompute(user.id, tx);
+      const bal = await recomputeLocked(user.id, tx);
       if (points > bal.redeemable) throw fail(409, "insufficient_points", "نقاطك القابلة للاستبدال أقل من ذلك");
       const used = Number((await tx.get("SELECT COALESCE(SUM(amount),0) s FROM points_redemptions WHERE month=$1 AND status IN ('pending','paid')", [month]))?.s || 0);
       const cap = toUnits(lockedSettings.redemption.monthlyCap), poolBal = await balance(tx, ACC.rewardsPool);
@@ -320,17 +363,24 @@ module.exports = (ctx, opts = {}) => {
     if (r.status !== "pending") throw fail(409, "already_decided", "تم البت في الطلب");
     if (action === "pay") {
       const txid = str(b.txid, 200, { required: true });
-      await db.tx(async (tx) => {
+      const paid = await db.tx(async (tx) => {
+        await lockPoints(tx);
+        await cancelUnsupportedPending(tx, r.user_id);
+        const current = await tx.get("SELECT * FROM points_redemptions WHERE id=$1", [r.id]);
+        if (!current || current.status !== "pending") return false;
         const claimed = await tx.run("UPDATE points_redemptions SET status='paid', txid=$1, note=$2, decided_by=$3, decided_at=$4 WHERE id=$5 AND status='pending'", [txid, str(b.note, 300) || null, user.id, nowIso(), r.id]);
         if (claimed?.changes !== 1) throw fail(409, "already_decided", "تم البت في الطلب");
-        await postJournal(tx, { ikey: "rpay:" + r.id, kind: "rewards_payout", source: "rewards", refId: "rpay:" + r.id, creatorId: r.user_id, piTx: txid, memo: "مكافأة نقاط المساهمة", lines: REWARDS.payout(Number(r.amount), r.user_id) });
+        await postJournal(tx, { ikey: "rpay:" + r.id, kind: "rewards_payout", source: "rewards", refId: "rpay:" + r.id, creatorId: current.user_id, piTx: txid, memo: "مكافأة نقاط المساهمة", lines: REWARDS.payout(Number(current.amount), current.user_id) });
+        return true;
       });
+      if (!paid) throw fail(409, "points_reversed", "أُلغي الطلب لأن النقاط التي كانت تسنده عُكست");
     } else {
       await db.tx(async (tx) => {
+        await lockPoints(tx);
         const claimed = await tx.run("UPDATE points_redemptions SET status='rejected', note=$1, decided_by=$2, decided_at=$3 WHERE id=$4 AND status='pending'", [str(b.note, 300) || null, user.id, nowIso(), r.id]);
         if (claimed?.changes !== 1) throw fail(409, "already_decided", "تم البت في الطلب");
         await reverseAll(tx, r.id, "رفض استبدال النقاط");
-        await recompute(r.user_id, tx);
+        await recomputeLocked(r.user_id, tx);
       });
     }
     ctx.audit?.("points_redeem_" + action, user.id, b.txid || b.note || null, r.id);
@@ -341,11 +391,30 @@ module.exports = (ctx, opts = {}) => {
     const u = await db.get("SELECT id FROM users WHERE LOWER(handle)=LOWER($1)", [String(b.handle || "").replace(/^@/, "").slice(0, 40)]); if (!u) throw E.nf("الحساب غير موجود");
     const points = int(b.points, 0, -100000, 100000); if (!points) throw E.bad("عدد نقاط غير صالح");
     const reason = str(b.reason, 300, { required: true, min: 3 });
-    // admin adjustments never become redeemable Pi (no money from thin air)
-    await db.run("INSERT INTO points_awards(id,user_id,kind,source_id,points,redeemable,status,day,reason,created_at) VALUES($1,$2,'adjustment',$3,$4,0,'active',$5,$6,$7)", [id("pa"), u.id, id("adj"), points, dayOf(nowIso()), reason, nowIso()]);
+    const balance = await db.tx(async (tx) => {
+      await lockPoints(tx);
+      await tx.run("INSERT INTO points_awards(id,user_id,kind,source_id,points,redeemable,status,day,reason,created_at) VALUES($1,$2,'adjustment',$3,$4,0,'active',$5,$6,$7)", [id("pa"), u.id, id("adj"), points, dayOf(nowIso()), reason, nowIso()]);
+      return recomputeLocked(u.id, tx);
+    });
     ctx.audit?.("points_adjusted", user.id, `${points}: ${reason}`, u.id);
-    return { balance: await recompute(u.id) };
+    return { balance };
   }
+  async function reverseAward(user, awardId, reason) {
+    const result = await db.tx(async (tx) => {
+      await lockPoints(tx);
+      const a = await tx.get("SELECT * FROM points_awards WHERE id=$1 AND status='active'", [awardId]);
+      if (!a) throw E.nf();
+      const changed = await tx.run("UPDATE points_awards SET status='reversed', reason=$1 WHERE id=$2 AND status='active'", ["admin:" + reason, a.id]);
+      if (changed?.changes !== 1) throw E.conflict("تم عكس هذه المكافأة مسبقاً");
+      const cancelled = await cancelUnsupportedPending(tx, a.user_id);
+      const balance = await recomputeLocked(a.user_id, tx);
+      return { award: a, cancelled, balance };
+    });
+    try { await ctx.services.mjt?.onAwardReversed?.(result.award.id); } catch { /* reconcile retries */ }
+    ctx.audit?.("points_award_reversed", user.id, null, result.award.id);
+    return { balance: result.balance, cancelledRedemptions: result.cancelled.length };
+  }
+
   async function adminOverview() {
     const S = await settings();
     const by = await db.all("SELECT kind, COUNT(*) n, COALESCE(SUM(points),0) p FROM points_awards WHERE status='active' AND day >= $1 GROUP BY kind", [dayOf(Date.parse(nowIso()) - 30 * DAY)]);
@@ -367,7 +436,7 @@ module.exports = (ctx, opts = {}) => {
   R.put("/api/admin/points/settings", admin(async (req) => saveSettings(req.user, req.body)));
   R.post("/api/admin/points/scan", admin(async () => scan()));
   R.post("/api/admin/points/adjust", admin(async (req) => adjust(req.user, req.body)));
-  R.post("/api/admin/points/awards/:id/reverse", admin(async (req) => { const a = await db.get("SELECT * FROM points_awards WHERE id=$1 AND status='active'", [req.params.id]); if (!a) throw E.nf(); await db.run("UPDATE points_awards SET status='reversed', reason=$1 WHERE id=$2", ["admin:" + (str(req.body?.reason, 200) || ""), a.id]); ctx.audit?.("points_award_reversed", req.user.id, null, a.id); try { await ctx.services.mjt?.onAwardReversed?.(a.id); } catch { /* reconcile retries */ } return { balance: await recompute(a.user_id) }; }));
+  R.post("/api/admin/points/awards/:id/reverse", admin(async (req) => reverseAward(req.user, req.params.id, str(req.body?.reason, 200) || "")));
   R.get("/api/admin/points/campaigns", staff(async () => campaigns(true)));
   R.post("/api/admin/points/campaigns", admin(async (req) => saveCampaign(req.user, null, req.body)));
   R.put("/api/admin/points/campaigns/:id", admin(async (req) => saveCampaign(req.user, req.params.id, req.body)));
