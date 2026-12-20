@@ -339,14 +339,28 @@ module.exports = (ctx, opts = {}) => {
     if (action === "accept" || action === "decline") {
       if (s.status !== "applied" && !(action === "decline" && s.status === "accepted")) throw E.conflict("تمت معالجة هذا التسجيل");
       if (action === "accept" && (await oppClient(p, o)).left <= 0) throw E.conflict("اكتملت المقاعد");
-      await db.run("UPDATE vol_signups SET status=$1, decided_at=$2 WHERE id=$3", [action === "accept" ? "accepted" : "declined", t, sid]);
+      // Claim the transition against the state we validated. A concurrent moderator may have
+      // changed this signup since the initial read; never overwrite that decision.
+      const claimed = await db.run(
+        action === "accept"
+          ? "UPDATE vol_signups SET status='accepted', decided_at=$1 WHERE id=$2 AND status='applied'"
+          : "UPDATE vol_signups SET status='declined', decided_at=$1 WHERE id=$2 AND status IN ('applied','accepted')",
+        [t, sid]
+      );
+      if (claimed.changes !== 1) throw E.conflict("تمت معالجة هذا التسجيل بواسطة إجراء آخر");
       await notify(s.user_id, "vol_decision", p.id, user.id);
     } else {
       if (s.status !== "accepted") throw E.conflict("يُسجَّل الحضور للمقبولين فقط");
       if (Date.parse(p.starts_at) > clock()) throw E.conflict("يُسجَّل الحضور بعد بدء الفرصة");
       let hours = null;
       if (action === "attended") { hours = Math.round(Number(b.hours ?? p.hours) * 2) / 2; if (!(hours > 0 && hours <= 200)) throw E.bad("عدد الساعات غير صالح"); }
-      await db.run("UPDATE vol_signups SET status=$1, hours=$2, decided_at=$3 WHERE id=$4", [action, hours, t, sid]);
+      // Attendance and no-show are valid only while the signup is still accepted.
+      // This compare-and-set prevents a concurrent decline from being overwritten.
+      const claimed = await db.run(
+        "UPDATE vol_signups SET status=$1, hours=$2, decided_at=$3 WHERE id=$4 AND status='accepted'",
+        [action, hours, t, sid]
+      );
+      if (claimed.changes !== 1) throw E.conflict("تم تغيير حالة التسجيل بواسطة إجراء آخر");
       if (action === "attended") {
         try { const r = await ctx.services.certs?.issue?.("volunteer", sid, s.user_id, { title: p.title, issuer: o.name, issuerUser: user.id, details: { hours, organisation: o.name, date: p.starts_at.slice(0, 10), place: Number(p.online) ? "عن بُعد" : p.city || null } }); if (r?.cert?.code) await db.run("UPDATE vol_signups SET cert_code=$1 WHERE id=$2", [r.cert.code, sid]); } catch (e) { ctx.log?.warn?.("volunteer certificate not issued", { err: e.message }); }
         await notify(s.user_id, "vol_hours", p.id, user.id);
