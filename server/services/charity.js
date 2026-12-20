@@ -500,8 +500,10 @@ module.exports = (ctx, opts = {}) => {
       await tx.run("UPDATE pi_transactions SET txid=COALESCE(txid,$1), updated_at=$2 WHERE id=$3 AND status='completed'", [originalPayment.txid, iso(), paymentRow.id]);
       return { status, alreadyResolved: false };
     });
-    ctx.audit?.("charity_donation_" + action, did, action === "refund" ? `${refundPayment.txid}${note ? " · " + note : ""}` : originalPayment.txid, by.id);
-    await notify(initial.user_id, action === "approve" ? "charity_donation_completed" : "charity_donation_refunded", did, by.id);
+    if (!result.alreadyResolved) {
+      ctx.audit?.("charity_donation_" + action, did, action === "refund" ? `${refundPayment.txid}${note ? " · " + note : ""}` : originalPayment.txid, by.id);
+      await notify(initial.user_id, action === "approve" ? "charity_donation_completed" : "charity_donation_refunded", did, by.id);
+    }
     return { ok: true, id: did, ...result };
   }
 
