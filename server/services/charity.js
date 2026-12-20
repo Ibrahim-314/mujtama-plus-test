@@ -20,7 +20,7 @@ const { failClosed } = require("../lib/fail-closed");
  *     Refunded donations are reversed.
  *  5. Minors (phase 35): read campaigns and organisations; never donate, never register an organisation or manage one;
  *     volunteer only as in 2. */
-const { E, str, oneOf, id } = require("../lib/core");
+const { E, HttpError, str, oneOf, id } = require("../lib/core");
 const { pi, toUnits, createLedger, ACC, CHARITY, balance } = require("../lib/ledger");
 
 const KINDS = { charity: "جمعية خيرية", association: "جمعية أهلية", initiative: "مبادرة مجتمعية", team: "فريق تطوعي" };
@@ -248,7 +248,8 @@ module.exports = (ctx, opts = {}) => {
       const target = c0 ? await lockDonationTarget(tx, d.campaign_id, c0.org_id) : { org: null, campaign: null };
       const amountMismatch = e.amount !== undefined && Math.abs(toUnits(e.amount) - Number(d.amount)) > 1;
       let reviewReason = null;
-      if (amountMismatch) reviewReason = "amount_mismatch";
+      if (!e.txid) reviewReason = "missing_verified_txid";
+      else if (amountMismatch) reviewReason = "amount_mismatch";
       else if (!target.campaign || !target.org) reviewReason = "campaign_or_org_missing";
       else if (target.org.status !== "verified") reviewReason = "org_not_verified";
       else if (target.campaign.status !== "live") reviewReason = "campaign_not_live";
@@ -261,7 +262,7 @@ module.exports = (ctx, opts = {}) => {
         ctx.log?.warn?.("charity donation held for staff review", { donation: d.id, reason: reviewReason });
         return;
       }
-      await postJournal(tx, { ikey: `charity:${d.id}:donation`, kind: "charity_donation", source: "charity", refId: d.id, senderId: d.user_id, anonymous: Number(d.anonymous), piTx: e.tx, lines: CHARITY.donate(Number(d.amount), d.user_id, d.campaign_id) });
+      await postJournal(tx, { ikey: `charity:${d.id}:donation`, kind: "charity_donation", source: "charity", refId: d.id, senderId: d.user_id, anonymous: Number(d.anonymous), piTx: e.txid, lines: CHARITY.donate(Number(d.amount), d.user_id, d.campaign_id) });
     });
   }));
   bus.on("PI_PAYMENT_CANCELLED", track(async (e) => { if (e.purpose === "charity") await db.run("UPDATE charity_donations SET status='cancelled' WHERE intent_id=$1 AND status='pending'", [e.tx]); }));
@@ -274,16 +275,22 @@ module.exports = (ctx, opts = {}) => {
     if (!piOn()) throw E.off(PI_OFF);
     const c = await campOf(cid); if (!c) throw E.nf();
     const amount = amountIn(b.amount); if (!amount) throw E.bad("مبلغ غير صالح");
-    const txid = str(b.txid, 120, { required: true, min: 8 }), memo = str(b.memo, 200);
+    const org = await orgOf(c.org_id);
+    const recipient = org ? await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [org.owner_id]) : null;
+    if (!recipient?.pi_uid) throw new HttpError(409, "يجب على مالك الجهة ربط حساب Pi لاستلام التحويل", "pi_recipient_not_linked");
+    const payment = await ctx.services.pi.verifyExternalPayment(b.paymentId, { amount: pi(amount), direction: "app_to_user", uid: recipient.pi_uid });
+    const memo = str(b.memo, 200);
     const done = await db.tx(async (tx) => {
       if ((await balance(tx, ACC.campaign(cid))) < amount) return false;
-      const did = id("cdb"); await tx.run("INSERT INTO charity_disbursements(id,campaign_id,amount,txid,memo,by_user,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)", [did, cid, amount, txid, memo, by.id, iso()]);
-      await postJournal(tx, { ikey: `charity:${did}:disburse`, kind: "charity_disbursement", source: "charity", refId: did, piTx: txid, memo, lines: CHARITY.disburse(amount, cid) });
+      const did = id("cdb");
+      await ctx.services.pi.claimExternalPayment(tx, payment, { purpose: "charity_disbursement", referenceId: did });
+      await tx.run("INSERT INTO charity_disbursements(id,campaign_id,amount,txid,memo,by_user,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)", [did, cid, amount, payment.txid, memo, by.id, iso()]);
+      await postJournal(tx, { ikey: `charity:${did}:disburse`, kind: "charity_disbursement", source: "charity", refId: did, piTx: payment.txid, memo, lines: CHARITY.disburse(amount, cid) });
       return true;
     });
     if (!done) throw fail(409, "insufficient_balance", "رصيد الحملة لا يكفي لهذا التحويل");
     for (const m of await db.all("SELECT user_id FROM charity_org_members WHERE org_id=$1", [c.org_id])) await notify(m.user_id, "charity_review", cid, by.id);
-    ctx.audit?.("charity_disbursed", cid, `${pi(amount)} π · ${txid}`, by.id);
+    ctx.audit?.("charity_disbursed", cid, `${pi(amount)} π · ${payment.txid}`, by.id);
     return campaignView(by, cid);
   }
 
