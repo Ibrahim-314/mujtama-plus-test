@@ -135,7 +135,7 @@ test("campaigns: draft → review → live; edits locked; Pi off → donate / di
   assert.equal((await adminC.req("GET", "/api/admin/charity")).reports.length, 0);
 });
 
-test("Pi on: donation → raised; disbursement with txid; spending reports; refund reversal; ledger balanced", async () => {
+test("Pi on: donation → raised; disbursement with verified payment ID; spending reports; refund reversal; ledger balanced", async () => {
   const pis = H.app.ctx.services.pi, en = pis.enabled, ci = pis.createIntent, verifyExternal = pis.verifyExternalPayment; let k = 0;
   pis.enabled = () => true; pis.createIntent = async (u, b) => ({ id: "pitx_ch" + ++k, amount: b.amount, memo: b.memo, metadata: { purpose: b.purpose } });
   pis.verifyExternalPayment = async (paymentId, expected) => ({ ...expected, paymentId, txid: "verified_" + paymentId, network: "Pi Testnet", fromAddress: "G_FROM_TEST", toAddress: "G_TO_TEST" });
