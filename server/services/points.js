@@ -199,6 +199,22 @@ module.exports = (ctx, opts = {}) => {
 
   bus.on("CONTENT_REMOVED", (e) => { if (e?.post) reverseSource(e.post, "content_removed").catch(() => { }); });
 
+  // Reward-pool funding is a normal Pi U2A payment. Credit only after the Pi service
+  // emits its server-verified completion event, never from a staff-entered txid.
+  bus.on("PI_PAYMENT_COMPLETED", (e) => {
+    if (e?.purpose !== "fund" || !/^pf_[a-z0-9_-]{6,}$/i.test(String(e.refId || ""))) return;
+    (async () => {
+      if (!e.txid || !e.paymentId || e.direction !== "out" || e.network !== "testnet" || !(Number(e.amount) > 0)) return;
+      const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [e.user]);
+      if (!link?.pi_uid || link.pi_uid !== e.piUid) return;
+      const amount = toUnits(Number(e.amount));
+      if (!(amount > 0)) return;
+      await db.tx(async (tx) => {
+        await postJournal(tx, { ikey: "fund:" + e.tx, kind: "rewards_fund", source: "rewards", refId: e.refId, piTx: e.txid, memo: "تمويل صندوق المكافآت", lines: REWARDS.fund(amount) });
+      });
+    })().catch((err) => ctx.log?.warn?.("verified rewards pool funding could not be posted", { code: err?.code || "ledger_error" }));
+  });
+
   /* ---------- the scan: find quality contributions that happened ---------- */
   let scanning = null;
   const scan = () => (scanning ||= (async () => {
@@ -355,16 +371,10 @@ module.exports = (ctx, opts = {}) => {
   async function fundPool(user, b = {}) {
     if (!piOn()) throw E.off("تمويل صندوق المكافآت متاح بعد تفعيل مدفوعات Pi");
     const amount = toUnits(Number(b.amount)); if (!(amount > 0) || amount > toUnits(1e6)) throw E.bad("مبلغ غير صالح");
-    const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [user.id]);
-    if (!link?.pi_uid) throw new HttpError(409, "اربط حساب Pi للتحقق من دفعة التمويل", "pi_not_linked");
-    const payment = await ctx.services.pi.verifyExternalPayment(b.paymentId, { amount: pi(amount), direction: "user_to_app", uid: link.pi_uid });
     const fid = id("pf");
-    await db.tx(async (tx) => {
-      await ctx.services.pi.claimExternalPayment(tx, payment, { purpose: "points_pool_fund", referenceId: fid });
-      await postJournal(tx, { ikey: "fund:" + fid, kind: "rewards_fund", source: "rewards", refId: fid, piTx: payment.txid, memo: str(b.note, 300) || "تمويل صندوق المكافآت", lines: REWARDS.fund(amount) });
-    });
-    ctx.audit?.("points_pool_funded", user.id, String(pi(amount)), fid);
-    return { ok: true, id: fid, txid: payment.txid, pool: await pool() };
+    const intent = await ctx.services.pi.createIntent(user, { amount: pi(amount), memo: "تمويل صندوق مكافآت مجتمع بلس", purpose: "fund", refId: fid });
+    ctx.audit?.("points_pool_funding_started", user.id, String(pi(amount)), fid);
+    return { ok: true, id: fid, intent };
   }
   async function decide(user, rid, action, b = {}) {
     const r = await db.get("SELECT * FROM points_redemptions WHERE id=$1", [String(rid).slice(0, 64)]); if (!r) throw E.nf();
