@@ -278,7 +278,8 @@ module.exports = (ctx, opts = {}) => {
     const org = await orgOf(c.org_id);
     const recipient = org ? await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [org.owner_id]) : null;
     if (!recipient?.pi_uid) throw new HttpError(409, "يجب على مالك الجهة ربط حساب Pi لاستلام التحويل", "pi_recipient_not_linked");
-    const payment = await ctx.services.pi.verifyExternalPayment(b.paymentId, { amount: pi(amount), direction: "app_to_user", uid: recipient.pi_uid });
+    if (typeof b.paymentId !== "string" || !b.paymentId.trim()) throw E.bad("معرّف دفعة Pi مطلوب");
+    const payment = await ctx.services.pi.verifyExternalPayment(b.paymentId.trim(), { amount: pi(amount), direction: "app_to_user", uid: recipient.pi_uid });
     const memo = str(b.memo, 200);
     const done = await db.tx(async (tx) => {
       if ((await balance(tx, ACC.campaign(cid))) < amount) return false;
