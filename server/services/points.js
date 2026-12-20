@@ -391,7 +391,8 @@ module.exports = (ctx, opts = {}) => {
     if (action === "pay") {
       const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [r.user_id]);
       if (!link?.pi_uid) throw new HttpError(409, "العضو لم يربط حساب Pi لاستلام المكافأة", "pi_recipient_not_linked");
-      const payment = await ctx.services.pi.verifyExternalPayment(b.paymentId, { amount: pi(Number(r.amount)), direction: "app_to_user", uid: link.pi_uid });
+      if (typeof b.paymentId !== "string" || !b.paymentId.trim()) throw E.bad("معرّف دفعة Pi مطلوب");
+      const payment = await ctx.services.pi.verifyExternalPayment(b.paymentId.trim(), { amount: pi(Number(r.amount)), direction: "app_to_user", uid: link.pi_uid });
       const paid = await db.tx(async (tx) => {
         await lockPoints(tx);
         const cancelled = await cancelUnsupportedPending(tx, r.user_id);
