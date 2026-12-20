@@ -345,7 +345,7 @@ module.exports = (ctx, opts = {}) => {
       if (lockedAmount > poolBal) throw fail(409, "pool_empty", "رصيد صندوق المكافآت لا يكفي");
       await tx.run("INSERT INTO points_redemptions(id,user_id,points,amount,rate,month,status,created_at) VALUES($1,$2,$3,$4,$5,$6,'pending',$7)", [rid, user.id, points, lockedAmount, lockedSettings.redemption.rate, month, nowIso()]);
       await postJournal(tx, { ikey: "redeem:" + rid, kind: "rewards_redeem", source: "rewards", refId: rid, creatorId: user.id, memo: `${points} نقطة`, lines: REWARDS.reserve(lockedAmount, user.id) });
-      await recompute(user.id, tx);
+      await recomputeLocked(user.id, tx);
     });
     ctx.audit?.("points_redeem_requested", user.id, String(points), rid);
     return { redemption: redClient(await db.get("SELECT * FROM points_redemptions WHERE id=$1", [rid])), note: "سيُرسل الفريق المكافأة إلى محفظة Pi المرتبطة بحسابك ويسجّل رقم المعاملة." };
