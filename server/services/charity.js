@@ -50,6 +50,13 @@ module.exports = (ctx, opts = {}) => {
   const inflight = new Set();
   const track = (fn) => (e) => { const p = Promise.resolve().then(() => fn(e)).catch((err) => ctx.log?.error?.("charity handler failed", { err: err.message })).finally(() => inflight.delete(p)); inflight.add(p); return p; };
   const fail = (status, code, msg) => Object.assign(status === 403 ? E.forbid(msg) : status === 409 ? E.conflict(msg) : E.bad(msg), { code });
+  // All money/state transitions lock the organisation first, then its campaign.
+  // This shared order prevents a completed Pi payment racing a staff pause/suspension.
+  async function lockDonationTarget(tx, cid, orgId) {
+    await tx.run("UPDATE charity_orgs SET updated_at=updated_at WHERE id=$1", [orgId]);
+    await tx.run("UPDATE charity_campaigns SET updated_at=updated_at WHERE id=$1 AND org_id=$2", [cid, orgId]);
+    return { org: await tx.get("SELECT * FROM charity_orgs WHERE id=$1", [orgId]), campaign: await tx.get("SELECT * FROM charity_campaigns WHERE id=$1 AND org_id=$2", [cid, orgId]) };
+  }
   const userPub = (u) => (u ? { id: u.id, name: u.name, handle: u.handle, color: u.color || null, avatar: u.avatar || null } : null);
   async function usersOf(ids) { const a = [...new Set(ids.filter(Boolean))]; return a.length ? db.all(`SELECT id, name, handle, color, avatar, status FROM users WHERE id IN (${ph(a)})`, a) : []; }
   const n = async (sql, a = []) => Number((await db.get(sql, a))?.n || 0);
@@ -235,9 +242,24 @@ module.exports = (ctx, opts = {}) => {
   bus.on("PI_PAYMENT_COMPLETED", track(async (e) => {
     if (e.purpose !== "charity") return;
     const d = await db.get("SELECT * FROM charity_donations WHERE intent_id=$1", [e.tx]); if (!d) return;
-    if (e.amount !== undefined && Math.abs(toUnits(e.amount) - Number(d.amount)) > 1) { ctx.log?.warn?.("charity donation amount mismatch", { donation: d.id }); return; }
     await db.tx(async (tx) => {
-      const r = await tx.run("UPDATE charity_donations SET status='completed', completed_at=$1 WHERE id=$2 AND status='pending'", [iso(), d.id]); if (!r.changes) return;
+      const c0 = await tx.get("SELECT org_id FROM charity_campaigns WHERE id=$1", [d.campaign_id]);
+      let target = c0 ? await lockDonationTarget(tx, d.campaign_id, c0.org_id) : { org: null, campaign: null };
+      const amountMismatch = e.amount !== undefined && Math.abs(toUnits(e.amount) - Number(d.amount)) > 1;
+      let reviewReason = null;
+      if (amountMismatch) reviewReason = "amount_mismatch";
+      else if (!target.campaign || !target.org) reviewReason = "campaign_or_org_missing";
+      else if (target.org.status !== "verified") reviewReason = "org_not_verified";
+      else if (target.campaign.status !== "live") reviewReason = "campaign_not_live";
+      else if (Number(target.campaign.flagged)) reviewReason = "campaign_flagged";
+      else if (clock() < Date.parse(target.campaign.starts_at) || clock() > Date.parse(target.campaign.ends_at)) reviewReason = "campaign_outside_window";
+      const next = reviewReason ? "review" : "completed";
+      const r = await tx.run("UPDATE charity_donations SET status=$1, review_reason=$2, completed_at=$3 WHERE id=$4 AND status='pending'", [next, reviewReason, iso(), d.id]);
+      if (!r.changes) return;
+      if (reviewReason) {
+        ctx.log?.warn?.("charity donation held for staff review", { donation: d.id, reason: reviewReason });
+        return;
+      }
       await postJournal(tx, { ikey: `charity:${d.id}:donation`, kind: "charity_donation", source: "charity", refId: d.id, senderId: d.user_id, anonymous: Number(d.anonymous), piTx: e.tx, lines: CHARITY.donate(Number(d.amount), d.user_id, d.campaign_id) });
     });
   }));
@@ -382,9 +404,9 @@ module.exports = (ctx, opts = {}) => {
   }
   async function mine(user) {
     const ss = await db.all("SELECT s.*, p.title, p.starts_at, p.org_id, o.name oname FROM vol_signups s JOIN vol_opps p ON p.id=s.opp_id JOIN charity_orgs o ON o.id=p.org_id WHERE s.user_id=$1 ORDER BY p.starts_at DESC LIMIT 100", [user.id]);
-    const ds = await db.all("SELECT d.*, c.title FROM charity_donations d JOIN charity_campaigns c ON c.id=d.campaign_id WHERE d.user_id=$1 AND d.status='completed' ORDER BY d.completed_at DESC LIMIT 100", [user.id]);
+    const ds = await db.all("SELECT d.*, c.title FROM charity_donations d JOIN charity_campaigns c ON c.id=d.campaign_id WHERE d.user_id=$1 AND d.status IN ('completed','review') ORDER BY d.completed_at DESC LIMIT 100", [user.id]);
     return { hours: ss.filter((s) => s.status === "attended").reduce((a, s) => a + Number(s.hours || 0), 0), signups: ss.map((s) => ({ ...signClient(s, [user]), opportunity: { id: s.opp_id, title: s.title, startsAt: s.starts_at }, org: { id: s.org_id, name: s.oname } })),
-      donations: ds.map((d) => ({ amount: pi(d.amount), at: d.completed_at, campaign: { id: d.campaign_id, title: d.title }, anonymous: !!Number(d.anonymous) })), minor: await isMinor(user.id), ...(await orgsList(user, {})) };
+      donations: ds.map((d) => ({ amount: pi(d.amount), at: d.completed_at, status: d.status, statusLabel: d.status === "review" ? "قيد مراجعة التبرع" : "مكتمل", reviewReason: d.review_reason || null, campaign: { id: d.campaign_id, title: d.title }, anonymous: !!Number(d.anonymous) })), minor: await isMinor(user.id), ...(await orgsList(user, {})) };
   }
 
   /* ---------- staff ---------- */
@@ -393,39 +415,52 @@ module.exports = (ctx, opts = {}) => {
     const review = await db.all("SELECT * FROM charity_campaigns WHERE status='review' OR flagged=1 ORDER BY updated_at LIMIT 100");
     const live = await db.all("SELECT * FROM charity_campaigns WHERE status IN ('live','paused') ORDER BY published_at DESC LIMIT 100");
     const reports = await db.all("SELECT * FROM charity_reports WHERE status='open' ORDER BY created_at LIMIT 200");
-    const us = await usersOf([...orgs.map((o) => o.owner_id), ...reports.map((r) => r.by_user)]);
+    const donationReviews = await db.all("SELECT d.id,d.campaign_id,d.user_id,d.amount,d.anonymous,d.intent_id,d.completed_at,d.review_reason,c.title campaign_title,o.name org_name,p.txid FROM charity_donations d JOIN charity_campaigns c ON c.id=d.campaign_id JOIN charity_orgs o ON o.id=c.org_id LEFT JOIN pi_transactions p ON p.id=d.intent_id WHERE d.status='review' ORDER BY d.completed_at LIMIT 200");
+    const us = await usersOf([...orgs.map((o) => o.owner_id), ...reports.map((r) => r.by_user), ...donationReviews.map((d) => d.user_id)]);
     const oById = new Map(orgs.map((o) => [o.id, o]));
     const rc = []; for (const c of review) rc.push(await campClient(c, oById.get(c.org_id) || (await orgOf(c.org_id))));
     const lc = []; for (const c of live) lc.push(await campClient(c, oById.get(c.org_id) || (await orgOf(c.org_id))));
-    return { totals: { pendingOrgs: orgs.filter((o) => o.status === "pending").length, verifiedOrgs: orgs.filter((o) => o.status === "verified").length, review: review.filter((c) => c.status === "review").length, flagged: review.filter((c) => Number(c.flagged)).length, reports: reports.length },
+    return { totals: { pendingOrgs: orgs.filter((o) => o.status === "pending").length, verifiedOrgs: orgs.filter((o) => o.status === "verified").length, review: review.filter((c) => c.status === "review").length, flagged: review.filter((c) => Number(c.flagged)).length, reports: reports.length, donationReviews: donationReviews.length },
       orgs: orgs.map((o) => ({ ...orgClient(o, { reason: o.reason || null }), owner: userPub(us.find((u) => u.id === o.owner_id)) })), review: rc, live: lc,
+      donationReviews: donationReviews.map((d) => ({ id: d.id, amount: pi(d.amount), at: d.completed_at, reason: d.review_reason, campaign: { id: d.campaign_id, title: d.campaign_title }, organisation: d.org_name, piTxid: d.txid || null, donor: Number(d.anonymous) ? null : userPub(us.find((u) => u.id === d.user_id)) })),
       reports: reports.map((r) => ({ id: r.id, type: r.target_type, targetId: r.target_id, reason: REPORT_REASONS[r.reason] || r.reason, note: r.note || "", at: r.created_at, by: userPub(us.find((u) => u.id === r.by_user)) })), piEnabled: piOn(), piNotice: piOn() ? null : PI_OFF };
   }
   async function orgDecision(by, oid, b = {}) {
-    const o = await orgOf(oid); if (!o) throw E.nf();
     const to = oneOf(b.status, ["verified", "rejected", "suspended"], null); if (!to) throw E.bad();
     const reason = str(b.reason, 400, { required: to !== "verified", min: 3 });
-    await db.run("UPDATE charity_orgs SET status=$1, reason=$2, verified_by=$3, verified_at=$4, updated_at=$5 WHERE id=$6", [to, reason, by.id, to === "verified" ? iso() : o.verified_at, iso(), oid]);
-    if (to === "suspended") {
-      await db.run("UPDATE charity_campaigns SET status='paused', updated_at=$1 WHERE org_id=$2 AND status='live'", [iso(), oid]);
-      await db.run("UPDATE vol_opps SET status='closed', updated_at=$1 WHERE org_id=$2 AND status='open'", [iso(), oid]);
-    }
+    const o = await db.tx(async (tx) => {
+      await tx.run("UPDATE charity_orgs SET updated_at=updated_at WHERE id=$1", [oid]);
+      const current = await tx.get("SELECT * FROM charity_orgs WHERE id=$1", [oid]); if (!current) throw E.nf();
+      await tx.run("UPDATE charity_orgs SET status=$1, reason=$2, verified_by=$3, verified_at=$4, updated_at=$5 WHERE id=$6", [to, reason, by.id, to === "verified" ? iso() : current.verified_at, iso(), oid]);
+      if (to === "suspended") {
+        await tx.run("UPDATE charity_campaigns SET status='paused', updated_at=$1 WHERE org_id=$2 AND status='live'", [iso(), oid]);
+        await tx.run("UPDATE vol_opps SET status='closed', updated_at=$1 WHERE org_id=$2 AND status='open'", [iso(), oid]);
+      }
+      return current;
+    });
     await notify(o.owner_id, "charity_org", oid, by.id);
     ctx.audit?.("charity_org_" + to, oid, reason || o.name, by.id);
     return { ok: true };
   }
   async function campaignDecision(by, cid, b = {}) {
-    const c = await campOf(cid); if (!c) throw E.nf();
+    const initial = await campOf(cid); if (!initial) throw E.nf();
     const action = oneOf(b.action, ["approve", "reject", "pause", "resume", "end", "unflag"], null); if (!action) throw E.bad();
     const reason = str(b.reason, 400, { required: ["reject", "pause"].includes(action), min: 3 }), t = iso();
-    const ok = { approve: ["review"], reject: ["review"], pause: ["live"], resume: ["paused"], end: ["live", "paused"], unflag: ["live", "paused", "review", "ended"] }[action];
-    if (!ok.includes(c.status)) throw E.conflict("الإجراء غير متاح لحالة الحملة");
-    if (action === "approve") { const o = await orgOf(c.org_id); if (o.status !== "verified") throw E.conflict("الجهة غير موثّقة"); await db.run("UPDATE charity_campaigns SET status='live', review_reason=NULL, published_at=$1, updated_at=$1 WHERE id=$2", [t, cid]); }
-    else if (action === "reject") await db.run("UPDATE charity_campaigns SET status='rejected', review_reason=$1, updated_at=$2 WHERE id=$3", [reason, t, cid]);
-    else if (action === "pause") await db.run("UPDATE charity_campaigns SET status='paused', review_reason=$1, updated_at=$2 WHERE id=$3", [reason, t, cid]);
-    else if (action === "resume") await db.run("UPDATE charity_campaigns SET status='live', updated_at=$1 WHERE id=$2", [t, cid]);
-    else if (action === "end") await db.run("UPDATE charity_campaigns SET status='ended', updated_at=$1 WHERE id=$2", [t, cid]);
-    else { await db.run("UPDATE charity_campaigns SET flagged=0, updated_at=$1 WHERE id=$2", [t, cid]); await db.run("UPDATE charity_reports SET status='dismissed', decided_at=$1 WHERE target_id=$2 AND status='open'", [t, cid]); }
+    const c = await db.tx(async (tx) => {
+      const target = await lockDonationTarget(tx, cid, initial.org_id);
+      if (!target.campaign || !target.org) throw E.nf();
+      const current = target.campaign;
+      const ok = { approve: ["review"], reject: ["review"], pause: ["live"], resume: ["paused"], end: ["live", "paused"], unflag: ["live", "paused", "review", "ended"] }[action];
+      if (!ok.includes(current.status)) throw E.conflict("الإجراء غير متاح لحالة الحملة");
+      if (["approve", "resume"].includes(action) && target.org.status !== "verified") throw E.conflict("الجهة غير موثّقة");
+      if (action === "approve") await tx.run("UPDATE charity_campaigns SET status='live', review_reason=NULL, published_at=$1, updated_at=$1 WHERE id=$2", [t, cid]);
+      else if (action === "reject") await tx.run("UPDATE charity_campaigns SET status='rejected', review_reason=$1, updated_at=$2 WHERE id=$3", [reason, t, cid]);
+      else if (action === "pause") await tx.run("UPDATE charity_campaigns SET status='paused', review_reason=$1, updated_at=$2 WHERE id=$3", [reason, t, cid]);
+      else if (action === "resume") await tx.run("UPDATE charity_campaigns SET status='live', updated_at=$1 WHERE id=$2", [t, cid]);
+      else if (action === "end") await tx.run("UPDATE charity_campaigns SET status='ended', updated_at=$1 WHERE id=$2", [t, cid]);
+      else { await tx.run("UPDATE charity_campaigns SET flagged=0, updated_at=$1 WHERE id=$2", [t, cid]); await tx.run("UPDATE charity_reports SET status='dismissed', decided_at=$1 WHERE target_id=$2 AND status='open'", [t, cid]); }
+      return current;
+    });
     for (const m of await db.all("SELECT user_id FROM charity_org_members WHERE org_id=$1", [c.org_id])) await notify(m.user_id, "charity_review", cid, by.id);
     ctx.audit?.("charity_campaign_" + action, cid, reason || c.title, by.id);
     return { ok: true };
