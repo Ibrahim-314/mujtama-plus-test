@@ -283,7 +283,7 @@ module.exports = (ctx, opts = {}) => {
     const done = await db.tx(async (tx) => {
       if ((await balance(tx, ACC.campaign(cid))) < amount) return false;
       const did = id("cdb");
-      await ctx.services.pi.claimExternalPayment(tx, payment, { purpose: "charity_disbursement", referenceId: did });
+      await ctx.services.pi.claimExternalPayment(tx, payment, { purpose: "charity_disbursement", referenceId: did, userId: org.owner_id });
       await tx.run("INSERT INTO charity_disbursements(id,campaign_id,amount,txid,memo,by_user,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)", [did, cid, amount, payment.txid, memo, by.id, iso()]);
       await postJournal(tx, { ikey: `charity:${did}:disburse`, kind: "charity_disbursement", source: "charity", refId: did, piTx: payment.txid, memo, lines: CHARITY.disburse(amount, cid) });
       return true;
