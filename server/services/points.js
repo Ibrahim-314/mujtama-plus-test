@@ -103,8 +103,10 @@ module.exports = (ctx, opts = {}) => {
     await q.run("INSERT INTO points_balances(user_id,total,redeemable,redeemed,level,optout,updated_at) VALUES($1,$2,$3,$4,$5,0,$6) ON CONFLICT (user_id) DO UPDATE SET total=$2, redeemable=$3, redeemed=$4, level=$5, updated_at=$6", [uid, total, redeemable, redeemed, level, nowIso()]);
     return { total, redeemable, redeemed, level, leveledUp: !!prev && level > Number(prev.level) };
   }
-  async function recompute(uid, q = db) {
-    if (q === db) return db.tx(async (tx) => { await lockPoints(tx); return recomputeLocked(uid, tx); });
+  async function recompute(uid, q) {
+    // Detect transaction ownership by whether the caller supplied a query handle,
+    // not by object identity: SQLite may expose the transaction as the db object itself.
+    if (arguments.length < 2) return db.tx(async (tx) => { await lockPoints(tx); return recomputeLocked(uid, tx); });
     await lockPoints(q);
     return recomputeLocked(uid, q);
   }
@@ -365,15 +367,20 @@ module.exports = (ctx, opts = {}) => {
       const txid = str(b.txid, 200, { required: true });
       const paid = await db.tx(async (tx) => {
         await lockPoints(tx);
-        await cancelUnsupportedPending(tx, r.user_id);
+        const cancelled = await cancelUnsupportedPending(tx, r.user_id);
+        if (cancelled.length) await recomputeLocked(r.user_id, tx);
         const current = await tx.get("SELECT * FROM points_redemptions WHERE id=$1", [r.id]);
-        if (!current || current.status !== "pending") return false;
+        if (!current || current.status !== "pending") {
+          if (current?.status === "rejected" && String(current.note || "").startsWith("أُلغي الطلب لأن النقاط")) return "points_reversed";
+          return "already_decided";
+        }
         const claimed = await tx.run("UPDATE points_redemptions SET status='paid', txid=$1, note=$2, decided_by=$3, decided_at=$4 WHERE id=$5 AND status='pending'", [txid, str(b.note, 300) || null, user.id, nowIso(), r.id]);
         if (claimed?.changes !== 1) throw fail(409, "already_decided", "تم البت في الطلب");
         await postJournal(tx, { ikey: "rpay:" + r.id, kind: "rewards_payout", source: "rewards", refId: "rpay:" + r.id, creatorId: current.user_id, piTx: txid, memo: "مكافأة نقاط المساهمة", lines: REWARDS.payout(Number(current.amount), current.user_id) });
-        return true;
+        return "paid";
       });
-      if (!paid) throw fail(409, "points_reversed", "أُلغي الطلب لأن النقاط التي كانت تسنده عُكست");
+      if (paid === "already_decided") throw fail(409, "already_decided", "تم البت في الطلب");
+      if (paid === "points_reversed") throw fail(409, "points_reversed", "أُلغي الطلب لأن النقاط التي كانت تسنده عُكست");
     } else {
       await db.tx(async (tx) => {
         await lockPoints(tx);
