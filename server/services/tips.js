@@ -313,14 +313,18 @@ module.exports = (ctx, opts = {}) => {
         [id("sup"), sender.id, creator.id, tier.id, tier.name, Number(tier.amount), bool(b.anonymous) ? 1 : 0, bool(b.showAmount) ? 1 : 0, t]);
       sub = await db.get("SELECT * FROM support_subscriptions WHERE supporter_id=$1 AND creator_id=$2", [sender.id, creator.id]);
     } else {
-      // A cancelled or lapsed relationship can be started again only after every
-      // earlier payment has reached a terminal state. Reset the current subscription
-      // record for the new intent; completed historical months remain in support_payments.
       const anonymous = b.anonymous === undefined ? sub.anonymous : bool(b.anonymous) ? 1 : 0;
       const showAmount = b.showAmount === undefined ? sub.show_amount : bool(b.showAmount) ? 1 : 0;
-      const r = await db.run("UPDATE support_subscriptions SET tier_id=$1,tier_name=$2,amount=$3,state='pending',anonymous=$4,show_amount=$5,started_at=NULL,active_until=NULL,last_paid_at=NULL,cancelled_at=NULL,lapsed_at=NULL,reminded_for=NULL,updated_at=$6 WHERE id=$7 AND state=$8 AND NOT EXISTS (SELECT 1 FROM support_payments WHERE support_id=$7 AND status='pending')",
-        [tier.id, tier.name, Number(tier.amount), anonymous, showAmount, t, sub.id, sub.state]);
-      if (!r.changes) throw fail(409, "support_payment_pending", "تغيرت حالة اشتراكك أو توجد دفعة سابقة قيد المعالجة؛ حدّث الصفحة وحاول بعد حسمها");
+      if (sub.state === "cancelled" || sub.state === "lapsed") {
+        // Restart only after every earlier payment is terminal. Historical months
+        // remain in support_payments; this row now represents the new pending cycle.
+        const r = await db.run("UPDATE support_subscriptions SET tier_id=$1,tier_name=$2,amount=$3,state='pending',anonymous=$4,show_amount=$5,started_at=NULL,active_until=NULL,last_paid_at=NULL,cancelled_at=NULL,lapsed_at=NULL,reminded_for=NULL,updated_at=$6 WHERE id=$7 AND state=$8 AND NOT EXISTS (SELECT 1 FROM support_payments WHERE support_id=$7 AND status='pending')",
+          [tier.id, tier.name, Number(tier.amount), anonymous, showAmount, t, sub.id, sub.state]);
+        if (!r.changes) throw fail(409, "support_payment_pending", "تغيرت حالة اشتراكك أو توجد دفعة سابقة قيد المعالجة؛ حدّث الصفحة وحاول بعد حسمها");
+      } else {
+        await db.run("UPDATE support_subscriptions SET anonymous=$1,show_amount=$2,updated_at=$3 WHERE id=$4",
+          [anonymous, showAmount, t, sub.id]);
+      }
       sub = await db.get("SELECT * FROM support_subscriptions WHERE id=$1", [sub.id]);
     }
     const spId = id("spay");
