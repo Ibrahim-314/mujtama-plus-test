@@ -245,7 +245,7 @@ module.exports = (ctx, opts = {}) => {
     const d = await db.get("SELECT * FROM charity_donations WHERE intent_id=$1", [e.tx]); if (!d) return;
     await db.tx(async (tx) => {
       const c0 = await tx.get("SELECT org_id FROM charity_campaigns WHERE id=$1", [d.campaign_id]);
-      let target = c0 ? await lockDonationTarget(tx, d.campaign_id, c0.org_id) : { org: null, campaign: null };
+      const target = c0 ? await lockDonationTarget(tx, d.campaign_id, c0.org_id) : { org: null, campaign: null };
       const amountMismatch = e.amount !== undefined && Math.abs(toUnits(e.amount) - Number(d.amount)) > 1;
       let reviewReason = null;
       if (amountMismatch) reviewReason = "amount_mismatch";
