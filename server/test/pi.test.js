@@ -229,7 +229,7 @@ test("approve → complete: owner/network/amount/txid verified with Pi, idempote
   assert.equal((await bob.req("GET", "/api/pi/receipts/" + it.id)).status, 404);
   assert.equal((await admin.req("GET", "/api/pi/receipts/" + it.id)).status, 200, "staff can open any receipt");
   await new Promise(r2 => setTimeout(r2, 20));
-  const ev = events.find(e => e.e === "PI_PAYMENT_COMPLETED" && e.tx === it.id); assert.ok(ev); assert.equal(ev.purpose, "donation"); assert.equal(ev.refId, "post_1");
+  const ev = events.find(e => e.e === "PI_PAYMENT_COMPLETED" && e.tx === it.id); assert.ok(ev); assert.equal(ev.purpose, "donation"); assert.equal(ev.refId, "post_1"); assert.equal(ev.txid, "tx_" + p.identifier); assert.equal(ev.paymentId, p.identifier); assert.equal(ev.piUid, alice.uid); assert.equal(ev.direction, "out"); assert.equal(ev.network, "testnet");
   const trail = await db().all("SELECT from_status, to_status, source FROM pi_tx_events WHERE tx_id=$1 ORDER BY id", [it.id]);
   assert.deepEqual(trail.map(t => t.to_status), ["created", "approved", "completed"]);
 });
