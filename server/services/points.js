@@ -355,10 +355,16 @@ module.exports = (ctx, opts = {}) => {
   async function fundPool(user, b = {}) {
     if (!piOn()) throw E.off("تمويل صندوق المكافآت متاح بعد تفعيل مدفوعات Pi");
     const amount = toUnits(Number(b.amount)); if (!(amount > 0) || amount > toUnits(1e6)) throw E.bad("مبلغ غير صالح");
+    const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [user.id]);
+    if (!link?.pi_uid) throw new HttpError(409, "اربط حساب Pi للتحقق من دفعة التمويل", "pi_not_linked");
+    const payment = await ctx.services.pi.verifyExternalPayment(b.paymentId, { amount: pi(amount), direction: "user_to_app", uid: link.pi_uid });
     const fid = id("pf");
-    await db.tx(async (tx) => { await postJournal(tx, { ikey: "fund:" + fid, kind: "rewards_fund", source: "rewards", refId: fid, piTx: str(b.txid, 200) || null, memo: str(b.note, 300) || "تمويل صندوق المكافآت", lines: REWARDS.fund(amount) }); });
+    await db.tx(async (tx) => {
+      await ctx.services.pi.claimExternalPayment(tx, payment, { purpose: "points_pool_fund", referenceId: fid });
+      await postJournal(tx, { ikey: "fund:" + fid, kind: "rewards_fund", source: "rewards", refId: fid, piTx: payment.txid, memo: str(b.note, 300) || "تمويل صندوق المكافآت", lines: REWARDS.fund(amount) });
+    });
     ctx.audit?.("points_pool_funded", user.id, String(pi(amount)), fid);
-    return { ok: true, id: fid, pool: await pool() };
+    return { ok: true, id: fid, txid: payment.txid, pool: await pool() };
   }
   async function decide(user, rid, action, b = {}) {
     const r = await db.get("SELECT * FROM points_redemptions WHERE id=$1", [String(rid).slice(0, 64)]); if (!r) throw E.nf();
@@ -369,7 +375,9 @@ module.exports = (ctx, opts = {}) => {
       throw fail(409, "already_decided", "تم البت في الطلب");
     }
     if (action === "pay") {
-      const txid = str(b.txid, 200, { required: true });
+      const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [r.user_id]);
+      if (!link?.pi_uid) throw new HttpError(409, "العضو لم يربط حساب Pi لاستلام المكافأة", "pi_recipient_not_linked");
+      const payment = await ctx.services.pi.verifyExternalPayment(b.paymentId, { amount: pi(Number(r.amount)), direction: "app_to_user", uid: link.pi_uid });
       const paid = await db.tx(async (tx) => {
         await lockPoints(tx);
         const cancelled = await cancelUnsupportedPending(tx, r.user_id);
@@ -379,9 +387,10 @@ module.exports = (ctx, opts = {}) => {
           if (current?.status === "rejected" && !current.decided_by) return "points_reversed";
           return "already_decided";
         }
-        const claimed = await tx.run("UPDATE points_redemptions SET status='paid', txid=$1, note=$2, decided_by=$3, decided_at=$4 WHERE id=$5 AND status='pending'", [txid, str(b.note, 300) || null, user.id, nowIso(), r.id]);
+        await ctx.services.pi.claimExternalPayment(tx, payment, { purpose: "points_redemption", referenceId: r.id });
+        const claimed = await tx.run("UPDATE points_redemptions SET status='paid', txid=$1, note=$2, decided_by=$3, decided_at=$4 WHERE id=$5 AND status='pending'", [payment.txid, str(b.note, 300) || null, user.id, nowIso(), r.id]);
         if (claimed?.changes !== 1) throw fail(409, "already_decided", "تم البت في الطلب");
-        await postJournal(tx, { ikey: "rpay:" + r.id, kind: "rewards_payout", source: "rewards", refId: "rpay:" + r.id, creatorId: current.user_id, piTx: txid, memo: "مكافأة نقاط المساهمة", lines: REWARDS.payout(Number(current.amount), current.user_id) });
+        await postJournal(tx, { ikey: "rpay:" + r.id, kind: "rewards_payout", source: "rewards", refId: "rpay:" + r.id, creatorId: current.user_id, piTx: payment.txid, memo: "مكافأة نقاط المساهمة", lines: REWARDS.payout(Number(current.amount), current.user_id) });
         return "paid";
       });
       if (paid === "already_decided") throw fail(409, "already_decided", "تم البت في الطلب");
