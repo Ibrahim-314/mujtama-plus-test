@@ -4325,4 +4325,8 @@
 "تم التحقق من التحويل وتسجيله": "Transfer verified and recorded",
 "سيُفتح تأكيد دفع Pi لإيداع المبلغ في الصندوق": "A Pi payment confirmation will open to deposit the amount into the pool",
 "معرّف دفعة Pi المكتملة للمكافأة": "Completed Pi payment ID for the reward",
+"تمويل صندوق مكافآت مجتمع بلس": "Fund the Mujtama+ rewards pool",
+"اكتمل تمويل الصندوق بعد تأكيد Pi": "Pool funding completed after Pi confirmation",
+"معرّف دفعة Pi المكتملة": "Completed Pi payment ID",
+"أدخل معرّف دفعة Pi المكتملة": "Enter the completed Pi payment ID",
 });
