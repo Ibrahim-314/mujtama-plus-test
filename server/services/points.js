@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Contribution rewards + points linked to Pi (phase 59).
  *  1. Points for QUALITY contributions only (a periodic, idempotent scan of what already happened — no other service is edited):
  *     answer_accepted (your answer accepted by the asker), engaged_post (a post that got meaningful engagement from ≥ N distinct,
@@ -51,7 +52,7 @@ module.exports = (ctx, opts = {}) => {
   const { postJournal, reverseAll } = createLedger({ now: nowIso });
   const notify = async (uid, kind, o) => { try { await ctx.services.notify?.notify(uid, kind, o); } catch { /* best effort */ } };
   const piOn = () => { const d = ctx.services.pi?.diag?.(); return !!(d && d.enabled && d.apiKeyPresent); };
-  const minors = async (ids) => { try { return (await ctx.services.minors?.minorIds?.(ids)) || new Set(); } catch { return new Set(); } };
+  const minors = async (ids) => { try { return (await ctx.services.minors?.minorIds?.(ids)) || new Set(); } catch (e) { return failClosed("minor")(e); } };
   const isMinor = async (uid) => (await minors([uid])).has(uid);
 
   /* ---------- settings ---------- */

@@ -62,12 +62,15 @@ module.exports = function createConversations({ db, router, perms, now, newId, c
   }
   async function remove(user, id) {
     const c = await perms.ownConversation(user.id, id);
-    let gone = [];
+    // v2.212.1: the attachments (files, then their rows) go FIRST; if one cannot be removed nothing else is deleted and the
+    // member is told to retry — the conversation and the failed attachment's record both remain, so nothing becomes untraceable.
+    if (attachments) {
+      try { await attachments.removeConversation(user.id, c.id); }
+      catch (e) { if (e?.code === "attachment_delete_incomplete") throw perms.fail(503, "attachment_delete_failed", "تعذّر حذف بعض مرفقات المحادثة الآن، فلم تُحذف المحادثة. حاول مرة أخرى."); throw e; }
+    }
     await db.tx(async (t) => {
-      if (attachments) gone = await attachments.removeConversation(user.id, c.id, t);
       await t.run("DELETE FROM ai_messages WHERE conversation_id=$1 AND user_id=$2", [c.id, user.id]); await t.run("DELETE FROM ai_conversations WHERE id=$1 AND user_id=$2", [c.id, user.id]);
     });
-    if (gone.length) await attachments.purge(gone); // the bytes go with the conversation
     return { ok: true };
   }
   /** what a send needs before the provider is called (shared with streaming): content, connection, model, the context history */

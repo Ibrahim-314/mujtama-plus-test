@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Professional profile & CV «الملف المهني والسيرة الذاتية» (phase 76). No keys, no payments.
  *  1. One professional profile per member, separate from the social profile: headline, about, city / country, what they are
  *     open to (a job, freelance projects, hiring, mentoring, volunteering), languages with level, links (http/https only).
@@ -39,7 +40,7 @@ module.exports = (ctx, opts = {}) => {
   const iso = (ms = clock()) => new Date(ms).toISOString();
   const FLAG_AT = +(env.PRO_FLAG_REPORTS || 3);
   const notify = async (uid, kind, ref, actor = null) => { try { await ctx.services.notify?.notify(uid, kind, { ref, actor }); } catch { /* best effort */ } };
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const fail = (status, code, msg) => Object.assign(status === 403 ? E.forbid(msg) : status === 409 ? E.conflict(msg) : status === 404 ? E.nf(msg) : E.bad(msg), { code });
   const parse = (v, d) => { try { return v ? (typeof v === "string" ? JSON.parse(v) : v) : d; } catch { return d; } };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -51,7 +52,7 @@ module.exports = (ctx, opts = {}) => {
     const ua = await db.get("SELECT prefs FROM users WHERE id=$1", [a]), ub = await db.get("SELECT prefs FROM users WHERE id=$1", [b]);
     const pa = parse(ua?.prefs, {}), pb = parse(ub?.prefs, {});
     if ((pa.blocked || []).includes(b) || (pb.blocked || []).includes(a)) return true;
-    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(() => null));
+    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(failClosed("block")));
   }
   const userByHandle = (h) => db.get("SELECT id, name, handle, color, avatar, verified, role, status FROM users WHERE LOWER(handle)=LOWER($1) AND status='active'", [String(h || "").replace(/^@/, "")]);
   const pubUser = (u) => ({ id: u.id, name: u.name, handle: u.handle, color: u.color || null, avatar: u.avatar || null, verified: u.verified || null });

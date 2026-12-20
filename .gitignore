@@ -17,3 +17,17 @@ tmp-*/
 
 # v2.188.1: e2e report of untranslated LTR strings (written only when SHOTS is set, into SHOTS)
 ltr-leftovers.json
+
+# Local runtime data and secrets — never commit
+/server/storage/
+/secrets/
+/ops/pgbouncer/pgbouncer.env
+
+# v2.213.0 integration: local SQLite databases (default server/data.sqlite, its WAL/SHM journals) and secret env files
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+.env.*
+!.env.example

@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Subscriptions & paid content (phase 38). Built on the Pi service (payments) and the Phase 37 tips service
  * (creator opt-in, support tiers, supporter state, double-entry ledger in lib/ledger.js).
  * 1. Paid posts: `paid:{mode:"supporters"|"ppv", minTierId?, price?, teaser?}` on POST /api/posts (or `visibility:"supporters"`).
@@ -58,14 +59,14 @@ module.exports = (ctx, opts = {}) => {
   async function isMinor(uid) {
     const m = ctx.services.minors; // registered last; optional
     if (!uid || !m?.isMinorUser) return false;
-    try { return !!(await m.isMinorUser(uid)); } catch { return false; }
+    try { return !!(await m.isMinorUser(uid)); } catch (e) { return failClosed("minor")(e); }
   }
   const creatorEnabled = async (uid) => !!(await db.get("SELECT enabled FROM creator_settings WHERE user_id=$1", [uid]))?.enabled;
   const piOn = () => !!ctx.services.pi?.enabled?.();
   async function blockedBetween(a, b) {
     const ua = await db.get("SELECT prefs FROM users WHERE id=$1", [a]), ub = await db.get("SELECT prefs FROM users WHERE id=$1", [b]);
     if ((ua?.prefs?.blocked || []).includes(b) || (ub?.prefs?.blocked || []).includes(a)) return true;
-    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(() => null));
+    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(failClosed("block")));
   }
   /** entitled support: active/due, or cancelled but still inside the paid period (perks stay until active_until) */
   function supportActive(sub) {

@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Professional reputation & verified reviews «السمعة المهنية والتقييمات الموثّقة» (phase 80). No keys, no payments.
  * (The phase 7 `reputation` service is the community trust score; this one is about work.)
  *  1. Verified only: a review needs a real engagement — a completed contract (phase 78, both parties) or a completed team /
@@ -51,7 +52,7 @@ module.exports = (ctx, opts = {}) => {
   const WINDOW = +(env.PR_WINDOW_DAYS || 30) * DAY, TEAM_MIN = +(env.PR_TEAM_MIN_DAYS || 3) * DAY, MIN_ACC = +(env.PR_MIN_ACCOUNT_DAYS || 7) * DAY;
   const MIN_ENG = +(env.PR_MIN_ENGAGEMENT_HOURS || 24) * 36e5, FLAG_AT = +(env.PR_FLAG_REPORTS || 3), ENDORSE_MAX = +(env.PR_ENDORSE_MAX || 5);
   const notify = async (uid, kind, ref, actor = null) => { if (!uid || uid === actor) return; try { await ctx.services.notify?.notify(uid, kind, { ref, actor }); } catch { /* best effort */ } };
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const fail = (status, code, msg) => Object.assign(status === 403 ? E.forbid(msg) : status === 409 ? E.conflict(msg) : status === 404 ? E.nf(msg) : E.bad(msg), { code });
   const parse = (v, d) => { try { return v ? (typeof v === "string" ? JSON.parse(v) : v) : d; } catch { return d; } };
   const ph = (a, o = 0) => a.map((_, i) => "$" + (i + 1 + o)).join(",");
@@ -64,7 +65,7 @@ module.exports = (ctx, opts = {}) => {
     const ua = await db.get("SELECT prefs FROM users WHERE id=$1", [a]), ub = await db.get("SELECT prefs FROM users WHERE id=$1", [b]);
     const pa = parse(ua?.prefs, {}), pb = parse(ub?.prefs, {});
     if ((pa.blocked || []).includes(b) || (pb.blocked || []).includes(a)) return true;
-    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(() => null));
+    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(failClosed("block")));
   }
   async function usersOf(ids) { const a = [...new Set(ids.filter(Boolean))]; const m = new Map(); if (!a.length) return m; for (const u of await db.all(`SELECT id, name, handle, color, avatar, verified, created_at FROM users WHERE id IN (${ph(a)})`, a)) m.set(u.id, u); return m; }
   const pubU = (u) => (u ? { id: u.id, name: u.name, handle: u.handle, color: u.color || null, avatar: u.avatar || null, verified: u.verified || null } : null);

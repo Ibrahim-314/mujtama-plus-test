@@ -118,7 +118,7 @@ module.exports = (ctx, opts = {}) => {
       for (const c of claims) {
         if (done.has(c.place_id)) continue;
         if (!c.pi_uid || c.ustatus !== "active" || String(c.ucreated) > ago(A.bizClaimMinAccountDays * DAY, at)) continue;
-        if (await S().minors?.isMinorUser?.(c.user_id).catch(() => false)) continue;
+        if (await S().minors?.isMinorUser?.(c.user_id).catch(() => true)) continue; // v2.214: age unknown → treated as a minor, never auto-approved
         if (!(await due(c.user_id, c.created_at, at))) continue;
         if (await safe("biz_claim", () => S().business.decide(SYS, c.id, { decision: "approve", note: "قُبل تلقائياً: حساب موثّق بـ Pi" }))) { out.bizClaims++; done.add(c.place_id); }
       }

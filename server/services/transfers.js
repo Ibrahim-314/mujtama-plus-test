@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Pi transfers between users + payment requests (phase 56). Built on the Pi service (phase 36) and the shared ledger.
  * 1. Send: POST /api/transfers/intent {toHandle, amount, note?, requestId?} → limits/anti-fraud → Pi intent with purpose
  *    `transfer` (refId = transfer id). The sender pays the app through Pi; the money effect happens ONLY on the
@@ -48,11 +49,11 @@ module.exports = (ctx, opts = {}) => {
   const userBy = (col, v) => db.get(`SELECT id, handle, name, avatar, status, role, prefs, created_at FROM users WHERE ${col}=$1`, [v]);
   const pub = (u) => (u ? { handle: u.handle, name: u.name, avatar: u.avatar || null } : null);
   const amountOf = (v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) throw E.bad("مبلغ غير صالح"); const u = toUnits(n); if (u <= 0) throw E.bad("مبلغ غير صالح"); if (u > cfg.maxSingle) throw fail(400, "transfer_max", `أعلى مبلغ للتحويل ${pi(cfg.maxSingle)} Pi`); return u; };
-  async function isMinor(uid) { const m = ctx.services.minors; if (!m?.isMinorUser) return false; try { return !!(await m.isMinorUser(uid)); } catch { return false; } }
+  async function isMinor(uid) { const m = ctx.services.minors; if (!m?.isMinorUser) return false; try { return !!(await m.isMinorUser(uid)); } catch (e) { return failClosed("minor")(e); } }
   async function blockedBetween(a, b) {
     const ua = await db.get("SELECT prefs FROM users WHERE id=$1", [a]), ub = await db.get("SELECT prefs FROM users WHERE id=$1", [b]);
     if ((ua?.prefs?.blocked || []).includes(b) || (ub?.prefs?.blocked || []).includes(a)) return true;
-    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(() => null));
+    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(failClosed("block")));
   }
   const receivesOff = (u) => u?.prefs?.transfers === false;
   /** shared checks for sending and requesting: other user exists + active, not self, no minors, no blocks */

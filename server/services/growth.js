@@ -92,7 +92,8 @@ module.exports = (ctx) => {
     const mid = id("ms"); const body = `مرحباً بك في «${c.name}»\n\n${text}`;
     await db.run("INSERT INTO messages(id,conv,sender,text,created_at) VALUES($1,$2,$3,$4,$5)", [mid, cid, c.owner, body, at]);
     await db.run("UPDATE conversations SET updated_at=$1 WHERE id=$2", [at, cid]);
-    ctx.realtime.send(e.actor, "message", { id: mid, conv: cid, from: c.owner, text: body, at });
+    const st = (await db.get("SELECT state FROM conversation_members WHERE conv=$1 AND user_id=$2", [cid, e.actor]))?.state; // v2.214: content only to an accepted member
+    if (st === "accepted") ctx.realtime.send(e.actor, "message", { id: mid, conv: cid, from: c.owner, text: body, at }); else ctx.realtime.send(e.actor, "chat", { type: "conv", conv: cid });
   });
 
   /* Sign-up funnel (cohort of the last N days) and experiment results */

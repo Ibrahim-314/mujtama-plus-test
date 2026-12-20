@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Advanced creator analytics (phase 61) — extends the Phase 15 creator studio (services/studio.js), nothing duplicated:
  * the studio keeps its overview / per-post / calendar / recycle screens; this service adds the deeper reports.
  *  1. Attention beacon: signed-in viewers report time on a post page and media progress (read time / watch time / listen
@@ -78,7 +79,7 @@ module.exports = (ctx, opts = {}) => {
   const dayKey = (ms, tz) => new Date(ms + tz * 60e3).toISOString().slice(0, 10);
   function dayList(p) { const out = []; for (let ms = p.fMs; ms < p.tMs; ms += DAY) out.push(dayKey(ms, p.tz)); out.push(dayKey(p.tMs - 1, p.tz)); return [...new Set(out)]; }
   async function inChunks(ids, fn) { const list = [...new Set(ids.filter(Boolean))], out = []; for (let i = 0; i < list.length; i += 300) out.push(...(await fn(list.slice(i, i + 300)))); return out; }
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const typeOf = (p) => (p.type === "video" && (p.data?.video?.short || p.data?.short) ? "short" : p.data?.images?.length && p.type === "post" ? "image" : p.type);
 
   /* ======================= 1. attention beacon ======================= */

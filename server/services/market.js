@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Community marketplace — السوق المجتمعي (phase 39). Built on the Pi service (payments, purpose `market`), the shared
  * double-entry ledger (lib/ledger.js), chat (order conversation), search (type `listing`), notify, compliance and minors.
  * 1. Listings: products & services priced in Pi (MARKET_MAX_PRICE, 7 decimals), 1–8 of the seller's own image uploads,
@@ -91,12 +92,12 @@ module.exports = (ctx, opts = {}) => {
   async function isMinor(uid) {
     const m = ctx.services.minors; // registered last
     if (!uid || !m?.isMinorUser) return false;
-    try { return !!(await m.isMinorUser(uid)); } catch { return false; }
+    try { return !!(await m.isMinorUser(uid)); } catch (e) { return failClosed("minor")(e); }
   }
   async function blockedBetween(a, b) {
     const ua = await db.get("SELECT prefs FROM users WHERE id=$1", [a]), ub = await db.get("SELECT prefs FROM users WHERE id=$1", [b]);
     if ((ua?.prefs?.blocked || []).includes(b) || (ub?.prefs?.blocked || []).includes(a)) return true;
-    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(() => null));
+    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(failClosed("block")));
   }
   async function usersMap(ids) {
     const list = [...new Set(ids.filter(Boolean))];

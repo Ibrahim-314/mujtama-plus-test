@@ -1,8 +1,8 @@
-/* v2.51 — HEAD = GET, HSTS, TRUST_PROXY client address, admin bootstrap only for the very first real account. */
+/* v2.51 — HEAD = GET, HSTS, TRUST_PROXY client address, admin bootstrap (v2.213: no sign-up is promoted). */
 const test = require("node:test"), assert = require("node:assert");
 const { boot } = require("./helpers");
 let H;
-test.before(async () => { H = await boot(); });
+test.before(async () => { H = await boot({ testFirstAccountAdmin: false }); });
 test.after(() => H.app.close());
 
 test("HEAD answers like GET (status + headers, no body) for /api/health, / and static files", async () => {
@@ -46,36 +46,34 @@ test("TRUST_PROXY: client address from X-Real-IP / leftmost X-Forwarded-For only
   } finally { cfg.trustProxy = prev; }
 });
 
-test("admin bootstrap: only the very first real account; never again after the admin is gone", async () => {
+test("admin bootstrap (v2.213): no sign-up is ever promoted; ADMIN_BOOTSTRAP_HANDLE is dev-only", async () => {
   const db = H.app.ctx.db;
-  // demo seed accounts do not count as "real"
-  await db.run("INSERT INTO users(id,handle,name,color,role,prefs,created_at) VALUES('u_demo9999','demo_x','Demo','#000','user','{}',$1)", ["2020-01-01T00:00:00.000Z"]);
-  const A = new H.Client(), B = new H.Client(), C = new H.Client();
-  const a = await A.req("POST", "/api/auth/register", { name: "الأول", handle: "first_v251", password: "secret1234" });
-  assert.equal(a.status, 200);
-  assert.equal((await db.get("SELECT role FROM users WHERE handle='first_v251'")).role, "admin", "first real account is admin");
+  const A = new H.Client(), B = new H.Client();
+  assert.equal((await A.req("POST", "/api/auth/register", { name: "الأول", handle: "first_v251", password: "secret1234" })).status, 200);
+  assert.equal((await db.get("SELECT role FROM users WHERE handle='first_v251'")).role, "user", "first account on an empty DB is a plain user");
   await B.req("POST", "/api/auth/register", { name: "الثاني", handle: "second_v251", password: "secret1234" });
-  assert.equal((await db.get("SELECT role FROM users WHERE handle='second_v251'")).role, "user");
-  // the only admin is demoted (or deleted): the next sign-up must NOT take over
-  await db.run("UPDATE users SET role='user' WHERE handle='first_v251'");
-  await C.req("POST", "/api/auth/register", { name: "الثالث", handle: "third_v251", password: "secret1234" });
-  assert.equal((await db.get("SELECT role FROM users WHERE handle='third_v251'")).role, "user", "no takeover after the admin is gone");
-  // operator recovery: ADMIN_BOOTSTRAP_HANDLE promotes that handle on sign-up, only while no admin exists
-  process.env.ADMIN_BOOTSTRAP_HANDLE = "owner_v251";
+  assert.equal((await db.get("SELECT COUNT(*) n FROM users WHERE role='admin'")).n, 0);
+  // ADMIN_BOOTSTRAP_HANDLE: local development only, never under NODE_ENV=production
+  const env0 = process.env.NODE_ENV;
+  process.env.ADMIN_BOOTSTRAP_HANDLE = "owner_v251"; process.env.NODE_ENV = "production";
   try {
-    const D = new H.Client(); await D.req("POST", "/api/auth/register", { name: "المالك", handle: "owner_v251", password: "secret1234" });
-    assert.equal((await db.get("SELECT role FROM users WHERE handle='owner_v251'")).role, "admin");
-    const E = new H.Client(); process.env.ADMIN_BOOTSTRAP_HANDLE = "other_v251";
-    await E.req("POST", "/api/auth/register", { name: "آخر", handle: "other_v251", password: "secret1234" });
+    await new H.Client().req("POST", "/api/auth/register", { name: "منتحل", handle: "owner_v251", password: "secret1234" });
+    assert.equal((await db.get("SELECT role FROM users WHERE handle='owner_v251'")).role, "user", "handle bootstrap ignored in production");
+    process.env.NODE_ENV = "development"; process.env.ADMIN_BOOTSTRAP_HANDLE = "dev_v251";
+    await new H.Client().req("POST", "/api/auth/register", { name: "مطوّر", handle: "dev_v251", password: "secret1234" });
+    assert.equal((await db.get("SELECT role FROM users WHERE handle='dev_v251'")).role, "admin", "dev bootstrap still works locally");
+    process.env.ADMIN_BOOTSTRAP_HANDLE = "other_v251";
+    await new H.Client().req("POST", "/api/auth/register", { name: "آخر", handle: "other_v251", password: "secret1234" });
     assert.equal((await db.get("SELECT role FROM users WHERE handle='other_v251'")).role, "user", "an admin exists → no bootstrap");
-  } finally { delete process.env.ADMIN_BOOTSTRAP_HANDLE; }
+  } finally { delete process.env.ADMIN_BOOTSTRAP_HANDLE; if (env0 === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = env0; }
 });
 
-test("admin bootstrap: two parallel first sign-ups → exactly one admin", async () => {
-  const H2 = await boot();
+test("admin bootstrap (v2.213): parallel sign-ups on an empty DB → no admin at all", async () => {
+  const H2 = await boot({ testFirstAccountAdmin: false });
   try {
     const cs = [0, 1, 2, 3].map(() => new H2.Client());
     await Promise.all(cs.map((c, i) => c.req("POST", "/api/auth/register", { name: "متزامن " + i, handle: "par_v251_" + i, password: "secret1234" })));
-    assert.equal((await H2.app.ctx.db.get("SELECT COUNT(*) n FROM users WHERE role='admin'")).n, 1);
+    assert.equal((await H2.app.ctx.db.get("SELECT COUNT(*) n FROM users WHERE role='admin'")).n, 0);
   } finally { await H2.app.close(); }
 });
+

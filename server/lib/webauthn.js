@@ -100,13 +100,14 @@ function checkClient(clientDataJSON, type, challenge, origins) {
   return c;
 }
 const sha256 = b => crypto.createHash("sha256").update(b).digest();
-function verifyRegistration({ response, challenge, rpId, origins }) {
+function verifyRegistration({ response, challenge, rpId, origins, requireUV = false }) {
   checkClient(response.clientDataJSON, "webauthn.create", challenge, origins);
   const att = cbor(fromB64u(response.attestationObject)).value;
   if (!["none", "packed"].includes(att.get("fmt"))) throw new Error("unsupported attestation format");
   const ad = parseAuthData(att.get("authData"));
   if (!ad.rpIdHash.equals(sha256(Buffer.from(rpId)))) throw new Error("bad rpId");
   if (!ad.up) throw new Error("user not present");
+  if (requireUV && !ad.uv) throw new Error("user not verified"); // v2.214: a passkey that will count as MFA must be created with UV
   if (!ad.credentialId) throw new Error("no credential");
   const { alg, jwk } = coseToJwk(ad.cose);
   return { credentialId: b64u(ad.credentialId), publicKey: JSON.stringify(jwk), alg, signCount: ad.signCount };
@@ -124,7 +125,7 @@ function verifyAssertion({ response, challenge, rpId, origins, publicKey, alg, s
       ? crypto.verify("sha256", data, { key, dsaEncoding: "der" }, fromB64u(response.signature))
       : crypto.verify("RSA-SHA256", data, key, fromB64u(response.signature));
   if (!ok) throw new Error("bad signature");
-  if (ad.signCount && signCount && ad.signCount <= signCount) throw new Error("cloned authenticator suspected");
-  return { signCount: ad.signCount };
+  if (signCount > 0 && ad.signCount <= signCount) throw new Error("cloned authenticator suspected"); // v2.214: a stored counter > 0 never accepts 0 (reset) or a value not above it
+  return { signCount: ad.signCount, up: ad.up, uv: ad.uv }; // v2.214: callers decide what UV=0 means (never MFA)
 }
 module.exports = { verifyRegistration, verifyAssertion, cbor, parseAuthData, b64u, fromB64u };

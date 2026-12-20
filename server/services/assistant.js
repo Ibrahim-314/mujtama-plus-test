@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* AI assistant «المساعد الذكي» + «مساعد بلس» (phase 42 → v2.187 → v2.188).
  * v2.188 «Mujtama+ AI Core»: every model call goes through ctx.aiCore.router on the MEMBER's OWN provider connection (BYOK).
  * Removed: the app-key provider (ASSISTANT_* / OPENAI_* / OPENROUTER_API_KEY), the app's free daily allowance, the Plus plan seed of
@@ -141,7 +142,7 @@ module.exports = (ctx, opts = {}) => {
   const admin = (fn) => A(async (req, res) => { if (req.user?.role !== "admin") throw E.forbid("للإدارة فقط"); return fn(req, res); });
   async function status() { return { available: core().vault.configured(), byok: true, provider: null, model: null, semantic: false, store: "keyword", docs: 0 }; }
 
-  async function minorUser(uid) { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } }
+  async function minorUser(uid) { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } }
   /** everything the chat may cite, as numbered sources (ids s1…); never more than 10 */
   async function plusRetrieve(user, g, q) {
     const qt = PA.toks(q), out = [];

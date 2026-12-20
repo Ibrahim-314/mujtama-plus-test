@@ -82,11 +82,11 @@ test("migration 108: market_stock_moves + low_stock_at columns; ikey UNIQUE; dow
   assert.ok(idx.some((i) => i.name === "market_stock_moves_ikey" && Number(i.unique) === 1));
   const lid = await listing(S, 3);
   const before = Number((await db().get("SELECT COUNT(*) AS n FROM market_listings")).n);
-  assert.deepEqual(await mig.down(db(), 2), ["109_market_order_events", "108_market_stock"]); // v2.212 «M5-5»: 109 sits on top of 108
+  assert.deepEqual(await mig.down(db(), 3), ["110_erasure_lease_digital_retention", "109_market_order_events", "108_market_stock"]); // 109 (M5-5) and 110 (v2.212.1) sit on top of 108
   await assert.rejects(() => db().get("SELECT 1 FROM market_stock_moves"));
   assert.ok(!(await db().all("PRAGMA table_info(market_listings)")).some((r) => r.name === "low_stock_at"));
   assert.equal(Number((await db().get("SELECT COUNT(*) AS n FROM market_listings")).n), before, "no listing row lost");
-  assert.deepEqual(await mig.up(db()), ["108_market_stock", "109_market_order_events"]);
+  assert.deepEqual(await mig.up(db()), ["108_market_stock", "109_market_order_events", "110_erasure_lease_digital_retention"]);
   assert.equal(await q(lid), 3, "quantities untouched by the migration");
 });
 

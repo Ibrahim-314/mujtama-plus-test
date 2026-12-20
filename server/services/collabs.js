@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Creator ↔ brand collaborations and sponsorships «تعاونات ورعايات» (phase 63).
  *  1. Media kit: a creator opens their profile to offers (headline, categories, formats, an indicative rate in Pi) with
  *     live public stats (followers, posts in 90 days, average reactions / views, top topics). Brands browse open creators.
@@ -36,9 +37,9 @@ module.exports = (ctx, opts = {}) => {
   const parse = (v, d) => { if (v && typeof v === "object") return v; try { return v ? JSON.parse(v) : d; } catch { return d; } };
   const ph = (a, o = 0) => a.map((_, i) => "$" + (i + 1 + o)).join(",");
   const notify = async (uid, kind, ref) => { try { await ctx.services.notify?.notify(uid, kind, { ref }); } catch { /* best effort */ } };
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const adult = async (user) => { if (await isMinor(user.id)) throw Object.assign(E.forbid("التعاونات والرعايات غير متاحة لمن هم دون ١٨ سنة"), { code: "minor_restricted" }); };
-  const blocked = async (a, b) => { try { return !!(await ctx.services.tips?.blockedBetween?.(a, b)); } catch { return false; } };
+  const blocked = async (a, b) => { try { return !!(await ctx.services.tips?.blockedBetween?.(a, b)); } catch (e) { return failClosed("block")(e); } };
   const listOf = (v, allowed, max = 6) => [...new Set((Array.isArray(v) ? v : String(v || "").split(",")).map((x) => String(x).trim()).filter((x) => allowed[x]))].slice(0, max);
   const pi = (v) => { if (v === undefined || v === null || v === "") return null; const n = Math.round(+v); if (!(n >= 0 && n <= 1e6)) throw E.bad("المبلغ غير صالح"); return n; };
   const userPub = (u) => (u ? { id: u.id, name: u.name, handle: u.handle, color: u.color || null, avatar: u.avatar || null, verified: !!u.verified } : null);

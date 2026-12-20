@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Local business directory «دليل الأعمال المحلية التي تقبل Pi» (phase 67). A business is a phase 66 place (pin, weekly hours,
  * photos, star reviews, saves, reports, moderation queue) plus one businesses row — places stay the single source of truth.
  *  1. Add a business: name, directory category, description, storefront pin (or «home-based»: only the city / ~5 km area is
@@ -39,7 +40,7 @@ module.exports = (ctx, opts = {}) => {
   const NB = () => ctx.services.nearby;
   const isStaff = (u) => !!u && ["admin", "moderator"].includes(u.role);
   const staff = (fn) => A(async (req, res) => { if (!isStaff(req.user)) throw E.forbid("للمشرفين فقط"); return fn(req, res); });
-  const isMinor = async (uid) => { if (!uid) return false; try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { if (!uid) return false; try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const notify = async (uid, kind, ref) => { try { await ctx.services.notify?.notify(uid, kind, { ref }); } catch { /* best effort */ } };
   const ph = (a, o = 0) => a.map((_, i) => "$" + (i + 1 + o)).join(",");
   const iso = () => now();

@@ -1,21 +1,25 @@
-# OWASP Top 10 (2021) + ASVS-lite checklist — phase 50
+# قائمة مراجعة أمنية — OWASP Top 10
 
-Legend: ✅ in place (with where) · ⚠️ partial / needs action · ⏳ pending the external test
+هذه القائمة خريطة متابعة وليست شهادة امتثال أو إثباتاً بأن جميع الضوابط اختُبرت في الإصدار الحالي. يجب ربط كل حالة بنتيجة اختبار حديثة.
 
-| # | Risk | Status | Evidence / action |
-|---|---|---|---|
-| A01 | Broken access control | ✅⏳ | `requireUser` on every user route. Admin/staff routes check the role (probe: 0 open to ordinary users). Owner-scoped reads return 404, not 403 (tickets, DMs, receipts). Org "act as" is audited. ⏳ IDOR with valid bodies everywhere |
-| A02 | Cryptographic failures | ✅ | scrypt password hashes. Sessions stored as a token hash. TOTP + WebAuthn. E2EE keys stay on the client. Secrets come from env/files (`lib/secrets.js`) only. ⚠️ HSTS at the edge (see AUDIT.md) |
-| A03 | Injection | ✅ | Parameterised SQL everywhere (`$1…`). LIKE input escaped in search/help. HTML escaped on the client (`esc`/`h`). No `eval`. CSP blocks inline script |
-| A04 | Insecure design | ⚠️ | Threat-model notes live in docs/*.md per feature. Abuse limits: RateLimiter + adaptive limits, open-ticket cap (10), invite-code caps. ⏳ external review of payment/escrow logic |
-| A05 | Security misconfiguration | ✅ | CSP, nosniff, Referrer-Policy, Permissions-Policy, frame-ancestors restricted to Pi. Error bodies never include stacks (500 → generic Arabic message + requestId) |
-| A06 | Vulnerable components | ⚠️ | root `npm audit --omit=dev`: 0. server/ has no lockfile → add it and audit. Dependabot/Renovate not configured |
-| A07 | Identification & auth failures | ✅ | Login/register rate limits. 2FA (TOTP/passkey). "Sign out everywhere". Session listing. Pi token verified server-side only. Passkey malformed-input 500 fixed in p50 |
-| A08 | Software & data integrity | ✅ | Pi payments reconciled server-side. Hash-chained audit log. Double-entry ledger. Hashed build assets + SW versioning |
-| A09 | Logging & monitoring failures | ✅ | Structured logs with requestId. Audit log for sensitive actions. Client error beacon. (Phase 49 adds observability) |
-| A10 | SSRF | ✅⏳ | Server-side fetches go only to configured hosts (Pi API, translation/LLM providers, SMTP from env). `lib/linkscan.js` classifies URLs without fetching them. ⏳ external verification of any URL-fetching path |
-| — | CSRF | ✅ | Custom header required on all state changes. SameSite cookies |
-| — | File upload | ✅ | Magic-byte validation, size caps, image re-encode, malware/CSAM hooks (`lib/imgscan.js`) |
-| — | Privacy (PDPL/GDPR) | ✅ | Data map covers every user table, including p50's tickets/ambassadors/waitlist. Export + erasure (`lib/compliance-lib.js`) |
+| المجال | ما يجب التحقق منه |
+|---|---|
+| A01 التحكم بالوصول | ملكية الموارد، صلاحيات الإدارة، IDOR، عزل بيانات المستخدمين |
+| A02 التشفير | تخزين كلمات المرور، تشفير الأسرار، إدارة المفاتيح، TLS وHSTS |
+| A03 الحقن | SQL injection، XSS، حقن الأوامر، معالجة المدخلات |
+| A04 التصميم غير الآمن | نمذجة التهديدات، حدود الدفع والرصيد، إساءة الاستخدام |
+| A05 الإعدادات الأمنية | CSP، CORS، ترويسات الأمان، إعدادات الإنتاج |
+| A06 المكونات الضعيفة | فحص lockfiles للجذر والخادم، تحديثات أمنية موثقة |
+| A07 الهوية والمصادقة | حدود المحاولات، الجلسات، 2FA، WebAuthn، إبطال الجلسات |
+| A08 سلامة البرمجيات والبيانات | سلامة البناء، التبعيات، الترحيلات، سجلات التدقيق |
+| A09 التسجيل والمراقبة | أحداث حساسة، request IDs، تنبيهات، منع تسريب الأسرار |
+| A10 SSRF | حصر وجهات الاتصال الخارجية والتحقق من كل مسار يجلب URL |
+| CSRF | حماية كل عملية تغيّر الحالة، مع استثناءات موثقة ومحدودة |
+| الملفات | التحقق من المحتوى الفعلي والحجم والمعالجة والتخزين والصلاحيات |
+| الخصوصية | تقليل البيانات والاحتفاظ والتصدير والحذف |
 
-Re-run the automated part on every release: `node tools/security-audit.mjs` (exits 1 on any HIGH).
+## حالة الفحص
+
+- راجع [تدقيق الأمان](AUDIT.md) لمعرفة تاريخ وحدود آخر لقطة موثقة.
+- وجود ضابط في الكود لا يساوي اجتياز اختبار له.
+- لا تستخدم علامة «مكتمل» إلا بعد توثيق الاختبار والـcommit والنتيجة.
