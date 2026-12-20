@@ -282,8 +282,6 @@ module.exports = (ctx, opts = {}) => {
     const points = int(b.points, 0, 0, 1e9);
     if (points < S.redemption.minPoints) throw fail(400, "below_minimum", `الحد الأدنى للاستبدال ${S.redemption.minPoints} نقطة`);
     const month = monthOf(nowIso());
-    const amount = Math.floor((points * U) / S.redemption.rate);
-    if (!(amount > 0)) throw E.bad("عدد النقاط قليل جداً");
     const rid = id("pr");
     await db.tx(async (tx) => {
       // Serialize every redemption against the shared rules row. This protects the
@@ -303,7 +301,7 @@ module.exports = (ctx, opts = {}) => {
       if (used + lockedAmount > cap) throw fail(409, "monthly_pool_cap", "اكتمل سقف مكافآت هذا الشهر");
       if (lockedAmount > poolBal) throw fail(409, "pool_empty", "رصيد صندوق المكافآت لا يكفي");
       await tx.run("INSERT INTO points_redemptions(id,user_id,points,amount,rate,month,status,created_at) VALUES($1,$2,$3,$4,$5,$6,'pending',$7)", [rid, user.id, points, lockedAmount, lockedSettings.redemption.rate, month, nowIso()]);
-      await postJournal(tx, { ikey: "redeem:" + rid, kind: "rewards_redeem", source: "rewards", refId: rid, creatorId: user.id, memo: `${points} نقطة`, lines: REWARDS.reserve(amount, user.id) });
+      await postJournal(tx, { ikey: "redeem:" + rid, kind: "rewards_redeem", source: "rewards", refId: rid, creatorId: user.id, memo: `${points} نقطة`, lines: REWARDS.reserve(lockedAmount, user.id) });
       await recompute(user.id, tx);
     });
     ctx.audit?.("points_redeem_requested", user.id, String(points), rid);
