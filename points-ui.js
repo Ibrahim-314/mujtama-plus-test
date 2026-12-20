@@ -2,7 +2,7 @@
  * مجتمع بلس — Phase 59 UI: contribution points (lazy "points" chunk; 0 bytes in core).
  *   #/points        my points: level + progress, rank, how to earn, campaigns, history, leaderboard opt-out, redeem into Pi
  *   #/leaderboard   all time / this month / campaign leaderboards
- *   #/admin/points  rules + caps + trust, redemption rate / monthly cap / on-off, pool funding, pending redemptions (pay with txid
+ *   #/admin/points  rules + caps + trust, redemption rate / monthly cap / on-off, pool funding via Pi checkout, pending redemptions (pay with verified payment ID
  *                   or reject), campaigns, scan now, manual adjustment. CSP: no inline handlers, no javascript: URLs.
  * ===================================================================== */
 (function PointsUI() {
