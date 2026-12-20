@@ -4319,7 +4319,7 @@
 "تعذّر التحقق الآن، حاول بعد قليل": "Could not verify right now. Try again shortly",
 "إرسال روابط البريد غير متاح حالياً": "Email links are unavailable right now",
 "تسجيل Webhook غير متاح حالياً": "Webhook registration is unavailable right now",
-"رمز التحقق استُخدم للتو، انتظر الرمز التالي": "That code was just used. Wait for the next one"
+"رمز التحقق استُخدم للتو، انتظر الرمز التالي": "That code was just used. Wait for the next one",
 /* v2.218 — verified Pi payment labels */
 "معرّف دفعة Pi المكتملة (A2U)": "Completed Pi payment ID (A2U)",
 "تم التحقق من التحويل وتسجيله": "Transfer verified and recorded",
