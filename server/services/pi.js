@@ -173,10 +173,10 @@ module.exports = (ctx, opts = {}) => {
   }
 
   /** Claim a verified external transaction in the same DB transaction as its ledger entry. */
-  async function claimExternalPayment(tx, payment, { purpose, referenceId }) {
+  async function claimExternalPayment(tx, payment, { purpose, referenceId, userId }) {
     const r = await tx.run(
-      "INSERT INTO pi_external_tx_claims(txid,payment_id,purpose,reference_id,amount,direction,network,user_uid,from_address,to_address,claimed_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING",
-      [payment.txid, payment.paymentId, purpose, referenceId, Math.round(payment.amount * 1e7), payment.direction, payment.network, payment.uid, payment.fromAddress, payment.toAddress, now()]
+      "INSERT INTO pi_external_tx_claims(txid,payment_id,purpose,reference_id,user_id,amount,direction,network,user_uid,from_address,to_address,claimed_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING",
+      [payment.txid, payment.paymentId, purpose, referenceId, userId, Math.round(payment.amount * 1e7), payment.direction, payment.network, payment.uid, payment.fromAddress, payment.toAddress, now()]
     );
     if (r?.changes !== 1) throw new HttpError(409, "سبق تسجيل معاملة Pi هذه ولا يمكن استخدامها مرة أخرى", "pi_payment_already_claimed");
   }
