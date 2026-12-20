@@ -17,6 +17,7 @@
  *    shortfall is recorded). A reconcile pass (nightly) reverses rewards whose content is no longer published. */
 const { E, str, oneOf, id, now } = require("../lib/core");
 const L = require("../lib/devapi-lib");
+const NG = require("../lib/net-guard"), WS = require("../lib/webhook-secrets"), { HttpError } = require("../lib/core");
 const CS = require("../lib/community-settings");
 const M = require("../lib/mjt-ledger");
 const DAY = 864e5;
@@ -36,6 +37,17 @@ module.exports = (ctx, opts = {}) => {
     pollMs: +(env.CWEBHOOK_POLL_MS || 15e3), maxHooks: 5,
     allowPrivate: opts.allowPrivateUrls ?? (env.DEVAPI_ALLOW_PRIVATE_URLS === "1" || env.NODE_ENV !== "production")
   };
+  /* v2.214: same webhook protections as services/devapi.js — every A/AAAA record public (at creation and at each send), the
+   * connection pinned to the checked address, and the signing secret sealed (AES-256-GCM, lib/webhook-secrets). */
+  const net = { lookup: opts.lookup, isPublic: opts.isPublicIp || NG.publicIp, transport: opts.transport };
+  const resolveHook = (url) => NG.resolve(new URL(url).hostname, { lookup: net.lookup, isPublic: cfg.allowPrivate ? () => true : net.isPublic });
+  const sealOrFail = (secret, wid) => { try { return WS.seal(secret, wid, env); } catch { throw new HttpError(503, "تسجيل Webhook غير متاح حالياً", "webhook_key_missing"); } };
+  async function signingSecret(wid, stored) {
+    if (!WS.isSealed(stored)) { const sealed = WS.seal(stored, wid, env); await db.run("UPDATE community_webhooks SET secret=$1 WHERE id=$2 AND secret=$3", [sealed, wid, stored]); return stored; }
+    const { plain, stale } = WS.open(stored, wid, env);
+    if (stale) await db.run("UPDATE community_webhooks SET secret=$1 WHERE id=$2 AND secret=$3", [WS.seal(plain, wid, env), wid, stored]).catch(() => { });
+    return plain;
+  }
   const getC = async (cid) => { const c = await db.get("SELECT * FROM communities WHERE id=$1", [cid]); if (!c) throw E.nf(); return c; };
   const log = (cid, actor, o) => ctx.services.cmod.log(cid, actor, o);
   const J = (s, d = []) => { if (Array.isArray(s)) return s; try { return JSON.parse(s); } catch { return d; } };
@@ -58,8 +70,9 @@ module.exports = (ctx, opts = {}) => {
     const url = L.checkUrl(req.body?.url, { allowPrivate: cfg.allowPrivate }); if (!url) throw E.bad("رابط Webhook غير صالح (https وعنوان عام)");
     const events = [...new Set((Array.isArray(req.body?.events) ? req.body.events : []).filter(e => HOOK_EVENTS[e]))]; if (!events.length) throw E.bad("اختر حدثاً واحداً على الأقل");
     if (await n("SELECT COUNT(*) n FROM community_webhooks WHERE community=$1", [c.id]) >= cfg.maxHooks) throw E.conflict(`الحد ${cfg.maxHooks} روابط Webhook لكل مجتمع`);
+    try { await resolveHook(url); } catch { throw E.bad("رابط Webhook غير صالح (https وعنوان عام)"); }
     const secret = L.secretToken("whsec_"), wid = id("cw");
-    await db.run("INSERT INTO community_webhooks(id,community,url,secret,events,status,label,created_by,created_at,updated_at) VALUES($1,$2,$3,$4,$5,'active',$6,$7,$8,$8)", [wid, c.id, url, secret, JSON.stringify(events), str(req.body?.label, 40) || null, req.user.id, now()]);
+    await db.run("INSERT INTO community_webhooks(id,community,url,secret,events,status,label,created_by,created_at,updated_at) VALUES($1,$2,$3,$4,$5,'active',$6,$7,$8,$8)", [wid, c.id, url, sealOrFail(secret, wid), JSON.stringify(events), str(req.body?.label, 40) || null, req.user.id, now()]);
     await log(c.id, req.user.id, { action: "webhook_created", category: "integrations", reason: new URL(url).host, meta: { events } });
     return { webhook: hookClient(await db.get("SELECT * FROM community_webhooks WHERE id=$1", [wid])), secret, note: "سرّ التوقيع يظهر مرة واحدة. احفظه الآن." };
   }));
@@ -74,7 +87,7 @@ module.exports = (ctx, opts = {}) => {
   }));
   R.post("/api/communities/:id/webhooks/:wid/rotate", A(async (req) => {
     const { c, w } = await myHook(req), secret = L.secretToken("whsec_");
-    await db.run("UPDATE community_webhooks SET secret=$1, updated_at=$2 WHERE id=$3", [secret, now(), w.id]);
+    await db.run("UPDATE community_webhooks SET secret=$1, updated_at=$2 WHERE id=$3", [sealOrFail(secret, w.id), now(), w.id]);
     await log(c.id, req.user.id, { action: "webhook_rotated", category: "integrations" });
     return { secret, note: "سرّ التوقيع الجديد يظهر مرة واحدة. السرّ القديم لم يعد صالحاً." };
   }));
@@ -114,11 +127,14 @@ module.exports = (ctx, opts = {}) => {
       const k = d.attempts + 1, ts = Math.floor(Date.now() / 1000); let code = null, err = null;
       if (d.wstatus !== "active" && d.event !== "ping") err = "webhook paused";
       else if (!L.checkUrl(d.url, { allowPrivate: cfg.allowPrivate })) err = "url not allowed";
-      else {
+      let key = null, pinned = null;
+      if (!err) { try { key = await signingSecret(d.webhook_id, d.secret); } catch (e) { err = "signing secret unavailable (" + (e.code || "error") + ")"; } }
+      if (!err) { try { pinned = await resolveHook(d.url); } catch (e) { err = e.code === "address_not_allowed" ? "address not allowed" : "dns: " + String(e?.code || e?.message || e).slice(0, 80); } }
+      if (!err) {
         try {
-          const res = await fetch(d.url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(cfg.timeoutMs), body: d.body,
-            headers: { "Content-Type": "application/json", "User-Agent": "Mujtama-Webhooks/1", "X-Mujtama-Event": d.event, "X-Mujtama-Delivery": d.id, "X-Mujtama-Community": d.community, "X-Mujtama-Signature": `t=${ts},v1=${L.sign(d.secret, ts, d.body)}` } });
-          code = res.status; await res.arrayBuffer().catch(() => null);
+          const res = await NG.request(d.url, { method: "POST", body: d.body, timeoutMs: cfg.timeoutMs, pinned, transport: net.transport,
+            headers: { "Content-Type": "application/json", "User-Agent": "Mujtama-Webhooks/1", "X-Mujtama-Event": d.event, "X-Mujtama-Delivery": d.id, "X-Mujtama-Community": d.community, "X-Mujtama-Signature": `t=${ts},v1=${L.sign(key, ts, d.body)}` } });
+          code = res.status;
           if (code < 200 || code >= 300) err = "HTTP " + code;
         } catch (e) { err = String(e?.name === "TimeoutError" ? "timeout" : e?.cause?.code || e?.message || e).slice(0, 200); }
       }

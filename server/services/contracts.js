@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Contracts, milestones & escrow «العقود والمراحل» (phase 78).
  *  1. A client offers a contract to a worker — from a job application the client moved to «عرض مقدّم» or «تم التعيين»
  *     (phase 77), or directly to any member: title, scope, revisions allowed per milestone, 1–10 milestones (title, details,
@@ -47,7 +48,7 @@ module.exports = (ctx, opts = {}) => {
   const { postJournal } = createLedger({ now: () => iso() });
   const admin = (fn) => A(async (req) => { if (req.user.role !== "admin") throw E.forbid("للإدارة فقط"); return fn(req); });
   const notify = async (uid, kind, ref, actor = null) => { try { await ctx.services.notify?.notify(uid, kind, { ref, actor }); } catch { /* best effort */ } };
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const piOn = () => !!ctx.services.pi?.enabled?.();
   const fail = (status, code, msg) => Object.assign(status === 403 ? E.forbid(msg) : status === 409 ? E.conflict(msg) : status === 404 ? E.nf(msg) : E.bad(msg), { code });
   const parse = (v, d) => { try { return v ? (typeof v === "string" ? JSON.parse(v) : v) : d; } catch { return d; } };
@@ -60,7 +61,7 @@ module.exports = (ctx, opts = {}) => {
     const ua = await db.get("SELECT prefs FROM users WHERE id=$1", [a]), ub = await db.get("SELECT prefs FROM users WHERE id=$1", [b]);
     const pa = parse(ua?.prefs, {}), pb = parse(ub?.prefs, {});
     if ((pa.blocked || []).includes(b) || (pb.blocked || []).includes(a)) return true;
-    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(() => null));
+    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(failClosed("block")));
   }
   async function usersOf(ids) { const a = [...new Set(ids.filter(Boolean))]; const m = new Map(); if (!a.length) return m; for (const u of await db.all(`SELECT id, name, handle, color, avatar, verified FROM users WHERE id IN (${ph(a)})`, a)) m.set(u.id, u); return m; }
   const pubU = (u) => (u ? { id: u.id, name: u.name, handle: u.handle, color: u.color || null, avatar: u.avatar || null, verified: u.verified || null } : null);

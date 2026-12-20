@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* «مجتمع كوين» — MJT token system, stage 1 (v2.47.0). An IN-APP balance on its own double-entry ledger (lib/mjt-ledger.js).
  * It is NOT on any blockchain (no Ethereum/BNB/Polygon/Solana, and NOT a Pi Mainnet token); it cannot be withdrawn or sold.
  * Stage 2 (docs/MJT-PI-TESTNET-PLAN.md) links it to a test asset on the Pi Testnet — nothing of that exists yet.
@@ -66,7 +67,7 @@ module.exports = (ctx, opts = {}) => {
   const linked = () => opts.linkPoints !== false;
   const led = L.createMjtLedger(db, { now: nowIso });
   const notify = async (uid, kind, o) => { try { await ctx.services.notify?.notify(uid, kind, o); } catch { /* best effort */ } };
-  const minorSet = async (ids) => { try { return (await ctx.services.minors?.minorIds?.(ids)) || new Set(); } catch { return new Set(); } };
+  const minorSet = async (ids) => { try { return (await ctx.services.minors?.minorIds?.(ids)) || new Set(); } catch (e) { return failClosed("minor")(e); } };
   const isMinor = async (uid) => (await minorSet([uid])).has(uid);
   const piOn = () => { const d = ctx.services.pi?.diag?.(); return !!(d && d.enabled && d.apiKeyPresent); };
   const pub = (u) => (u ? { handle: u.handle, name: u.name, avatar: u.avatar || null } : null);
@@ -273,7 +274,7 @@ module.exports = (ctx, opts = {}) => {
   async function blockedBetween(a, b) {
     const ua = await db.get("SELECT prefs FROM users WHERE id=$1", [a]), ub = await db.get("SELECT prefs FROM users WHERE id=$1", [b]);
     if ((ua?.prefs?.blocked || []).includes(b) || (ub?.prefs?.blocked || []).includes(a)) return true;
-    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(() => null));
+    return !!(await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(failClosed("block")));
   }
   async function linkedPair(a, b) { try { const m = await ctx.services.integrity?.linkedAccounts?.(a); return !!m?.has?.(b); } catch { return false; } }
   async function flagged(uid) {

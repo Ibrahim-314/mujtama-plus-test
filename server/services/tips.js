@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Tips & creator support (phase 37). Built on the Pi service (phase 36): this service never talks to the Pi API.
  * 1. Creators opt in (creator_settings.enabled, default off) and define up to 3 monthly support tiers.
  * 2. Tips: POST /api/tips/intent validates the fraud limits, then asks ctx.services.pi.createIntent for a `tip`
@@ -62,12 +63,12 @@ module.exports = (ctx, opts = {}) => {
   async function isMinor(uid) {
     const m = ctx.services.minors; // registered after this service (it must stay last); looked up lazily, optional
     if (!m?.isMinorUser) return false;
-    try { return !!(await m.isMinorUser(uid)); } catch { return false; }
+    try { return !!(await m.isMinorUser(uid)); } catch (e) { return failClosed("minor")(e); }
   }
   async function blockedBetween(a, b) {
     const ua = await db.get("SELECT prefs FROM users WHERE id=$1", [a]), ub = await db.get("SELECT prefs FROM users WHERE id=$1", [b]);
     if ((ua?.prefs?.blocked || []).includes(b) || (ub?.prefs?.blocked || []).includes(a)) return true;
-    const r = await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(() => null);
+    const r = await db.get("SELECT 1 x FROM user_blocks WHERE (owner=$1 AND target=$2) OR (owner=$2 AND target=$1) LIMIT 1", [a, b]).catch(failClosed("block"));
     return !!r;
   }
   const fail = (status, code, msg) => new HttpError(status, msg, code);

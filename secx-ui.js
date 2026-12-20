@@ -6,8 +6,24 @@
 (function SecurityScreens() {
   if (window.MPSecScreens) return;
   const { api, ic, online, rel, b64uToBuf, bufToB64u, passkeysSupported } = window.MPSec;
+  /* v2.214: adding or removing a passkey needs a fresh re-authentication (password, a 2FA code, or Pi). Resolves with a
+   * single-use grant for that purpose (5 minutes, this session only), or null when the member cancels. */
+  function reauthFor(purpose) {
+    return new Promise((resolve) => {
+      let done = false; const end = (v) => { if (!done) { done = true; resolve(v); } };
+      const hasPi = typeof PiAdapter !== "undefined";
+      sheet(`<h4 class="u-mt0">${ic("lock", "sm")} أكّد هويتك</h4><p class="muted">${hasPi ? "لحماية حسابك، أكّد بكلمة المرور أو برمز التحقق بخطوتين أو بحساب Pi." : "لحماية حسابك، أكّد بكلمة المرور أو برمز التحقق بخطوتين."}</p>
+        <input id="ra-pass" type="password" dir="ltr" autocomplete="current-password" placeholder="كلمة المرور"><input class="u-mt8" id="ra-code" inputmode="numeric" dir="ltr" maxlength="11" placeholder="رمز التحقق (اختياري)">
+        <p class="u-c-dg u-mh1e muted" id="ra-err"></p><button class="btn block" id="ra-go">تأكيد</button>${hasPi ? `<button class="u-mt8 btn ghost block" id="ra-pi">التأكيد بحساب Pi</button>` : ""}<button class="u-mt8 btn ghost block" id="ra-no">إلغاء</button>`);
+      const send = async (body) => { try { const r = await api("POST", "/api/security/reauth", { purpose, ...body }); closeSheet(); end(r.reauth); } catch (e) { $("#ra-err").textContent = e.message; } };
+      $("#ra-go").onclick = () => { const password = $("#ra-pass").value, code = $("#ra-code").value.trim(); send(code ? { code } : { password }); };
+      const pi = $("#ra-pi"); if (pi) pi.onclick = async () => { try { if (!(await PiAdapter.init())) throw new Error("افتح التطبيق من متصفح Pi"); const a = await PiAdapter.authenticate(); if (!a?.accessToken) throw new Error("تعذّر التحقق من حساب Pi"); send({ piAccessToken: a.accessToken }); } catch (e) { $("#ra-err").textContent = e.message; } };
+      $("#ra-no").onclick = () => { closeSheet(); end(null); };
+    });
+  }
   async function registerPasskey() {
-    const { publicKey: o } = await api("POST", "/api/security/passkeys/options");
+    const reauth = await reauthFor("passkey_add"); if (!reauth) throw Object.assign(new Error("أُلغيت العملية"), { name: "NotAllowedError" });
+    const { publicKey: o } = await api("POST", "/api/security/passkeys/options", { reauth });
     o.challenge = b64uToBuf(o.challenge); o.user.id = b64uToBuf(o.user.id); o.excludeCredentials = (o.excludeCredentials || []).map(c => ({ ...c, id: b64uToBuf(c.id) }));
     const cred = await navigator.credentials.create({ publicKey: o });
     const r = cred.response;
@@ -75,7 +91,7 @@
     $("#staff-2fa")?.addEventListener("click", () => $("#tfa-on")?.click());
     // v2.82 fix: passkey add/delete and session sign-out handlers were dropped by mistake in v2.79
     $("#pk-add")?.addEventListener("click", async () => { try { await registerPasskey(); toast("✓ أضيف مفتاح المرور"); reload(); } catch (e) { toast(e.name === "NotAllowedError" ? "أُلغيت العملية" : e.message); } });
-    v.querySelectorAll("[data-pk-del]").forEach(b => b.onclick = async () => { if (!confirm("حذف مفتاح المرور؟")) return; await api("DELETE", "/api/security/passkeys/" + encodeURIComponent(b.dataset.pkDel)); reload(); });
+    v.querySelectorAll("[data-pk-del]").forEach(b => b.onclick = async () => { if (!confirm("حذف مفتاح المرور؟")) return; const reauth = await reauthFor("passkey_remove"); if (!reauth) return; try { await api("DELETE", "/api/security/passkeys/" + encodeURIComponent(b.dataset.pkDel), { reauth }); reload(); } catch (e) { toast(e.message); } });
     v.querySelectorAll("[data-sess]").forEach(b => b.onclick = async () => { await api("DELETE", "/api/security/sessions/" + encodeURIComponent(b.dataset.sess)); toast("✓ تم تسجيل الخروج من الجهاز"); reload(); });
     $("#sess-all")?.addEventListener("click", async () => { if (!confirm("تسجيل الخروج من كل الأجهزة الأخرى؟")) return; const r = await api("POST", "/api/security/sessions/revoke-others"); toast(`✓ تم الخروج من ${r.revoked} جهاز`); reload(); });
   }

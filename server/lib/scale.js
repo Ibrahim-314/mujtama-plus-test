@@ -284,52 +284,68 @@ function fanoutRealtime(rt, redis, { nodeId, channel = "mp:rt" } = {}) {
   return { stats, ready: p };
 }
 
-/* ---------------- session cache (opt-in, short TTL) ---------------- */
-function sessionCache(redis, db, { ttlMs, prefix = "mp:s:", sha }) {
+/* ---------------- session cache (opt-in, short TTL) ----------------
+ * v2.214 (security phase 1): Redis is an accelerator only, never the authority on whether a session is valid.
+ * Before: a cached row was served as-is for up to the TTL, and every invalidation swallowed its errors (a failed token-hash
+ * read became [], a failed DEL became nothing) — so a revoked session, a suspended account or a removed role could stay
+ * accepted on every node for up to 60 s, silently. Now every cache hit is confirmed against the database by one indexed
+ * lookup of the session and the security fields of its user (role, status, password hash, Pi link, prefs, session MFA):
+ *   • no session row (revoked / logged out / expired) → null, on every node, at once, whatever Redis still holds;
+ *   • any of those fields differs from the cached copy → the cached copy is dropped and the full row is read again;
+ *   • the database cannot be read → the error propagates (the request fails), never the cached row.
+ * Invalidation (DEL) still runs to free memory early; a failure there is logged and counted (stats.invalidationErrors), and is
+ * harmless because no hit is accepted without the database check. */
+const SEC_FIELDS = ["role", "status", "password_hash", "pi_uid", "prefs", "session_mfa", "session_sid", "id"];
+function sessionCache(redis, db, { ttlMs, prefix = "mp:s:", sha, log = require("./log").log }) {
   const key = th => prefix + th;
-  const dropFor = async (sql, params) => {
-    const rows = await db.all(sql, params).catch(() => []);
-    if (rows.length) await redis.del(...rows.map(r => key(r.token_hash))).catch(noop);
-  };
+  const stats = { hits: 0, misses: 0, stale: 0, invalidationErrors: 0 };
+  const warn = (what, e) => { stats.invalidationErrors++; log.warn?.("session cache invalidation failed (sessions stay DB-checked)", { what, err: e?.message || String(e) }); };
+  const del = async (hashes) => { for (let i = 0; i < hashes.length; i += 500) await redis.del(...hashes.slice(i, i + 500).map(key)).catch((e) => warn("del", e)); };
+  const hashesOf = (sql, params) => db.all(sql, params).then((r) => r.map((x) => x.token_hash), (e) => { warn("select", e); return []; });
+  const same = (a, b) => SEC_FIELDS.every((f) => JSON.stringify(a?.[f] ?? null) === JSON.stringify(b?.[f] ?? null));
+  const confirm = (th) => db.get("SELECT u.id, u.role, u.status, u.password_hash, u.pi_uid, u.prefs, s.mfa AS session_mfa, s.sid AS session_sid FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at > $2", [th, new Date().toISOString()]);
+  const dropFor = async (sql, params) => del(await hashesOf(sql, params));
   return base => ({
     ...base,
+    stats,
     async userByToken(t) {
-      const k = key(sha(t)),
-        s = await redis.get(k).catch(() => null);
-      if (s != null) {
-        try {
-          return JSON.parse(s);
-        } catch {
-          /* fall through */
-        }
-      }
+      const th = sha(t), k = key(th);
+      const s = await redis.get(k).catch(() => null);
+      let cached = null;
+      if (s != null) { try { cached = JSON.parse(s); } catch { cached = null; } }
+      if (cached) {
+        const live = await confirm(th); // throws on a DB error: never fall back to the cached row
+        if (!live) { stats.stale++; redis.del(k).catch((e) => warn("del", e)); return undefined; }
+        if (same(cached, live)) { stats.hits++; return cached; }
+        stats.stale++;
+      } else stats.misses++;
       const row = await base.userByToken(t);
       const j = row ? plainJson(row) : undefined;
       if (j !== undefined) redis.set(k, j, ttlMs).catch(noop);
+      else if (cached) redis.del(k).catch((e) => warn("del", e));
       return row;
     },
     async deleteByToken(t) {
       const r = await base.deleteByToken(t);
-      await redis.del(key(sha(t))).catch(noop);
+      await del([sha(t)]);
       return r;
     },
     async revoke(uid, sid) {
-      const q = ["SELECT token_hash FROM sessions WHERE user_id=$1 AND sid=$2", [uid, sid]];
-      const rows = await db.all(...q).catch(() => []);
+      const hs = await hashesOf("SELECT token_hash FROM sessions WHERE user_id=$1 AND sid=$2", [uid, sid]);
       const r = await base.revoke(uid, sid);
-      if (rows.length) await redis.del(...rows.map(x => key(x.token_hash))).catch(noop);
+      await del(hs);
       return r;
     },
     async revokeOthers(uid, keepSid) {
-      const rows = await db.all("SELECT token_hash FROM sessions WHERE user_id=$1 AND (sid IS NULL OR sid<>$2)", [uid, keepSid || ""]).catch(() => []);
+      const hs = await hashesOf("SELECT token_hash FROM sessions WHERE user_id=$1 AND (sid IS NULL OR sid<>$2)", [uid, keepSid || ""]);
       const r = await base.revokeOthers(uid, keepSid);
-      if (rows.length) await redis.del(...rows.map(x => key(x.token_hash))).catch(noop);
+      await del(hs);
       return r;
     },
     async revokeAllExcept(keepSid) {
-      const rows = await db.all("SELECT token_hash FROM sessions WHERE sid IS NULL OR sid<>$1", [keepSid || ""]).catch(() => []);
+      const hs = await hashesOf("SELECT token_hash FROM sessions WHERE sid IS NULL OR sid<>$1", [keepSid || ""]);
       const r = await base.revokeAllExcept(keepSid);
-      for (let i = 0; i < rows.length; i += 500) await redis.del(...rows.slice(i, i + 500).map(x => key(x.token_hash))).catch(noop);
+      await del(hs);
       return r;
     },
     dropFor

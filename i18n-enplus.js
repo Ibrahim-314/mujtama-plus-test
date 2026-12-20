@@ -4306,5 +4306,18 @@
 "اختر اتصالك الافتراضي أولاً.": "Choose your default connection first.",
 "لا يوجد اتصال بالإنترنت.": "No internet connection.",
 "طلبات كثيرة. انتظر قليلاً.": "Too many requests. Wait a moment.",
-"أكمل الربط في المتصفح الذي انفتح، ثم ارجع هنا": "Finish linking in the browser that opened, then come back here"
+"أكمل الربط في المتصفح الذي انفتح، ثم ارجع هنا": "Finish linking in the browser that opened, then come back here",
+"أكّد هويتك": "Confirm it's you",
+"لحماية حسابك، أكّد بكلمة المرور أو برمز التحقق بخطوتين أو بحساب Pi.": "To protect your account, confirm with your password, a two-step verification code or your Pi account.",
+"لحماية حسابك، أكّد بكلمة المرور أو برمز التحقق بخطوتين.": "To protect your account, confirm with your password or a two-step verification code.",
+"رمز التحقق (اختياري)": "Verification code (optional)",
+"التأكيد بحساب Pi": "Confirm with Pi",
+"أدخل رمز التحقق ثم أعد الدخول بمفتاح المرور": "Enter the verification code, then sign in with your passkey again",
+"تعذّر التحقق من حساب Pi": "Could not verify your Pi account",
+"أكّد هويتك أولاً": "Confirm it's you first",
+"تعذّر التحقق، أعد إدخال كلمة المرور أو رمز التحقق": "Verification failed. Re-enter your password or verification code",
+"تعذّر التحقق الآن، حاول بعد قليل": "Could not verify right now. Try again shortly",
+"إرسال روابط البريد غير متاح حالياً": "Email links are unavailable right now",
+"تسجيل Webhook غير متاح حالياً": "Webhook registration is unavailable right now",
+"رمز التحقق استُخدم للتو، انتظر الرمز التالي": "That code was just used. Wait for the next one"
 });

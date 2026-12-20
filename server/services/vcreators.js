@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Verified creators program + creator support fund «برنامج الصنّاع الموثّقين وصندوق دعم» (phase 65). No external service, no keys.
  *  1. Eligibility (server-computed, transparent checklist): adult (phase 35), account age ≥ VC_MIN_AGE_DAYS (30), followers ≥
  *     VC_MIN_FOLLOWERS (50), published posts in the last 90 days ≥ VC_MIN_POSTS (10), two-step verification on (phase 3),
@@ -45,7 +46,7 @@ module.exports = (ctx, opts = {}) => {
   const ph = (a, o = 0) => a.map((_, i) => "$" + (i + 1 + o)).join(",");
   const admin = (fn) => A(async (req) => { if (req.user.role !== "admin") throw E.forbid("للإدارة فقط"); return fn(req); });
   const notify = async (uid, kind, ref, actor = null) => { try { await ctx.services.notify?.notify(uid, kind, { ref, actor }); } catch { /* best effort */ } };
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const piOn = () => !!ctx.services.pi?.enabled?.();
   const { postJournal, reverseAll } = createLedger({ now: () => iso() });
   const inflight = new Set();

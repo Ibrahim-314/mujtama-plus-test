@@ -1,3 +1,4 @@
+const { failClosed } = require("../lib/fail-closed");
 /* Volunteering, registered charities and transparent campaigns «تطوّع وجمعيات وحملات خيرية شفافة» (phase 70). No keys.
  *  1. Organisations: an adult member registers a charity / association / initiative / volunteer team with its registry and
  *     licence number, contact and description → staff verify (or reject / suspend, audited). Only verified organisations
@@ -42,7 +43,7 @@ module.exports = (ctx, opts = {}) => {
   const ph = (a, o = 0) => a.map((_, i) => "$" + (i + 1 + o)).join(",");
   const admin = (fn) => A(async (req) => { if (req.user.role !== "admin") throw E.forbid("للإدارة فقط"); return fn(req); });
   const notify = async (uid, kind, ref, actor = null) => { try { await ctx.services.notify?.notify(uid, kind, { ref, actor }); } catch { /* best effort */ } };
-  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch { return false; } };
+  const isMinor = async (uid) => { try { return !!(await ctx.services.minors?.isMinorUser?.(uid)); } catch (e) { return failClosed("minor")(e); } };
   const guardiansOf = async (minorId) => (await db.all("SELECT guardian_id FROM guardian_links WHERE minor_id=$1 AND status='active'", [minorId]).catch(() => [])).map((r) => r.guardian_id);
   const piOn = () => !!ctx.services.pi?.enabled?.();
   const { postJournal, reverseAll } = createLedger({ now: () => iso() });

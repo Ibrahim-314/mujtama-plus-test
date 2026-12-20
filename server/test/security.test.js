@@ -66,7 +66,10 @@ function authenticator(origin, rpId) {
 }
 test("passkeys: register then sign in without a password; replayed challenge rejected", async () => {
   const auth = authenticator(H.base, "127.0.0.1");
-  let r = await A.req("POST", "/api/security/passkeys/options"); assert.equal(r.publicKey.rp.id, "127.0.0.1");
+  // v2.214: adding a passkey needs a fresh re-authentication grant (security phase 1, item 4)
+  assert.equal((await A.req("POST", "/api/security/passkeys/options")).code, "reauth_required");
+  const ra = await A.req("POST", "/api/security/reauth", { purpose: "passkey_add", password: "secret123" }); assert.equal(ra.status, 200, ra.error);
+  let r = await A.req("POST", "/api/security/passkeys/options", { reauth: ra.reauth }); assert.equal(r.publicKey.rp.id, "127.0.0.1");
   r = await A.req("POST", "/api/security/passkeys", { name: "آيفون", response: auth.create(r.publicKey.challenge) }); assert.equal(r.status, 200, r.error);
   assert.equal((await A.req("GET", "/api/security")).passkeys.length, 1);
   const P = new H.Client();
