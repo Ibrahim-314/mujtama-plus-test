@@ -437,14 +437,14 @@ module.exports = (ctx, opts = {}) => {
     const review = await db.all("SELECT * FROM charity_campaigns WHERE status='review' OR flagged=1 ORDER BY updated_at LIMIT 100");
     const live = await db.all("SELECT * FROM charity_campaigns WHERE status IN ('live','paused') ORDER BY published_at DESC LIMIT 100");
     const reports = await db.all("SELECT * FROM charity_reports WHERE status='open' ORDER BY created_at LIMIT 200");
-    const donationReviews = await db.all("SELECT d.id,d.campaign_id,d.user_id,d.amount,d.anonymous,d.intent_id,d.completed_at,d.review_reason,c.title campaign_title,o.name org_name,p.txid,p.payment_id,p.status payment_status,p.purpose payment_purpose,p.ref_id payment_ref_id,p.direction payment_direction,p.network payment_network,p.pi_uid payment_pi_uid FROM charity_donations d JOIN charity_campaigns c ON c.id=d.campaign_id JOIN charity_orgs o ON o.id=c.org_id LEFT JOIN pi_transactions p ON p.id=d.intent_id WHERE d.status='review' ORDER BY d.completed_at LIMIT 200");
+    const donationReviews = await db.all("SELECT d.id,d.campaign_id,d.user_id,d.amount,d.anonymous,d.intent_id,d.completed_at,d.review_reason,c.title campaign_title,o.name org_name,p.txid,p.payment_id,p.status payment_status,p.purpose payment_purpose,p.ref_id payment_ref_id,p.direction payment_direction,p.network payment_network,p.pi_uid payment_pi_uid FROM charity_donations d LEFT JOIN charity_campaigns c ON c.id=d.campaign_id LEFT JOIN charity_orgs o ON o.id=c.org_id LEFT JOIN pi_transactions p ON p.id=d.intent_id WHERE d.status='review' ORDER BY d.completed_at LIMIT 200");
     const us = await usersOf([...orgs.map((o) => o.owner_id), ...reports.map((r) => r.by_user), ...donationReviews.map((d) => d.user_id)]);
     const oById = new Map(orgs.map((o) => [o.id, o]));
     const rc = []; for (const c of review) rc.push(await campClient(c, oById.get(c.org_id) || (await orgOf(c.org_id))));
     const lc = []; for (const c of live) lc.push(await campClient(c, oById.get(c.org_id) || (await orgOf(c.org_id))));
     return { totals: { pendingOrgs: orgs.filter((o) => o.status === "pending").length, verifiedOrgs: orgs.filter((o) => o.status === "verified").length, review: review.filter((c) => c.status === "review").length, flagged: review.filter((c) => Number(c.flagged)).length, reports: reports.length, donationReviews: donationReviews.length },
       orgs: orgs.map((o) => ({ ...orgClient(o, { reason: o.reason || null }), owner: userPub(us.find((u) => u.id === o.owner_id)) })), review: rc, live: lc,
-      donationReviews: donationReviews.map((d) => ({ id: d.id, amount: pi(d.amount), at: d.completed_at, reason: d.review_reason, campaign: { id: d.campaign_id, title: d.campaign_title }, organisation: d.org_name, piTxid: d.txid || null, paymentId: d.payment_id || null, paymentStatus: d.payment_status || null, paymentPurpose: d.payment_purpose || null, paymentRefId: d.payment_ref_id || null, paymentDirection: d.payment_direction || null, paymentNetwork: d.payment_network || null, paymentPiUid: d.payment_pi_uid || null, donor: Number(d.anonymous) ? null : userPub(us.find((u) => u.id === d.user_id)) })),
+      donationReviews: donationReviews.map((d) => ({ id: d.id, amount: pi(d.amount), at: d.completed_at, reason: d.review_reason, campaign: { id: d.campaign_id, title: d.campaign_title || "حملة غير متاحة" }, campaignAvailable: !!d.campaign_title, organisation: d.org_name || "جهة غير متاحة", organisationAvailable: !!d.org_name, piTxid: d.txid || null, paymentId: d.payment_id || null, paymentStatus: d.payment_status || null, paymentPurpose: d.payment_purpose || null, paymentRefId: d.payment_ref_id || null, paymentDirection: d.payment_direction || null, paymentNetwork: d.payment_network || null, paymentPiUid: d.payment_pi_uid || null, donor: Number(d.anonymous) ? null : userPub(us.find((u) => u.id === d.user_id)) })),
       reports: reports.map((r) => ({ id: r.id, type: r.target_type, targetId: r.target_id, reason: REPORT_REASONS[r.reason] || r.reason, note: r.note || "", at: r.created_at, by: userPub(us.find((u) => u.id === r.by_user)) })), piEnabled: piOn(), piNotice: piOn() ? null : PI_OFF };
   }
   async function resolveDonationReview(by, did, b = {}) {
@@ -483,6 +483,18 @@ module.exports = (ctx, opts = {}) => {
       }
       const current = await tx.get("SELECT * FROM charity_donations WHERE id=$1", [did]);
       if (!current) throw E.nf();
+      if (current.status !== "review" || current.user_id !== initial.user_id || current.intent_id !== initial.intent_id ||
+          Number(current.amount) !== Number(initial.amount) || current.campaign_id !== initial.campaign_id) {
+        throw E.conflict("تغيّر سجل التبرع أثناء التحقق؛ لم يتم تسجيل أي تسوية");
+      }
+      const lockedPayment = await tx.get("SELECT * FROM pi_transactions WHERE id=$1", [initial.intent_id]);
+      if (!lockedPayment || lockedPayment.id !== paymentRow.id || lockedPayment.user_id !== current.user_id ||
+          lockedPayment.purpose !== "charity" || lockedPayment.ref_id !== did || lockedPayment.status !== "completed" ||
+          lockedPayment.direction !== "out" || lockedPayment.payment_id !== paymentRow.payment_id ||
+          lockedPayment.pi_uid !== paymentRow.pi_uid || Math.abs(Number(lockedPayment.amount) - pi(current.amount)) > 0.0000001 ||
+          (lockedPayment.txid && lockedPayment.txid !== originalPayment.txid)) {
+        throw new HttpError(409, "تغيّرت بيانات دفعة Pi الأصلية بعد التحقق؛ لا يمكن تسوية التبرع", "charity_payment_record_changed");
+      }
       if (action === "approve") {
         if (!target.org || !target.campaign || target.org.status !== "verified" || target.campaign.status !== "live" ||
             Number(target.campaign.flagged) || clock() < Date.parse(target.campaign.starts_at) || clock() > Date.parse(target.campaign.ends_at)) {
