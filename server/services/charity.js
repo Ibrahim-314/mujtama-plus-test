@@ -182,6 +182,7 @@ module.exports = (ctx, opts = {}) => {
     let canDonate = false, why = null;
     if (!viewer) why = "سجّل الدخول لتتبرّع";
     else if (await isMinor(viewer.id)) why = "التبرّع غير متاح لمن هم دون ١٨ سنة";
+    else if (o.status !== "verified") why = "الجهة غير مفعّلة حالياً؛ التبرّعات متوقفة";
     else if (c.status !== "live" || clock() < Date.parse(c.starts_at) || clock() > Date.parse(c.ends_at)) why = "الحملة لا تستقبل تبرّعات الآن";
     else if (Number(c.flagged)) why = "الحملة قيد مراجعة فريق المنصة؛ التبرّعات متوقفة مؤقتاً";
     else if (!piOn()) why = PI_OFF;
