@@ -13,7 +13,7 @@
     "en": {
       "title": "Safer donations",
       "items": [
-        "A donation can no longer complete when its campaign is suspended or its beneficiary is paused before completion",
+        "A donation can no longer complete if its campaign is paused or its beneficiary is suspended before the operation finishes",
         "Handle payment and campaign-state changes safely when they happen at the same time",
         "Move the donation to review when the campaign state changes instead of completing it automatically"
       ]
