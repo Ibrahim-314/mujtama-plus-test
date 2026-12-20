@@ -146,7 +146,7 @@ test("redemption: pool funding settles through verified Pi U2A; payouts require 
   }
   assert.equal(fundingRow?.status, "completed", "verified funding event should settle within one second");
   assert.equal((await admin.req("GET", "/api/admin/points/pool")).poolBalance, 1);
-  const fundingRow = await db().get("SELECT status, payment_id, txid FROM points_pool_fundings WHERE id=$1", [f.id]); assert.deepEqual(fundingRow, { status: "completed", payment_id: "payment_fund_1", txid: "chain_fund_1" });
+  fundingRow = await db().get("SELECT status, payment_id, txid FROM points_pool_fundings WHERE id=$1", [f.id]); assert.deepEqual(fundingRow, { status: "completed", payment_id: "payment_fund_1", txid: "chain_fund_1" });
   assert.equal((await kid.req("POST", "/api/points/redeem", { points: 10 })).code, "minor_restricted");
   assert.equal((await ans.req("POST", "/api/points/redeem", { points: 5 })).code, "below_minimum");
   assert.equal((await ans.req("POST", "/api/points/redeem", { points: 5000 })).code, "insufficient_points");
