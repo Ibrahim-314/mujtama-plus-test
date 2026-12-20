@@ -12,8 +12,8 @@ const { failClosed } = require("../lib/fail-closed");
  *  3. Levels (8) + leaderboard (all time / this month / campaign) with opt-out; full points history.
  *  4. Optional redemption of points into Pi rewards from a PLATFORM-FUNDED pool recorded in lib/ledger.js (REWARDS journals):
  *     admin sets the rate (points per 1 π), the monthly pool cap and funds the pool; a request reserves pool → user:<id>:rewards,
- *     staff pay it from the app wallet and record the Pi txid (no A2U — the server holds no wallet seed) or reject it (reversal,
- *     points restored). Redemption is OFF until Pi payments are enabled (PI_ENABLED + PI_API_KEY) AND the admin turns it on with
+ *     pool funding is credited only from a completed Pi U2A payment; A2U payouts are accepted only after Pi Platform DTO verification,
+ *     with recipient UID, amount, direction, network, verified txid and single-use claim; or reject it (reversal, points restored). Redemption is OFF until Pi payments are enabled (PI_ENABLED + PI_API_KEY) AND the admin turns it on with
  *     a rate, a monthly cap and a funded pool.
  *  5. Seasonal campaigns: time-boxed multiplier and/or bonus on chosen kinds, with their own leaderboard. */
 const { E, HttpError, str, id } = require("../lib/core");
