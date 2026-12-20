@@ -235,7 +235,7 @@ module.exports = (ctx, opts = {}) => {
       }
       const inserted = await tx.run("INSERT INTO charity_reports(id,target_type,target_id,by_user,reason,note,status,created_at) VALUES($1,$2,$3,$4,$5,$6,'open',$7) ON CONFLICT DO NOTHING", [id("crp"), type, tid, user.id, reason, str(b.note, 600), iso()]);
       if (!inserted.changes) throw E.conflict("سبق أن أبلغت عن هذا");
-      if (type === "campaign" && (await n("SELECT COUNT(*) n FROM charity_reports WHERE target_id=$1 AND status='open'", [tid])) >= FLAG_AT) {
+      if (type === "campaign" && Number((await tx.get("SELECT COUNT(*) n FROM charity_reports WHERE target_id=$1 AND status='open'", [tid]))?.n || 0) >= FLAG_AT) {
         await tx.run("UPDATE charity_campaigns SET flagged=1, updated_at=$1 WHERE id=$2 AND flagged=0", [iso(), tid]);
       }
     });
@@ -503,7 +503,7 @@ module.exports = (ctx, opts = {}) => {
       if (!currentReport) throw E.conflict("تمت معالجة البلاغ مسبقاً");
       await tx.run("UPDATE charity_reports SET status=$1, decided_at=$2 WHERE id=$3 AND status='open'", [actioned ? "actioned" : "dismissed", iso(), rid]);
       if (currentReport.target_type === "campaign" && !actioned) {
-        const remaining = await n("SELECT COUNT(*) n FROM charity_reports WHERE target_id=$1 AND status='open'", [currentReport.target_id]);
+        const remaining = Number((await tx.get("SELECT COUNT(*) n FROM charity_reports WHERE target_id=$1 AND status='open'", [currentReport.target_id]))?.n || 0);
         if (remaining < FLAG_AT) await tx.run("UPDATE charity_campaigns SET flagged=0, updated_at=$1 WHERE id=$2", [iso(), currentReport.target_id]);
       }
       return currentReport;
