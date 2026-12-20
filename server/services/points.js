@@ -282,20 +282,26 @@ module.exports = (ctx, opts = {}) => {
     const points = int(b.points, 0, 0, 1e9);
     if (points < S.redemption.minPoints) throw fail(400, "below_minimum", `الحد الأدنى للاستبدال ${S.redemption.minPoints} نقطة`);
     const month = monthOf(nowIso());
-    const mineMonth = Number((await db.get("SELECT COUNT(*) n FROM points_redemptions WHERE user_id=$1 AND month=$2 AND status IN ('pending','paid')", [user.id, month]))?.n || 0);
-    if (mineMonth >= S.redemption.perUserMonthly) throw fail(429, "monthly_limit", "وصلت إلى حد الاستبدال لهذا الشهر");
-    const amount = Math.floor((points * U) / S.redemption.rate);
-    if (!(amount > 0)) throw E.bad("عدد النقاط قليل جداً");
     const rid = id("pr");
     await db.tx(async (tx) => {
+      // Serialize every redemption against the shared rules row. This protects the
+      // global monthly pool cap as well as per-user limits across PostgreSQL workers.
+      await tx.run("UPDATE points_settings SET updated_at=updated_at WHERE key='rules'");
+      const lockedRules = await tx.get("SELECT value FROM points_settings WHERE key='rules'");
+      const lockedSettings = { ...DEFAULTS, ...parse(lockedRules?.value, {}), redemption: { ...DEFAULTS.redemption, ...(parse(lockedRules?.value, {}).redemption || {}) } };
+      if (!lockedSettings.redemption.enabled || !(lockedSettings.redemption.rate > 0)) throw fail(409, "redemption_unavailable", "الاستبدال غير متاح حالياً");
+      const lockedAmount = Math.floor((points * U) / lockedSettings.redemption.rate);
+      if (!(lockedAmount > 0)) throw E.bad("عدد النقاط قليل جداً");
+      const mineMonth = Number((await tx.get("SELECT COUNT(*) n FROM points_redemptions WHERE user_id=$1 AND month=$2 AND status IN ('pending','paid')", [user.id, month]))?.n || 0);
+      if (mineMonth >= lockedSettings.redemption.perUserMonthly) throw fail(429, "monthly_limit", "وصلت إلى حد الاستبدال لهذا الشهر");
       const bal = await recompute(user.id, tx);
       if (points > bal.redeemable) throw fail(409, "insufficient_points", "نقاطك القابلة للاستبدال أقل من ذلك");
       const used = Number((await tx.get("SELECT COALESCE(SUM(amount),0) s FROM points_redemptions WHERE month=$1 AND status IN ('pending','paid')", [month]))?.s || 0);
-      const cap = toUnits(S.redemption.monthlyCap), poolBal = await balance(tx, ACC.rewardsPool);
-      if (used + amount > cap) throw fail(409, "monthly_pool_cap", "اكتمل سقف مكافآت هذا الشهر");
-      if (amount > poolBal) throw fail(409, "pool_empty", "رصيد صندوق المكافآت لا يكفي");
-      await tx.run("INSERT INTO points_redemptions(id,user_id,points,amount,rate,month,status,created_at) VALUES($1,$2,$3,$4,$5,$6,'pending',$7)", [rid, user.id, points, amount, S.redemption.rate, month, nowIso()]);
-      await postJournal(tx, { ikey: "redeem:" + rid, kind: "rewards_redeem", source: "rewards", refId: rid, creatorId: user.id, memo: `${points} نقطة`, lines: REWARDS.reserve(amount, user.id) });
+      const cap = toUnits(lockedSettings.redemption.monthlyCap), poolBal = await balance(tx, ACC.rewardsPool);
+      if (used + lockedAmount > cap) throw fail(409, "monthly_pool_cap", "اكتمل سقف مكافآت هذا الشهر");
+      if (lockedAmount > poolBal) throw fail(409, "pool_empty", "رصيد صندوق المكافآت لا يكفي");
+      await tx.run("INSERT INTO points_redemptions(id,user_id,points,amount,rate,month,status,created_at) VALUES($1,$2,$3,$4,$5,$6,'pending',$7)", [rid, user.id, points, lockedAmount, lockedSettings.redemption.rate, month, nowIso()]);
+      await postJournal(tx, { ikey: "redeem:" + rid, kind: "rewards_redeem", source: "rewards", refId: rid, creatorId: user.id, memo: `${points} نقطة`, lines: REWARDS.reserve(lockedAmount, user.id) });
       await recompute(user.id, tx);
     });
     ctx.audit?.("points_redeem_requested", user.id, String(points), rid);
@@ -315,12 +321,14 @@ module.exports = (ctx, opts = {}) => {
     if (action === "pay") {
       const txid = str(b.txid, 200, { required: true });
       await db.tx(async (tx) => {
-        await tx.run("UPDATE points_redemptions SET status='paid', txid=$1, note=$2, decided_by=$3, decided_at=$4 WHERE id=$5", [txid, str(b.note, 300) || null, user.id, nowIso(), r.id]);
+        const claimed = await tx.run("UPDATE points_redemptions SET status='paid', txid=$1, note=$2, decided_by=$3, decided_at=$4 WHERE id=$5 AND status='pending'", [txid, str(b.note, 300) || null, user.id, nowIso(), r.id]);
+        if (claimed?.changes !== 1) throw fail(409, "already_decided", "تم البت في الطلب");
         await postJournal(tx, { ikey: "rpay:" + r.id, kind: "rewards_payout", source: "rewards", refId: "rpay:" + r.id, creatorId: r.user_id, piTx: txid, memo: "مكافأة نقاط المساهمة", lines: REWARDS.payout(Number(r.amount), r.user_id) });
       });
     } else {
       await db.tx(async (tx) => {
-        await tx.run("UPDATE points_redemptions SET status='rejected', note=$1, decided_by=$2, decided_at=$3 WHERE id=$4", [str(b.note, 300) || null, user.id, nowIso(), r.id]);
+        const claimed = await tx.run("UPDATE points_redemptions SET status='rejected', note=$1, decided_by=$2, decided_at=$3 WHERE id=$4 AND status='pending'", [str(b.note, 300) || null, user.id, nowIso(), r.id]);
+        if (claimed?.changes !== 1) throw fail(409, "already_decided", "تم البت في الطلب");
         await reverseAll(tx, r.id, "رفض استبدال النقاط");
         await recompute(r.user_id, tx);
       });
