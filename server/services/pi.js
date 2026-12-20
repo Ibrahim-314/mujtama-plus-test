@@ -147,6 +147,40 @@ module.exports = (ctx, opts = {}) => {
   const piCancelled = (p) => !!(p?.status?.cancelled || p?.status?.user_cancelled);
   const sameAmount = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-7;
 
+  /**
+   * Verify a completed Platform payment before recording an external funding or payout.
+   * A caller-supplied txid alone is never evidence: Pi must return the matching completed DTO.
+   */
+  async function verifyExternalPayment(paymentId, expected = {}) {
+    requirePayments();
+    const pid = str(paymentId, 200, { required: true, min: 8 });
+    const p = await getPayment(pid);
+    const txid = verifiedTxid(p);
+    const direction = expected.direction;
+    if (!p || String(p.identifier || "") !== pid || !txid ||
+        p.status?.developer_completed !== true || p.status?.cancelled || p.status?.user_cancelled ||
+        p.direction !== direction || p.network !== piNetworkName ||
+        !sameAmount(p.amount, expected.amount) ||
+        (expected.uid && p.user_uid !== expected.uid) ||
+        typeof p.from_address !== "string" || !p.from_address ||
+        typeof p.to_address !== "string" || !p.to_address) {
+      throw new HttpError(409, "معاملة Pi لا تطابق المبلغ أو الحساب أو الاتجاه أو حالة التأكيد المطلوبة", "pi_payment_mismatch");
+    }
+    return {
+      paymentId: pid, txid, amount: Number(p.amount), direction: p.direction, network: p.network,
+      uid: p.user_uid || null, fromAddress: p.from_address, toAddress: p.to_address
+    };
+  }
+
+  /** Claim a verified external transaction in the same DB transaction as its ledger entry. */
+  async function claimExternalPayment(tx, payment, { purpose, referenceId }) {
+    const r = await tx.run(
+      "INSERT INTO pi_external_tx_claims(txid,payment_id,purpose,reference_id,amount,direction,network,user_uid,from_address,to_address,claimed_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING",
+      [payment.txid, payment.paymentId, purpose, referenceId, Math.round(payment.amount * 1e7), payment.direction, payment.network, payment.uid, payment.fromAddress, payment.toAddress, now()]
+    );
+    if (r?.changes !== 1) throw new HttpError(409, "سبق تسجيل معاملة Pi هذه ولا يمكن استخدامها مرة أخرى", "pi_payment_already_claimed");
+  }
+
   /* ======================= 3. links & sign-in ======================= */
   const linkOf = (userId) => db.get("SELECT * FROM pi_links WHERE user_id=$1", [userId]);
   async function linkByUid(uid) {
@@ -263,7 +297,7 @@ module.exports = (ctx, opts = {}) => {
     const r = await db.run(`UPDATE pi_transactions SET ${sets.join(", ")} WHERE id=$${idIdx} AND status IN (${ph})`, args);
     if (r.changes) {
       await event(tx.id, tx.status, to, source, detail);
-      if (to === "completed") bus.emit("PI_PAYMENT_COMPLETED", { user: tx.user_id, tx: tx.id, paymentId: paymentId || tx.payment_id, amount: tx.amount, purpose: tx.purpose, refId: tx.ref_id, actor: tx.user_id });
+      if (to === "completed") bus.emit("PI_PAYMENT_COMPLETED", { user: tx.user_id, tx: tx.id, paymentId: paymentId || tx.payment_id, txid: txid || tx.txid || null, amount: tx.amount, purpose: tx.purpose, refId: tx.ref_id, network: tx.network, direction: tx.direction, piUid: piUid || tx.pi_uid || null, actor: tx.user_id });
       if (to === "cancelled" || to === "refunded" || to === "failed") bus.emit("PI_PAYMENT_" + to.toUpperCase(), { user: tx.user_id, tx: tx.id, purpose: tx.purpose, refId: tx.ref_id, actor: tx.user_id });
     }
     return !!r.changes;
@@ -583,5 +617,5 @@ module.exports = (ctx, opts = {}) => {
     try { const r = await piFetch("/v2/payments/mp-activation-probe-" + Date.now()); return r.status === 401 || r.status === 403 ? { ok: false, reason: "key_refused", status: r.status } : { ok: r.status === 404 || r.ok, status: r.status, reason: r.status === 404 || r.ok ? "key_accepted" : "unexpected" }; }
     catch { return { ok: false, reason: "unreachable" }; }
   }
-  return { diag, keyCheck, config: publicConfig, enabled: () => enabled, authEnabled: () => authEnabled, verify, network, me, approve, complete, cancel, incomplete, createIntent, wallet, receipt, refund, reconcile, reconciliationReport, dailyJob, backfill: () => (ready = backfill()), STATUSES };
+  return { diag, keyCheck, config: publicConfig, enabled: () => enabled, authEnabled: () => authEnabled, verify, verifyExternalPayment, claimExternalPayment, network, me, approve, complete, cancel, incomplete, createIntent, wallet, receipt, refund, reconcile, reconciliationReport, dailyJob, backfill: () => (ready = backfill()), STATUSES };
 };
