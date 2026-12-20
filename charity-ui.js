@@ -238,7 +238,7 @@
       box.querySelectorAll("[data-os]").forEach((b) => b.addEventListener("click", () => { let reason; if (b.dataset.os !== "verified") { reason = prompt("السبب (يصل للجهة)"); if (!reason || reason.trim().length < 3) return; } busy(b, async () => { await api("POST", "/api/admin/charity/orgs/" + enc(b.dataset.id), { status: b.dataset.os, reason }); say("حُفظ القرار"); adminView(); }); }));
       box.querySelectorAll("[data-ca]").forEach((b) => b.addEventListener("click", () => {
         const a = b.dataset.ca, id = enc(b.dataset.id);
-        if (a === "disburse") { const amount = Number(prompt("المبلغ المحوَّل للجهة (Pi)") || 0); if (!amount) return; const txid = prompt("رقم معاملة Pi للتحويل"); if (!txid || txid.trim().length < 8) return; busy(b, async () => { await api("POST", `/api/admin/charity/campaigns/${id}/disburse`, { amount, txid: txid.trim() }); say("سُجّل التحويل"); adminView(); }); return; }
+        if (a === "disburse") { const amount = Number(prompt("المبلغ المحوَّل للجهة (Pi)") || 0); if (!amount) return; const paymentId = prompt("معرّف دفعة Pi المكتملة (A2U)"); if (!paymentId || paymentId.trim().length < 8) return; busy(b, async () => { await api("POST", `/api/admin/charity/campaigns/${id}/disburse`, { amount, paymentId: paymentId.trim() }); say("تم التحقق من التحويل وتسجيله"); adminView(); }); return; }
         let reason; if (a === "reject" || a === "pause") { reason = prompt("السبب (يصل للجهة)"); if (!reason || reason.trim().length < 3) return; }
         busy(b, async () => { await api("POST", "/api/admin/charity/campaigns/" + id, { action: a, reason }); say("حُفظ"); adminView(); });
       }));
