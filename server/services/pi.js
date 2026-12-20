@@ -153,7 +153,7 @@ module.exports = (ctx, opts = {}) => {
    */
   async function verifyExternalPayment(paymentId, expected = {}) {
     requirePayments();
-    const pid = str(paymentId, 200, { required: true, min: 8 });
+    const pid = str(paymentId, 200, { required: true });
     const p = await getPayment(pid);
     const txid = verifiedTxid(p);
     const direction = expected.direction;
