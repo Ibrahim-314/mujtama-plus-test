@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS points_pool_fundings (
   created_at {TS} NOT NULL,
   completed_at {TS}
 );
-CREATE INDEX IF NOT EXISTS points_pool_fundings_status ON points_pool_fundings(status, created_at)`);
+CREATE INDEX IF NOT EXISTS points_pool_fundings_status ON points_pool_fundings(status, created_at);
+CREATE INDEX IF NOT EXISTS points_pool_fundings_user ON points_pool_fundings(user_id)`);
   },
   async down(db, exec) { await exec("DROP TABLE IF EXISTS points_pool_fundings"); }
 };
