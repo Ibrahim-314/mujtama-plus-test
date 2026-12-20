@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS pi_external_tx_claims (
   payment_id TEXT NOT NULL UNIQUE,
   purpose TEXT NOT NULL,
   reference_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
   amount BIGINT NOT NULL,
   direction TEXT NOT NULL,
   network TEXT NOT NULL,
@@ -18,7 +19,8 @@ CREATE TABLE IF NOT EXISTS pi_external_tx_claims (
   to_address TEXT NOT NULL,
   claimed_at {TS} NOT NULL
 );
-CREATE INDEX IF NOT EXISTS pi_external_tx_claims_ref ON pi_external_tx_claims(purpose, reference_id)`);
+CREATE INDEX IF NOT EXISTS pi_external_tx_claims_ref ON pi_external_tx_claims(purpose, reference_id);
+CREATE INDEX IF NOT EXISTS pi_external_tx_claims_user ON pi_external_tx_claims(user_id)`);
   },
   async down(db, exec) { await exec("DROP TABLE IF EXISTS pi_external_tx_claims"); }
 };
