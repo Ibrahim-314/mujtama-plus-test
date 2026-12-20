@@ -22,7 +22,8 @@
     "cap:sync": "node tools/capacitor.mjs sync",
     "cap:android": "node tools/capacitor.mjs android",
     "cap:ios": "node tools/capacitor.mjs ios",
-    "lint:design": "node tools/design-lint.mjs"
+    "lint:design": "node tools/design-lint.mjs",
+    "check:repo": "node tools/repo-integrity.mjs"
   },
   "devDependencies": {
     "@babylonjs/core": "^9.32.0",
