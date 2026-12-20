@@ -675,3 +675,79 @@ test("1b 2FA enable: parallel enables with the same code → exactly one succeed
   assert.notEqual(again.status, 200);
   assert.deepEqual([...(await db().get("SELECT backup_codes FROM user_2fa WHERE user_id=$1", [u.id])).backup_codes].sort(), ok[0].backupCodes.map((c) => sha(c)).sort());
 });
+
+/* =========================== phase 1c: re-authentication respects 2FA =========================== */
+const reauth = (c, body) => c.req("POST", "/api/security/reauth", body);
+const grantRows = async (uid) => Number((await db().get("SELECT COUNT(*) n FROM webauthn_challenges WHERE user_id=$1 AND kind LIKE 'reauth:%'", [uid])).n);
+
+test("1c reauth: 2FA on → password alone refused (no grant, add still refused); wrong password / wrong code refused", async () => {
+  const u = await mk("rc_pw"); await enable2fa(u);
+  const before = await grantRows(u.id);
+  const r = await reauth(u, { purpose: "passkey_add", password: "secret123" });
+  assert.equal(r.status, 401, "password alone must not pass with 2FA on"); assert.equal(r.reauth, undefined);
+  assert.equal(await grantRows(u.id), before, "no grant stored");
+  assert.equal((await u.req("POST", "/api/security/passkeys/options")).code, "reauth_required");
+  assert.equal((await reauth(u, { purpose: "passkey_add", password: "wrong" })).status, 401);
+  assert.equal((await reauth(u, { purpose: "passkey_add", code: "000000" })).status, 401);
+  assert.equal((await reauth(u, { purpose: "passkey_add", password: "secret123", code: "000000" })).status, 401);
+  assert.equal(await grantRows(u.id), before);
+});
+
+test("1c reauth: 2FA on → a valid TOTP code passes and the grant opens passkey registration (real route)", async () => {
+  const u = await mk("rc_totp"); const { secret } = await enable2fa(u);
+  const r = await reauth(u, { purpose: "passkey_add", code: nextCode(secret) });
+  assert.equal(r.status, 200, r.error);
+  const o = await u.req("POST", "/api/security/passkeys/options", { reauth: r.reauth }); assert.equal(o.status, 200, o.error);
+  const auth = authenticator(H.base, "127.0.0.1");
+  assert.equal((await u.req("POST", "/api/security/passkeys", { name: "م", response: auth.create(o.publicKey.challenge) })).status, 200);
+});
+
+test("1c reauth: 2FA on → a backup code passes exactly once", async () => {
+  const u = await mk("rc_bk"); const { backup } = await enable2fa(u);
+  const a = await reauth(u, { purpose: "passkey_add", code: backup[0] }); assert.equal(a.status, 200, a.error);
+  H.app.ctx.rl.w.clear();
+  assert.equal((await reauth(u, { purpose: "passkey_add", code: backup[0] })).status, 401, "backup code is single-use");
+  const left = (await db().get("SELECT backup_codes FROM user_2fa WHERE user_id=$1", [u.id])).backup_codes;
+  assert.ok(!left.includes(sha(backup[0])));
+});
+
+test("1c reauth: 2FA off → correct password passes; wrong password refused", async () => {
+  const u = await mk("rc_off");
+  assert.equal((await reauth(u, { purpose: "passkey_add", password: "wrong" })).status, 401);
+  assert.equal((await reauth(u, { purpose: "passkey_add", password: "secret123" })).status, 200);
+});
+
+test("1c reauth: a failed 2FA-state read refuses (503), never treated as «2FA off»; nothing granted", async () => {
+  const u = await mk("rc_dbfail"); await enable2fa(u); const before = await grantRows(u.id);
+  const r = await failing(/FROM user_2fa/, () => reauth(u, { purpose: "passkey_add", password: "secret123" }), ["get"]);
+  assert.equal(r.status, 503, `got ${r.status} ${r.code}`); assert.equal(r.code, "verify_unavailable");
+  assert.equal(await grantRows(u.id), before);
+  const v = await mk("rc_dbfail_off"); // even with 2FA off, an unreadable state is not «off»
+  assert.equal((await failing(/FROM user_2fa/, () => reauth(v, { purpose: "passkey_add", password: "secret123" }), ["get"])).status, 503);
+});
+
+test("1c reauth: an add grant does not remove, a remove grant does not add (2FA account, real routes)", async () => {
+  const u = await mk("rc_purpose"); const auth = authenticator(H.base, "127.0.0.1");
+  assert.equal((await addPasskey(u, auth)).status, 200);
+  const { backup } = await enable2fa(u);
+  const pk = (await u.req("GET", "/api/security")).passkeys[0];
+  const add = await reauth(u, { purpose: "passkey_add", code: backup[0] }); assert.equal(add.status, 200, add.error);
+  H.app.ctx.rl.w.clear();
+  const rem = await reauth(u, { purpose: "passkey_remove", code: backup[1] }); assert.equal(rem.status, 200, rem.error);
+  assert.equal((await u.req("DELETE", `/api/security/passkeys/${pk.id}`, { reauth: add.reauth })).code, "reauth_required", "add grant cannot remove");
+  assert.equal((await u.req("POST", "/api/security/passkeys/options", { reauth: rem.reauth })).code, "reauth_required", "remove grant cannot add");
+  assert.equal((await u.req("GET", "/api/security")).passkeys.length, 1);
+  assert.equal((await u.req("DELETE", `/api/security/passkeys/${pk.id}`, { reauth: rem.reauth })).status, 200);
+});
+
+test("1c cache: 2FA enabled elsewhere (stale «off» in this node's cache) still asks a UV=0 passkey sign-in for the code", async () => {
+  const u = await mk("rc_stale"); const auth = authenticator(H.base, "127.0.0.1");
+  assert.equal((await addPasskey(u, auth)).status, 200);
+  const signIn = async (extra = {}) => { const o = await new H.Client().req("POST", "/api/auth/passkey/options", { handle: "rc_stale" }); return new H.Client().req("POST", "/api/auth/passkey", { id: auth.id, response: auth.get(o.publicKey.challenge, { uv: false }), ...extra }); };
+  assert.equal((await signIn()).status, 200, "no 2FA yet: UV=0 signs in (and the old code caches «2FA off»)");
+  // another node enables 2FA: the row changes, this node's cache is not told
+  await db().run("INSERT INTO user_2fa(user_id,secret,enabled,backup_codes,created_at) VALUES($1,$2,1,$3,$4)", [u.id, TOTP.newSecret(), [], new Date().toISOString()]);
+  const r = await signIn(); assert.equal(r.status, 401, "stale cache must not skip the second factor"); assert.equal(r.code, "2fa_required");
+  // and the re-auth path never trusts the cache either
+  assert.equal((await reauth(u, { purpose: "passkey_add", password: "secret123" })).status, 401);
+});

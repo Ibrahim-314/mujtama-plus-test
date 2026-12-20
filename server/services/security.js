@@ -4,6 +4,7 @@
 const crypto = require("node:crypto");
 const { E, HttpError, str, sha, now, verifyPassword } = require("../lib/core");
 const TOTP = require("../lib/totp"), WA = require("../lib/webauthn");
+const { failClosed } = require("../lib/fail-closed");
 const Sessions = require("../repos/sessions");
 
 module.exports = (ctx) => {
@@ -380,13 +381,24 @@ module.exports = (ctx) => {
   const reauthKind = (purpose, sid) => `reauth:${purpose}:${sid || "-"}`;
   async function proveAgain(user, b) {
     if (!rl.hit("login", "reauth:" + user.id)) throw E.rate();
-    if (typeof b.password === "string" && b.password && user.password_hash && (await require("../lib/core").verifyPasswordAsync(b.password, user.password_hash))) return "password";
-    if (b.code && (await enabled2fa(user.id))) { await checkSecondFactor(user, b.code); return "2fa"; }
+    /* v2.214 (phase 1c): the account's 2FA state is read FRESH from the database (never the enabled2fa cache, which may be up to
+     * 30 s old on this node or another), and a failed read refuses with 503 — it is never taken as «2FA off». With 2FA on, a
+     * password alone is NOT enough: a valid TOTP / backup code (consumed once) or a server-verified Pi token for this account is
+     * required. With 2FA off, the correct password (or Pi) is enough. A password that is given must be correct either way. */
+    const t = await twoFactor(user.id).catch(failClosed("2fa"));
+    const on = !!t?.enabled;
+    if (typeof b.password === "string" && b.password) {
+      const okPw = !!user.password_hash && (await require("../lib/core").verifyPasswordAsync(b.password, user.password_hash));
+      if (!okPw) throw new HttpError(401, "تعذّر التحقق، أعد إدخال كلمة المرور أو رمز التحقق", "reauth_failed");
+      if (!on) return "password";
+    }
+    if (on && b.code) { if (await checkSecondFactor(user, b.code)) return "2fa"; }
     if (typeof b.piAccessToken === "string" && b.piAccessToken && ctx.services.pi?.verify) {
       const me = await ctx.services.pi.verify(b.piAccessToken).catch(() => null);
       const u = await db.get("SELECT pi_uid FROM users WHERE id=$1", [user.id]);
       if (me?.uid && u?.pi_uid && String(me.uid) === String(u.pi_uid)) return "pi";
     }
+    if (on) throw new HttpError(401, "التحقق بخطوتين مفعّل: أدخل رمز التحقق أو رمزاً احتياطياً", "2fa_required");
     throw new HttpError(401, "تعذّر التحقق، أعد إدخال كلمة المرور أو رمز التحقق", "reauth_failed");
   }
   R.post("/api/security/reauth", ctx.requireUser(async (req) => {
@@ -442,7 +454,7 @@ module.exports = (ctx) => {
     /* v2.214: a passkey is a second factor only with user verification (UV: PIN / biometrics on the device). UP alone (a touch)
      * is possession only: with 2FA enabled the account's code is then required, and the session is never marked MFA by it. */
     let mfa = !!v.uv;
-    if (!mfa && (await enabled2fa(u.id))) { if (!req.body.code) throw need2fa(); mfa = await checkSecondFactor(u, req.body.code); }
+    if (!mfa && (await twoFactor(u.id).catch(failClosed("2fa")))?.enabled) { if (!req.body.code) throw need2fa(); mfa = await checkSecondFactor(u, req.body.code); } // v2.214 (1c): fresh read, never the 30 s cache
     await ctx.services.users.sessionFor(res, u, req, { mfa });
     return { user: ctx.services.users.pub(u) };
   });
