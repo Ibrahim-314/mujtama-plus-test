@@ -1,5 +1,25 @@
 [
   {
+    "v": "2.218.0",
+    "date": "2026-12-20",
+    "ar": {
+      "title": "تحقق أدق من تحويلات Pi",
+      "items": [
+        "التحقق من دفعات Pi المكتملة قبل تسجيل تمويل صندوق المكافآت أو صرف المكافآت للجمعيات والأعضاء",
+        "مطابقة المبلغ وحساب المستلم واتجاه التحويل وشبكة Testnet قبل اعتماد العملية",
+        "منع إعادة استخدام معرّف الدفع أو رقم المعاملة، وحفظ رقم المعاملة الفعلي في سجل التبرعات"
+      ]
+    },
+    "en": {
+      "title": "Stronger Pi transfer verification",
+      "items": [
+        "Verify completed Pi payments before recording rewards-pool funding or payouts to charities and members",
+        "Match the amount, recipient account, transfer direction and Testnet network before accepting a transfer",
+        "Prevent payment or transaction reuse and record the actual blockchain transaction ID for donations"
+      ]
+    }
+  },
+  {
     "v": "2.217.0",
     "date": "2026-12-20",
     "ar": {
