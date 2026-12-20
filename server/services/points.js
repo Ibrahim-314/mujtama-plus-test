@@ -204,7 +204,7 @@ module.exports = (ctx, opts = {}) => {
   bus.on("PI_PAYMENT_COMPLETED", (e) => {
     if (e?.purpose !== "fund" || !/^pf_[a-z0-9_-]{6,}$/i.test(String(e.refId || ""))) return;
     (async () => {
-      if (!e.txid || !e.paymentId || e.direction !== "out" || e.network !== "testnet" || !(Number(e.amount) > 0)) return;
+      if (!e.tx || !e.txid || !e.paymentId || e.direction !== "out" || e.network !== "testnet" || !(Number(e.amount) > 0)) return;
       const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [e.user]);
       if (!link?.pi_uid || link.pi_uid !== e.piUid) return;
       const amount = toUnits(Number(e.amount));
