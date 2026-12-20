@@ -1,5 +1,23 @@
 [
   {
+    "v": "2.220.0",
+    "date": "2026-12-21",
+    "ar": {
+      "title": "معالجة آمنة للتبرعات قيد المراجعة",
+      "items": [
+        "إضافة اعتماد التبرعات بعد إعادة التحقق من دفعة Pi الأصلية وأهلية الحملة والجهة",
+        "تسجيل الاسترداد فقط بعد التحقق من دفعة Pi مكتملة إلى المتبرع ومنع إعادة استخدام المعاملات"
+      ]
+    },
+    "en": {
+      "title": "Safe resolution for donation reviews",
+      "items": [
+        "Approve reviewed donations only after re-verifying the original Pi payment and campaign eligibility",
+        "Record refunds only after verifying a completed Pi payment to the donor and prevent transaction reuse"
+      ]
+    }
+  },
+  {
     "v": "2.219.0",
     "date": "2026-12-21",
     "ar": {
