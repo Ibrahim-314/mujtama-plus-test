@@ -14,8 +14,8 @@ const { failClosed } = require("../lib/fail-closed");
  *     organisation (amount + receipt link per item), and what is still unreported; news updates; the organisation's
  *     registry and licence. Reports on a campaign or an organisation go to staff; CHARITY_FLAG_REPORTS (3) open reports
  *     flag a live campaign «قيد المراجعة» and stop donations until staff decide.
- *  4. Money (existing ledger, lib/ledger.js CHARITY journals): donation user pi_out → charity:<id>:raised (Pi purpose
- *     `charity`), staff disbursement raised → platform:payouts recorded with the Pi txid (no A2U). Both need Pi payments on
+ *  4. Money (existing ledger, lib/ledger.js CHARITY journals): donations record the blockchain txid returned by the verified Pi U2A completion;
+ *     staff disbursements require a completed Pi A2U Platform payment matched to the organisation owner UID, exact amount and Testnet. Both need Pi payments on
  *     (PI_ENABLED + PI_API_KEY); while they are off (production today) they answer 501 not_configured with an Arabic notice.
  *     Refunded donations are reversed.
  *  5. Minors (phase 35): read campaigns and organisations; never donate, never register an organisation or manage one;
