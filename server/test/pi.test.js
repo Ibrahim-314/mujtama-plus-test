@@ -567,8 +567,8 @@ test("external Pi payment verification checks completed DTO, direction, UID, amo
   assert.equal(verified.txid, "chain_verified_external_001");
   assert.equal(verified.uid, alice.uid);
   assert.equal(verified.toAddress, "G_TO_VERIFIED");
-  await db().tx((tx) => piSvc.claimExternalPayment(tx, verified, { purpose: "test_payout", referenceId: "test_ref_1" }));
-  await assert.rejects(() => db().tx((tx) => piSvc.claimExternalPayment(tx, verified, { purpose: "test_payout", referenceId: "test_ref_2" })), /سبق تسجيل معاملة Pi/);
+  await db().tx((tx) => piSvc.claimExternalPayment(tx, verified, { purpose: "test_payout", referenceId: "test_ref_1", userId: alice.id }));
+  await assert.rejects(() => db().tx((tx) => piSvc.claimExternalPayment(tx, verified, { purpose: "test_payout", referenceId: "test_ref_2", userId: alice.id })), /سبق تسجيل معاملة Pi/);
   await assert.rejects(() => piSvc.verifyExternalPayment(p.identifier, { amount: 2.4, direction: "app_to_user", uid: alice.uid }), (e) => e.code === "pi_payment_mismatch");
   await assert.rejects(() => piSvc.verifyExternalPayment(p.identifier, { amount: 2.5, direction: "user_to_app", uid: alice.uid }), (e) => e.code === "pi_payment_mismatch");
   const pending = pay({ uid: alice.uid, amount: 1, network: "Pi Testnet" });
