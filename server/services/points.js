@@ -207,8 +207,7 @@ module.exports = (ctx, opts = {}) => {
       if (!e.tx || !e.txid || !e.paymentId || e.direction !== "out" || e.network !== "testnet" || !(Number(e.amount) > 0)) return;
       const funding = await db.get("SELECT * FROM points_pool_fundings WHERE id=$1 AND intent_id=$2", [e.refId, e.tx]);
       if (!funding || funding.status !== "pending" || Math.abs(toUnits(Number(e.amount)) - Number(funding.amount)) > 1 || funding.user_id !== e.user) return;
-      const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [e.user]);
-      if (!link?.pi_uid || link.pi_uid !== e.piUid) return;
+      if (funding.pi_uid !== e.piUid) return;
       await db.tx(async (tx) => {
         const claimed = await tx.run("UPDATE points_pool_fundings SET status='completed', payment_id=$1, txid=$2, completed_at=$3 WHERE id=$4 AND status='pending'", [e.paymentId, e.txid, nowIso(), funding.id]);
         if (claimed?.changes !== 1) return;
@@ -373,9 +372,11 @@ module.exports = (ctx, opts = {}) => {
   async function fundPool(user, b = {}) {
     if (!piOn()) throw E.off("تمويل صندوق المكافآت متاح بعد تفعيل مدفوعات Pi");
     const amount = toUnits(Number(b.amount)); if (!(amount > 0) || amount > toUnits(1e6)) throw E.bad("مبلغ غير صالح");
+    const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [user.id]);
+    if (!link?.pi_uid) throw new HttpError(409, "اربط حساب Pi أولاً لتمويل الصندوق", "pi_not_linked");
     const fid = id("pf");
     const intent = await ctx.services.pi.createIntent(user, { amount: pi(amount), memo: "تمويل صندوق مكافآت مجتمع بلس", purpose: "fund", refId: fid });
-    await db.run("INSERT INTO points_pool_fundings(id,user_id,intent_id,amount,status,created_at) VALUES($1,$2,$3,$4,'pending',$5)", [fid, user.id, intent.id, amount, nowIso()]);
+    await db.run("INSERT INTO points_pool_fundings(id,user_id,pi_uid,intent_id,amount,status,created_at) VALUES($1,$2,$3,$4,$5,'pending',$6)", [fid, user.id, link.pi_uid, intent.id, amount, nowIso()]);
     ctx.audit?.("points_pool_funding_started", user.id, String(pi(amount)), fid);
     return { ok: true, id: fid, intent };
   }
