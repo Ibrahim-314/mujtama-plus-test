@@ -164,7 +164,7 @@ test("redemption: pool funding settles through verified Pi U2A; payouts require 
   await admin.req("POST", "/api/admin/points/adjust", { handle: "pt_ans", points: 1000, reason: "مكافأة فعالية" });
   const me1 = await ans.req("GET", "/api/points/me"); assert.equal(me1.redeemable, me0.redeemable - 20); assert.ok(me1.total >= 1000); assert.ok(me1.level.level >= 5);
   // Pi payments off → redemption + funding answer 501 not_configured
-  const piSvc = H.app.ctx.services.pi, orig = piSvc.diag; piSvc.diag = () => ({ ...orig(), enabled: false });
+  const piSvcOff = H.app.ctx.services.pi, orig = piSvcOff.diag; piSvcOff.diag = () => ({ ...orig(), enabled: false });
   try {
     assert.equal((await ans.req("GET", "/api/points/config")).redemption.reason, "pi_off");
     assert.equal((await ans.req("POST", "/api/points/redeem", { points: 10 })).code, "not_configured");
