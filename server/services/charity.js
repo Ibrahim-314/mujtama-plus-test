@@ -473,21 +473,22 @@ module.exports = (ctx, opts = {}) => {
     }
     const note = str(b.note, 300) || null;
     const result = await db.tx(async (tx) => {
-      const current = await tx.get("SELECT * FROM charity_donations WHERE id=$1", [did]);
-      if (!current) throw E.nf();
-      if (current.status !== "review") {
-        if (current.status === (action === "approve" ? "completed" : "refunded")) return { status: current.status, alreadyResolved: true };
+      const campaignRow = await tx.get("SELECT org_id FROM charity_campaigns WHERE id=$1", [initial.campaign_id]);
+      const target = campaignRow ? await lockDonationTarget(tx, initial.campaign_id, campaignRow.org_id) : { org: null, campaign: null };
+      const locked = await tx.run("UPDATE charity_donations SET status=status WHERE id=$1 AND status='review'", [did]);
+      if (locked.changes !== 1) {
+        const latest = await tx.get("SELECT status FROM charity_donations WHERE id=$1", [did]);
+        if (latest?.status === (action === "approve" ? "completed" : "refunded")) return { status: latest.status, alreadyResolved: true };
         throw E.conflict("تغيّرت حالة التبرع؛ حدّث الصفحة");
       }
-      const campaignRow = await tx.get("SELECT org_id FROM charity_campaigns WHERE id=$1", [current.campaign_id]);
-      const target = campaignRow ? await lockDonationTarget(tx, current.campaign_id, campaignRow.org_id) : { org: null, campaign: null };
+      const current = await tx.get("SELECT * FROM charity_donations WHERE id=$1", [did]);
+      if (!current) throw E.nf();
       if (action === "approve") {
         if (!target.org || !target.campaign || target.org.status !== "verified" || target.campaign.status !== "live" ||
             Number(target.campaign.flagged) || clock() < Date.parse(target.campaign.starts_at) || clock() > Date.parse(target.campaign.ends_at)) {
           throw new HttpError(409, "لا يمكن اعتماد التبرع: يجب أن تكون الجهة موثّقة والحملة قائمة وغير موقوفة وضمن مدتها", "charity_target_not_eligible");
         }
       }
-      await tx.run("UPDATE charity_donations SET status=status WHERE id=$1 AND status='review'", [did]);
       await ctx.services.pi.claimExternalPayment(tx, originalPayment, { purpose: "charity_donation", referenceId: did, userId: current.user_id });
       if (refundPayment) await ctx.services.pi.claimExternalPayment(tx, refundPayment, { purpose: "charity_donation_refund", referenceId: did, userId: current.user_id });
       if (action === "approve") {
