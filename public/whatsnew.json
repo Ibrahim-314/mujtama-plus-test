@@ -1,5 +1,25 @@
 [
   {
+    "v": "2.219.0",
+    "date": "2026-12-21",
+    "ar": {
+      "title": "حماية أفضل للتبرعات والبلاغات",
+      "items": [
+        "تنظيم البلاغات المتزامنة على الحملات حتى لا تضيع البلاغات أو يختل احتساب الإشارة",
+        "تنسيق إنهاء الحملات تلقائياً مع عمليات التبرع لتجنب إكمال تبرع بعد انتهاء الحملة",
+        "حفظ اتساق حالة الحملة عند إغلاق البلاغات أو ورود بلاغات جديدة بالتزامن"
+      ]
+    },
+    "en": {
+      "title": "Safer donations, reports and campaign expiry",
+      "items": [
+        "Serialize concurrent campaign reports so reports are not lost and flag counts stay consistent",
+        "Coordinate automatic campaign expiry with donations to prevent completion after a campaign has ended",
+        "Keep campaign flag state consistent when reports are dismissed or new reports arrive concurrently"
+      ]
+    }
+  },
+  {
     "v": "2.218.0",
     "date": "2026-12-20",
     "ar": {
