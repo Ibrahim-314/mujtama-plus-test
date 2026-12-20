@@ -1,5 +1,25 @@
 [
   {
+    "v": "2.217.0",
+    "date": "2026-12-20",
+    "ar": {
+      "title": "تحسين إعادة الاشتراك بالدعم",
+      "items": [
+        "إمكانية بدء الدعم من جديد بعد إلغاء الاشتراك السابق وحسم دفعته",
+        "منع الدفعات القديمة المعلّقة من تفعيل اشتراك جديد بالخطأ",
+        "حفظ سجل الدفعات السابقة مع بدء دورة دعم جديدة بشكل صحيح"
+      ]
+    },
+    "en": {
+      "title": "Safer support resubscriptions",
+      "items": [
+        "Allow members to restart support after a previous cancellation and payment settlement",
+        "Prevent an older pending payment from activating a newer subscription by mistake",
+        "Preserve previous payment history while starting a fresh support period"
+      ]
+    }
+  },
+  {
     "v": "2.215.0",
     "date": "2026-12-20",
     "ar": {
@@ -4162,26 +4182,6 @@
         "Sturdier database connections and cleaner restarts during releases",
         "Offline mode no longer shows the wrong page instead of the app",
         "New update notice: see the version number and what's new before updating"
-      ]
-    }
-  },
-  {
-    "v": "2.67.0",
-    "date": "2026-10-19",
-    "ar": {
-      "title": "إصلاحات التطبيق",
-      "items": [
-        "لغات الواجهة الآن العربية والإنجليزية",
-        "حماية خصوصية القاصرين في «أشخاص قد تعرفهم»",
-        "ترجمات إنجليزية ناقصة وإصلاحات في الإرشاد والاقتصاد"
-      ]
-    },
-    "en": {
-      "title": "App fixes",
-      "items": [
-        "Interface languages are now Arabic and English",
-        "Minors' privacy protected in “People you may know”",
-        "Missing English strings plus mentoring and economy fixes"
       ]
     }
   }
