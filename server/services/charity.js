@@ -223,9 +223,22 @@ module.exports = (ctx, opts = {}) => {
     const reason = oneOf(b.reason, Object.keys(REPORT_REASONS), null); if (!reason) throw E.bad("اختر سبب البلاغ");
     const target = type === "org" ? await orgOf(tid) : await campOf(tid); if (!target) throw E.nf();
     if (await roleIn(type === "org" ? tid : target.org_id, user.id)) throw E.bad("لا يمكنك الإبلاغ عن جهتك");
-    const r = await db.run("INSERT INTO charity_reports(id,target_type,target_id,by_user,reason,note,status,created_at) VALUES($1,$2,$3,$4,$5,$6,'open',$7) ON CONFLICT DO NOTHING", [id("crp"), type, tid, user.id, reason, str(b.note, 600), iso()]);
-    if (!r.changes) throw E.conflict("سبق أن أبلغت عن هذا");
-    if (type === "campaign" && (await n("SELECT COUNT(*) n FROM charity_reports WHERE target_id=$1 AND status='open'", [tid])) >= FLAG_AT) await db.run("UPDATE charity_campaigns SET flagged=1, updated_at=$1 WHERE id=$2 AND flagged=0", [iso(), tid]);
+    await db.tx(async (tx) => {
+      if (type === "org") {
+        await tx.run("UPDATE charity_orgs SET updated_at=updated_at WHERE id=$1", [tid]);
+        if (!(await tx.get("SELECT id FROM charity_orgs WHERE id=$1", [tid]))) throw E.nf();
+      } else {
+        const current = await tx.get("SELECT org_id FROM charity_campaigns WHERE id=$1", [tid]);
+        if (!current) throw E.nf();
+        const locked = await lockDonationTarget(tx, tid, current.org_id);
+        if (!locked.campaign || !locked.org) throw E.nf();
+      }
+      const inserted = await tx.run("INSERT INTO charity_reports(id,target_type,target_id,by_user,reason,note,status,created_at) VALUES($1,$2,$3,$4,$5,$6,'open',$7) ON CONFLICT DO NOTHING", [id("crp"), type, tid, user.id, reason, str(b.note, 600), iso()]);
+      if (!inserted.changes) throw E.conflict("سبق أن أبلغت عن هذا");
+      if (type === "campaign" && Number((await tx.get("SELECT COUNT(*) n FROM charity_reports WHERE target_id=$1 AND status='open'", [tid]))?.n || 0) >= FLAG_AT) {
+        await tx.run("UPDATE charity_campaigns SET flagged=1, updated_at=$1 WHERE id=$2 AND flagged=0", [iso(), tid]);
+      }
+    });
     return { ok: true };
   }
 
@@ -475,10 +488,27 @@ module.exports = (ctx, opts = {}) => {
     return { ok: true };
   }
   async function closeReport(by, rid, b = {}) {
-    const r = await db.get("SELECT * FROM charity_reports WHERE id=$1 AND status='open'", [rid]); if (!r) throw E.nf();
-    await db.run("UPDATE charity_reports SET status=$1, decided_at=$2 WHERE id=$3", [b.action === "action" ? "actioned" : "dismissed", iso(), rid]);
-    if (r.target_type === "campaign" && (await n("SELECT COUNT(*) n FROM charity_reports WHERE target_id=$1 AND status='open'", [r.target_id])) < FLAG_AT && b.action !== "action") await db.run("UPDATE charity_campaigns SET flagged=0 WHERE id=$1", [r.target_id]);
-    ctx.audit?.("charity_report_" + (b.action === "action" ? "actioned" : "dismissed"), rid, r.target_id, by.id);
+    const initial = await db.get("SELECT * FROM charity_reports WHERE id=$1 AND status='open'", [rid]); if (!initial) throw E.nf();
+    const actioned = b.action === "action";
+    const result = await db.tx(async (tx) => {
+      if (initial.target_type === "org") {
+        await tx.run("UPDATE charity_orgs SET updated_at=updated_at WHERE id=$1", [initial.target_id]);
+      } else {
+        const current = await tx.get("SELECT org_id FROM charity_campaigns WHERE id=$1", [initial.target_id]);
+        if (!current) throw E.nf();
+        const locked = await lockDonationTarget(tx, initial.target_id, current.org_id);
+        if (!locked.campaign || !locked.org) throw E.nf();
+      }
+      const currentReport = await tx.get("SELECT * FROM charity_reports WHERE id=$1 AND status='open'", [rid]);
+      if (!currentReport) throw E.conflict("تمت معالجة البلاغ مسبقاً");
+      await tx.run("UPDATE charity_reports SET status=$1, decided_at=$2 WHERE id=$3 AND status='open'", [actioned ? "actioned" : "dismissed", iso(), rid]);
+      if (currentReport.target_type === "campaign" && !actioned) {
+        const remaining = Number((await tx.get("SELECT COUNT(*) n FROM charity_reports WHERE target_id=$1 AND status='open'", [currentReport.target_id]))?.n || 0);
+        if (remaining < FLAG_AT) await tx.run("UPDATE charity_campaigns SET flagged=0, updated_at=$1 WHERE id=$2", [iso(), currentReport.target_id]);
+      }
+      return currentReport;
+    });
+    ctx.audit?.("charity_report_" + (actioned ? "actioned" : "dismissed"), rid, result.target_id, by.id);
     return { ok: true };
   }
 
@@ -486,7 +516,13 @@ module.exports = (ctx, opts = {}) => {
   async function tick() {
     const t = iso(); let ended = 0;
     for (const c of await db.all("SELECT id, org_id FROM charity_campaigns WHERE status IN ('live','paused') AND ends_at <= $1", [t])) {
-      const ch = await db.run("UPDATE charity_campaigns SET status='ended', updated_at=$1 WHERE id=$2 AND status IN ('live','paused')", [t, c.id]); if (!ch.changes) continue;
+      const changed = await db.tx(async (tx) => {
+        const target = await lockDonationTarget(tx, c.id, c.org_id);
+        if (!target.campaign || !target.org || !["live", "paused"].includes(target.campaign.status) || Date.parse(target.campaign.ends_at) > clock()) return false;
+        const ch = await tx.run("UPDATE charity_campaigns SET status='ended', updated_at=$1 WHERE id=$2 AND status IN ('live','paused') AND ends_at <= $1", [t, c.id]);
+        return !!ch.changes;
+      });
+      if (!changed) continue;
       ended++; for (const m of await db.all("SELECT user_id FROM charity_org_members WHERE org_id=$1", [c.org_id])) await notify(m.user_id, "charity_review", c.id);
     }
     return { ended };
