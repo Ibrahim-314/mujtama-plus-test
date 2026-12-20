@@ -205,12 +205,14 @@ module.exports = (ctx, opts = {}) => {
     if (e?.purpose !== "fund" || !/^pf_[a-z0-9_-]{6,}$/i.test(String(e.refId || ""))) return;
     (async () => {
       if (!e.tx || !e.txid || !e.paymentId || e.direction !== "out" || e.network !== "testnet" || !(Number(e.amount) > 0)) return;
+      const funding = await db.get("SELECT * FROM points_pool_fundings WHERE id=$1 AND intent_id=$2", [e.refId, e.tx]);
+      if (!funding || funding.status !== "pending" || Math.abs(toUnits(Number(e.amount)) - Number(funding.amount)) > 1 || funding.user_id !== e.user) return;
       const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [e.user]);
       if (!link?.pi_uid || link.pi_uid !== e.piUid) return;
-      const amount = toUnits(Number(e.amount));
-      if (!(amount > 0)) return;
       await db.tx(async (tx) => {
-        await postJournal(tx, { ikey: "fund:" + e.tx, kind: "rewards_fund", source: "rewards", refId: e.refId, piTx: e.txid, memo: "تمويل صندوق المكافآت", lines: REWARDS.fund(amount) });
+        const claimed = await tx.run("UPDATE points_pool_fundings SET status='completed', payment_id=$1, txid=$2, completed_at=$3 WHERE id=$4 AND status='pending'", [e.paymentId, e.txid, nowIso(), funding.id]);
+        if (claimed?.changes !== 1) return;
+        await postJournal(tx, { ikey: "fund:" + funding.id, kind: "rewards_fund", source: "rewards", refId: funding.id, piTx: e.txid, memo: "تمويل صندوق المكافآت", lines: REWARDS.fund(Number(funding.amount)) });
       });
     })().catch((err) => ctx.log?.warn?.("verified rewards pool funding could not be posted", { code: err?.code || "ledger_error" }));
   });
@@ -373,6 +375,7 @@ module.exports = (ctx, opts = {}) => {
     const amount = toUnits(Number(b.amount)); if (!(amount > 0) || amount > toUnits(1e6)) throw E.bad("مبلغ غير صالح");
     const fid = id("pf");
     const intent = await ctx.services.pi.createIntent(user, { amount: pi(amount), memo: "تمويل صندوق مكافآت مجتمع بلس", purpose: "fund", refId: fid });
+    await db.run("INSERT INTO points_pool_fundings(id,user_id,intent_id,amount,status,created_at) VALUES($1,$2,$3,$4,'pending',$5)", [fid, user.id, intent.id, amount, nowIso()]);
     ctx.audit?.("points_pool_funding_started", user.id, String(pi(amount)), fid);
     return { ok: true, id: fid, intent };
   }
