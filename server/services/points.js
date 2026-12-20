@@ -106,7 +106,7 @@ module.exports = (ctx, opts = {}) => {
   async function recompute(uid, q) {
     // Detect transaction ownership by whether the caller supplied a query handle,
     // not by object identity: SQLite may expose the transaction as the db object itself.
-    if (arguments.length < 2) return db.tx(async (tx) => { await lockPoints(tx); return recomputeLocked(uid, tx); });
+    if (arguments.length < 2 || q == null) return db.tx(async (tx) => { await lockPoints(tx); return recomputeLocked(uid, tx); });
     await lockPoints(q);
     return recomputeLocked(uid, q);
   }
@@ -362,7 +362,12 @@ module.exports = (ctx, opts = {}) => {
   }
   async function decide(user, rid, action, b = {}) {
     const r = await db.get("SELECT * FROM points_redemptions WHERE id=$1", [String(rid).slice(0, 64)]); if (!r) throw E.nf();
-    if (r.status !== "pending") throw fail(409, "already_decided", "تم البت في الطلب");
+    if (r.status !== "pending") {
+      // Automatic cancellation by an award reversal leaves decided_by null;
+      // an explicit staff decision records the deciding user.
+      if (action === "pay" && r.status === "rejected" && !r.decided_by) throw fail(409, "points_reversed", "أُلغي الطلب لأن النقاط التي كانت تسنده عُكست");
+      throw fail(409, "already_decided", "تم البت في الطلب");
+    }
     if (action === "pay") {
       const txid = str(b.txid, 200, { required: true });
       const paid = await db.tx(async (tx) => {
@@ -371,7 +376,7 @@ module.exports = (ctx, opts = {}) => {
         if (cancelled.length) await recomputeLocked(r.user_id, tx);
         const current = await tx.get("SELECT * FROM points_redemptions WHERE id=$1", [r.id]);
         if (!current || current.status !== "pending") {
-          if (current?.status === "rejected" && String(current.note || "").startsWith("أُلغي الطلب لأن النقاط")) return "points_reversed";
+          if (current?.status === "rejected" && !current.decided_by) return "points_reversed";
           return "already_decided";
         }
         const claimed = await tx.run("UPDATE points_redemptions SET status='paid', txid=$1, note=$2, decided_by=$3, decided_at=$4 WHERE id=$5 AND status='pending'", [txid, str(b.note, 300) || null, user.id, nowIso(), r.id]);
