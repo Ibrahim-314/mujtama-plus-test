@@ -8,6 +8,7 @@ module.exports = {
 CREATE TABLE IF NOT EXISTS points_pool_fundings (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
+  pi_uid TEXT NOT NULL,
   intent_id TEXT NOT NULL UNIQUE,
   amount BIGINT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending',
