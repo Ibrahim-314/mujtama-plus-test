@@ -205,7 +205,7 @@ test("charity donation review: verified approval, verified refund, ineligible ta
     };
     const approve = await addReview("approve");
     const approved = await adminC.req("POST", `/api/admin/charity/donations/${approve.did}/review`, { action: "approve" });
-    assert.equal(approved.status, 200, approved.error); assert.equal(approved.status, 200); assert.equal(approved.status, "completed");
+    assert.equal(approved.status, 200, approved.error); assert.equal(approved.donationStatus, "completed");
     assert.equal((await db().get("SELECT status,reviewed_by,reviewed_at FROM charity_donations WHERE id=$1", [approve.did])).status, "completed");
     assert.ok(await db().get("SELECT 1 x FROM pi_external_tx_claims WHERE payment_id=$1 AND purpose='charity_donation'", [approve.paymentId]));
     const notificationCount = (await kinds(donor.id)).filter((x) => x === "charity_donation_completed").length;
@@ -215,7 +215,7 @@ test("charity donation review: verified approval, verified refund, ineligible ta
 
     const refund = await addReview("refund");
     const refunded = await adminC.req("POST", `/api/admin/charity/donations/${refund.did}/review`, { action: "refund", paymentId: "payment_refund_out" });
-    assert.equal(refunded.status, 200, refunded.error); assert.equal(refunded.status, "refunded");
+    assert.equal(refunded.status, 200, refunded.error); assert.equal(refunded.donationStatus, "refunded");
     assert.ok(await db().get("SELECT 1 x FROM pi_external_tx_claims WHERE payment_id=$1 AND purpose='charity_donation_refund'", ["payment_refund_out"]));
     const mine = await donor.req("GET", "/api/charity/me");
     assert.ok(mine.donations.some((d) => d.status === "refunded" && d.refundTxid === "verified_payment_refund_out"));
