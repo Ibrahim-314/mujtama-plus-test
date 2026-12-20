@@ -230,6 +230,8 @@ const KINDS = {
   charity_update: { tab: "system", imp: 55, ch: { inapp: 1, push: 0, email: 0 }, v: ["تحديث جديد في حملة تبرّعت لها"], label: "تحديثات الحملات التي دعمتها", system: 1 },
   charity_review: { tab: "system", imp: 70, ch: { inapp: 1, push: 1, email: 0 }, v: ["تغيّرت حالة حملة لجهتك"], label: "مراجعة حملات جهتك", system: 1 },
   charity_org: { tab: "system", imp: 75, ch: { inapp: 1, push: 1, email: 0 }, v: ["صدر قرار فريق المنصة بشأن جهتك"], label: "قرارات التحقق من الجهات", system: 1 },
+  charity_donation_completed: { tab: "system", imp: 75, ch: { inapp: 1, push: 1, email: 0 }, v: ["اعتمد فريق المنصة تبرعك بعد التحقق من دفعة Pi"], label: "اعتماد التبرعات", system: 1 },
+  charity_donation_refunded: { tab: "system", imp: 75, ch: { inapp: 1, push: 1, email: 0 }, v: ["تم التحقق من استرداد تبرعك عبر شبكة Pi"], label: "استرداد التبرعات", system: 1 },
   charity_guardian: { tab: "system", imp: 75, ch: { inapp: 1, push: 1, email: 0 }, v: ["نشاط تطوّع جديد لحساب مرتبط بك"], label: "تطوّع الحسابات المرتبطة (وليّ الأمر)", system: 1 },
   // phase 75 — open knowledge library (ref = article id)
   kb_decision: { tab: "system", imp: 70, ch: { inapp: 1, push: 1, email: 0 }, v: ["صدر قرار المراجعة على مساهمتك في المكتبة المعرفية"], label: "قرارات مراجعة مساهماتك في المكتبة", system: 1 },
@@ -458,6 +460,7 @@ function hrefFor(n) {
   if (n.kind.startsWith("fund_")) return n.kind === "fund_round" ? (n.ref ? `/#/fund/r/${encodeURIComponent(n.ref)}` : "/#/fund") : n.ref ? `/#/fund/g/${encodeURIComponent(n.ref)}` : "/#/fund";
   if (n.kind.startsWith("vol_") || n.kind === "charity_guardian") return n.kind === "vol_hours" ? "/#/giving?tab=mine" : n.ref ? `/#/opportunity/${encodeURIComponent(n.ref)}` : "/#/giving?tab=volunteer";
   if (n.kind === "charity_org") return n.ref ? `/#/organisation/${encodeURIComponent(n.ref)}` : "/#/giving?tab=mine";
+  if (n.kind.startsWith("charity_donation_")) return "/#/giving?tab=mine";
   if (n.kind.startsWith("charity_")) return n.ref ? `/#/campaign/${encodeURIComponent(n.ref)}` : "/#/giving";
   if (n.kind === "clip_challenge_win") return n.ref ? `/#/clips/challenge/${encodeURIComponent(n.ref)}` : "/#/clips/challenges";
   if (n.kind.startsWith("mjt_")) return "/#/mjt?tab=history";
