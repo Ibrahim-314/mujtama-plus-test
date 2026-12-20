@@ -266,6 +266,25 @@ test("admin ledger check detects an unbalanced journal", async () => {
   await check();
 });
 
+test("late completed support payment after cancellation is recorded but never reactivates support", async () => {
+  const tier = (await cara.req("GET", "/api/me/creator")).tiers[0];
+  const pending = await fred.req("POST", "/api/support/intent", { toHandle: "tp_cara", tierId: tier.id });
+  assert.equal(pending.status, 200, pending.error);
+  const cancelled = await fred.req("POST", `/api/support/${pending.supportId}/cancel`, {});
+  assert.equal(cancelled.status, 200); assert.equal(cancelled.state, "cancelled");
+  await payIntent(fred, pending.intent);
+  const sub = await db().get("SELECT * FROM support_subscriptions WHERE id=$1", [pending.supportId]);
+  const payment = await db().get("SELECT * FROM support_payments WHERE id=$1", [pending.paymentId]);
+  assert.equal(sub.state, "cancelled", "late payment must not reactivate a cancelled subscription");
+  assert.equal(sub.active_until, null, "cancelled pending subscription gains no entitlement period");
+  assert.equal(payment.status, "completed", "the real completed Pi payment remains recorded");
+  assert.ok(payment.period_start && payment.period_end, "payment period is retained for audit");
+  assert.ok(await db().get("SELECT 1 x FROM ledger_journals WHERE ref_id=$1 AND ikey=$2", [pending.paymentId, `support:${pending.paymentId}:credit`]), "creator credit is recorded for the completed payment");
+  assert.ok(!events.some((x) => x.e === "SUPPORT_STARTED" && x.payment === pending.paymentId), "cancelled payment emits no support-started event");
+  assert.equal((await fred.req("GET", "/api/creators/tp_cara/support")).myStatus.state, "none");
+  await check();
+});
+
 test("monthly support: start, already active, due + one reminder, renew (continuous), cancel keeps the paid month, lapse after grace", async () => {
   const tiers = (await cara.req("GET", "/api/me/creator")).tiers, gold = tiers.find((t) => t.amount === 10), bronze = tiers.find((t) => t.amount === 2);
   assert.equal((await fred.req("POST", "/api/support/intent", { toHandle: "tp_cara", tierId: "tier_nope" })).status, 404);
