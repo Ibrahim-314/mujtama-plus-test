@@ -271,7 +271,7 @@ test("late completed support payment after cancellation is recorded but never re
   const pending = await fred.req("POST", "/api/support/intent", { toHandle: "tp_cara", tierId: tier.id });
   assert.equal(pending.status, 200, pending.error);
   const cancelled = await fred.req("POST", `/api/support/${pending.supportId}/cancel`, {});
-  assert.equal(cancelled.status, 200); assert.equal(cancelled.state, "cancelled");
+  assert.equal(cancelled.status, 200); assert.equal((await db().get("SELECT state FROM support_subscriptions WHERE id=$1", [pending.supportId])).state, "cancelled");
   await payIntent(fred, pending.intent);
   const sub = await db().get("SELECT * FROM support_subscriptions WHERE id=$1", [pending.supportId]);
   const payment = await db().get("SELECT * FROM support_payments WHERE id=$1", [pending.paymentId]);
