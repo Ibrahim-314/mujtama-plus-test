@@ -451,7 +451,7 @@ module.exports = (ctx, opts = {}) => {
     if (!piOn()) throw E.off(PI_OFF);
     const action = oneOf(b.action, ["approve", "refund"], null); if (!action) throw E.bad("اختر اعتماد التبرع أو استرداده");
     const initial = await db.get("SELECT * FROM charity_donations WHERE id=$1", [did]); if (!initial) throw E.nf();
-    if (initial.status === (action === "approve" ? "completed" : "refunded")) return { ok: true, id: did, status: initial.status, alreadyResolved: true };
+    if (initial.status === (action === "approve" ? "completed" : "refunded")) return { ok: true, id: did, donationStatus: initial.status, alreadyResolved: true };
     if (initial.status !== "review") throw E.conflict("التبرع ليس في قائمة المراجعة");
     const paymentRow = await db.get("SELECT * FROM pi_transactions WHERE id=$1", [initial.intent_id]);
     if (!paymentRow || paymentRow.user_id !== initial.user_id || paymentRow.purpose !== "charity" || paymentRow.ref_id !== did ||
@@ -478,7 +478,7 @@ module.exports = (ctx, opts = {}) => {
       const locked = await tx.run("UPDATE charity_donations SET status=status WHERE id=$1 AND status='review'", [did]);
       if (locked.changes !== 1) {
         const latest = await tx.get("SELECT status FROM charity_donations WHERE id=$1", [did]);
-        if (latest?.status === (action === "approve" ? "completed" : "refunded")) return { status: latest.status, alreadyResolved: true };
+        if (latest?.status === (action === "approve" ? "completed" : "refunded")) return { donationStatus: latest.status, alreadyResolved: true };
         throw E.conflict("تغيّرت حالة التبرع؛ حدّث الصفحة");
       }
       const current = await tx.get("SELECT * FROM charity_donations WHERE id=$1", [did]);
@@ -498,7 +498,7 @@ module.exports = (ctx, opts = {}) => {
       const updated = await tx.run("UPDATE charity_donations SET status=$1, review_reason=$2, reviewed_at=$3, reviewed_by=$4 WHERE id=$5 AND status='review'", [status, action === "refund" ? (current.review_reason || "refunded_by_staff") : null, iso(), by.id, did]);
       if (updated.changes !== 1) throw E.conflict("تمت معالجة التبرع بإجراء آخر");
       await tx.run("UPDATE pi_transactions SET txid=COALESCE(txid,$1), updated_at=$2 WHERE id=$3 AND status='completed'", [originalPayment.txid, iso(), paymentRow.id]);
-      return { status, alreadyResolved: false };
+      return { donationStatus: status, alreadyResolved: false };
     });
     if (!result.alreadyResolved) {
       ctx.audit?.("charity_donation_" + action, did, action === "refund" ? `${refundPayment.txid}${note ? " · " + note : ""}` : originalPayment.txid, by.id);
