@@ -240,7 +240,7 @@
       const campRow = (c, acts) => `<li class="card"><div class="gv-row">${ic("heart")}<a class="u-f1 u-tdn" href="#/campaign/${enc(c.id)}"><b>${h(c.title)}</b><small>${h(c.org?.name || "")} · الهدف ${pi(c.goal)} · جُمع ${pi(c.raised)} · الرصيد ${pi(c.balance)}</small></a>${badge(TONE[c.status], c.statusLabel)}${c.flagged ? badge("warn", "مُبلَّغ عنها") : ""}</div><div class="gv-acts u-mt8">${acts.map(([a, l, g]) => `<button class="btn ${g ? "ghost" : ""} sm" type="button" data-ca="${a}" data-id="${h(c.id)}">${h(l)}</button>`).join("")}</div></li>`;
       if (tab === "campaigns") box.innerHTML = top + piNote(d) + `<div class="f-h">للمراجعة</div>${d.review.length ? `<ul class="u-lsn u-p0 u-m0">${d.review.map((c) => campRow(c, c.status === "review" ? [["approve", "اعتماد ونشر"], ["reject", "رفض", 1]] : [["unflag", "رفع الإشارة"], ["pause", "إيقاف مؤقت", 1]])).join("")}</ul>` : UI.empty({ title: "لا حملات للمراجعة" })}
         <div class="f-h">قائمة ومتوقفة</div>${d.live.length ? `<ul class="u-lsn u-p0 u-m0">${d.live.map((c) => campRow(c, [...(c.status === "live" ? [["pause", "إيقاف مؤقت", 1]] : [["resume", "استئناف"]]), ["end", "إنهاء", 1], ...(d.piEnabled ? [["disburse", "تحويل للجهة"]] : [])])).join("")}</ul>` : UI.empty({ title: "لا حملات قائمة" })}
-        <div class="f-h">تبرّعات وصلت بعد إيقاف الحملة أو الجهة</div>${d.donationReviews?.length ? `<ul class="list">${d.donationReviews.map((x) => `<li><div class="li">${ic("alert-circle")}<span class="t"><b>${h(x.campaign.title)}</b><small>${h(x.organisation)} · ${h(x.reason)} · ${h(x.donor?.name || "تبرّع مجهول")}${x.piTxid ? " · معاملة Pi محفوظة" : " · مرجع الدفع محفوظ"}</small></span><b class="gv-amt">${pi(x.amount)}</b></div></li>`).join("")}</ul>` : UI.empty({ title: "لا تبرّعات معلّقة للمراجعة" })}`;
+        <div class="f-h">تبرّعات قيد المراجعة</div>${d.donationReviews?.length ? `<ul class="list">${d.donationReviews.map((x) => `<li><div class="li">${ic("alert-circle")}<span class="t"><b>${h(x.campaign.title)}</b><small>${h(x.organisation)} · ${h(x.reason)} · ${h(x.donor?.name || "تبرّع مجهول")}</small><small>دفعة Pi: <bdi>${h(x.paymentId || "غير متوفر")}</bdi> · TxID: <bdi>${h(x.piTxid || "بانتظار التحقق")}</bdi></small></span><b class="gv-amt">${pi(x.amount)}</b></div><div class="gv-acts u-mt8"><button class="btn sm" type="button" data-dr="approve" data-id="${h(x.id)}" ${d.piEnabled && x.paymentId ? "" : "disabled"}>تحقق واعتماد</button><button class="btn ghost sm" type="button" data-dr="refund" data-id="${h(x.id)}" ${d.piEnabled && x.paymentId && x.paymentPiUid ? "" : "disabled"}>تسجيل استرداد موثّق</button></div></li>`).join("")}</ul>` : UI.empty({ title: "لا تبرّعات معلّقة للمراجعة" })}${!d.piEnabled ? `<p class="f-hint">معالجة التبرعات متوقفة حتى تفعيل مدفوعات Pi.</p>` : ""}`;
       else if (tab === "reports") box.innerHTML = top + (d.reports.length ? `<ul class="list">${d.reports.map((r) => `<li><div class="li">${ic("flag")}<a class="t u-tdn" href="#/${r.type === "org" ? "organisation" : "campaign"}/${enc(r.targetId)}"><b>${h(r.reason)}</b><small>${r.type === "org" ? "جهة" : "حملة"} · ${h(r.note || "")} · ${h(r.by?.name || "")}</small></a><button class="btn ghost sm" type="button" data-rp="${h(r.id)}" data-act="dismiss">رفض</button><button class="btn sm" type="button" data-rp="${h(r.id)}" data-act="action">تم التعامل</button></div></li>`).join("")}</ul>` : UI.empty({ title: "لا بلاغات مفتوحة" }));
       else box.innerHTML = top + (d.orgs.length ? `<ul class="u-lsn u-p0 u-m0">${d.orgs.map((o) => `<li class="card"><div class="gv-row">${ic("building")}<a class="u-f1 u-tdn" href="#/organisation/${enc(o.id)}"><b>${h(o.name)}</b><small>${h(o.kind.label)} · ${h(o.registry)} · ترخيص <bdi>${h(o.licenseNo)}</bdi> · @${h(o.owner?.handle || "")}</small></a>${badge(TONE[o.status], o.statusLabel)}</div>${o.reason ? `<p class="f-hint">${h(o.reason)}</p>` : ""}<div class="gv-acts u-mt8">${o.status !== "verified" ? `<button class="btn sm" type="button" data-os="verified" data-id="${h(o.id)}">توثيق</button>` : ""}${o.status === "pending" ? `<button class="btn ghost sm" type="button" data-os="rejected" data-id="${h(o.id)}">رفض</button>` : ""}${o.status === "verified" ? `<button class="btn ghost sm" type="button" data-os="suspended" data-id="${h(o.id)}">إيقاف</button>` : ""}</div></li>`).join("")}</ul>` : UI.empty({ title: "لا جهات مسجّلة بعد" }));
       box.querySelectorAll("[data-os]").forEach((b) => b.addEventListener("click", () => { let reason; if (b.dataset.os !== "verified") { reason = prompt("السبب (يصل للجهة)"); if (!reason || reason.trim().length < 3) return; } busy(b, async () => { await api("POST", "/api/admin/charity/orgs/" + enc(b.dataset.id), { status: b.dataset.os, reason }); say("حُفظ القرار"); adminView(); }); }));
@@ -251,6 +251,22 @@
         busy(b, async () => { await api("POST", "/api/admin/charity/campaigns/" + id, { action: a, reason }); say("حُفظ"); adminView(); });
       }));
       box.querySelectorAll("[data-rp]").forEach((b) => b.addEventListener("click", () => busy(b, async () => { await api("POST", "/api/admin/charity/reports/" + enc(b.dataset.rp), { action: b.dataset.act }); adminView(); })));
+      box.querySelectorAll("[data-dr]").forEach((b) => b.addEventListener("click", () => {
+        const action = b.dataset.dr, id = enc(b.dataset.id);
+        if (action === "approve" && !confirm("سيُعاد التحقق من دفعة Pi الأصلية، ثم يُضاف التبرع إلى دفتر الحملة إذا كانت الجهة والحملة مؤهلتين. متابعة؟")) return;
+        let paymentId, note;
+        if (action === "refund") {
+          paymentId = prompt("أدخل معرّف دفعة Pi المنفذة فعلياً لإرجاع المبلغ إلى المتبرع");
+          if (!paymentId || paymentId.trim().length < 8) return;
+          note = prompt("ملاحظة الاسترداد (اختياري)") || "";
+          if (!confirm("سيتم التحقق من دفعة الاسترداد على شبكة Pi قبل تسجيل التبرع كمسترد. هل تؤكد؟")) return;
+        }
+        busy(b, async () => {
+          await api("POST", "/api/admin/charity/donations/" + id + "/review", { action, ...(paymentId ? { paymentId: paymentId.trim() } : {}), ...(note ? { note: note.trim() } : {}) });
+          say(action === "approve" ? "تم التحقق واعتماد التبرع" : "تم التحقق من الاسترداد وتسجيله");
+          adminView();
+        });
+      }));
     } catch (e) { if (box.isConnected) box.innerHTML = errBox(e); }
   }
 
