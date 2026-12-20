@@ -2,7 +2,7 @@
  * pending) → staff verify / reject / suspend; editors; opportunities (verified only) → sign-up → accept / decline →
  * attended hours → signed volunteer certificate; minors only on minor-friendly opportunities with an active guardian link
  * (guardian notified); campaigns draft → review → live, edits locked after submit; transparency figures; Pi off → donate /
- * disburse 501 not_configured; Pi on → donation journal, disbursement with txid, spending reports capped by raised,
+ * disburse 501 not_configured; Pi on → donation journal, disbursement with verified payment ID, spending reports capped by raised,
  * refund reversal, ledger balanced; reports flag a campaign and stop donations; end job; migration 053 reversible +
  * data map. PG + SQLite. */
 const test = require("node:test"), assert = require("node:assert");
@@ -136,32 +136,35 @@ test("campaigns: draft → review → live; edits locked; Pi off → donate / di
 });
 
 test("Pi on: donation → raised; disbursement with txid; spending reports; refund reversal; ledger balanced", async () => {
-  const pis = H.app.ctx.services.pi, en = pis.enabled, ci = pis.createIntent; let k = 0;
+  const pis = H.app.ctx.services.pi, en = pis.enabled, ci = pis.createIntent, verifyExternal = pis.verifyExternalPayment; let k = 0;
   pis.enabled = () => true; pis.createIntent = async (u, b) => ({ id: "pitx_ch" + ++k, amount: b.amount, memo: b.memo, metadata: { purpose: b.purpose } });
+  pis.verifyExternalPayment = async (paymentId, expected) => ({ ...expected, paymentId, txid: "verified_" + paymentId, network: "Pi Testnet", fromAddress: "G_FROM_TEST", toAddress: "G_TO_TEST" });
+  await db().run("INSERT INTO pi_links(user_id,pi_uid,pi_username,network,linked_at) VALUES($1,$2,$3,$4,$5)", [owner.id, "uid_charity_owner", "ch_owner", "testnet", new Date(NOW).toISOString()]);
   try {
     assert.equal((await donor.req("POST", `/api/charity/campaigns/${camp.id}/donate`, { amount: 0 })).status, 400);
     const d1 = await donor.req("POST", `/api/charity/campaigns/${camp.id}/donate`, { amount: 100 }); assert.equal(d1.status, 200, d1.error);
     const d2 = await vol.req("POST", `/api/charity/campaigns/${camp.id}/donate`, { amount: 50, anonymous: true });
-    for (const d of [d1, d2]) { H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", { tx: d.intent.id, purpose: "charity", amount: d.intent.amount }); await C().settle(); }
-    H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", { tx: d1.intent.id, purpose: "charity", amount: 100 }); await C().settle(); // idempotent
+    for (const d of [d1, d2]) { H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", { tx: d.intent.id, txid: "chain_donation_" + d.donation.id, purpose: "charity", amount: d.intent.amount }); await C().settle(); }
+    H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", { tx: d1.intent.id, txid: "chain_donation_" + d1.donation.id, purpose: "charity", amount: 100 }); await C().settle(); // idempotent
     let v = await new H.Client().req("GET", "/api/charity/campaigns/" + camp.id);
     assert.equal(v.campaign.raised, 150); assert.equal(v.campaign.donors, 2); assert.equal(v.campaign.percent, 19);
     assert.equal(v.donations.filter((x) => x.by === null).length, 1);
     assert.ok((await kinds(owner.id)).length);
-    assert.equal((await adminC.req("POST", `/api/admin/charity/campaigns/${camp.id}/disburse`, { amount: 500, txid: "pitx_disb_0001" })).code, "insufficient_balance");
+    assert.equal((await adminC.req("POST", `/api/admin/charity/campaigns/${camp.id}/disburse`, { amount: 500, paymentId: "payment_disb_too_much" })).code, "insufficient_balance");
     assert.equal((await adminC.req("POST", `/api/admin/charity/campaigns/${camp.id}/disburse`, { amount: 120 })).status, 400);
-    assert.equal((await adminC.req("POST", `/api/admin/charity/campaigns/${camp.id}/disburse`, { amount: 120, txid: "pitx_disb_0001", memo: "دفعة أولى" })).status, 200);
+    assert.equal((await adminC.req("POST", `/api/admin/charity/campaigns/${camp.id}/disburse`, { amount: 120, paymentId: "payment_disb_0001", memo: "دفعة أولى" })).status, 200);
     const sp = await owner.req("POST", `/api/charity/campaigns/${camp.id}/updates`, { kind: "spending", body: "شراء أرز وزيت لـ ٢٠٠ سلة", amount: 90, receipt: "https://example.org/r1.pdf" }); assert.equal(sp.status, 200, sp.error);
     assert.ok((await kinds(donor.id)).includes("charity_update"));
     v = await new H.Client().req("GET", "/api/charity/campaigns/" + camp.id);
     assert.equal(v.campaign.disbursed, 120); assert.equal(v.campaign.spent, 90); assert.equal(v.campaign.unreported, 30); assert.equal(v.campaign.balance, 30);
-    assert.equal(v.disbursements[0].txid, "pitx_disb_0001"); assert.equal(v.updates.find((u) => u.kind === "spending").receipt, "https://example.org/r1.pdf");
+    assert.equal(v.disbursements[0].txid, "verified_payment_disb_0001");
+    assert.ok(await db().get("SELECT 1 x FROM pi_external_tx_claims WHERE payment_id=$1 AND purpose='charity_disbursement'", ["payment_disb_0001"])); assert.equal(v.updates.find((u) => u.kind === "spending").receipt, "https://example.org/r1.pdf");
     const tot = await db().get("SELECT SUM(debit) d, SUM(credit) c FROM ledger_entries"); assert.equal(Number(tot.d), Number(tot.c));
     H.app.ctx.bus.emit("PI_PAYMENT_REFUNDED", { tx: d2.intent.id, purpose: "charity" }); await C().settle();
     v = await new H.Client().req("GET", "/api/charity/campaigns/" + camp.id); assert.equal(v.campaign.raised, 100); assert.equal(v.campaign.donors, 1);
     const me = await donor.req("GET", "/api/charity/me"); assert.equal(me.donations.length, 1); assert.equal(me.donations[0].amount, 100);
     assert.equal((await kid.req("POST", `/api/charity/campaigns/${camp.id}/donate`, { amount: 1 })).code, "minor_restricted");
-  } finally { pis.enabled = en; pis.createIntent = ci; }
+  } finally { pis.enabled = en; pis.createIntent = ci; pis.verifyExternalPayment = verifyExternal; }
 });
 
 test("suspend pauses campaigns and closes opportunities; end job; audit", async () => {
