@@ -130,7 +130,11 @@ module.exports = (ctx) => {
       const st = TOTP.verify(t.secret, req.body.code);
       if (st === null) throw new HttpError(400, "الرمز غير صحيح، تأكد من وقت جهازك", "2fa_invalid");
       const codes = newCodes();
-      await db.run("UPDATE user_2fa SET enabled=1, last_step=$1, backup_codes=$2 WHERE user_id=$3", [st, codes.map(c => sha(c)), req.user.id]);
+      /* v2.214: one statement consumes the code (last_step), enables 2FA and stores THESE backup codes, and only while 2FA is
+       * still off for this exact secret. Parallel «enable» requests with the same code: one wins; the others change nothing and
+       * are refused, so the codes returned are always the ones stored. */
+      const en = await db.run("UPDATE user_2fa SET enabled=1, last_step=$1, backup_codes=$2 WHERE user_id=$3 AND enabled=0 AND secret=$4 AND (last_step IS NULL OR last_step < $1)", [st, codes.map(c => sha(c)), req.user.id, t.secret]);
+      if (en.changes !== 1) throw new HttpError(409, "تم تفعيل التحقق بخطوتين أو استُخدم الرمز للتو", "2fa_conflict");
       /* v2.214: this session just proved the second factor, so it (and only it) is marked MFA. Other sessions keep mfa=0: for
        * staff under the 2FA policy they stay locked out of staff powers until they sign in again with the code. */
       if (req.user.session_sid) await db.run("UPDATE sessions SET mfa=1 WHERE user_id=$1 AND sid=$2", [req.user.id, req.user.session_sid]);
@@ -430,8 +434,9 @@ module.exports = (ctx) => {
     const key = await db.get("SELECT * FROM passkeys WHERE id=$1", [String(req.body.id || "")]); if (!key) throw new HttpError(401, "مفتاح المرور غير معروف", "bad_credentials");
     let v; try { v = WA.verifyAssertion({ response: resp, challenge: row.challenge, ...rp(req), publicKey: key.public_key, alg: key.alg, signCount: key.sign_count }); } catch (e) { throw new HttpError(401, "فشل التحقق من مفتاح المرور", "bad_credentials"); }
     /* v2.214: the counter only moves forward — compare-and-set against the value this request read (an authenticator without a
-     * counter always reports 0 and keeps 0). A parallel or replayed assertion that lost the race changes nothing and is refused. */
-    const cas = await db.run("UPDATE passkeys SET sign_count=$1, last_used_at=$2 WHERE id=$3 AND sign_count=$4 AND ($1 > $4 OR $1 = 0)", [v.signCount, now(), key.id, key.sign_count]);
+     * counter always reports 0 and keeps 0; 0 is accepted only while the stored counter is 0 too — a stored counter above 0 never
+     * goes back to 0). A parallel or replayed assertion that lost the race changes nothing and is refused. */
+    const cas = await db.run("UPDATE passkeys SET sign_count=$1, last_used_at=$2 WHERE id=$3 AND sign_count=$4 AND ($1 > $4 OR ($1 = 0 AND $4 = 0))", [v.signCount, now(), key.id, key.sign_count]);
     if (cas.changes !== 1) throw new HttpError(401, "فشل التحقق من مفتاح المرور", "bad_credentials");
     const u = await db.get("SELECT * FROM users WHERE id=$1", [key.user_id]); if (!u || u.status !== "active") throw E.forbid("الحساب موقوف");
     /* v2.214: a passkey is a second factor only with user verification (UV: PIN / biometrics on the device). UP alone (a touch)

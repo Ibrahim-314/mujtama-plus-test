@@ -41,7 +41,10 @@ module.exports = (ctx) => {
     const m = { id: acceptId(b.id, "ms"), conv: b.conv, from: user.id, text, at: now() };
     await db.run("INSERT INTO messages(id,conv,sender,text,created_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING", [m.id, m.conv, user.id, text, m.at]);
     await db.run("UPDATE conversations SET updated_at=$1 WHERE id=$2", [m.at, m.conv]);
-    for (const r of await db.all("SELECT user_id FROM conversation_members WHERE conv=$1 AND user_id<>$2", [m.conv, user.id])) realtime.send(r.user_id, "message", m);
+    /* v2.214: live content goes to accepted members only; a pending member (message request / invitation) gets a content-free nudge */
+    for (const r of await db.all("SELECT user_id, state FROM conversation_members WHERE conv=$1 AND user_id<>$2", [m.conv, user.id])) {
+      if (r.state === "accepted") realtime.send(r.user_id, "message", m); else realtime.send(r.user_id, "chat", { type: "conv", conv: m.conv });
+    }
     bus.emit("MESSAGE_SENT", { conv: m.conv, actor: user.id, message: m.id });
     return m;
   }

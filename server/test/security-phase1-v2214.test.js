@@ -593,3 +593,85 @@ test("PG: compare-and-set UPDATEs on separate connections — last_step and chal
     assert.equal(ds.reduce((n, r) => n + r.rowCount, 0), 1);
   } finally { await pool.end(); }
 });
+
+/* =========================== phase 1b (review follow-up): SSE content, passkey counter reset, 2FA enable race =========================== */
+function spySends() {
+  const rt = H.app.ctx.realtime, real = rt.send, got = [];
+  rt.send = (uid, type, data) => { got.push({ uid, type, data: JSON.stringify(data) }); return real.call(rt, uid, type, data); };
+  return { got, restore: () => { rt.send = real; } };
+}
+
+test("1b SSE: a message to a pending (request) member streams no text — only a content-free nudge; after accepting, full content", async () => {
+  const s = await mk("sse_s"), r = await mk("sse_r");
+  const cv = (await s.req("POST", "/api/conversations", { user: r.id })).conversation; assert.equal(cv.request, true);
+  const spy = spySends();
+  try {
+    assert.equal((await s.req("POST", "/api/messages", { conv: cv.id, text: "نص سري زمرد" })).status, 200);
+    await s.req("POST", `/api/chat/conversations/${cv.id}/messages`, { text: "نص سري فيروز" });
+    const toR = spy.got.filter((g) => g.uid === r.id);
+    assert.ok(toR.length >= 1, "the pending member is still notified");
+    assert.ok(toR.every((g) => !g.data.includes("زمرد") && !g.data.includes("فيروز") && g.type !== "message" && !g.data.includes("\"type\":\"message\"")), JSON.stringify(toR));
+    spy.got.length = 0;
+    await r.req("POST", `/api/conversations/${cv.id}/accept`);
+    await s.req("POST", "/api/messages", { conv: cv.id, text: "بعد القبول عقيق" });
+    assert.ok(spy.got.some((g) => g.uid === r.id && g.data.includes("عقيق")), "accepted member receives the content");
+  } finally { spy.restore(); }
+});
+
+test("1b SSE: a community welcome DM into an existing pending conversation streams no text", async () => {
+  const o = await mk("sse_o"), a = await mk("sse_a");
+  const cv = (await o.req("POST", "/api/conversations", { user: a.id })).conversation; assert.equal(cv.request, true);
+  const cid = (await o.req("POST", "/api/communities", { name: "مجتمع الترحيب السري", desc: "اختبار", topic: "dev" })).community.id;
+  assert.equal((await o.req("PUT", `/api/communities/${cid}/welcome`, { text: "ترحيب سري ياقوت" })).status, 200);
+  const spy = spySends();
+  try {
+    H.app.ctx.bus.emit("COMMUNITY_JOINED", { community: cid, actor: a.id });
+    for (let i = 0; i < 50 && !spy.got.some((g) => g.uid === a.id); i++) await sleep(20);
+    const toA = spy.got.filter((g) => g.uid === a.id);
+    assert.ok(toA.length >= 1); assert.ok(toA.every((g) => !g.data.includes("ياقوت")), JSON.stringify(toA));
+  } finally { spy.restore(); }
+});
+
+test("1b passkey: a stored counter > 0 refuses a counter reset to 0; 0 → 0 still works", async () => {
+  const u = await mk("pk_reset"); const auth = authenticator(H.base, "127.0.0.1");
+  assert.equal((await addPasskey(u, auth)).status, 200);
+  const sign = async (counter) => { const o = await new H.Client().req("POST", "/api/auth/passkey/options", { handle: "pk_reset" }); return new H.Client().req("POST", "/api/auth/passkey", { id: auth.id, response: auth.get(o.publicKey.challenge, { counter }) }); };
+  assert.equal((await sign(0)).status, 200, "0 → 0 allowed (authenticator without a counter)");
+  assert.equal((await sign(5)).status, 200);
+  const k = await db().get("SELECT sign_count FROM passkeys WHERE id=$1", [auth.id]); assert.equal(Number(k.sign_count), 5);
+  assert.equal((await sign(0)).status, 401, "5 → 0 refused");
+  assert.equal(Number((await db().get("SELECT sign_count FROM passkeys WHERE id=$1", [auth.id])).sign_count), 5, "counter unchanged");
+  const pk = await db().get("SELECT public_key, alg FROM passkeys WHERE id=$1", [auth.id]);
+  assert.throws(() => WA.verifyAssertion({ response: auth.get("x", { counter: 0 }), challenge: "x", rpId: "127.0.0.1", origins: [H.base], publicKey: pk.public_key, alg: Number(pk.alg), signCount: 5 }), /cloned/);
+  assert.doesNotThrow(() => WA.verifyAssertion({ response: auth.get("x", { counter: 0 }), challenge: "x", rpId: "127.0.0.1", origins: [H.base], publicKey: pk.public_key, alg: Number(pk.alg), signCount: 0 }));
+  assert.equal((await sign(6)).status, 200, "moving forward still works");
+});
+
+test("1b passkey: compare-and-set refuses 0 over a stored counter > 0 even past the verifier (DB level)", async () => {
+  const u = await mk("pk_cas"); const auth = authenticator(H.base, "127.0.0.1");
+  assert.equal((await addPasskey(u, auth)).status, 200);
+  await db().run("UPDATE passkeys SET sign_count=9 WHERE id=$1", [auth.id]);
+  const saved = WA.verifyAssertion; WA.verifyAssertion = () => ({ signCount: 0, up: true, uv: true }); // simulate a verifier that lets 0 through
+  try {
+    const o = await new H.Client().req("POST", "/api/auth/passkey/options", { handle: "pk_cas" });
+    const r = await new H.Client().req("POST", "/api/auth/passkey", { id: auth.id, response: auth.get(o.publicKey.challenge, { counter: 0 }) });
+    assert.equal(r.status, 401);
+  } finally { WA.verifyAssertion = saved; }
+  assert.equal(Number((await db().get("SELECT sign_count FROM passkeys WHERE id=$1", [auth.id])).sign_count), 9);
+});
+
+test("1b 2FA enable: parallel enables with the same code → exactly one succeeds; its backup codes are the stored ones", async () => {
+  const u = await mk("tfa_race");
+  const s = await u.req("POST", "/api/security/2fa/setup"); const secret = new URL(s.uri).searchParams.get("secret");
+  const code = TOTP.generate(secret);
+  const rs = await Promise.all(Array.from({ length: 6 }, () => u.req("POST", "/api/security/2fa/enable", { code })));
+  const ok = rs.filter((r) => r.status === 200);
+  assert.equal(ok.length, 1, rs.map((r) => r.status).join(","));
+  const row = await db().get("SELECT enabled, backup_codes FROM user_2fa WHERE user_id=$1", [u.id]);
+  assert.equal(Number(row.enabled), 1);
+  assert.deepEqual([...row.backup_codes].sort(), ok[0].backupCodes.map((c) => sha(c)).sort(), "returned codes == stored codes");
+  // a second enable after success (same or later code) changes nothing
+  const again = await u.req("POST", "/api/security/2fa/enable", { code: nextCode(secret) });
+  assert.notEqual(again.status, 200);
+  assert.deepEqual([...(await db().get("SELECT backup_codes FROM user_2fa WHERE user_id=$1", [u.id])).backup_codes].sort(), ok[0].backupCodes.map((c) => sha(c)).sort());
+});

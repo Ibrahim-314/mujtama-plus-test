@@ -125,7 +125,7 @@ function verifyAssertion({ response, challenge, rpId, origins, publicKey, alg, s
       ? crypto.verify("sha256", data, { key, dsaEncoding: "der" }, fromB64u(response.signature))
       : crypto.verify("RSA-SHA256", data, key, fromB64u(response.signature));
   if (!ok) throw new Error("bad signature");
-  if (ad.signCount && signCount && ad.signCount <= signCount) throw new Error("cloned authenticator suspected");
+  if (signCount > 0 && ad.signCount <= signCount) throw new Error("cloned authenticator suspected"); // v2.214: a stored counter > 0 never accepts 0 (reset) or a value not above it
   return { signCount: ad.signCount, up: ad.up, uv: ad.uv }; // v2.214: callers decide what UV=0 means (never MFA)
 }
 module.exports = { verifyRegistration, verifyAssertion, cbor, parseAuthData, b64u, fromB64u };
