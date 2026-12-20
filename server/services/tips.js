@@ -323,18 +323,22 @@ module.exports = (ctx, opts = {}) => {
       const r = await tx.run("UPDATE support_payments SET status='completed', completed_at=$1 WHERE id=$2 AND status='pending'", [t, sp.id]);
       if (!r.changes) return null;
       const sub = await tx.get("SELECT * FROM support_subscriptions WHERE id=$1", [sp.support_id]);
+      if (!sub) throw new Error("support subscription missing for completed payment");
       const until = sub.active_until ? Date.parse(sub.active_until) : 0;
-      const continuing = !!sub.started_at && (sub.state === "active" || sub.state === "cancelled") && until && at <= until + cfg.graceMs;
+      const continuing = !!sub.started_at && sub.state === "active" && until && at <= until + cfg.graceMs;
       const start = continuing ? Math.max(until, at - cfg.graceMs) : at, end = start + cfg.periodMs;
-      const renewed = continuing && sub.state === "active";
-      await tx.run(`UPDATE support_subscriptions SET state='active', tier_id=$1, tier_name=$2, amount=$3, active_until=$4, last_paid_at=$5, cancelled_at=NULL, lapsed_at=NULL, reminded_for=NULL, updated_at=$5${renewed ? "" : ", started_at=$5"} WHERE id=$6`,
-        [sp.tier_id, sp.tier_name, Number(sp.amount), new Date(end).toISOString(), t, sub.id]);
+      const renewed = continuing;
       await tx.run("UPDATE support_payments SET period_start=$1, period_end=$2 WHERE id=$3", [new Date(start).toISOString(), new Date(end).toISOString(), sp.id]);
       await postJournal(tx, { ikey: `support:${sp.id}:credit`, kind: "support", source: "support", refId: sp.id, creatorId: sp.creator_id, senderId: sp.supporter_id, anonymous: !!sub.anonymous, showAmount: !!sub.show_amount, piTx,
         lines: creditLines(Number(sp.amount), Number(sp.fee), sp.supporter_id, sp.creator_id) });
-      return { renewed, anonymous: !!sub.anonymous, activeUntil: new Date(end).toISOString(), supportId: sub.id };
+      // A payment completed after cancellation is still accounted for, but it must not
+      // silently restore or extend the member's subscription.
+      if (sub.state === "cancelled") return { cancelled: true, anonymous: !!sub.anonymous, supportId: sub.id };
+      await tx.run(`UPDATE support_subscriptions SET state='active', tier_id=$1, tier_name=$2, amount=$3, active_until=$4, last_paid_at=$5, cancelled_at=NULL, lapsed_at=NULL, reminded_for=NULL, updated_at=$5${renewed ? "" : ", started_at=$5"} WHERE id=$6`,
+        [sp.tier_id, sp.tier_name, Number(sp.amount), new Date(end).toISOString(), t, sub.id]);
+      return { renewed, cancelled: false, anonymous: !!sub.anonymous, activeUntil: new Date(end).toISOString(), supportId: sub.id };
     });
-    if (!out) return;
+    if (!out || out.cancelled) return;
     const evt = out.renewed ? "SUPPORT_RENEWED" : "SUPPORT_STARTED";
     bus.emit(evt, { support: out.supportId, payment: sp.id, creator: sp.creator_id, supporter: out.anonymous ? null : sp.supporter_id, anonymous: out.anonymous, tierId: sp.tier_id, amount: pi(sp.amount), activeUntil: out.activeUntil, actor: sp.supporter_id });
     const n = ctx.services.notify;
