@@ -400,7 +400,7 @@ module.exports = (ctx, opts = {}) => {
           if (current?.status === "rejected" && !current.decided_by) return "points_reversed";
           return "already_decided";
         }
-        await ctx.services.pi.claimExternalPayment(tx, payment, { purpose: "points_redemption", referenceId: r.id });
+        await ctx.services.pi.claimExternalPayment(tx, payment, { purpose: "points_redemption", referenceId: r.id, userId: current.user_id });
         const claimed = await tx.run("UPDATE points_redemptions SET status='paid', txid=$1, note=$2, decided_by=$3, decided_at=$4 WHERE id=$5 AND status='pending'", [payment.txid, str(b.note, 300) || null, user.id, nowIso(), r.id]);
         if (claimed?.changes !== 1) throw fail(409, "already_decided", "تم البت في الطلب");
         await postJournal(tx, { ikey: "rpay:" + r.id, kind: "rewards_payout", source: "rewards", refId: "rpay:" + r.id, creatorId: current.user_id, piTx: payment.txid, memo: "مكافأة نقاط المساهمة", lines: REWARDS.payout(Number(current.amount), current.user_id) });
