@@ -400,3 +400,45 @@ test("compliance: new tables in the data map, export carries sent tips, erasure 
   assert.ok(Number((await db().get("SELECT COUNT(*) n FROM tips WHERE sender_id=$1", [fred.id])).n) > 0, "financial rows kept");
   await check();
 });
+
+test("cancelled support can be started again after its late payment is fully settled", async () => {
+  const creator = await mk("tp_rejoin_creator"), supporter = await mk("tp_rejoin_supporter");
+  await linkPi(creator); await linkPi(supporter);
+  const configured = await creator.req("PUT", "/api/me/creator", { enabled: true, tiers: [{ name: "أساسي", amount: 2, perks: "شكر خاص" }] });
+  assert.equal(configured.status, 200, configured.error);
+  const tier = configured.tiers[0];
+
+  const first = await supporter.req("POST", "/api/support/intent", { toHandle: "tp_rejoin_creator", tierId: tier.id });
+  assert.equal(first.status, 200, first.error);
+  const cancelled = await supporter.req("POST", `/api/support/${first.supportId}/cancel`, {});
+  assert.equal(cancelled.status, 200);
+  assert.equal((await db().get("SELECT state FROM support_subscriptions WHERE id=$1", [first.supportId])).state, "cancelled");
+
+  const blocked = await supporter.req("POST", "/api/support/intent", { toHandle: "tp_rejoin_creator", tierId: tier.id });
+  assert.equal(blocked.status, 409, "a previous Pi payment must settle before a new subscription can start");
+  assert.equal(blocked.code, "support_payment_pending");
+
+  await payIntent(supporter, first.intent);
+  const afterLatePayment = await db().get("SELECT * FROM support_subscriptions WHERE id=$1", [first.supportId]);
+  const firstPayment = await db().get("SELECT * FROM support_payments WHERE id=$1", [first.paymentId]);
+  assert.equal(afterLatePayment.state, "cancelled", "late payment must not reactivate the cancelled subscription");
+  assert.equal(afterLatePayment.active_until, null);
+  assert.equal(firstPayment.status, "completed");
+  assert.ok(firstPayment.period_start && firstPayment.period_end);
+  assert.ok(await db().get("SELECT 1 x FROM ledger_journals WHERE ref_id=$1 AND ikey=$2", [first.paymentId, `support:${first.paymentId}:credit`]));
+  assert.ok(!events.some((x) => x.e === "SUPPORT_STARTED" && x.payment === first.paymentId));
+  assert.equal((await supporter.req("GET", "/api/creators/tp_rejoin_creator/support")).myStatus.state, "none");
+
+  const second = await supporter.req("POST", "/api/support/intent", { toHandle: "tp_rejoin_creator", tierId: tier.id });
+  assert.equal(second.status, 200, second.error);
+  assert.equal(second.supportId, first.supportId, "the unique supporter/creator subscription row is safely reused");
+  assert.notEqual(second.paymentId, first.paymentId);
+  await payIntent(supporter, second.intent);
+  const active = await db().get("SELECT * FROM support_subscriptions WHERE id=$1", [second.supportId]);
+  assert.equal(active.state, "active");
+  assert.ok(active.started_at && active.active_until && active.last_paid_at);
+  assert.equal((await supporter.req("GET", "/api/creators/tp_rejoin_creator/support")).myStatus.state, "active");
+  assert.equal(events.filter((x) => x.e === "SUPPORT_STARTED" && x.payment === second.paymentId).length, 1);
+  await check();
+});
+
