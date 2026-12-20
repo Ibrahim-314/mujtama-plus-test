@@ -124,17 +124,21 @@ test("wiki edits via the scan: substantial changes only, one per page per day", 
   assert.ok(await db().get("SELECT 1 x FROM points_awards WHERE user_id=$1 AND kind='wiki_edit' AND source_id='wp1:'||$2", [fans[3].id, t.slice(0, 10)]));
 });
 
-test("redemption: off until configured; pool funding and payouts require verified, single-use Pi Platform payment IDs", async () => {
+test("redemption: pool funding settles through verified Pi U2A; payouts require verified single-use A2U payment IDs", async () => {
   const cfg = await ans.req("GET", "/api/points/config"); assert.equal(cfg.redemption.available, false); assert.equal(cfg.redemption.reason, "disabled");
   assert.equal((await ans.req("POST", "/api/points/redeem", { points: 10 })).code, "redemption_unavailable");
   assert.equal((await admin.req("PUT", "/api/admin/points/settings", { redemption: { enabled: true } })).code, "redemption_incomplete");
   assert.equal((await admin.req("PUT", "/api/admin/points/settings", { redemption: { enabled: true, rate: 100, monthlyCap: 0.3, minPoints: 10 } })).status, 200);
   assert.equal((await ans.req("GET", "/api/points/config")).redemption.reason, "pool_empty");
-  const piSvc = H.app.ctx.services.pi, verifyExternal = piSvc.verifyExternalPayment;
+  const piSvc = H.app.ctx.services.pi, verifyExternal = piSvc.verifyExternalPayment, createIntent = piSvc.createIntent;
   piSvc.verifyExternalPayment = async (paymentId, expected) => ({ ...expected, paymentId, txid: "verified_" + paymentId, network: "Pi Testnet", fromAddress: "G_FROM_TEST", toAddress: "G_TO_TEST" });
+  piSvc.createIntent = async (user, data) => ({ id: "intent_fund_1", amount: data.amount, memo: data.memo, metadata: { purpose: data.purpose, refId: data.refId } });
   assert.equal((await ans.req("POST", "/api/admin/points/pool/fund", { amount: 1 })).status, 403);
-  const f = await admin.req("POST", "/api/admin/points/pool/fund", { amount: 1, paymentId: "payment_fund_1", note: "تمويل تجريبي" }); assert.equal(f.status, 200, f.error); assert.equal(f.pool.poolBalance, 1); assert.equal(f.txid, "verified_payment_fund_1");
-  assert.equal((await admin.req("POST", "/api/admin/points/pool/fund", { amount: 1, paymentId: "payment_fund_1" })).code, "pi_payment_already_claimed");
+  const f = await admin.req("POST", "/api/admin/points/pool/fund", { amount: 1 }); assert.equal(f.status, 200, f.error); assert.equal(f.intent.amount, 1);
+  const adminLink = await db().get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [admin.id]);
+  const funded = { user: admin.id, tx: f.intent.id, paymentId: "payment_fund_1", txid: "chain_fund_1", amount: 1, purpose: "fund", refId: f.id, network: "testnet", direction: "out", piUid: adminLink.pi_uid };
+  H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", funded); H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", funded); await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await admin.req("GET", "/api/admin/points/pool")).poolBalance, 1);
   assert.equal((await kid.req("POST", "/api/points/redeem", { points: 10 })).code, "minor_restricted");
   assert.equal((await ans.req("POST", "/api/points/redeem", { points: 5 })).code, "below_minimum");
   assert.equal((await ans.req("POST", "/api/points/redeem", { points: 5000 })).code, "insufficient_points");
@@ -164,5 +168,5 @@ test("redemption: off until configured; pool funding and payouts require verifie
     assert.equal((await ans.req("GET", "/api/points/config")).redemption.reason, "pi_off");
     assert.equal((await ans.req("POST", "/api/points/redeem", { points: 10 })).code, "not_configured");
     assert.equal((await admin.req("POST", "/api/admin/points/pool/fund", { amount: 1 })).code, "not_configured");
-  } finally { piSvc.diag = orig; piSvc.verifyExternalPayment = verifyExternal; }
+  } finally { piSvc.diag = orig; piSvc.verifyExternalPayment = verifyExternal; piSvc.createIntent = createIntent; }
 });
