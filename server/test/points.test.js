@@ -2,7 +2,7 @@
  * confirmed reports, wiki edits (one per page per day); anti-gaming (account age, trust, integrity flags, linked accounts,
  * cooldown, per-kind + daily caps); minors earn non-redeemable points and stay off the leaderboard; levels, leaderboard opt-out,
  * history, campaigns, reversal on removal; redemption from the platform-funded pool in lib/ledger.js (rate, monthly cap, pay with
- * txid, reject → reversal), and OFF while Pi payments are off. PostgreSQL. */
+ * Pi Platform-verified payment IDs, reject → reversal), and OFF while Pi payments are off. PostgreSQL. */
 const test = require("node:test"), assert = require("node:assert");
 const { boot } = require("./helpers");
 const { piStub, users, DAY } = require("./pi-stub");
@@ -124,14 +124,29 @@ test("wiki edits via the scan: substantial changes only, one per page per day", 
   assert.ok(await db().get("SELECT 1 x FROM points_awards WHERE user_id=$1 AND kind='wiki_edit' AND source_id='wp1:'||$2", [fans[3].id, t.slice(0, 10)]));
 });
 
-test("redemption: off until configured; pool funding + monthly cap in the ledger; pay with txid; reject restores points", async () => {
+test("redemption: pool funding settles through verified Pi U2A; payouts require verified single-use A2U payment IDs", async () => {
   const cfg = await ans.req("GET", "/api/points/config"); assert.equal(cfg.redemption.available, false); assert.equal(cfg.redemption.reason, "disabled");
   assert.equal((await ans.req("POST", "/api/points/redeem", { points: 10 })).code, "redemption_unavailable");
   assert.equal((await admin.req("PUT", "/api/admin/points/settings", { redemption: { enabled: true } })).code, "redemption_incomplete");
   assert.equal((await admin.req("PUT", "/api/admin/points/settings", { redemption: { enabled: true, rate: 100, monthlyCap: 0.3, minPoints: 10 } })).status, 200);
   assert.equal((await ans.req("GET", "/api/points/config")).redemption.reason, "pool_empty");
+  const piSvc = H.app.ctx.services.pi, verifyExternal = piSvc.verifyExternalPayment, createIntent = piSvc.createIntent;
+  piSvc.verifyExternalPayment = async (paymentId, expected) => ({ ...expected, paymentId, txid: "verified_" + paymentId, network: "Pi Testnet", fromAddress: "G_FROM_TEST", toAddress: "G_TO_TEST" });
+  piSvc.createIntent = async (user, data) => ({ id: "intent_fund_1", amount: data.amount, memo: data.memo, metadata: { purpose: data.purpose, refId: data.refId } });
   assert.equal((await ans.req("POST", "/api/admin/points/pool/fund", { amount: 1 })).status, 403);
-  const f = await admin.req("POST", "/api/admin/points/pool/fund", { amount: 1, note: "تمويل تجريبي" }); assert.equal(f.status, 200, f.error); assert.equal(f.pool.poolBalance, 1);
+  const f = await admin.req("POST", "/api/admin/points/pool/fund", { amount: 1 }); assert.equal(f.status, 200, f.error); assert.equal(f.intent.amount, 1);
+  const adminLink = await db().get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [admin.id]);
+  const funded = { user: admin.id, tx: f.intent.id, paymentId: "payment_fund_1", txid: "chain_fund_1", amount: 1, purpose: "fund", refId: f.id, network: "testnet", direction: "out", piUid: adminLink.pi_uid };
+  H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", funded); H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", funded);
+  let fundingRow;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    fundingRow = await db().get("SELECT status, payment_id, txid FROM points_pool_fundings WHERE id=$1", [f.id]);
+    if (fundingRow?.status === "completed") break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.equal(fundingRow?.status, "completed", "verified funding event should settle within one second");
+  assert.equal((await admin.req("GET", "/api/admin/points/pool")).poolBalance, 1);
+  fundingRow = await db().get("SELECT status, payment_id, txid FROM points_pool_fundings WHERE id=$1", [f.id]); assert.deepEqual(fundingRow, { status: "completed", payment_id: "payment_fund_1", txid: "chain_fund_1" });
   assert.equal((await kid.req("POST", "/api/points/redeem", { points: 10 })).code, "minor_restricted");
   assert.equal((await ans.req("POST", "/api/points/redeem", { points: 5 })).code, "below_minimum");
   assert.equal((await ans.req("POST", "/api/points/redeem", { points: 5000 })).code, "insufficient_points");
@@ -143,8 +158,9 @@ test("redemption: off until configured; pool funding + monthly cap in the ledger
   await admin.req("PUT", "/api/admin/points/settings", { redemption: { perUserMonthly: 5 } });
   assert.equal((await ans.req("POST", "/api/points/redeem", { points: 15 })).code, "monthly_pool_cap"); // 0.2 + 0.15 > 0.3
   const ov = await admin.req("GET", "/api/admin/points"); assert.equal(ov.pending.length, 1); assert.equal(ov.pool.usedThisMonth, 0.2);
-  assert.equal((await admin.req("POST", `/api/admin/points/redemptions/${r1.redemption.id}/pay`, {})).status, 400); // txid required
-  const pay = await admin.req("POST", `/api/admin/points/redemptions/${r1.redemption.id}/pay`, { txid: "tx_reward_1" }); assert.equal(pay.redemption.status, "paid");
+  assert.equal((await admin.req("POST", `/api/admin/points/redemptions/${r1.redemption.id}/pay`, {})).status, 400); // payment ID required
+  const pay = await admin.req("POST", `/api/admin/points/redemptions/${r1.redemption.id}/pay`, { paymentId: "payment_reward_1" }); assert.equal(pay.redemption.status, "paid");
+  assert.equal(pay.redemption.txid, "verified_payment_reward_1");
   assert.equal(await balance(db(), ACC.rewards(ans.id)), 0); assert.equal(await balance(db(), ACC.payouts) >= 0.2 * U, true);
   const r2 = await ans.req("POST", "/api/points/redeem", { points: 10 }); assert.equal(r2.status, 200, r2.error);
   const rej = await admin.req("POST", `/api/admin/points/redemptions/${r2.redemption.id}/reject`, { note: "تجربة" }); assert.equal(rej.redemption.status, "rejected");
@@ -155,10 +171,10 @@ test("redemption: off until configured; pool funding + monthly cap in the ledger
   await admin.req("POST", "/api/admin/points/adjust", { handle: "pt_ans", points: 1000, reason: "مكافأة فعالية" });
   const me1 = await ans.req("GET", "/api/points/me"); assert.equal(me1.redeemable, me0.redeemable - 20); assert.ok(me1.total >= 1000); assert.ok(me1.level.level >= 5);
   // Pi payments off → redemption + funding answer 501 not_configured
-  const piSvc = H.app.ctx.services.pi, orig = piSvc.diag; piSvc.diag = () => ({ ...orig(), enabled: false });
+  const piSvcOff = H.app.ctx.services.pi, orig = piSvcOff.diag; piSvcOff.diag = () => ({ ...orig(), enabled: false });
   try {
     assert.equal((await ans.req("GET", "/api/points/config")).redemption.reason, "pi_off");
     assert.equal((await ans.req("POST", "/api/points/redeem", { points: 10 })).code, "not_configured");
     assert.equal((await admin.req("POST", "/api/admin/points/pool/fund", { amount: 1 })).code, "not_configured");
-  } finally { piSvc.diag = orig; }
+  } finally { piSvc.diag = orig; piSvc.verifyExternalPayment = verifyExternal; piSvc.createIntent = createIntent; }
 });

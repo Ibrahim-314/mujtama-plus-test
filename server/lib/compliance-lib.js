@@ -334,6 +334,7 @@ const DATA_MAP = [
   { t: "pi_payments", user: "user_id=$1", purpose: "legal", category: "مدفوعات Pi", retention: "حسب الأنظمة المالية", erase: "keep" },
   { t: "pi_transactions", user: "user_id=$1", purpose: "legal", category: "معاملات Pi وإيصالاتها", retention: "حسب الأنظمة المالية", erase: "keep" },
   { t: "pi_links", user: "user_id=$1", purpose: "service", category: "ربط حساب Pi", retention: "حتى إلغاء الربط أو حذف الحساب", erase: "delete" },
+  { t: "pi_external_tx_claims", user: "user_id=$1", cols: ["txid", "payment_id", "purpose", "reference_id", "amount", "direction", "network", "user_uid", "from_address", "to_address", "claimed_at"], purpose: "legal", category: "سجل التحقق من تحويلات Pi ومنع تكرارها", retention: "حسب الأنظمة المالية", erase: "keep" },
   // phase 37 — tips & creator support. Financial rows are kept (legal); a tip's message is cleared on erasure by services/tips.js.
   {
     t: "creator_settings",
@@ -683,6 +684,7 @@ const DATA_MAP = [
   { t: "mjt_entitlements", user: "user_id=$1", cols: ["service_id", "target_key", "starts_at", "expires_at", "status"], purpose: "service", category: "الخدمات التي حصلت عليها بمجتمع كوين ومدة صلاحيتها", retention: "طوال وجود الحساب — مرتبطة بسجل الشراء", erase: "keep" }, // v2.161
   { t: "mjt_conversions", user: "user_id=$1", cols: ["pts", "amount", "status", "created_at"], purpose: "service", category: "تحويل نقاط مساهمتك إلى مجتمع كوين", retention: "سجل مالي — يُحفظ لسلامة الدفتر المزدوج", erase: "keep" },
   { t: "points_redemptions", user: "user_id=$1", cols: ["id", "points", "amount", "status", "txid", "created_at"], purpose: "legal", category: "استبدال نقاطك بمكافآت Pi", retention: "حسب الأنظمة المالية", erase: "keep" },
+  { t: "points_pool_fundings", user: "user_id=$1", cols: ["id", "pi_uid", "intent_id", "amount", "status", "payment_id", "txid", "created_at", "completed_at"], purpose: "legal", category: "تمويل صندوق مكافآت Pi", retention: "حسب الأنظمة المالية", erase: "keep" },
   { t: "finance_invoices", user: "payer_id=$1", cols: ["number", "kind", "category", "amount", "fee", "journal_at", "issued_at"], purpose: "legal", category: "فواتيرك وإيصالاتك وإشعارات الدائن", retention: "حسب الأنظمة المالية", erase: "keep" },
   // phase 61 — creator analytics (your viewing time on others' posts; who you followed / unfollowed, kept for the creator's net growth)
   { t: "content_attention", user: "user_id=$1", cols: ["post", "day", "kind", "ms", "progress", "media_ms"], purpose: "service", category: "مدة قراءتك أو مشاهدتك لمنشورات الآخرين (تصل للناشر مجمّعة فقط)", retention: "طوال وجود الحساب", erase: "delete" },

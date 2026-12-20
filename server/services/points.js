@@ -12,8 +12,8 @@ const { failClosed } = require("../lib/fail-closed");
  *  3. Levels (8) + leaderboard (all time / this month / campaign) with opt-out; full points history.
  *  4. Optional redemption of points into Pi rewards from a PLATFORM-FUNDED pool recorded in lib/ledger.js (REWARDS journals):
  *     admin sets the rate (points per 1 π), the monthly pool cap and funds the pool; a request reserves pool → user:<id>:rewards,
- *     staff pay it from the app wallet and record the Pi txid (no A2U — the server holds no wallet seed) or reject it (reversal,
- *     points restored). Redemption is OFF until Pi payments are enabled (PI_ENABLED + PI_API_KEY) AND the admin turns it on with
+ *     pool funding is credited only from a completed Pi U2A payment; A2U payouts are accepted only after Pi Platform DTO verification,
+ *     with recipient UID, amount, direction, network, verified txid and single-use claim; or reject it (reversal, points restored). Redemption is OFF until Pi payments are enabled (PI_ENABLED + PI_API_KEY) AND the admin turns it on with
  *     a rate, a monthly cap and a funded pool.
  *  5. Seasonal campaigns: time-boxed multiplier and/or bonus on chosen kinds, with their own leaderboard. */
 const { E, HttpError, str, id } = require("../lib/core");
@@ -199,6 +199,23 @@ module.exports = (ctx, opts = {}) => {
 
   bus.on("CONTENT_REMOVED", (e) => { if (e?.post) reverseSource(e.post, "content_removed").catch(() => { }); });
 
+  // Reward-pool funding is a normal Pi U2A payment. Credit only after the Pi service
+  // emits its server-verified completion event, never from a staff-entered txid.
+  bus.on("PI_PAYMENT_COMPLETED", (e) => {
+    if (e?.purpose !== "fund" || !/^pf_[a-z0-9_-]{6,}$/i.test(String(e.refId || ""))) return;
+    (async () => {
+      if (!e.tx || !e.txid || !e.paymentId || e.direction !== "out" || e.network !== "testnet" || !(Number(e.amount) > 0)) return;
+      const funding = await db.get("SELECT * FROM points_pool_fundings WHERE id=$1 AND intent_id=$2", [e.refId, e.tx]);
+      if (!funding || funding.status !== "pending" || Math.abs(toUnits(Number(e.amount)) - Number(funding.amount)) > 1 || funding.user_id !== e.user) return;
+      if (funding.pi_uid !== e.piUid) return;
+      await db.tx(async (tx) => {
+        const claimed = await tx.run("UPDATE points_pool_fundings SET status='completed', payment_id=$1, txid=$2, completed_at=$3 WHERE id=$4 AND status='pending'", [e.paymentId, e.txid, nowIso(), funding.id]);
+        if (claimed?.changes !== 1) return;
+        await postJournal(tx, { ikey: "fund:" + funding.id, kind: "rewards_fund", source: "rewards", refId: funding.id, piTx: e.txid, memo: "تمويل صندوق المكافآت", lines: REWARDS.fund(Number(funding.amount)) });
+      });
+    })().catch((err) => ctx.log?.warn?.("verified rewards pool funding could not be posted", { code: err?.code || "ledger_error" }));
+  });
+
   /* ---------- the scan: find quality contributions that happened ---------- */
   let scanning = null;
   const scan = () => (scanning ||= (async () => {
@@ -355,10 +372,13 @@ module.exports = (ctx, opts = {}) => {
   async function fundPool(user, b = {}) {
     if (!piOn()) throw E.off("تمويل صندوق المكافآت متاح بعد تفعيل مدفوعات Pi");
     const amount = toUnits(Number(b.amount)); if (!(amount > 0) || amount > toUnits(1e6)) throw E.bad("مبلغ غير صالح");
+    const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [user.id]);
+    if (!link?.pi_uid) throw new HttpError(409, "اربط حساب Pi أولاً لتمويل الصندوق", "pi_not_linked");
     const fid = id("pf");
-    await db.tx(async (tx) => { await postJournal(tx, { ikey: "fund:" + fid, kind: "rewards_fund", source: "rewards", refId: fid, piTx: str(b.txid, 200) || null, memo: str(b.note, 300) || "تمويل صندوق المكافآت", lines: REWARDS.fund(amount) }); });
-    ctx.audit?.("points_pool_funded", user.id, String(pi(amount)), fid);
-    return { ok: true, id: fid, pool: await pool() };
+    const intent = await ctx.services.pi.createIntent(user, { amount: pi(amount), memo: "تمويل صندوق مكافآت مجتمع بلس", purpose: "fund", refId: fid });
+    await db.run("INSERT INTO points_pool_fundings(id,user_id,pi_uid,intent_id,amount,status,created_at) VALUES($1,$2,$3,$4,$5,'pending',$6)", [fid, user.id, link.pi_uid, intent.id, amount, nowIso()]);
+    ctx.audit?.("points_pool_funding_started", user.id, String(pi(amount)), fid);
+    return { ok: true, id: fid, intent };
   }
   async function decide(user, rid, action, b = {}) {
     const r = await db.get("SELECT * FROM points_redemptions WHERE id=$1", [String(rid).slice(0, 64)]); if (!r) throw E.nf();
@@ -369,7 +389,10 @@ module.exports = (ctx, opts = {}) => {
       throw fail(409, "already_decided", "تم البت في الطلب");
     }
     if (action === "pay") {
-      const txid = str(b.txid, 200, { required: true });
+      const link = await db.get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [r.user_id]);
+      if (!link?.pi_uid) throw new HttpError(409, "العضو لم يربط حساب Pi لاستلام المكافأة", "pi_recipient_not_linked");
+      if (typeof b.paymentId !== "string" || !b.paymentId.trim()) throw E.bad("معرّف دفعة Pi مطلوب");
+      const payment = await ctx.services.pi.verifyExternalPayment(b.paymentId.trim(), { amount: pi(Number(r.amount)), direction: "app_to_user", uid: link.pi_uid });
       const paid = await db.tx(async (tx) => {
         await lockPoints(tx);
         const cancelled = await cancelUnsupportedPending(tx, r.user_id);
@@ -379,9 +402,10 @@ module.exports = (ctx, opts = {}) => {
           if (current?.status === "rejected" && !current.decided_by) return "points_reversed";
           return "already_decided";
         }
-        const claimed = await tx.run("UPDATE points_redemptions SET status='paid', txid=$1, note=$2, decided_by=$3, decided_at=$4 WHERE id=$5 AND status='pending'", [txid, str(b.note, 300) || null, user.id, nowIso(), r.id]);
+        await ctx.services.pi.claimExternalPayment(tx, payment, { purpose: "points_redemption", referenceId: r.id, userId: current.user_id });
+        const claimed = await tx.run("UPDATE points_redemptions SET status='paid', txid=$1, note=$2, decided_by=$3, decided_at=$4 WHERE id=$5 AND status='pending'", [payment.txid, str(b.note, 300) || null, user.id, nowIso(), r.id]);
         if (claimed?.changes !== 1) throw fail(409, "already_decided", "تم البت في الطلب");
-        await postJournal(tx, { ikey: "rpay:" + r.id, kind: "rewards_payout", source: "rewards", refId: "rpay:" + r.id, creatorId: current.user_id, piTx: txid, memo: "مكافأة نقاط المساهمة", lines: REWARDS.payout(Number(current.amount), current.user_id) });
+        await postJournal(tx, { ikey: "rpay:" + r.id, kind: "rewards_payout", source: "rewards", refId: "rpay:" + r.id, creatorId: current.user_id, piTx: payment.txid, memo: "مكافأة نقاط المساهمة", lines: REWARDS.payout(Number(current.amount), current.user_id) });
         return "paid";
       });
       if (paid === "already_decided") throw fail(409, "already_decided", "تم البت في الطلب");

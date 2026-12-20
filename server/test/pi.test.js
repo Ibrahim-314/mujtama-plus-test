@@ -229,7 +229,7 @@ test("approve → complete: owner/network/amount/txid verified with Pi, idempote
   assert.equal((await bob.req("GET", "/api/pi/receipts/" + it.id)).status, 404);
   assert.equal((await admin.req("GET", "/api/pi/receipts/" + it.id)).status, 200, "staff can open any receipt");
   await new Promise(r2 => setTimeout(r2, 20));
-  const ev = events.find(e => e.e === "PI_PAYMENT_COMPLETED" && e.tx === it.id); assert.ok(ev); assert.equal(ev.purpose, "donation"); assert.equal(ev.refId, "post_1");
+  const ev = events.find(e => e.e === "PI_PAYMENT_COMPLETED" && e.tx === it.id); assert.ok(ev); assert.equal(ev.purpose, "donation"); assert.equal(ev.refId, "post_1"); assert.equal(ev.txid, "tx_1", "event carries the verified on-chain txid, not the Pi payment identifier"); assert.equal(ev.paymentId, p.identifier); assert.equal(ev.piUid, alice.uid); assert.equal(ev.direction, "out"); assert.equal(ev.network, "testnet");
   const trail = await db().all("SELECT from_status, to_status, source FROM pi_tx_events WHERE tx_id=$1 ORDER BY id", [it.id]);
   assert.deepEqual(trail.map(t => t.to_status), ["created", "approved", "completed"]);
 });
@@ -553,4 +553,26 @@ test("v2.149.12: /api/pi/diag logs the framed parent host only (sanitised, no pa
     assert.ok(line, "logged"); assert.equal(line.framed, true); assert.equal(line.parent, "mujtamakt6955.pinet.com");
     assert.doesNotMatch(line.parent, /[/<>?=]/, "no path or query characters");
   } finally { process.stdout.write = orig; if (silent !== undefined) process.env.LOG_SILENT = silent; H.app.ctx.rl.w.clear(); }
+});
+
+test("external Pi payment verification checks completed DTO, direction, UID, amount, network and single-use txid", async () => {
+  const p = pay({ uid: alice.uid, amount: 2.5, network: "Pi Testnet" });
+  p.direction = "app_to_user";
+  p.from_address = "G_FROM_VERIFIED";
+  p.to_address = "G_TO_VERIFIED";
+  p.status.developer_completed = true;
+  onChain(p, "chain_verified_external_001", true);
+  const piSvc = H.app.ctx.services.pi;
+  const verified = await piSvc.verifyExternalPayment(p.identifier, { amount: 2.5, direction: "app_to_user", uid: alice.uid });
+  assert.equal(verified.txid, "chain_verified_external_001");
+  assert.equal(verified.uid, alice.uid);
+  assert.equal(verified.toAddress, "G_TO_VERIFIED");
+  await db().tx((tx) => piSvc.claimExternalPayment(tx, verified, { purpose: "test_payout", referenceId: "test_ref_1", userId: alice.id }));
+  await assert.rejects(() => db().tx((tx) => piSvc.claimExternalPayment(tx, verified, { purpose: "test_payout", referenceId: "test_ref_2", userId: alice.id })), /سبق تسجيل معاملة Pi/);
+  await assert.rejects(() => piSvc.verifyExternalPayment(p.identifier, { amount: 2.4, direction: "app_to_user", uid: alice.uid }), (e) => e.code === "pi_payment_mismatch");
+  await assert.rejects(() => piSvc.verifyExternalPayment(p.identifier, { amount: 2.5, direction: "user_to_app", uid: alice.uid }), (e) => e.code === "pi_payment_mismatch");
+  const pending = pay({ uid: alice.uid, amount: 1, network: "Pi Testnet" });
+  pending.direction = "app_to_user"; pending.from_address = "G_FROM"; pending.to_address = "G_TO";
+  onChain(pending, "chain_not_completed", true);
+  await assert.rejects(() => piSvc.verifyExternalPayment(pending.identifier, { amount: 1, direction: "app_to_user", uid: alice.uid }), (e) => e.code === "pi_payment_mismatch");
 });
