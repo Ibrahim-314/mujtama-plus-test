@@ -12,7 +12,7 @@ const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const cssFiles = [...html.matchAll(/<link rel="stylesheet" href="((?:[\w-]+\/)*[\w.-]+\.css)"/g)].map(m => m[1]);
 const jsFiles = [...html.matchAll(/<script src="((?:[\w-]+\/)*[\w.-]+\.js)"/g)].map(m => m[1]).filter(f => !/^i18n-en(plus|extra)?\.js$/.test(f));
 const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
-const stripTokens = css => css.replace(/(?:html)?:root[^{]*\{[^}]*\}/g, "").replace(/@media \(prefers-color-scheme: dark\) \{[^{]*\{[^}]*\} \}/g, "");
+const stripTokens = css => css.replace(/(?:html)?:root[^{]*\{([^{}]*)\}/g, (block, body) => body.split(";").every(d => !d.trim() || d.trim().startsWith("--")) ? "" : block);
 const cssOf = { core: cssFiles.filter(f => !/data-chunk/.test(html.split(f)[1].split(">")[0])).map(read).join("\n"), chunks: cssFiles.filter(f => /data-chunk/.test(html.split(f)[1].split(">")[0])).map(read).join("\n") };
 /* CSS that lazy modules inject from JS (<style> text inside template strings) */
 const jsSrc = Object.fromEntries(jsFiles.map(f => [f, read(f)]));
