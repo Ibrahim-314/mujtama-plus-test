@@ -223,7 +223,7 @@ test("charity donation review: verified approval, verified refund, ineligible ta
     const bad = await addReview("bad");
     const originalVerify = pis.verifyExternalPayment;
     pis.verifyExternalPayment = async (paymentId, expected) => {
-      if (paymentId === bad.paymentId) throw new (require("../lib/core").HttpError)(409, "pi_payment_mismatch", "mismatch");
+      if (paymentId === bad.paymentId) throw new (require("../lib/core").HttpError)(409, "mismatch", "pi_payment_mismatch");
       return originalVerify(paymentId, expected);
     };
     const rejected = await adminC.req("POST", `/api/admin/charity/donations/${bad.did}/review`, { action: "approve" });
