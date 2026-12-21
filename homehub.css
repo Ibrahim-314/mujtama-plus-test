@@ -39,6 +39,12 @@ html:root[data-theme=dark] {
     --mjp-chip-fg: rgb(33 19 60);
   }
 }
+html:not([data-a11y~="contrast"]) body.on-home {
+  --brand-1:var(--mjp-brand-1);--brand-2:var(--mjp-brand-2);--brand-3:var(--mjp-home-accent,var(--mjp-brand-3));
+  --accent:var(--mjp-home-accent,var(--mjp-brand-2));--accent2:var(--mjp-accent-soft);--accent-soft:var(--mjp-accent-soft);
+  --accent-ink:var(--mjp-accent-ink);--info:var(--mjp-brand-2);--hero-grad:var(--mjp-hero-grad);
+  --chip-on-bg:var(--accent);--chip-on-fg:var(--mjp-chip-fg);
+}
 
 body.on-home .topbar .brand-text,
 body.on-home .topbar .icon-btn { color: var(--accent-ink); }
