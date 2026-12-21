@@ -1011,17 +1011,7 @@ a.card > .ei:first-child, .card > span[aria-hidden=true]:first-child > .ei { wid
 .mp-cf-b { display: flex; gap: 10px; }
 .mp-cf-b .btn { flex: 1; min-height: 44px; }
 
-/* Homepage palette is defined in the lazy homehub chunk; keep only core theme mappings here. */
-html:not([data-a11y~="contrast"]) body.on-home {
-  --brand-1: var(--mjp-brand-1);
-  --brand-2: var(--mjp-brand-2);
-  --brand-3: var(--mjp-home-accent, var(--mjp-brand-3));
-  --accent: var(--mjp-home-accent, var(--mjp-brand-2));
-  --accent2: var(--mjp-accent-soft);
-  --accent-soft: var(--mjp-accent-soft);
-  --accent-ink: var(--mjp-accent-ink);
-  --info: var(--mjp-brand-2);
-  --hero-grad: var(--mjp-hero-grad);
-  --chip-on-bg: var(--accent);
-  --chip-on-fg: var(--mjp-chip-fg);
-}
+/* Minimal Home brand fallback survives a failed lazy CSS request. */
+html:not([data-a11y~="contrast"]) body.on-home{--accent:rgb(109 60 244);--accent2:rgb(241 236 255);--accent-ink:rgb(86 48 200)}
+html[data-theme=dark]:not([data-a11y~="contrast"]) body.on-home,
+@media (prefers-color-scheme:dark){html:not([data-theme=light]):not([data-theme=dark]):not([data-a11y~="contrast"]) body.on-home{--accent:rgb(167 139 250);--accent2:rgb(48 35 79);--accent-ink:rgb(212 198 255)}}
