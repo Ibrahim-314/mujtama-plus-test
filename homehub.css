@@ -11,7 +11,7 @@ html[data-theme=dark] :is(.hub, body.on-home #view > .wrap) { --xc-bd: 1px solid
 
 /* ---------- Mujtama+ homepage identity: violet brand layer (phase 1) ---------- */
 /* Scoped to Home only: other product centres keep their existing palette and contracts. */
-:is(.hub, body.on-home #view > .wrap) {
+body.on-home {
   --brand-1: #29164f;
   --brand-2: #6d3cf4;
   --brand-3: #8b5cf6;
@@ -23,7 +23,7 @@ html[data-theme=dark] :is(.hub, body.on-home #view > .wrap) { --xc-bd: 1px solid
   --info: #6d3cf4;
   --hero-grad: linear-gradient(118deg, #241443 0%, #4c278f 48%, #6d3cf4 100%);
 }
-html[data-theme=dark] :is(.hub, body.on-home #view > .wrap) {
+html[data-theme=dark] body.on-home {
   --brand-1: #21133c;
   --brand-2: #8b68ff;
   --brand-3: #a78bfa;
@@ -35,7 +35,7 @@ html[data-theme=dark] :is(.hub, body.on-home #view > .wrap) {
   --hero-grad: linear-gradient(118deg, #21133c 0%, #392064 52%, #5632a6 100%);
 }
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme=light]):not([data-theme=dark]) :is(.hub, body.on-home #view > .wrap) {
+  html:not([data-theme=light]):not([data-theme=dark]) body.on-home {
     --brand-1: #21133c;
     --brand-2: #8b68ff;
     --brand-3: #a78bfa;
