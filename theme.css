@@ -1026,9 +1026,7 @@ a.card > .ei:first-child, .card > span[aria-hidden=true]:first-child > .ei { wid
 html:root[data-theme=dark] {
   --mjp-brand-1: #21133c;
   --mjp-brand-2: #8b68ff;
-  --mjp-home-accent: #a78bfa;
-  --mjp-brand-3: #a78bfa;
-  --mjp-accent-soft: #30234f;
+  --mjp-home-accent: #a78bfa;  --mjp-accent-soft: #30234f;
   --mjp-accent-ink: #d4c6ff;
   --mjp-hero-grad: linear-gradient(118deg, #21133c 0%, #392064 52%, #5632a6 100%);
   --mjp-chip-fg: #21133c;
@@ -1037,9 +1035,7 @@ html:root[data-theme=dark] {
   html:root:not([data-theme=light]):not([data-theme=dark]) {
     --mjp-brand-1: #21133c;
     --mjp-brand-2: #8b68ff;
-  --mjp-home-accent: #a78bfa;
-    --mjp-brand-3: #a78bfa;
-    --mjp-accent-soft: #30234f;
+  --mjp-home-accent: #a78bfa;    --mjp-accent-soft: #30234f;
     --mjp-accent-ink: #d4c6ff;
     --mjp-hero-grad: linear-gradient(118deg, #21133c 0%, #392064 52%, #5632a6 100%);
     --mjp-chip-fg: #21133c;
@@ -1048,7 +1044,7 @@ html:root[data-theme=dark] {
 html:not([data-a11y~="contrast"]) body.on-home {
   --brand-1: var(--mjp-brand-1);
   --brand-2: var(--mjp-brand-2);
-  --brand-3: var(--mjp-brand-3);
+  --brand-3: var(--mjp-home-accent, var(--mjp-brand-3));
   --brand-support: var(--mjp-brand-support);
   --accent: var(--mjp-home-accent, var(--mjp-brand-2));
   --accent2: var(--mjp-accent-soft);
