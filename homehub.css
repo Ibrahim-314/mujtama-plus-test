@@ -1,4 +1,5 @@
-/* v2.224.0 «الرئيسية: بداية أبسط واكتشاف أوضح»\n * v2.155.0 «الرئيسية المتكاملة» (lazy "homehub" chunk). Tokens only; logical properties for RTL/LTR; no horizontal page scroll.
+/* v2.224.0 «الرئيسية: بداية أبسط واكتشاف أوضح»
+ * v2.155.0 «الرئيسية المتكاملة» (lazy "homehub" chunk). Tokens only; logical properties for RTL/LTR; no horizontal page scroll.
  * v2.185.0 «تصميم الرئيسية»: one design layer for the whole Home screen — the hub, the composer, the sticky feed tabs and the feed
  * post card — on Explore's shared scale (v2.181 .xu-* parts, --xc-* tokens, restated here because explore.css is not loaded on
  * Home): section heads fs-lg/800 with a «الكل» link that never leaves its box, cards r-lg + hairline + --sh-1, rails that bleed
