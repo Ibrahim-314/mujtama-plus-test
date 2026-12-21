@@ -309,9 +309,14 @@ module.exports = (ctx, opts = {}) => {
     if (G && (await G.linkedPair(user.id, post.author))) throw fail(403, "linked_accounts", "لا يمكن تقدير منشور حساب مرتبط بحسابك");
     if (G && (await G.blockedBetween(user.id, post.author))) throw fail(403, "blocked", "لا يمكن تقدير هذا المنشور");
     const since = new Date(clock().getTime() - DAY).toISOString();
-    const today = Number((await db.get("SELECT COUNT(*) n FROM mjt_reward_entries WHERE user_id=$1 AND kind='spend' AND source='appreciation' AND created_at >= $2", [user.id, since]))?.n || 0);
-    if (today >= A2.perDay) throw fail(429, "daily_limit", `وصلت حد التقدير اليومي (${A2.perDay})`);
-    const r = await RW().debit(user.id, { amount: amount * UNIT, source: "appreciation", ref: `u:${post.author}:p:${post.id}`, reason: "تقدير", ikey: `appr:${user.id}:${ikeyIn}` });
+    // The daily allowance must be checked after the wallet row is locked, in the same
+    // transaction as the debit. Otherwise concurrent requests can all pass a stale count.
+    const r = await RW().debit(user.id, { amount: amount * UNIT, source: "appreciation", ref: `u:${post.author}:p:${post.id}`, reason: "تقدير", ikey: `appr:${user.id}:${ikeyIn}`,
+      guard: async (t) => {
+        const today = Number((await t.get("SELECT COUNT(*) n FROM mjt_reward_entries WHERE user_id=$1 AND kind='spend' AND source='appreciation' AND created_at >= $2", [user.id, since]))?.n || 0);
+        return today >= A2.perDay ? { skip: "daily_limit" } : null;
+      } });
+    if (r.skipped === "daily_limit") throw fail(429, "daily_limit", `وصلت حد التقدير اليومي (${A2.perDay})`);
     if (r.skipped) throw fail(409, "not_allowed", "تعذّر التقدير الآن");
     if (!r.replayed) { ctx.audit?.("mjt_appreciation", post.id, String(amount), user.id); ctx.realtime?.send?.(post.author, "mjt", { kind: "appreciation", post: post.id }); }
     return { appreciated: true, replayed: !!r.replayed, amount, count: await appreciationCount(post.id), wallet: await wallet(user.id) };
