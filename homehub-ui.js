@@ -1,4 +1,5 @@
-/* v2.224.0 «الرئيسية: بداية أبسط واكتشاف أوضح» — keeps existing feed, personalisation and lazy data paths.\n * v2.155.0 «الرئيسية المتكاملة» (phase 1a) — lazy chunk `homehub` (homehub-ui.js + homehub.css), loaded right after sign-in.
+/* v2.224.0 «الرئيسية: بداية أبسط واكتشاف أوضح» — keeps existing feed, personalisation and lazy data paths.
+ * v2.155.0 «الرئيسية المتكاملة» (phase 1a) — lazy chunk `homehub` (homehub-ui.js + homehub.css), loaded right after sign-in.
  * The Home tab stays the same screen: this chunk adds a hub ABOVE the existing composer + feed (the feed stays last, endless).
  *   fixed top:   search · (stories strip slot) · welcome card (+ MJT balance when the account really has one)
  *   ordered:     quick actions · «يستحق اهتمامك» · communities · opportunities (jobs / freelance / teams & projects)
@@ -166,7 +167,8 @@
   function build() {
     const el = document.createElement("div");
     el.id = "hub"; el.className = "hub"; el.dataset.me = DB.me;
-    el.innerHTML = `<div id="hub-st"></div>${R.welcome()}${visible().map((k) => { try { return R[k](); } catch (e) { console.warn("hub " + k, e); return ""; } }).join("")}
+    el.innerHTML = `<div class="hb-top"><form class="hb-search" role="search" action="#/search"><input type="search" name="q" enterkeyhint="search" autocomplete="off" placeholder="ابحث في مجتمع بلس..." aria-label="ابحث في مجتمع بلس"><button type="submit" class="hb-sb" aria-label="بحث">${ic("search")}</button></form></div>
+      <div id="hub-st"></div>${R.welcome()}${visible().map((k) => { try { return R[k](); } catch (e) { console.warn("hub " + k, e); return ""; } }).join("")}
       <button type="button" class="hb-cust" data-hb="customize">${ic("list")}<span>تخصيص صفحتي الرئيسية</span></button>
       <div class="hb-sh hb-feedh"><h2>من المجتمع</h2></div>`;
     paintBg(el); bind(el);
@@ -223,6 +225,7 @@
 
   /* ---------- actions ---------- */
   function bind(el) {
+    el.querySelector(".hb-search").addEventListener("submit", (e) => { e.preventDefault(); const q = e.target.q.value.trim(); location.hash = q ? "#/search/" + enc(q) : "#/search"; });
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-hb]"); if (!b) return;
       const a = b.dataset.hb;
