@@ -388,8 +388,15 @@ module.exports = (ctx, opts = {}) => {
   /** shared by complete / incomplete / reconcile: finish a payment Pi has a verified txid for */
   async function finish(tx, p, txid, source) {
     if (!p.status?.developer_completed) await postPayment(p.identifier, "complete", { txid });
-    await move(tx, "completed", ["created", "approved"], source, { txid, error: null });
-    return txById(tx.id);
+    // A verified Pi completion is authoritative even if a racing cancel request won the local CAS.
+    // Re-read after the remote call and allow this verified completion to repair a stale local cancelled state.
+    const current = await txById(tx.id);
+    if (!current) throw E.nf("سجل الدفعة غير موجود");
+    if (current.status === "completed") return current;
+    const changed = await move(current, "completed", ["created", "approved", "cancelled"], source, { txid, error: null });
+    const latest = changed ? await txById(tx.id) : await txById(tx.id);
+    if (!latest || latest.status !== "completed") throw E.conflict("تعذر تثبيت اكتمال الدفعة؛ ستعاد محاولة التسوية");
+    return latest;
   }
   async function complete(user, paymentId, txidIn) {
     requirePayments();
@@ -399,7 +406,7 @@ module.exports = (ctx, opts = {}) => {
     let tx = await txByPayment(paymentId);
     if (tx && tx.user_id !== user.id) throw E.forbid("الدفعة لا تخص حسابك");
     if (tx?.status === "completed") { if (tx.txid !== txid) throw E.conflict("الدفعة مكتملة بمعاملة مختلفة"); return { ok: true, id: tx.id, status: "completed", receipt: await receiptOf(tx) }; }
-    if (tx && ["cancelled", "refunded", "failed"].includes(tx.status)) throw E.conflict("لا يمكن إكمال هذه الدفعة (" + tx.status + ")");
+    if (tx && ["refunded", "failed"].includes(tx.status)) throw E.conflict("لا يمكن إكمال هذه الدفعة (" + tx.status + ")");
     const p = await getPayment(paymentId);
     const pre = mismatch(p, null, l); if (pre) throw E.forbid(MISMATCH_MSG[pre]);
     if (!tx) tx = await bind(user, p, l, "client");
@@ -445,9 +452,14 @@ module.exports = (ctx, opts = {}) => {
     const p = await getPayment(paymentId); // the client copy is never trusted beyond its identifier
     const pre = mismatch(p, null, l); if (pre) throw E.forbid(MISMATCH_MSG[pre]);
     let tx = await bind(user, p, l, "incomplete");
-    if (tx.status === "completed" || tx.status === "cancelled" || tx.status === "refunded") return { ok: true, id: tx.id, status: tx.status, txid: tx.txid || null };
-    if (piCancelled(p)) { await move(tx, "cancelled", ["created", "approved", "failed"], "incomplete", { detail: "cancelled on Pi" }); return { ok: true, id: tx.id, status: "cancelled", txid: null }; }
+    if (tx.status === "completed" || tx.status === "refunded") return { ok: true, id: tx.id, status: tx.status, txid: tx.txid || null };
     const v = verifiedTxid(p);
+    if (tx.status === "cancelled" && v && p.status?.developer_completed) {
+      tx = await finish(tx, p, v, "incomplete");
+      return { ok: true, id: tx.id, status: tx.status, txid: tx.txid || v };
+    }
+    if (tx.status === "cancelled") return { ok: true, id: tx.id, status: "cancelled", txid: null };
+    if (piCancelled(p)) { await move(tx, "cancelled", ["created", "approved", "failed"], "incomplete", { detail: "cancelled on Pi" }); return { ok: true, id: tx.id, status: "cancelled", txid: null }; }
     if (v) {
       const bad = mismatch(p, tx, l);
       if (bad) { await move(tx, "failed", ["created", "approved"], "incomplete", { error: bad }); throw E.conflict(MISMATCH_MSG[bad]); }
@@ -535,7 +547,10 @@ module.exports = (ctx, opts = {}) => {
             else if (!v) note(t, "not_verified_on_pi", remote, false);
             else matched++;
           } else if (t.status === "cancelled") {
-            if (v) note(t, "verified_but_cancelled_locally", remote, false); else matched++;
+            if (v && p.status?.developer_completed) {
+              const repaired = await finish(t, p, v, "reconcile");
+              note(t, "verified_but_cancelled_locally", remote, repaired.status === "completed");
+            } else if (v) note(t, "verified_but_cancelled_locally", remote, false); else matched++;
           } else if (t.status === "failed") {
             matched++;
           } else if (remote === "cancelled") {
