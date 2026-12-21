@@ -15,7 +15,7 @@ test("hub: 7 default sections in order, optional ones hidden, feed last, no dupl
   await onboard(p, S.base, "hub_one", "عضو الرئيسية"); await seedDiscovery(S.app.ctx, p); await p.reload(); await dismissTour(p); await home(p);
   await p.waitForTimeout(800);
   assert.ok(await p.$("#view .hub .hb-search input[type=search]"), "search box");
-  assert.deepEqual(await sections(p), ["welcome", "quick", "attention", "communities", "opps"], "default sections (search is the form above them)");
+  assert.deepEqual(await sections(p), ["welcome", "quick", "centers", "attention", "communities", "opps"], "default sections (search is the form above them)");
   assert.equal(await p.$$eval("#hb-s-quick .hb-q", (x) => x.length), 6, "6 quick actions");
   for (const k of ["studio", "learn", "ai"]) assert.equal(await p.$(`#hb-s-${k}`), null, k + " hidden by default");
   assert.equal(await p.evaluate(() => document.querySelector("#view .hub").nextElementSibling.id), "hcomp", "composer + feed after the hub");
@@ -46,19 +46,19 @@ test("customize: show/hide + reorder + reset, saved in prefs and restored on a f
   assert.deepEqual(await axeRun(p, "#sheet"), [], "axe customize sheet");
   await p.check('.hb-cz input[data-k="studio"]');
   await p.uncheck('.hb-cz input[data-k="communities"]');
-  await p.click('.hb-cz [data-up="3"]'); /* opps above communities */
-  await p.click('.hb-cz [data-up="2"]'); /* opps above attention */
+  await p.click('.hb-cz [data-up="4"]'); /* opps above communities */
+  await p.click('.hb-cz [data-up="3"]'); /* opps above attention */
   await p.click('.hb-cz [data-cz="save"]'); await p.waitForTimeout(700);
-  assert.deepEqual(await sections(p), ["welcome", "quick", "opps", "attention", "studio"]);
+  assert.deepEqual(await sections(p), ["welcome", "quick", "centers", "opps", "attention", "studio"]);
   const saved = await p.evaluate(async () => (await (await fetch("/api/prefs?ns=home", { headers: { "X-Requested-With": "mujtama" } })).json()).prefs.home.layout);
-  assert.deepEqual(saved.order.slice(0, 4), ["quick", "opps", "attention", "communities"]); assert.ok(saved.hidden.includes("communities") && !saved.hidden.includes("studio"));
+  assert.deepEqual(saved.order.slice(0, 5), ["quick", "centers", "opps", "attention", "communities"]); assert.ok(saved.hidden.includes("communities") && !saved.hidden.includes("studio"));
   /* a fresh device: same session cookie, empty localStorage → the layout comes back from the server */
   const st = await c.storageState(); st.origins = [];
   const c2 = await S.browser.newContext({ ...MOBILE, storageState: st }); const p2 = await c2.newPage(); p2.on("pageerror", (e) => errs.push(e.message));
-  await home(p2); await p2.waitForFunction(() => [...document.querySelectorAll("#view .hub > section")].map((x) => x.id).join() === "hb-s-welcome,hb-s-quick,hb-s-opps,hb-s-attention,hb-s-studio", null, { timeout: 8000 });
+  await home(p2); await p2.waitForFunction(() => [...document.querySelectorAll("#view .hub > section")].map((x) => x.id).join() === "hb-s-welcome,hb-s-quick,hb-s-centers,hb-s-opps,hb-s-attention,hb-s-studio", null, { timeout: 8000 });
   /* reset */
   await p2.click("#view .hub [data-hb=customize]"); await p2.waitForSelector(".hb-cz"); await p2.click('.hb-cz [data-cz="reset"]'); await p2.click('.hb-cz [data-cz="save"]'); await p2.waitForTimeout(600);
-  assert.deepEqual(await sections(p2), ["welcome", "quick", "attention", "communities", "opps"]);
+  assert.deepEqual(await sections(p2), ["welcome", "quick", "centers", "attention", "communities", "opps"]);
   /* English UI */
   await p2.evaluate(() => (window.MPI18n ? Promise.resolve() : window.MPChunks.load("i18n")).then(() => window.MPI18n.setLang("en"))); await home(p2); await p2.waitForTimeout(1200);
   assert.equal((await p2.textContent("#view .hub [data-hb=customize]")).trim(), "Customize my Home");
