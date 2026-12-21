@@ -18,7 +18,7 @@ const cssOf = { core: cssFiles.filter(f => !/data-chunk/.test(html.split(f)[1].s
 const jsSrc = Object.fromEntries(jsFiles.map(f => [f, read(f)]));
 cssOf.injected = Object.values(jsSrc).map(s => (s.match(/[.#][\w-]+\s*\{[^{}`]*\}/g) || []).join("\n")).join("\n");
 const distinct = (re, s) => new Set([...s.matchAll(re)].map(m => m[1].trim().replace(/\s*!important/, "")));
-const all = stripTokens(cssOf.core) + "\n" + cssOf.chunks + "\n" + cssOf.injected;
+const all = stripTokens(cssOf.core) + "\n" + stripTokens(cssOf.chunks) + "\n" + cssOf.injected;
 const emojiRe = /\p{Extended_Pictographic}/gu;
 const m = {
   hexCore: (stripTokens(cssOf.core).match(/#[0-9a-fA-F]{3,8}\b/g) || []).length,
