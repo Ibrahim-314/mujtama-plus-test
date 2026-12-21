@@ -304,3 +304,40 @@ test("Free / Plus quotas unchanged; shared ledger still verifies", async () => {
   assert.deepEqual(Object.fromEntries(Object.entries(L.limits).map(([kk, x]) => [kk, [x.free, x.plus]])), { saved_searches: [25, 100], collections: [50, 200], quiz_attempts_daily: [10, 30], teams_owned: [5, 20], team_members: [50, 150] });
   const v = await H.app.ctx.services.mjt.verify(); assert.equal(v.ok, true, v.problems.join(","));
 });
+
+
+test("appreciation daily cap is serialized with the wallet debit", async () => {
+  const author = await mk("sv_appr_author");
+  const sender = await mk("sv_appr_sender");
+  clear();
+  const made = await author.req("POST", "/api/posts", { text: "منشور لاختبار حد التقدير المتزامن" });
+  assert.equal(made.status, 200, made.error);
+  const postId = made.post.id;
+  const repLevels = H.app.ctx.services.repLevels;
+  const originalUnified = repLevels.unified;
+  repLevels.unified = async () => ({ level: 2 });
+  try {
+    const perDay = require("../config/app-defaults").mjt.services.appreciation.perDay;
+    await fund(sender.id, perDay * 5 + 5);
+    const since = new Date(Date.now() - 24 * 60 * 60e3).toISOString();
+    for (let i = 0; i < perDay - 1; i++) {
+      await RW().debit(sender.id, { amount: 5 * UNIT, source: "appreciation", ref: `u:${author.id}:p:seed-${i}`,
+        reason: "تقدير سابق", ikey: `appr:${sender.id}:seed-${i}` });
+    }
+    const before = await bal(sender.id);
+    const results = await Promise.all([
+      SV().appreciate(sender, postId, { amount: 5, ikey: key("cap-a") }).then(value => ({ ok: true, value }), error => ({ ok: false, error })),
+      SV().appreciate(sender, postId, { amount: 5, ikey: key("cap-b") }).then(value => ({ ok: true, value }), error => ({ ok: false, error }))
+    ]);
+    assert.equal(results.filter(x => x.ok).length, 1, JSON.stringify(results.map(x => x.ok ? "ok" : x.error.code)));
+    const rejected = results.find(x => !x.ok);
+    assert.equal(rejected.error.code, "daily_limit");
+    const count = await n("SELECT COUNT(*) n FROM mjt_reward_entries WHERE user_id=$1 AND kind='spend' AND source='appreciation' AND created_at >= $2", [sender.id, since]);
+    assert.equal(count, perDay, "the daily limit is reached exactly, never exceeded");
+    assert.equal(before - await bal(sender.id), 5 * UNIT, "only one concurrent appreciation is charged");
+    const verify = await H.app.ctx.services.mjt.verify();
+    assert.equal(verify.ok, true, verify.problems?.join(","));
+  } finally {
+    repLevels.unified = originalUnified;
+  }
+});
