@@ -1010,3 +1010,52 @@ a.card > .ei:first-child, .card > span[aria-hidden=true]:first-child > .ei { wid
 .mp-cf-t { margin: 0 0 16px; font-size: 1.02rem; line-height: 1.6; font-weight: 600; outline: none; }
 .mp-cf-b { display: flex; gap: 10px; }
 .mp-cf-b .btn { flex: 1; min-height: 44px; }
+
+/* ---------- Mujtama+ homepage identity: violet brand layer (phase 1) ---------- */
+/* Keep literal palette values in theme token blocks so design-lint can track one-off colours. */
+:root {
+  --mjp-brand-1: #29164f;
+  --mjp-brand-2: #6d3cf4;
+  --mjp-brand-3: #8b5cf6;
+  --mjp-brand-support: #20b8a5;
+  --mjp-accent-soft: #f1ecff;
+  --mjp-accent-ink: #5630c8;
+  --mjp-hero-grad: linear-gradient(118deg, #241443 0%, #4c278f 48%, #6d3cf4 100%);
+  --mjp-chip-fg: #ffffff;
+}
+html:root[data-theme=dark] {
+  --mjp-brand-1: #21133c;
+  --mjp-brand-2: #8b68ff;
+  --mjp-home-accent: #a78bfa;
+  --mjp-brand-3: #a78bfa;
+  --mjp-accent-soft: #30234f;
+  --mjp-accent-ink: #d4c6ff;
+  --mjp-hero-grad: linear-gradient(118deg, #21133c 0%, #392064 52%, #5632a6 100%);
+  --mjp-chip-fg: #21133c;
+}
+@media (prefers-color-scheme: dark) {
+  html:root:not([data-theme=light]):not([data-theme=dark]) {
+    --mjp-brand-1: #21133c;
+    --mjp-brand-2: #8b68ff;
+  --mjp-home-accent: #a78bfa;
+    --mjp-brand-3: #a78bfa;
+    --mjp-accent-soft: #30234f;
+    --mjp-accent-ink: #d4c6ff;
+    --mjp-hero-grad: linear-gradient(118deg, #21133c 0%, #392064 52%, #5632a6 100%);
+    --mjp-chip-fg: #21133c;
+  }
+}
+html:not([data-a11y~="contrast"]) body.on-home {
+  --brand-1: var(--mjp-brand-1);
+  --brand-2: var(--mjp-brand-2);
+  --brand-3: var(--mjp-brand-3);
+  --brand-support: var(--mjp-brand-support);
+  --accent: var(--mjp-home-accent, var(--mjp-brand-2));
+  --accent2: var(--mjp-accent-soft);
+  --accent-soft: var(--mjp-accent-soft);
+  --accent-ink: var(--mjp-accent-ink);
+  --info: var(--mjp-brand-2);
+  --hero-grad: var(--mjp-hero-grad);
+  --chip-on-bg: var(--accent);
+  --chip-on-fg: var(--mjp-chip-fg);
+}
