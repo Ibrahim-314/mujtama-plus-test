@@ -1,6 +1,6 @@
 /* Performance budget (Phase 5): fails CI when the compressed bundle grows past its budget. */
 import fs from "node:fs";
-const BUDGET = { js: 90 * 1024, css: 16 * 1024, html: 4 * 1024 }; // brotli bytes (css 14→16 KB in v2.53: design-evolution layer — card/chip/tab tokens, Lucide sizing, empty-state art)
+const BUDGET = { js: 90 * 1024, css: 17 * 1024, html: 4 * 1024 }; // brotli bytes (css 16→17 KB: approved Home visual-identity allowance; keep monitoring Brotli size)
 const b = JSON.parse(fs.readFileSync(new URL("../dist/build.json", import.meta.url)));
 /* v2.70: the lazy «hls» chunk is the vendored hls.js light build (~98 KB br), fetched only when a video plays through
  * hls.js — never by the core bundle — so it has its own ceiling instead of the 90 KB per-chunk one. */
