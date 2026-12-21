@@ -8,7 +8,7 @@ const { startStack, onboard, MOBILE } = require("./harness");
 let S;
 test.before(async () => { process.env.SEED_ROOT = require("node:path").join(__dirname, "..", ".."); S = await startStack({ seedDemo: true }); });
 test.after(async () => { await S.close(); });
-const ALL = { order: ["quick", "attention", "communities", "opps", "studio", "learn", "ai"], hidden: [] };
+const ALL = { order: ["quick", "centers", "attention", "communities", "opps", "studio", "learn", "ai"], hidden: [] };
 async function open(name, o = {}) {
   const c = await S.browser.newContext({ ...MOBILE, timezoneId: "Asia/Riyadh", reducedMotion: o.motion || "reduce", colorScheme: o.dark ? "dark" : "light" });
   const p = await c.newPage(); const errors = []; p.on("pageerror", (e) => errors.push(e.message));
