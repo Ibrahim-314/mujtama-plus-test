@@ -266,6 +266,30 @@ test("cancel: approved payment cancelled on Pi and locally, idempotent, cannot c
   await new Promise(r => setTimeout(r, 20)); assert.ok(events.some(e => e.e === "PI_PAYMENT_CANCELLED" && e.tx === it.id));
 });
 
+test("verified Pi completion repairs a stale local cancellation through complete and incomplete retries", async () => {
+  const one = await startPayment(alice, 1.25);
+  await alice.req("POST", "/api/pi/payments/approve", { paymentId: one.p.identifier });
+  onChain(one.p, "tx_cancel_race_1");
+  one.p.status.developer_completed = true;
+  await db().run("UPDATE pi_transactions SET status='cancelled' WHERE id=$1", [one.it.id]);
+  const fixed = await alice.req("POST", "/api/pi/payments/complete", { paymentId: one.p.identifier, txid: "tx_cancel_race_1" });
+  assert.equal(fixed.status, 200, fixed.error);
+  assert.equal(fixed.status === 200 && fixed.body.status, "completed");
+  assert.equal((await db().get("SELECT status,txid FROM pi_transactions WHERE id=$1", [one.it.id])).status, "completed");
+  assert.equal((await db().get("SELECT COUNT(*) n FROM pi_tx_events WHERE tx_id=$1 AND to_status='completed'", [one.it.id])).n, 1);
+
+  const two = await startPayment(alice, 1.5);
+  await alice.req("POST", "/api/pi/payments/approve", { paymentId: two.p.identifier });
+  onChain(two.p, "tx_cancel_race_2");
+  two.p.status.developer_completed = true;
+  await db().run("UPDATE pi_transactions SET status='cancelled' WHERE id=$1", [two.it.id]);
+  const recovered = await alice.req("POST", "/api/pi/payments/incomplete", { payment: { identifier: two.p.identifier } });
+  assert.equal(recovered.status, 200, recovered.error);
+  assert.equal(recovered.body.status, "completed");
+  assert.equal((await db().get("SELECT status,txid FROM pi_transactions WHERE id=$1", [two.it.id])).status, "completed");
+  assert.equal((await db().get("SELECT COUNT(*) n FROM pi_tx_events WHERE tx_id=$1 AND to_status='completed'", [two.it.id])).n, 1);
+});
+
 test("incomplete payments: verified txid → completed once; no transaction → cancelled; unverified txid → pending", async () => {
   const { it, p } = await startPayment(alice, 4);
   await alice.req("POST", "/api/pi/payments/approve", { paymentId: p.identifier }); onChain(p, "tx_inc");
