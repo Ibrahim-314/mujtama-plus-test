@@ -1011,7 +1011,5 @@ a.card > .ei:first-child, .card > span[aria-hidden=true]:first-child > .ei { wid
 .mp-cf-b { display: flex; gap: 10px; }
 .mp-cf-b .btn { flex: 1; min-height: 44px; }
 
-/* Minimal Home brand fallback survives a failed lazy CSS request. */
-html:not([data-a11y~="contrast"]) body.on-home{--accent:rgb(109 60 244);--accent2:rgb(241 236 255);--accent-ink:rgb(86 48 200)}
-html[data-theme=dark]:not([data-a11y~="contrast"]) body.on-home{--accent:rgb(167 139 250);--accent2:rgb(48 35 79);--accent-ink:rgb(212 198 255)}
-@media (prefers-color-scheme:dark){html:not([data-theme=light]):not([data-theme=dark]):not([data-a11y~="contrast"]) body.on-home{--accent:rgb(167 139 250);--accent2:rgb(48 35 79);--accent-ink:rgb(212 198 255)}}
+/* Home fallback survives a failed lazy CSS request; light-dark follows the root color-scheme. */
+html:not([data-a11y~="contrast"]) body.on-home{--accent:light-dark(#6d3cf4,#a78bfa);--accent2:light-dark(#f1ecff,#30234f);--accent-ink:light-dark(#5630c8,#d4c6ff);--brand-2:var(--accent);--chip-on-bg:var(--accent);--chip-on-fg:light-dark(#fff,#21133c);--hero-grad:linear-gradient(118deg,light-dark(#241443,#21133c),light-dark(#4c278f,#392064),light-dark(#6d3cf4,#5632a6))}
