@@ -182,6 +182,65 @@ test("suspend pauses campaigns and closes opportunities; end job; audit", async 
   assert.ok(await db().get("SELECT 1 x FROM audit_log WHERE action='charity_org_suspended' AND target=$1", [org.id]));
 });
 
+test("charity donation review: verified approval, verified refund, ineligible target and idempotency", async () => {
+  const pis = H.app.ctx.services.pi, enabled = pis.enabled, verify = pis.verifyExternalPayment;
+  pis.enabled = () => true;
+  const verified = [];
+  pis.verifyExternalPayment = async (paymentId, expected) => {
+    verified.push({ paymentId, ...expected });
+    return { paymentId, txid: "verified_" + paymentId, amount: expected.amount, direction: expected.direction, network: "Pi Testnet", uid: expected.uid, fromAddress: "G_FROM_TEST", toAddress: "G_TO_TEST" };
+  };
+  try {
+    await db().run("INSERT INTO pi_links(user_id,pi_uid,pi_username,network,linked_at) VALUES($1,$2,$3,'testnet',$4) ON CONFLICT(user_id) DO UPDATE SET pi_uid=excluded.pi_uid", [donor.id, "uid_charity_donor", "ch_donor", new Date(NOW).toISOString()]);
+    const body = { ...CAMP, title: "مساعدة الأسر المحتاجة في جدة", startsAt: new Date(NOW - DAY).toISOString(), endsAt: new Date(NOW + 30 * DAY).toISOString() };
+    const created = await owner.req("POST", `/api/charity/orgs/${org.id}/campaigns`, body); assert.equal(created.status, 200, created.error);
+    const cid = created.campaign.id;
+    assert.equal((await owner.req("PUT", "/api/charity/campaigns/" + cid, { submit: true })).status, 200);
+    assert.equal((await adminC.req("POST", `/api/admin/charity/campaigns/${cid}`, { action: "approve" })).status, 200);
+    const addReview = async (suffix) => {
+      const did = "cdn_review_" + suffix, intent = "pit_review_" + suffix, paymentId = "payment_review_" + suffix;
+      await db().run("INSERT INTO charity_donations(id,campaign_id,user_id,amount,anonymous,intent_id,status,created_at,completed_at,review_reason) VALUES($1,$2,$3,$4,0,$5,'review',$6,$6,'campaign_not_live')", [did, cid, donor.id, 1000000000, intent, new Date(NOW).toISOString()]);
+      await db().run("INSERT INTO pi_transactions(id,user_id,payment_id,pi_uid,amount,memo,purpose,ref_id,direction,network,status,meta,created_at,updated_at,completed_at) VALUES($1,$2,$3,$4,100,'تبرع تجريبي','charity',$5,'out','testnet','completed',$6,$7,$7,$7)", [intent, donor.id, paymentId, "uid_charity_donor", did, {}, new Date(NOW).toISOString()]);
+      return { did, intent, paymentId };
+    };
+    const approve = await addReview("approve");
+    const approved = await adminC.req("POST", `/api/admin/charity/donations/${approve.did}/review`, { action: "approve" });
+    assert.equal(approved.status, 200, approved.error); assert.equal(approved.donationStatus, "completed");
+    assert.equal((await db().get("SELECT status,reviewed_by,reviewed_at FROM charity_donations WHERE id=$1", [approve.did])).status, "completed");
+    assert.ok(await db().get("SELECT 1 x FROM pi_external_tx_claims WHERE payment_id=$1 AND purpose='charity_donation'", [approve.paymentId]));
+    const notificationCount = (await kinds(donor.id)).filter((x) => x === "charity_donation_completed").length;
+    const again = await adminC.req("POST", `/api/admin/charity/donations/${approve.did}/review`, { action: "approve" });
+    assert.equal(again.status, 200); assert.equal(again.alreadyResolved, true);
+    assert.equal((await kinds(donor.id)).filter((x) => x === "charity_donation_completed").length, notificationCount);
+
+    const refund = await addReview("refund");
+    const refunded = await adminC.req("POST", `/api/admin/charity/donations/${refund.did}/review`, { action: "refund", paymentId: "payment_refund_out" });
+    assert.equal(refunded.status, 200, refunded.error); assert.equal(refunded.donationStatus, "refunded");
+    assert.ok(await db().get("SELECT 1 x FROM pi_external_tx_claims WHERE payment_id=$1 AND purpose='charity_donation_refund'", ["payment_refund_out"]));
+    const mine = await donor.req("GET", "/api/charity/me");
+    assert.ok(mine.donations.some((d) => d.status === "refunded" && d.refundTxid === "verified_payment_refund_out"));
+
+    const bad = await addReview("bad");
+    const originalVerify = pis.verifyExternalPayment;
+    pis.verifyExternalPayment = async (paymentId, expected) => {
+      if (paymentId === bad.paymentId) throw new (require("../lib/core").HttpError)(409, "mismatch", "pi_payment_mismatch");
+      return originalVerify(paymentId, expected);
+    };
+    const rejected = await adminC.req("POST", `/api/admin/charity/donations/${bad.did}/review`, { action: "approve" });
+    assert.equal(rejected.status, 409);
+    assert.equal((await db().get("SELECT status FROM charity_donations WHERE id=$1", [bad.did])).status, "review");
+
+    const held = await addReview("held");
+    await adminC.req("POST", `/api/admin/charity/campaigns/${cid}`, { action: "pause", reason: "اختبار الإيقاف" });
+    pis.verifyExternalPayment = originalVerify;
+    const cannotApprove = await adminC.req("POST", `/api/admin/charity/donations/${held.did}/review`, { action: "approve" });
+    assert.equal(cannotApprove.status, 409);
+    assert.equal((await db().get("SELECT status FROM charity_donations WHERE id=$1", [held.did])).status, "review");
+    assert.ok(verified.some((x) => x.paymentId === approve.paymentId && x.direction === "user_to_app"));
+    assert.ok(verified.some((x) => x.paymentId === "payment_refund_out" && x.direction === "app_to_user"));
+  } finally { pis.enabled = enabled; pis.verifyExternalPayment = verify; }
+});
+
 test("054: phase 65 fund amounts above 214.7 π no longer overflow on PostgreSQL", async () => {
   const r = await adminC.req("POST", "/api/admin/fund/rounds", { title: "جولة كبيرة للمحتوى التعليمي", descr: "منح لدعم سلاسل تعليمية عربية مفتوحة للجميع.", categories: ["education"], budget: 5000, maxGrant: 1000, opensAt: new Date(Date.now() - DAY).toISOString(), closesAt: new Date(Date.now() + 20 * DAY).toISOString() });
   assert.equal(r.status, 200, r.error); assert.equal(r.round.budget, 5000);
