@@ -135,16 +135,21 @@ module.exports = (ctx, opts = {}) => {
 
   /* ======================= limits ======================= */
   /** Pi committed by `uid` in the last 24 h (tips + support months that are not cancelled/rejected) */
-  async function sentLastDay(uid, at) {
+  // Serialize all outgoing tip/support reservations per supporter. SQLite's transaction
+  // adapter serializes transactions on its single connection; PostgreSQL needs a row lock.
+  async function lockSupporter(tx, uid) {
+    if (db.dialect === "postgres") await tx.get("SELECT id FROM users WHERE id=$1 FOR UPDATE", [uid]);
+  }
+  async function sentLastDay(uid, at, q = db) {
     const since = new Date(at - DAY).toISOString();
-    const a = await db.get("SELECT COALESCE(SUM(amount),0) AS s FROM tips WHERE sender_id=$1 AND created_at >= $2 AND status NOT IN ('cancelled','rejected')", [uid, since]);
-    const b = await db.get("SELECT COALESCE(SUM(amount),0) AS s FROM support_payments WHERE supporter_id=$1 AND created_at >= $2 AND status NOT IN ('cancelled')", [uid, since]);
+    const a = await q.get("SELECT COALESCE(SUM(amount),0) AS s FROM tips WHERE sender_id=$1 AND created_at >= $2 AND status NOT IN ('cancelled','rejected')", [uid, since]);
+    const b = await q.get("SELECT COALESCE(SUM(amount),0) AS s FROM support_payments WHERE supporter_id=$1 AND created_at >= $2 AND status NOT IN ('cancelled')", [uid, since]);
     return Number(a.s) + Number(b.s);
   }
-  async function checkDaily(sender, units, at) {
+  async function checkDaily(sender, units, at, q = db) {
     const young = at - Date.parse(sender.created_at) < cfg.newDays * DAY;
     const cap = young ? Math.min(cfg.newDaily, cfg.maxDaily) : cfg.maxDaily;
-    if ((await sentLastDay(sender.id, at)) + units > cap)
+    if ((await sentLastDay(sender.id, at, q)) + units > cap)
       throw fail(429, "tip_daily_limit", young ? `الحسابات الجديدة يمكنها إرسال ${pi(cap)} Pi يومياً كحد أقصى` : `تجاوزت الحد اليومي (${pi(cap)} Pi)`);
   }
   /** shared checks for tips and support: creator exists + opted in, not self, no minors, no blocks */
@@ -192,14 +197,22 @@ module.exports = (ctx, opts = {}) => {
     }
     const message = str(b.message, 280) || null;
     const at = clock().getTime();
+    // Fast preflight for the common non-racing case. The authoritative checks and
+    // reservation are repeated under the supporter lock below.
     const hour = await db.get("SELECT COUNT(*) AS n FROM tips WHERE sender_id=$1 AND created_at >= $2 AND status <> 'cancelled'", [sender.id, new Date(at - HOUR).toISOString()]);
     if (Number(hour.n) >= cfg.maxHourly) throw fail(429, "tip_hourly_limit", `الحد الأقصى ${cfg.maxHourly} إكرامية في الساعة`);
     await checkDaily(sender, units, at);
     const hold = await holdReason(sender, units, at);
     const intent = await pis.createIntent(user, { amount: pi(units), memo: `إكرامية إلى @${creator.handle}`, purpose: "tip", refId: postId || creator.id });
     const tipId = id("tip");
-    await db.run("INSERT INTO tips(id,sender_id,creator_id,post_id,amount,fee,message,anonymous,show_amount,intent_id,status,hold_reason,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,$12)",
-      [tipId, sender.id, creator.id, postId, units, feeOf(units), message, bool(b.anonymous) ? 1 : 0, bool(b.showAmount) ? 1 : 0, intent.id, hold, new Date(at).toISOString()]);
+    await db.tx(async (tx) => {
+      await lockSupporter(tx, sender.id);
+      const lockedHour = await tx.get("SELECT COUNT(*) AS n FROM tips WHERE sender_id=$1 AND created_at >= $2 AND status <> 'cancelled'", [sender.id, new Date(at - HOUR).toISOString()]);
+      if (Number(lockedHour.n) >= cfg.maxHourly) throw fail(429, "tip_hourly_limit", `الحد الأقصى ${cfg.maxHourly} إكرامية في الساعة`);
+      await checkDaily(sender, units, at, tx);
+      await tx.run("INSERT INTO tips(id,sender_id,creator_id,post_id,amount,fee,message,anonymous,show_amount,intent_id,status,hold_reason,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,$12)",
+        [tipId, sender.id, creator.id, postId, units, feeOf(units), message, bool(b.anonymous) ? 1 : 0, bool(b.showAmount) ? 1 : 0, intent.id, hold, new Date(at).toISOString()]);
+    });
     return { intent: { id: intent.id, amount: intent.amount, memo: intent.memo, metadata: intent.metadata }, tipId };
   }
 
@@ -299,6 +312,8 @@ module.exports = (ctx, opts = {}) => {
     const tier = await db.get("SELECT * FROM creator_tiers WHERE id=$1 AND creator_id=$2 AND active=1", [str(String(b.tierId ?? ""), 100, { required: true }), creator.id]);
     if (!tier) throw E.nf("المستوى غير موجود");
     const at = clock().getTime();
+    // Keep the preflight cheap, then repeat every state/limit check while holding
+    // the same per-supporter lock used by one-off tips.
     let sub = await db.get("SELECT * FROM support_subscriptions WHERE supporter_id=$1 AND creator_id=$2", [sender.id, creator.id]);
     if (sub && sub.state === "active" && stateOf(sub, at) === "active") throw fail(409, "support_active", "دعمك فعّال؛ يمكنك التجديد قبل انتهائه بثلاثة أيام");
     if (sub) {
@@ -308,28 +323,38 @@ module.exports = (ctx, opts = {}) => {
     await checkDaily(sender, Number(tier.amount), at);
     const intent = await pis.createIntent(user, { amount: pi(tier.amount), memo: `دعم شهري لـ @${creator.handle} — ${tier.name}`.slice(0, 200), purpose: "subscription", refId: creator.id });
     const t = new Date(at).toISOString();
-    if (!sub) {
-      await db.run("INSERT INTO support_subscriptions(id,supporter_id,creator_id,tier_id,tier_name,amount,state,anonymous,show_amount,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,'pending',$7,$8,$9,$9) ON CONFLICT DO NOTHING",
-        [id("sup"), sender.id, creator.id, tier.id, tier.name, Number(tier.amount), bool(b.anonymous) ? 1 : 0, bool(b.showAmount) ? 1 : 0, t]);
-      sub = await db.get("SELECT * FROM support_subscriptions WHERE supporter_id=$1 AND creator_id=$2", [sender.id, creator.id]);
-    } else {
-      const anonymous = b.anonymous === undefined ? sub.anonymous : bool(b.anonymous) ? 1 : 0;
-      const showAmount = b.showAmount === undefined ? sub.show_amount : bool(b.showAmount) ? 1 : 0;
-      if (sub.state === "cancelled" || sub.state === "lapsed") {
-        // Restart only after every earlier payment is terminal. Historical months
-        // remain in support_payments; this row now represents the new pending cycle.
-        const r = await db.run("UPDATE support_subscriptions SET tier_id=$1,tier_name=$2,amount=$3,state='pending',anonymous=$4,show_amount=$5,started_at=NULL,active_until=NULL,last_paid_at=NULL,cancelled_at=NULL,lapsed_at=NULL,reminded_for=NULL,updated_at=$6 WHERE id=$7 AND state=$8 AND NOT EXISTS (SELECT 1 FROM support_payments WHERE support_id=$7 AND status='pending')",
-          [tier.id, tier.name, Number(tier.amount), anonymous, showAmount, t, sub.id, sub.state]);
-        if (!r.changes) throw fail(409, "support_payment_pending", "تغيرت حالة اشتراكك أو توجد دفعة سابقة قيد المعالجة؛ حدّث الصفحة وحاول بعد حسمها");
-      } else {
-        await db.run("UPDATE support_subscriptions SET anonymous=$1,show_amount=$2,updated_at=$3 WHERE id=$4",
-          [anonymous, showAmount, t, sub.id]);
-      }
-      sub = await db.get("SELECT * FROM support_subscriptions WHERE id=$1", [sub.id]);
-    }
     const spId = id("spay");
-    await db.run("INSERT INTO support_payments(id,support_id,supporter_id,creator_id,tier_id,tier_name,amount,fee,intent_id,status,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10)",
-      [spId, sub.id, sender.id, creator.id, tier.id, tier.name, Number(tier.amount), supportFeeOf(Number(tier.amount)), intent.id, t]);
+    await db.tx(async (tx) => {
+      await lockSupporter(tx, sender.id);
+      await checkDaily(sender, Number(tier.amount), at, tx);
+      sub = await tx.get("SELECT * FROM support_subscriptions WHERE supporter_id=$1 AND creator_id=$2", [sender.id, creator.id]);
+      if (sub && sub.state === "active" && stateOf(sub, at) === "active") throw fail(409, "support_active", "دعمك فعّال؛ يمكنك التجديد قبل انتهائه بثلاثة أيام");
+      if (sub) {
+        const pendingPayment = await tx.get("SELECT id FROM support_payments WHERE support_id=$1 AND status='pending' LIMIT 1", [sub.id]);
+        if (pendingPayment) throw fail(409, "support_payment_pending", "لديك دفعة دعم سابقة قيد المعالجة؛ انتظر حسمها قبل بدء اشتراك جديد");
+      }
+      if (!sub) {
+        await tx.run("INSERT INTO support_subscriptions(id,supporter_id,creator_id,tier_id,tier_name,amount,state,anonymous,show_amount,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,'pending',$7,$8,$9,$9) ON CONFLICT DO NOTHING",
+          [id("sup"), sender.id, creator.id, tier.id, tier.name, Number(tier.amount), bool(b.anonymous) ? 1 : 0, bool(b.showAmount) ? 1 : 0, t]);
+        sub = await tx.get("SELECT * FROM support_subscriptions WHERE supporter_id=$1 AND creator_id=$2", [sender.id, creator.id]);
+      } else {
+        const anonymous = b.anonymous === undefined ? sub.anonymous : bool(b.anonymous) ? 1 : 0;
+        const showAmount = b.showAmount === undefined ? sub.show_amount : bool(b.showAmount) ? 1 : 0;
+        if (sub.state === "cancelled" || sub.state === "lapsed") {
+          // Restart only after every earlier payment is terminal. Historical months
+          // remain in support_payments; this row now represents the new pending cycle.
+          const r = await tx.run("UPDATE support_subscriptions SET tier_id=$1,tier_name=$2,amount=$3,state='pending',anonymous=$4,show_amount=$5,started_at=NULL,active_until=NULL,last_paid_at=NULL,cancelled_at=NULL,lapsed_at=NULL,reminded_for=NULL,updated_at=$6 WHERE id=$7 AND state=$8 AND NOT EXISTS (SELECT 1 FROM support_payments WHERE support_id=$7 AND status='pending')",
+            [tier.id, tier.name, Number(tier.amount), anonymous, showAmount, t, sub.id, sub.state]);
+          if (!r.changes) throw fail(409, "support_payment_pending", "تغيرت حالة اشتراكك أو توجد دفعة سابقة قيد المعالجة؛ حدّث الصفحة وحاول بعد حسمها");
+        } else {
+          await tx.run("UPDATE support_subscriptions SET anonymous=$1,show_amount=$2,updated_at=$3 WHERE id=$4",
+            [anonymous, showAmount, t, sub.id]);
+        }
+        sub = await tx.get("SELECT * FROM support_subscriptions WHERE id=$1", [sub.id]);
+      }
+      await tx.run("INSERT INTO support_payments(id,support_id,supporter_id,creator_id,tier_id,tier_name,amount,fee,intent_id,status,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10)",
+        [spId, sub.id, sender.id, creator.id, tier.id, tier.name, Number(tier.amount), supportFeeOf(Number(tier.amount)), intent.id, t]);
+    });
     return { intent: { id: intent.id, amount: intent.amount, memo: intent.memo, metadata: intent.metadata }, supportId: sub.id, paymentId: spId };
   }
 

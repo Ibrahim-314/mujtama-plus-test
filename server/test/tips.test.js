@@ -185,6 +185,48 @@ test("tip completes on PI_PAYMENT_COMPLETED: balanced journal with fee, TIP_RECE
   await check();
 });
 
+test("concurrent tips and monthly support share one atomic daily Pi limit", async () => {
+  const sender = await mk("tp_atomic_sender");
+  await linkPi(sender);
+  const creators = [];
+  for (let i = 0; i < 4; i++) {
+    const creator = await mk("tp_atomic_creator_" + i);
+    await linkPi(creator);
+    const configured = await creator.req("PUT", "/api/me/creator", {
+      enabled: true,
+      tiers: [{ name: "دعم تجريبي", amount: 100, perks: "اختبار حد يومي" }]
+    });
+    assert.equal(configured.status, 200, configured.error);
+    creators.push({ creator, tier: configured.tiers[0] });
+  }
+
+  // Six requests race across both endpoints. Exactly five 100-Pi reservations
+  // may be accepted; the sixth must see the committed reservations under lock.
+  const requests = [
+    ...Array.from({ length: 3 }, () => sender.req("POST", "/api/tips/intent", {
+      toHandle: creators[0].creator.handle, amount: 100
+    })),
+    ...creators.slice(1).map(({ creator, tier }) => sender.req("POST", "/api/support/intent", {
+      toHandle: creator.handle, tierId: tier.id
+    }))
+  ];
+  const results = await Promise.all(requests);
+  assert.equal(results.filter((r) => r.status === 200).length, 5, JSON.stringify(results.map((r) => [r.status, r.code])));
+  const limited = results.filter((r) => r.status === 429);
+  assert.equal(limited.length, 1);
+  assert.equal(limited[0].code, "tip_daily_limit");
+
+  const tipTotal = Number((await db().get(
+    "SELECT COALESCE(SUM(amount),0) AS s FROM tips WHERE sender_id=$1 AND status NOT IN ('cancelled','rejected')",
+    [sender.id]
+  )).s);
+  const supportTotal = Number((await db().get(
+    "SELECT COALESCE(SUM(amount),0) AS s FROM support_payments WHERE supporter_id=$1 AND status <> 'cancelled'",
+    [sender.id]
+  )).s);
+  assert.equal(tipTotal + supportTotal, 500 * 1e7, "combined reservations never exceed 500 Pi");
+});
+
 test("fraud limits: young accounts 10 Pi/day, 500 Pi/day, 20 tips/hour", async () => {
   await tip(nate, { toHandle: "tp_cara", amount: 6 });
   const y = await nate.req("POST", "/api/tips/intent", { toHandle: "tp_cara", amount: 5 });
