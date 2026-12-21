@@ -18,7 +18,7 @@ test("hub: default sections in order, optional ones hidden, feed last, no duplic
   assert.deepEqual(await sections(p), ["welcome", "quick", "centers", "attention", "communities", "opps"], "default sections (search is the form above them)");
   assert.equal(await p.$eval("#hb-s-quick .hb-q", (x) => x.length), 4, "4 focused quick actions");
   assert.equal(await p.$eval("#hb-s-centers .hb-center", (x) => x.length), 6, "6 existing centres are discoverable");
-  assert.deepEqual(await p.$eval("#hb-s-centers .hb-center", (x) => x.map((a) => a.getAttribute("href"))), ["#/communities", "#/aihub", "#/teams", "#/market", "#/cv", "#/courses"]);
+  assert.deepEqual(await p.$eval("#hb-s-centers .hb-center", (x) => x.map((a) => a.getAttribute("href"))), ["#/communities", "#/aihub", "#/jobs", "#/market", "#/cv", "#/courses"]);
   for (const k of ["studio", "learn", "ai"]) assert.equal(await p.$(`#hb-s-${k}`), null, k + " hidden by default");
   assert.equal(await p.evaluate(() => document.querySelector("#view .hub").nextElementSibling.id), "hcomp", "composer + feed after the hub");
   assert.equal(await p.textContent("#view .hub .hb-feedh h2"), "من المجتمع");
