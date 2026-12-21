@@ -1,5 +1,23 @@
 [
   {
+    "v": "2.221.0",
+    "date": "2026-12-21",
+    "ar": {
+      "title": "حماية أدق لحد التقدير اليومي",
+      "items": [
+        "منع تجاوز الحد اليومي للتقدير عند وصول طلبات متزامنة",
+        "ضمان احتساب التقدير وخصم نقاط MJT مرة واحدة فقط ضمن معاملة المحفظة"
+      ]
+    },
+    "en": {
+      "title": "Stronger daily appreciation limits",
+      "items": [
+        "Prevent concurrent requests from exceeding the daily appreciation limit",
+        "Keep appreciation counting and MJT deductions atomic within the wallet transaction"
+      ]
+    }
+  },
+  {
     "v": "2.220.0",
     "date": "2026-12-21",
     "ar": {
