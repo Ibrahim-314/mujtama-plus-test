@@ -9,7 +9,37 @@
 html[data-theme=dark] :is(.hub, body.on-home #view > .wrap) { --xc-bd: 1px solid color-mix(in srgb, var(--text) 6%, transparent); --xc-sh: 0 1px 2px rgb(0 0 0 / .32); --xc-sh-up: 0 12px 28px -14px rgb(0 0 0 / .7); --hb-hair: color-mix(in srgb, var(--text) 7%, transparent); --hb-well: color-mix(in srgb, var(--text) 5%, var(--card)); }
 @media (prefers-color-scheme: dark) { html:not([data-theme=light]):not([data-theme=dark]) :is(.hub, body.on-home #view > .wrap) { --xc-bd: 1px solid color-mix(in srgb, var(--text) 6%, transparent); --xc-sh: 0 1px 2px rgb(0 0 0 / .32); --xc-sh-up: 0 12px 28px -14px rgb(0 0 0 / .7); --hb-hair: color-mix(in srgb, var(--text) 7%, transparent); --hb-well: color-mix(in srgb, var(--text) 5%, var(--card)); } }
 
-/* Homepage brand tokens live in core theme.css so design-lint counts them once. */
+/* Homepage violet palette: lazy-loaded with the Home UI to preserve the core CSS budget. */
+:root {
+  --mjp-brand-1: rgb(41 22 79);
+  --mjp-brand-2: rgb(109 60 244);
+  --mjp-brand-3: rgb(139 92 246);
+  --mjp-accent-soft: rgb(241 236 255);
+  --mjp-accent-ink: rgb(86 48 200);
+  --mjp-hero-grad: linear-gradient(118deg, rgb(36 20 67) 0%, rgb(76 39 143) 48%, rgb(109 60 244) 100%);
+  --mjp-chip-fg: rgb(255 255 255);
+}
+html:root[data-theme=dark] {
+  --mjp-brand-1: rgb(33 19 60);
+  --mjp-brand-2: rgb(139 104 255);
+  --mjp-home-accent: rgb(167 139 250);
+  --mjp-accent-soft: rgb(48 35 79);
+  --mjp-accent-ink: rgb(212 198 255);
+  --mjp-hero-grad: linear-gradient(118deg, rgb(33 19 60) 0%, rgb(57 32 100) 52%, rgb(86 50 166) 100%);
+  --mjp-chip-fg: rgb(33 19 60);
+}
+@media (prefers-color-scheme: dark) {
+  html:root:not([data-theme=light]):not([data-theme=dark]) {
+    --mjp-brand-1: rgb(33 19 60);
+    --mjp-brand-2: rgb(139 104 255);
+    --mjp-home-accent: rgb(167 139 250);
+    --mjp-accent-soft: rgb(48 35 79);
+    --mjp-accent-ink: rgb(212 198 255);
+    --mjp-hero-grad: linear-gradient(118deg, rgb(33 19 60) 0%, rgb(57 32 100) 52%, rgb(86 50 166) 100%);
+    --mjp-chip-fg: rgb(33 19 60);
+  }
+}
+
 body.on-home .topbar .brand-text,
 body.on-home .topbar .icon-btn { color: var(--accent-ink); }
 body.on-home .topbar .logo { box-shadow: 0 3px 12px color-mix(in srgb, var(--accent) 28%, transparent); }
