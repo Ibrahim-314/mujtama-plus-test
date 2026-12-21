@@ -10,13 +10,15 @@ const home = async (p) => { await p.goto(S.base + "/?nosw#/home"); await p.waitF
 const axeRun = async (p, sel) => { await p.addScriptTag({ path: require.resolve("axe-core/axe.min.js") }); return p.evaluate(async (sel) => (await axe.run(sel ? document.querySelector(sel) : document, { runOnly: ["wcag2a", "wcag2aa"] })).violations.filter((v) => ["serious", "critical"].includes(v.impact)).map((v) => v.id + ": " + v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")), sel); };
 const sections = (p) => p.$$eval("#view .hub > section", (xs) => xs.map((x) => x.id.replace("hb-s-", "")));
 
-test("hub: 7 default sections in order, optional ones hidden, feed last, no duplicate posts, soft re-render keeps the node", async () => {
+test("hub: default sections in order, optional ones hidden, feed last, no duplicate posts, soft re-render keeps the node", async () => {
   const c = await S.browser.newContext({ ...MOBILE }); const p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await onboard(p, S.base, "hub_one", "عضو الرئيسية"); await seedDiscovery(S.app.ctx, p); await p.reload(); await dismissTour(p); await home(p);
   await p.waitForTimeout(800);
   assert.ok(await p.$("#view .hub .hb-search input[type=search]"), "search box");
   assert.deepEqual(await sections(p), ["welcome", "quick", "centers", "attention", "communities", "opps"], "default sections (search is the form above them)");
-  assert.equal(await p.$$eval("#hb-s-quick .hb-q", (x) => x.length), 6, "6 quick actions");
+  assert.equal(await p.$eval("#hb-s-quick .hb-q", (x) => x.length), 4, "4 focused quick actions");
+  assert.equal(await p.$eval("#hb-s-centers .hb-center", (x) => x.length), 6, "6 existing centres are discoverable");
+  assert.deepEqual(await p.$eval("#hb-s-centers .hb-center", (x) => x.map((a) => a.getAttribute("href"))), ["#/communities", "#/aihub", "#/teams", "#/market", "#/cv", "#/courses"]);
   for (const k of ["studio", "learn", "ai"]) assert.equal(await p.$(`#hb-s-${k}`), null, k + " hidden by default");
   assert.equal(await p.evaluate(() => document.querySelector("#view .hub").nextElementSibling.id), "hcomp", "composer + feed after the hub");
   assert.equal(await p.textContent("#view .hub .hb-feedh h2"), "من المجتمع");
