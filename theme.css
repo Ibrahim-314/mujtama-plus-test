@@ -1013,5 +1013,5 @@ a.card > .ei:first-child, .card > span[aria-hidden=true]:first-child > .ei { wid
 
 /* Minimal Home brand fallback survives a failed lazy CSS request. */
 html:not([data-a11y~="contrast"]) body.on-home{--accent:rgb(109 60 244);--accent2:rgb(241 236 255);--accent-ink:rgb(86 48 200)}
-html[data-theme=dark]:not([data-a11y~="contrast"]) body.on-home,
+html[data-theme=dark]:not([data-a11y~="contrast"]) body.on-home{--accent:rgb(167 139 250);--accent2:rgb(48 35 79);--accent-ink:rgb(212 198 255)}
 @media (prefers-color-scheme:dark){html:not([data-theme=light]):not([data-theme=dark]):not([data-a11y~="contrast"]) body.on-home{--accent:rgb(167 139 250);--accent2:rgb(48 35 79);--accent-ink:rgb(212 198 255)}}
