@@ -115,7 +115,19 @@ module.exports = (ctx, opts = {}) => {
     return db.tx(async (t) => {
       const w = (await led().lock(t, [acc])).get(acc); // creates the wallet lazily, row-locked on PostgreSQL
       const prev = await t.get("SELECT * FROM mjt_reward_entries WHERE idempotency_key=$1", [o.ikey]);
-      if (prev) return { entry: prev, replayed: true };
+      if (prev) {
+        // An idempotency key identifies one immutable operation, not merely "some prior success".
+        // Guarded earns may have had their amount reduced by a cap, so compare the amount only
+        // for unguarded operations; all stable identity fields are always checked.
+        const same = prev.user_id === uid && prev.kind === o.kind &&
+          (prev.source || null) === (o.source || null) &&
+          (prev.ref || null) === (o.ref ? String(o.ref).slice(0, 120) : null) &&
+          (prev.actor_id || null) === (o.actorId || null) &&
+          (prev.decides || null) === (o.decides || null) &&
+          (o.guard || Number(prev.amount) === o.amount);
+        if (!same) throw fail(409, "idempotency_conflict", "مفتاح العملية مستخدم لطلب مختلف");
+        return { entry: prev, replayed: true };
+      }
       const base = { id: uuid(), user_id: uid, kind: o.kind, amount: o.amount, source: o.source, ref: o.ref ? String(o.ref).slice(0, 120) : null, reason: o.reason ? String(o.reason).slice(0, 300) : null, idempotency_key: o.ikey, actor_id: o.actorId, decides: o.decides, created_at: nowIso() };
       const g = o.guard ? await o.guard(t) : null;
       if (g?.skip) return { entry: null, skipped: g.skip };

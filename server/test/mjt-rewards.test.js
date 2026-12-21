@@ -100,6 +100,10 @@ test("duplicate idempotency key applies once", async () => {
   assert.equal(r1.replayed, false); assert.equal(r2.replayed, true);
   assert.equal(await bal(b.id), before + UNIT);
   assert.equal(await n("SELECT COUNT(*) n FROM mjt_reward_entries WHERE idempotency_key=$1", [kk]), 1);
+  await assert.rejects(() => RW().credit(b.id, { amount: 2 * UNIT, ikey: kk }), (e) => e.code === "idempotency_conflict");
+  await assert.rejects(() => RW().credit(c.id, { amount: UNIT, ikey: kk }), (e) => e.code === "idempotency_conflict");
+  await assert.rejects(() => RW().debit(b.id, { amount: UNIT, ikey: kk }), (e) => e.code === "idempotency_conflict");
+  assert.equal(await bal(b.id), before + UNIT, "conflicting replays never mutate the wallet");
   const same = await Promise.all(Array.from({ length: 6 }, () => RW().credit(b.id, { amount: UNIT, ikey: kk + "p" })));
   assert.equal(same.filter((x) => !x.replayed).length, 1); assert.equal(await bal(b.id), before + 2 * UNIT);
 });
