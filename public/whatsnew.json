@@ -1,5 +1,25 @@
 [
   {
+    "v": "2.224.0",
+    "date": "2026-12-21",
+    "ar": {
+      "title": "بداية رئيسية أبسط واكتشاف أوضح",
+      "items": [
+        "اختصارات رئيسية مختصرة لأهم ما تريد فعله",
+        "بوابة أوضح للوصول إلى مراكز مجتمع بلس الأساسية",
+        "الحفاظ على تخصيص الصفحة والخلاصة والتحميل التدريجي"
+      ]
+    },
+    "en": {
+      "title": "A simpler home and clearer discovery",
+      "items": [
+        "Four focused shortcuts for common actions",
+        "A clearer gateway to the core Mujtama+ centres",
+        "Home customisation, feed and lazy loading preserved"
+      ]
+    }
+  },
+  {
     "v": "2.223.0",
     "date": "2026-12-21",
     "ar": {

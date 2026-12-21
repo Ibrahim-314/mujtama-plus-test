@@ -1,4 +1,5 @@
-/* v2.155.0 «الرئيسية المتكاملة» (phase 1a) — lazy chunk `homehub` (homehub-ui.js + homehub.css), loaded right after sign-in.
+/* v2.224.0 «الرئيسية: بداية أبسط واكتشاف أوضح» — keeps existing feed, personalisation and lazy data paths.
+ * v2.155.0 «الرئيسية المتكاملة» (phase 1a) — lazy chunk `homehub` (homehub-ui.js + homehub.css), loaded right after sign-in.
  * The Home tab stays the same screen: this chunk adds a hub ABOVE the existing composer + feed (the feed stays last, endless).
  *   fixed top:   search · (stories strip slot) · welcome card (+ MJT balance when the account really has one)
  *   ordered:     quick actions · «يستحق اهتمامك» · communities · opportunities (jobs / freelance / teams & projects)
@@ -20,8 +21,8 @@
   const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 
   /* ---------- layout (order + hidden) ---------- */
-  const SECTIONS = { quick: "الاختصارات الرئيسية", attention: "يستحق اهتمامك", communities: "اكتشف مجتمعات تهمك", opps: "فرصتك القادمة", studio: "استوديو المنشئ", learn: "تعلّم وطوّر مهاراتك", ai: "مساعدك الذكي" };
-  const DEF = { order: ["quick", "attention", "communities", "opps", "studio", "learn", "ai"], hidden: ["studio", "learn", "ai"] };
+  const SECTIONS = { quick: "اختصاراتك", centers: "مراكز مجتمع بلس", attention: "يستحق اهتمامك", communities: "اكتشف مجتمعات تهمك", opps: "فرصتك القادمة", studio: "استوديو المنشئ", learn: "تعلّم وطوّر مهاراتك", ai: "مساعدك الذكي" };
+  const DEF = { order: ["quick", "centers", "attention", "communities", "opps", "studio", "learn", "ai"], hidden: ["studio", "learn", "ai"] };
   const clean = (l) => {
     const keys = Object.keys(SECTIONS), order = (Array.isArray(l?.order) ? l.order : []).filter((k, i, a) => keys.includes(k) && a.indexOf(k) === i);
     for (const k of DEF.order) if (!order.includes(k)) order.splice(Math.min(DEF.order.indexOf(k), order.length), 0, k); /* a section added later lands at its default place */
@@ -99,8 +100,19 @@
         <div class="hb-hi-a"><a class="hb-pill" href="#/me">${ic("user")}<span>ملفي الشخصي</span></a>${coin}</div></div></section>`;
     },
     quick() {
-      const Q = [["#/home", "إنشاء منشور", "pen", "compose"], ["#/studio", "استوديو المنشئ", "clapper"], ["#/courses", "الدورات والمكتبة", "cap"], ["#/jobs", "العمل والوظائف", "brief"], ["#/teams", "المشاريع والفرق", "users"], ["#/aihub", "مركز الذكاء", "sparkle"]];
-      return `<section class="hb-sec" id="hb-s-quick" aria-label="الاختصارات الرئيسية"><div class="hb-qa">${Q.map(([href, t, i, act]) => `<a class="hb-q" href="${href}"${act ? ` data-hb="${act}" role="button"` : ""}><span class="hb-qi">${ic(i)}</span><span>${t}</span></a>`).join("")}</div></section>`;
+      const Q = [["#/home", "أنشئ", "pen", "compose"], ["#/studio", "أنتج", "clapper"], ["#/jobs", "اعمل", "brief"], ["#/explore", "اكتشف", "search"]];
+      return `<section class="hb-sec" id="hb-s-quick" aria-label="اختصاراتك"><div class="hb-qa">${Q.map(([href, t, i, act]) => `<a class="hb-q" href="${href}"${act ? ` data-hb="${act}" role="button"` : ""}><span class="hb-qi">${ic(i)}</span><span>${t}</span></a>`).join("")}</div></section>`;
+    },
+    centers() {
+      const items = [
+        ["#/communities", "المجتمع والتواصل", "users", "شارك وتواصل مع المجتمعات والأعضاء"],
+        ["#/aihub", "الذكاء والإنتاج", "sparkle", "حلّل وأنتج وطوّر أفكارك"],
+        ["#/jobs", "الأعمال والخدمات", "brief", "الوظائف والعمل الحر والعقود والمشاريع"],
+        ["#/market", "السوق التجاري", "coin", "تصفّح المنتجات والمتاجر"],
+        ["#/cv", "المسار المهني", "user", "ملفك المهني ومهاراتك وفرصك"],
+        ["#/courses", "التعلم والتطوير", "book", "الدورات والمعرفة والشهادات"]
+      ];
+      return `<section class="hb-sec" id="hb-s-centers">${sh("اكتشف مراكز مجتمع بلس", "#/explore", "كل المراكز")}<div class="hb-centers">${items.map(([href, title, icon, desc]) => `<a class="hb-center" href="${href}"><span class="hb-center-i">${ic(icon)}</span><span class="hb-center-t"><b>${title}</b><small>${desc}</small></span><span class="hb-center-go" aria-hidden="true">›</span></a>`).join("")}</div></section>`;
     },
     attention() {
       const list = pickPosts();
