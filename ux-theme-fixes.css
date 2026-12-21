@@ -1,0 +1,27 @@
+/* UX phase 1 accessibility corrections — dark theme only. Loaded last to override legacy theme tokens. */
+html:root[data-theme="dark"] {
+  --card: #18283B;
+  --chip-on-bg: #1D3650;
+  --chip-on-fg: #A9CFFF;
+}
+@media (prefers-color-scheme: dark) {
+  html:root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --card: #18283B;
+    --chip-on-bg: #1D3650;
+    --chip-on-fg: #A9CFFF;
+  }
+}
+html:root[data-theme="dark"] .body a.tag,
+html:root[data-theme="dark"] .body a.men,
+html:root[data-theme="dark"] .bottomnav a.active,
+html:root[data-theme="dark"] .ch-cnt {
+  color: var(--accent-ink) !important;
+}
+@media (prefers-color-scheme: dark) {
+  html:root:not([data-theme="light"]):not([data-theme="dark"]) .body a.tag,
+  html:root:not([data-theme="light"]):not([data-theme="dark"]) .body a.men,
+  html:root:not([data-theme="light"]):not([data-theme="dark"]) .bottomnav a.active,
+  html:root:not([data-theme="light"]):not([data-theme="dark"]) .ch-cnt {
+    color: var(--accent-ink) !important;
+  }
+}
