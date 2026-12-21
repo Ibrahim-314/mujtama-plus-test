@@ -9,6 +9,48 @@
 html[data-theme=dark] :is(.hub, body.on-home #view > .wrap) { --xc-bd: 1px solid color-mix(in srgb, var(--text) 6%, transparent); --xc-sh: 0 1px 2px rgb(0 0 0 / .32); --xc-sh-up: 0 12px 28px -14px rgb(0 0 0 / .7); --hb-hair: color-mix(in srgb, var(--text) 7%, transparent); --hb-well: color-mix(in srgb, var(--text) 5%, var(--card)); }
 @media (prefers-color-scheme: dark) { html:not([data-theme=light]):not([data-theme=dark]) :is(.hub, body.on-home #view > .wrap) { --xc-bd: 1px solid color-mix(in srgb, var(--text) 6%, transparent); --xc-sh: 0 1px 2px rgb(0 0 0 / .32); --xc-sh-up: 0 12px 28px -14px rgb(0 0 0 / .7); --hb-hair: color-mix(in srgb, var(--text) 7%, transparent); --hb-well: color-mix(in srgb, var(--text) 5%, var(--card)); } }
 
+/* ---------- Mujtama+ homepage identity: violet brand layer (phase 1) ---------- */
+/* Scoped to Home only: other product centres keep their existing palette and contracts. */
+:is(.hub, body.on-home #view > .wrap) {
+  --brand-1: #29164f;
+  --brand-2: #6d3cf4;
+  --brand-3: #8b5cf6;
+  --brand-support: #20b8a5;
+  --accent: #6d3cf4;
+  --accent2: #f1ecff;
+  --accent-soft: #f1ecff;
+  --accent-ink: #5630c8;
+  --info: #6d3cf4;
+  --hero-grad: linear-gradient(118deg, #241443 0%, #4c278f 48%, #6d3cf4 100%);
+}
+html[data-theme=dark] :is(.hub, body.on-home #view > .wrap) {
+  --brand-1: #21133c;
+  --brand-2: #8b68ff;
+  --brand-3: #a78bfa;
+  --accent: #a78bfa;
+  --accent2: #30234f;
+  --accent-soft: #30234f;
+  --accent-ink: #d4c6ff;
+  --info: #a78bfa;
+  --hero-grad: linear-gradient(118deg, #21133c 0%, #392064 52%, #5632a6 100%);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme=light]):not([data-theme=dark]) :is(.hub, body.on-home #view > .wrap) {
+    --brand-1: #21133c;
+    --brand-2: #8b68ff;
+    --brand-3: #a78bfa;
+    --accent: #a78bfa;
+    --accent2: #30234f;
+    --accent-soft: #30234f;
+    --accent-ink: #d4c6ff;
+    --info: #a78bfa;
+    --hero-grad: linear-gradient(118deg, #21133c 0%, #392064 52%, #5632a6 100%);
+  }
+}
+body.on-home .topbar .brand-text,
+body.on-home .topbar .icon-btn { color: var(--accent-ink); }
+body.on-home .topbar .logo { box-shadow: 0 3px 12px color-mix(in srgb, var(--accent) 28%, transparent); }
+
 /* ---------- hub rhythm ---------- */
 .hub { display: flex; flex-direction: column; gap: var(--s4); margin-bottom: var(--s4); min-width: 0; }
 .hub > .hb-sec:not(#hb-s-quick), .hub > .hb-feedh { margin-top: var(--s2); }
