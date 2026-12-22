@@ -102,9 +102,9 @@
     document.body.insertAdjacentHTML("beforeend", `<div id="cl-say" class="sr-only" aria-live="assertive" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>`); })();
 
   /* ---------- people & targets ---------- */
-  const person = (id) => { const u = (typeof S !== "undefined" && id && (S.user?.(id) || S.byHandle?.(id))) || null; return u ? { id: u.id, name: u.name, color: u.color, avatar: u.avatar, handle: u.handle } : { id, name: "مستخدم", color: "#6d3cf4" }; };
+  const person = (id) => { const u = (typeof S !== "undefined" && id && (S.user?.(id) || S.byHandle?.(id))) || null; return u ? { id: u.id, name: u.name, color: u.color, avatar: u.avatar, handle: u.handle } : { id, name: "مستخدم", color: "var(--pal-accent,#6d3cf4)" }; };
   const avImg = (p, size = "200") => { const a = p?.avatar; return !a ? "" : typeof a === "string" ? a : a[size] || a["200"] || a["64"] || ""; };
-  const avHtml = (p, cls = "a") => `<span class="${cls}" style="background:${h(p?.color || "#6d3cf4")}" aria-hidden="true">${avImg(p) ? `<img src="${h(avImg(p))}" alt="">` : h((p?.name || "م")[0])}</span>`;
+  const avHtml = (p, cls = "a") => `<span class="${cls}" style="background:${h(p?.color || "var(--pal-accent,#6d3cf4)")}" aria-hidden="true">${avImg(p) ? `<img src="${h(avImg(p))}" alt="">` : h((p?.name || "م")[0])}</span>`;
   const convOf = (id) => (DB.conversations || []).find(x => x.id === id);
   const membersOf = (c) => (c?.members || []).map(m => m.user || m).filter(m => m && m !== DB.me);
   /** "u1" · "@handle" · "conv:c1" · {conv} · {users:[…]} · ["u1","u2"] → { users, conv, title } */
@@ -436,7 +436,7 @@
     E()?.markSeen?.().catch(() => { });
     const row = (x) => { const p = x.participants[0] || {}, who = x.participants.length > 1 ? `${p.name} و${x.participants.length - 1} آخرون` : p.name || "مستخدم", dur = x.duration ? `${Math.floor(x.duration / 60)}:${String(Math.round(x.duration % 60)).padStart(2, "0")}` : "";
       const st = x.missed ? "فائتة" : x.direction === "outgoing" ? (x.answeredAt ? "صادرة" : "لم يُرد") : "واردة";
-      return `<div class="card row cl-hr"><span class="av" style="background:${h(p.color || "#6d3cf4")}" aria-hidden="true">${avImg(p) ? `<img src="${h(avImg(p, "64"))}" alt="">` : h((p.name || "م")[0])}</span>
+      return `<div class="card row cl-hr"><span class="av" style="background:${h(p.color || "var(--pal-accent,#6d3cf4)")}" aria-hidden="true">${avImg(p) ? `<img src="${h(avImg(p, "64"))}" alt="">` : h((p.name || "م")[0])}</span>
         <div class="u-mw0 grow"><b style="${x.missed ? "color:var(--danger)" : ""}">${h(who)}</b><div class="u-dflex u-g6 u-aic muted">${ic(x.kind === "video" ? "video" : "phone", "sm")} ${st}${dur ? " · " + dur : ""} · ${h(relTime(x.at))}</div></div>
         <button class="btn ghost cl-hb" data-call="${x.kind === "video" ? "video" : "voice"}" data-call-to="${h(x.conv ? "conv:" + x.conv : x.participants.length > 1 ? "" : p.id)}" ${x.participants.length > 1 && !x.conv ? "disabled" : ""} aria-label="معاودة الاتصال بـ ${h(who)}">${ic(x.kind === "video" ? "video" : "phone")}</button></div>`; };
     view.innerHTML = `<div class="wrap"><div class="u-dflex u-aic u-g8 u-m0 u-mt4 u-mb10"><h2 class="u-m0 u-f1">المكالمات</h2></div>

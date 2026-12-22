@@ -28,6 +28,8 @@ const m = {
   fontSizesAll: distinct(/font-size:\s*([^;}]+)/g, all).size,
   radiiCore: distinct(/border-radius:\s*([^;}]+)/g, cssOf.core).size,
   shadowsCore: distinct(/box-shadow:\s*([^;}]+)/g, cssOf.core).size,
+  /* v2.226 «هوية شاملة»: hard-coded brand violets outside a var(--…, fallback). A new one would ignore the user's palette. */
+  brandHex: [all, ...Object.values(jsSrc)].join("\n").replace(/var\(--[\w-]+,[^()]*(?:\([^()]*(?:\([^()]*\)[^()]*)*\)[^()]*)*\)/g, "").match(/#(?:6d3cf4|c04cf0|4f22d1|7c3aed|5b2bd6|9a7bff)\b|rgb\((?:109 60 244|75 39 141|117 69 232|33 17 63|196 181 253|66 35 130|217 201 255|139 92 246|167 139 250)\b/gi)?.length || 0,
   emojiInJs: Object.values(jsSrc).reduce((n, s) => n + (s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").match(emojiRe) || []).length, 0)
 };
 const TARGET = { hexCore: 0, fontSizesCore: 9, radiiCore: 5, shadowsCore: 4, emojiInJs: 0 };

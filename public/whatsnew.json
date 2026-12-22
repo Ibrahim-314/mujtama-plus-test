@@ -1,5 +1,25 @@
 [
   {
+    "v": "2.226.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "سمة الألوان تشمل التطبيق كله",
+      "items": [
+        "السمة التي تختارها من «المظهر والتخصيص» تغيّر الصفحة الرئيسية وبطاقة الترحيب أيضاً",
+        "ألوان لوحة المجتمع والاستكشاف والمكالمات والقريبين تتبع سمتك",
+        "الشكل الافتراضي كما هو بدون أي تغيير"
+      ]
+    },
+    "en": {
+      "title": "Your colour theme now covers the whole app",
+      "items": [
+        "The theme you pick in Appearance now also changes Home and the welcome card",
+        "Community dashboard, Discover, calls and Nearby follow your theme",
+        "The default look stays exactly the same"
+      ]
+    }
+  },
+  {
     "v": "2.225.0",
     "date": "2026-12-22",
     "ar": {
