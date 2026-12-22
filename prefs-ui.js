@@ -51,13 +51,49 @@
     const p = PAL[id] || PAL.violet, a = dark ? p[3] : p[2];
     return { "brand-1": p[1][0], "brand-2": p[1][1], "brand-3": p[1][2], accent: a[0], accent2: a[1], "accent-ink": a[2], ...(dark && oled ? OLED : {}) };
   }
+  /* v2.226 «هوية شاملة»: a chosen palette reaches every surface. Home pins its own violet on body.on-home (homehub.css), so the
+   * palette is repeated there with a stronger selector, plus the home-only tokens (hero, chips). --pal-* exist only while a
+   * non-default palette is on: identity colours elsewhere read var(--pal-*, <their current colour>), so the default look is unchanged. */
+  const PALX = "--pal-grad:linear-gradient(135deg,var(--brand-1),var(--brand-2));--pal-accent:var(--accent);--pal-b2:var(--brand-2)";
+  const HOMEX = (dark) => `--accent-soft:var(--accent2);--info:var(--accent);--chip-on-bg:var(--accent);--chip-on-fg:${dark ? "#0b0a10" : "#fff"};--hero-grad:linear-gradient(118deg,color-mix(in srgb,var(--brand-1) 55%,#000),color-mix(in srgb,var(--brand-1) 85%,#000) 48%,var(--brand-1));--hb-hero-bg:radial-gradient(circle at 88% 18%,color-mix(in srgb,var(--brand-3) 30%,transparent),transparent 31%),linear-gradient(128deg,color-mix(in srgb,var(--brand-1) 35%,#000) 0%,color-mix(in srgb,var(--brand-1) 75%,#000) 54%,var(--brand-1) 100%);--hb-hero-sh:0 18px 42px -24px color-mix(in srgb,var(--brand-1) 72%,transparent);--hb-hero-dot:color-mix(in srgb,var(--brand-3) 45%,#fff)`;
+  /* Shape registry (v2.226, groundwork for user-chosen shapes): each kind is independent of the palette. Nothing is emitted
+   * unless a shape is set, so the current radii stay exactly as they are. */
+  const SHAPE_SEL = {
+    avatar: ".av,.tb-av,.top-actions .tb-me .tb-av,.post-head .av,.hb-pa .av,body.on-home .wrap>.post-card .post-head>.av",
+    icon: ".icon-btn,.top-actions .icon-btn,.li .ico,a.card>.ei:first-child,.card>span[aria-hidden=true]:first-child>.ei,.hb-action-icon,.hb-center-i,.hb-center-v2 .hb-center-i",
+    button: ".btn",
+    card: ".card,body.on-home #view>.wrap>.card,.card.cm-sec",
+    media: ".media,body.on-home .wrap>.post-card .post-open>.media,body.on-home .wrap>.post-card .post-open>.gallery"
+  };
+  const SHAPE_V = {
+    avatar: { circle: "50%", squircle: "32%", rounded: "18%", square: "0" },
+    icon: { circle: "50%", squircle: "32%", rounded: "18%", square: "0" },
+    button: { pill: "999px", rounded: "12px", sharp: "4px" },
+    card: { round: "26px", medium: "14px", sharp: "4px" },
+    media: { round: "22px", medium: "12px", sharp: "0" }
+  };
+  function shapeCss(s) {
+    let out = "";
+    for (const k of Object.keys(SHAPE_SEL)) {
+      const v = s.shapes && SHAPE_V[k][s.shapes[k]];
+      if (v == null) continue;
+      out += `html:root:root :is(${SHAPE_SEL[k]}){border-radius:${v}!important}`;
+      if (k === "avatar") out += `html:root:root .av.ring::after{border-radius:${v}!important}`;
+    }
+    return out;
+  }
   function css(s) {
     let out = "";
-    if (s.palette !== "violet") out += `html:root:root{${vars(palVars(s.palette, false))}}`;
+    if (s.palette !== "violet") {
+      const l = vars(palVars(s.palette, false));
+      out += `html:root:root{${l};${PALX}}html:root:root body.on-home{${l};${HOMEX(false)}}`;
+    }
     if (s.palette !== "violet" || s.oled) {
       const d = vars(palVars(s.palette, true, s.oled));
       out += `html:root:root[data-theme=dark]{${d}}@media (prefers-color-scheme:dark){html:root:root:not([data-theme=light]){${d}}}`;
+      if (s.palette !== "violet") { const hd = `${d};${HOMEX(true)}`; out += `html:root:root[data-theme=dark] body.on-home{${hd}}@media (prefers-color-scheme:dark){html:root:root:not([data-theme=light]) body.on-home{${hd}}}`; }
     }
+    out += shapeCss(s);
     if (s.density === "compact") out += "html:root:root{--s3:8px;--s4:12px;--s5:15px;--s6:18px;--r:14px;--nav-h:58px;--top-h:50px}.card{margin-bottom:8px}.post-card{padding:10px 12px 6px}.post-card .actions{margin-top:2px}body{line-height:1.45}";
     if (s.nav.join() !== NAV.join()) out += s.nav.map((r, i) => `.bottomnav a[data-r=${r}]{order:${i + 1}}`).join("") + ".bottomnav .side-only{order:7}.bottomnav .side-compose{order:9}";
     return out;
@@ -241,7 +277,7 @@
 .pf-note{font-size:12.5px;margin:6px 0 0}#mp-ap h3{margin:0 0 8px;font-size:16px}`;
   document.head.appendChild(sty);
 
-  window.MPPrefs = { get: () => ({ ...st, nav: [...st.nav], sync }), set, pull, apply, css: (s) => css({ ...DEF, ...s }), palettes: Object.keys(PAL), icons: Object.keys(ICONS) };
+  window.MPPrefs = { get: () => ({ ...st, nav: [...st.nav], sync }), set, pull, apply, css: (s) => css({ ...DEF, ...s }), shapes: SHAPE_V, palettes: Object.keys(PAL), icons: Object.keys(ICONS) };
   apply(); bindStream(); meCheck(); pull();
   if (/^#\/settings\/appearance/.test(location.hash) && typeof route === "function") route();
 })();
