@@ -1010,3 +1010,6 @@ a.card > .ei:first-child, .card > span[aria-hidden=true]:first-child > .ei { wid
 .mp-cf-t { margin: 0 0 16px; font-size: 1.02rem; line-height: 1.6; font-weight: 600; outline: none; }
 .mp-cf-b { display: flex; gap: 10px; }
 .mp-cf-b .btn { flex: 1; min-height: 44px; }
+
+/* Home fallback survives a failed lazy CSS request; light-dark follows the root color-scheme. */
+html:not([data-a11y~="contrast"]) body.on-home{--accent:light-dark(rgb(109 60 244),rgb(167 139 250));--accent2:light-dark(rgb(241 236 255),rgb(48 35 79));--accent-ink:light-dark(rgb(86 48 200),rgb(212 198 255));--brand-2:var(--accent);--chip-on-bg:var(--accent);--chip-on-fg:light-dark(rgb(255 255 255),rgb(33 19 60));--hero-grad:linear-gradient(118deg,light-dark(rgb(36 20 67),rgb(33 19 60)),light-dark(rgb(76 39 143),rgb(57 32 100)),light-dark(rgb(109 60 244),rgb(86 50 166)))}
