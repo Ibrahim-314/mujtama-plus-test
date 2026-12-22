@@ -12,13 +12,13 @@ const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const cssFiles = [...html.matchAll(/<link rel="stylesheet" href="((?:[\w-]+\/)*[\w.-]+\.css)"/g)].map(m => m[1]);
 const jsFiles = [...html.matchAll(/<script src="((?:[\w-]+\/)*[\w.-]+\.js)"/g)].map(m => m[1]).filter(f => !/^i18n-en(plus|extra)?\.js$/.test(f));
 const read = f => fs.readFileSync(path.join(ROOT, f), "utf8");
-const stripTokens = css => css.replace(/(?:html)?:root[^{]*\{([^{}]*)\}/g, (block, body) => body.split(";").every(d => !d.trim() || d.trim().startsWith("--")) ? "" : block);
+const stripTokens = css => css.replace(/(?:html)?:root[^{]*\{[^}]*\}/g, "").replace(/@media \(prefers-color-scheme: dark\) \{[^{]*\{[^}]*\} \}/g, "");
 const cssOf = { core: cssFiles.filter(f => !/data-chunk/.test(html.split(f)[1].split(">")[0])).map(read).join("\n"), chunks: cssFiles.filter(f => /data-chunk/.test(html.split(f)[1].split(">")[0])).map(read).join("\n") };
 /* CSS that lazy modules inject from JS (<style> text inside template strings) */
 const jsSrc = Object.fromEntries(jsFiles.map(f => [f, read(f)]));
 cssOf.injected = Object.values(jsSrc).map(s => (s.match(/[.#][\w-]+\s*\{[^{}`]*\}/g) || []).join("\n")).join("\n");
 const distinct = (re, s) => new Set([...s.matchAll(re)].map(m => m[1].trim().replace(/\s*!important/, "")));
-const all = stripTokens(cssOf.core) + "\n" + stripTokens(cssOf.chunks) + "\n" + cssOf.injected;
+const all = stripTokens(cssOf.core) + "\n" + cssOf.chunks + "\n" + cssOf.injected;
 const emojiRe = /\p{Extended_Pictographic}/gu;
 const m = {
   hexCore: (stripTokens(cssOf.core).match(/#[0-9a-fA-F]{3,8}\b/g) || []).length,
