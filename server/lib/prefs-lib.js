@@ -10,14 +10,30 @@ const NAV = ["home", "explore", "communities", "notifications", "menu"]; // v2.5
 const normUi = (key, v) => (key === "nav" && Array.isArray(v) ? v.map((x) => (x === "me" ? "menu" : x)) : v);
 /** colour themes: brand gradient + accent for light and dark (light accents ≥ 4.5:1 on white) */
 const PALETTES = [
-  { id: "violet", name: "بنفسجي", brand: ["#6d3cf4", "#c04cf0", "#ff7ab6"], light: ["#6d3cf4", "#efe9ff", "#4f22d1"], dark: ["#9a7bff", "#231c3d", "#b9a4ff"] },
+  { id: "violet", name: "بنفسجي", brand: ["#29164f", "#6d3cf4", "#7c3aed"], light: ["#6d3cf4", "#f1ecff", "#5630c8"], dark: ["#6d3cf4", "#30234f", "#d4c6ff"] }, // v2.227: the app's default identity
   { id: "ocean", name: "محيط", brand: ["#0b6bcb", "#1aa3c8", "#4fd1c5"], light: ["#0b63c1", "#e3f0ff", "#084e98"], dark: ["#5aa9ff", "#0f2338", "#9cccff"] },
   { id: "forest", name: "غابة", brand: ["#1e7a46", "#3fa34d", "#a3d65c"], light: ["#1d7a44", "#e3f5e9", "#135a31"], dark: ["#4fd18b", "#10291b", "#9ff0c3"] },
   { id: "sunset", name: "غروب", brand: ["#e8590c", "#f0396b", "#ffb347"], light: ["#c2410c", "#fff0e6", "#9a3412"], dark: ["#ff9a5c", "#3a1d0e", "#ffc49e"] },
   { id: "rose", name: "وردي", brand: ["#d6336c", "#f06595", "#ffa8c5"], light: ["#c2255c", "#ffe8f0", "#9c1d4a"], dark: ["#ff7aa8", "#3a1424", "#ffb3cd"] },
   { id: "gold", name: "ذهبي", brand: ["#b7791f", "#d69e2e", "#f6e05e"], light: ["#8a5a00", "#fff5d6", "#6e4300"], dark: ["#f2c14e", "#33270c", "#ffe08a"] },
-  { id: "graphite", name: "رمادي", brand: ["#374151", "#6b7280", "#9ca3af"], light: ["#374151", "#eceef2", "#1f2937"], dark: ["#c4cad4", "#1f232a", "#e5e7eb"] }
+  { id: "graphite", name: "رمادي", brand: ["#374151", "#6b7280", "#9ca3af"], light: ["#374151", "#eceef2", "#1f2937"], dark: ["#c4cad4", "#1f232a", "#e5e7eb"] },
+  /* v2.228 — six more accents (the client derives every shade from the accent, AA-checked) */
+  { id: "teal", name: "فيروزي", brand: ["#0b3f3a", "#0f766e", "#14b8a6"], light: ["#0f766e", "#e0f5f2", "#0b4f49"], dark: ["#0f766e", "#12302d", "#9eeee2"] },
+  { id: "crimson", name: "قرمزي", brand: ["#5c0d1d", "#e11d48", "#fb7185"], light: ["#be123c", "#ffe8ec", "#8a0f2c"], dark: ["#be123c", "#3a1420", "#ffb3c1"] },
+  { id: "indigo", name: "نيلي", brand: ["#1e1b4b", "#4f46e5", "#818cf8"], light: ["#4f46e5", "#eef0ff", "#3730a3"], dark: ["#4f46e5", "#232552", "#c7ccff"] },
+  { id: "amber", name: "كهرماني", brand: ["#3f2a05", "#a16207", "#f59e0b"], light: ["#8a5300", "#fff4dc", "#6b4000"], dark: ["#a16207", "#33270c", "#ffe08a"] },
+  { id: "navy", name: "كحلي", brand: ["#0b1a3f", "#1e3a8a", "#3b82f6"], light: ["#1e3a8a", "#e6ecfb", "#172c6a"], dark: ["#1e40af", "#16223f", "#b8ccff"] },
+  { id: "ruby", name: "ياقوتي", brand: ["#4c0519", "#be123c", "#f43f5e"], light: ["#9f1239", "#ffe4e8", "#7a0d2b"], dark: ["#be123c", "#3b1220", "#ffb4c2"] }
 ];
+/* v2.228 «المظهر والتخصيص» stage 2a: every option independent of the colour theme */
+const SEASONS = ["ramadan", "eid", "national", "founding"];
+const SHAPE_KINDS = { avatar: ["circle", "squircle", "rounded", "square"], icon: ["circle", "squircle", "rounded", "square"], button: ["pill", "rounded", "soft", "sharp"], card: ["round", "medium", "soft", "sharp"], media: ["round", "medium", "soft", "sharp"] };
+const HEX = /^#[0-9a-f]{6}$/i;
+const UI_ENUMS = { gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"] };
+function checkShapes(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  return Object.entries(v).every(([k, x]) => SHAPE_KINDS[k] && (SHAPE_KINDS[k].includes(x) || ((k === "avatar" || k === "icon") && /^r(?:[0-9]|[1-4][0-9]|50)$/.test(x))));
+}
 /** alternate app icons: [top-left colour, bottom-right colour, plus colour] */
 const ICONS = [
   { id: "classic", name: "الأصلية", c: ["#6d3cf4", "#c04cf0", "#ffffff"] },
@@ -35,7 +51,13 @@ const isBool = (v) => typeof v === "boolean";
 function checkUi(key, v) {
   switch (key) {
     case "theme": return MODES.includes(v) ? null : "وضع عرض غير معروف";
-    case "palette": return PALETTES.some((p) => p.id === v) ? null : "سمة ألوان غير معروفة";
+    case "palette": return v === "custom" || PALETTES.some((p) => p.id === v) ? null : "سمة ألوان غير معروفة";
+    case "accentHex": case "secondary": return v === "" || (typeof v === "string" && HEX.test(v)) ? null : "لون غير صالح";
+    case "season": return v === "" || SEASONS.includes(v) ? null : "سمة موسمية غير معروفة";
+    case "seasonAuto": return isBool(v) ? null : "قيمة غير صالحة";
+    case "shapes": return checkShapes(v) ? null : "شكل غير صالح";
+    case "fontScale": return Number.isInteger(v) && v >= 90 && v <= 125 && v % 5 === 0 ? null : "حجم خط غير صالح";
+    case "gradStyle": case "cardStyle": case "font": case "weight": case "leading": return UI_ENUMS[key].includes(v) ? null : "قيمة غير صالحة";
     case "oled": return isBool(v) ? null : "قيمة غير صالحة";
     case "density": return DENSITIES.includes(v) ? null : "كثافة عرض غير معروفة";
     case "icon": return ICONS.some((i) => i.id === v) ? null : "أيقونة غير معروفة";
