@@ -1,5 +1,27 @@
 [
   {
+    "v": "2.230.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "خلفيات جديدة بلونك",
+      "items": [
+        "25 خلفية جديدة في المظهر والتخصيص: تقنية، وإلهام Pi، وطبيعة وفضاء، وفنية",
+        "كل خلفية مرسومة بلونك وتتبع الوضع الداكن، بدون تحميل صور",
+        "شدة الخلفية: خفيفة أو متوسطة أو واضحة، وحركة خفيفة اختيارية تتوقف مع تقليل الحركة وانخفاض البطارية",
+        "نفس الخلفيات متاحة للمحادثات، وتدخل في رمز «مشاركة مظهري»"
+      ]
+    },
+    "en": {
+      "title": "New backgrounds in your colour",
+      "items": [
+        "25 new backgrounds in Appearance: tech, Pi-inspired, nature & space, and artistic",
+        "Every background is drawn in your colour and follows dark mode, with no image downloads",
+        "Background strength (light, medium, bold) and optional gentle motion that stops with reduced motion and on low battery",
+        "The same backgrounds for chats, included in your shareable look code"
+      ]
+    }
+  },
+  {
     "v": "2.229.0",
     "date": "2026-12-22",
     "ar": {
