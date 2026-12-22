@@ -1,5 +1,25 @@
 [
   {
+    "v": "2.225.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "رئيسية جديدة أوضح بالعربي والإنجليزي",
+      "items": [
+        "بطاقة ترحيب أقصر على الهاتف تُظهر ما بعدها أسرع",
+        "بطاقات «ابدأ بخطوة» ومراكز مجتمع بلس مترجمة بالكامل للإنجليزية",
+        "أسهم موحدة تتبع اتجاه اللغة"
+      ]
+    },
+    "en": {
+      "title": "A clearer new home in Arabic and English",
+      "items": [
+        "A shorter welcome card on phones so more shows sooner",
+        "«Take a step» cards and Mujtama+ centres fully translated into English",
+        "Consistent arrows that follow the language direction"
+      ]
+    }
+  },
+  {
     "v": "2.224.0",
     "date": "2026-12-21",
     "ar": {

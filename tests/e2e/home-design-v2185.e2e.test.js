@@ -123,7 +123,7 @@ test("feed post card: name → handle · time, verified on the name's line, fixe
     assert.ok(k.icons.length >= 4 && k.icons.every((x) => x === k.icons[0]), "one icon size in the action bar: " + k.icons);
   }
   assert.deepEqual(await smallTargets(p, "#view .wrap > .post-card :is(.actions > button, .actions > .act, .post-head > .more, .post-head > .pt-shield)"), [], "44 px targets on the feed actions");
-  assert.deepEqual(await smallTargets(p, "#view .wrap > .tabs :is(.tab, .d-tabedit), #hcomp :is(.fake, .h2c-b), #view .hub :is(.hb-sb, .hb-pill, .hb-more, .hb-q, .hb-cust, .hb-seg .tab)"), [], "44 px targets on Home's own controls");
+  assert.deepEqual(await smallTargets(p, "#view .wrap > .tabs :is(.tab, .d-tabedit), #hcomp :is(.fake, .h2c-b), #view .hub :is(.hb-sb, .hb-pill, .hb-hero-profile, .hb-more, .hb-action, .hb-cust, .hb-seg .tab)"), [], "44 px targets on Home's own controls");
   /* the actions are spread evenly across the card */
   const gaps = await p.evaluate(() => { const xs = [...document.querySelector("#view .wrap > .post-card .actions").children].map((e) => e.getBoundingClientRect()); return xs.slice(1).map((r, i) => Math.round(Math.abs(r.left - xs[i].left))); });
   assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 40, "evenly spaced actions: " + gaps);

@@ -101,7 +101,7 @@
           <span class="hb-hero-eyebrow">${ic("sparkle")} مساحتك في مجتمع بلس</span>
           <p class="hb-hero-g"><span>${greet()}</span><b data-noi18n>${h(me.name)}</b></p>
           <p class="hb-hero-s">أفكارك وعملك وتطورك… تبدأ من هنا.</p>
-          <div class="hb-hero-actions"><a class="hb-hero-profile" href="#/me">${ic("user")}<span>ملفي الشخصي</span><span class="hb-hero-arrow" aria-hidden="true">↗</span></a>${coin}</div>
+          <div class="hb-hero-actions"><a class="hb-hero-profile" href="#/me">${ic("user")}<span>ملفي الشخصي</span></a>${coin}</div>
         </div>
         <span class="hb-hero-art" aria-hidden="true"><span class="hb-hero-art-ring"></span><span class="hb-hero-art-core">${ic("sparkle")}</span><i></i></span>
       </section>`;
@@ -118,7 +118,7 @@
         <div class="hb-action-grid">${Q.map(([href, title, icon, desc, act], i) => `<a class="hb-action" href="${href}"${act ? ` data-hb="${act}" role="button"` : ""}>
           <span class="hb-action-icon hb-action-icon-${i + 1}">${ic(icon)}</span>
           <span class="hb-action-copy"><b>${title}</b><small>${desc}</small></span>
-          <span class="hb-action-arrow" aria-hidden="true">↗</span>
+          <span class="hb-action-arrow" aria-hidden="true">›</span>
         </a>`).join("")}</div>
       </section>`;
     },
@@ -132,7 +132,7 @@
         ["#/courses", "التعلم والتطوير", "book", "معرفة ودورات تساعدك على النمو", "تعلم"]
       ];
       return `<section class="hb-sec hb-centers-section" id="hb-s-centers">${sh("استكشف عوالم مجتمع بلس", "#/explore", "عرض الكل")}<div class="hb-centers">${items.map(([href, title, icon, desc, tag], i) => `<a class="hb-center hb-center-v2" href="${href}" data-center="${i + 1}">
-        <span class="hb-center-top"><small>${tag}</small><span class="hb-center-go" aria-hidden="true">↗</span></span>
+        <span class="hb-center-top"><small>${tag}</small><span class="hb-center-go" aria-hidden="true">›</span></span>
         <span class="hb-center-i">${ic(icon)}</span>
         <span class="hb-center-t"><b>${title}</b><small>${desc}</small></span>
       </a>`).join("")}</div></section>`;
