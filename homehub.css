@@ -46,7 +46,7 @@ html:not([data-a11y~="contrast"]) body.on-home {
   --chip-on-bg:var(--accent);--chip-on-fg:var(--mjp-chip-fg);
 }
 
-body.on-home .topbar .brand-text,
+body.on-home .topbar .brand-text { background-image: linear-gradient(90deg, var(--accent-ink), var(--accent)); }
 body.on-home .topbar .icon-btn { color: var(--accent-ink); }
 body.on-home .topbar .logo { box-shadow: 0 3px 12px color-mix(in srgb, var(--accent) 28%, transparent); }
 
