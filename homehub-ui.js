@@ -103,7 +103,7 @@
           <p class="hb-hero-s">أفكارك وعملك وتطورك… تبدأ من هنا.</p>
           <div class="hb-hero-actions"><a class="hb-hero-profile" href="#/me">${ic("user")}<span>ملفي الشخصي</span><span class="hb-hero-arrow" aria-hidden="true">↗</span></a>${coin}</div>
         </div>
-        <span class="hb-hero-art" aria-hidden="true"><span class="hb-hero-art-ring"></span><span class="hb-hero-art-core">${ic("sparkles")}</span><i></i></span>
+        <span class="hb-hero-art" aria-hidden="true"><span class="hb-hero-art-ring"></span><span class="hb-hero-art-core">${ic("sparkle")}</span><i></i></span>
       </section>`;
     },
     quick() {
