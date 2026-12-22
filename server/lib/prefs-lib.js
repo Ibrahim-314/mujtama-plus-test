@@ -29,8 +29,9 @@ const PALETTES = [
 const SEASONS = ["ramadan", "eid", "national", "founding"];
 const SHAPE_KINDS = { avatar: ["circle", "squircle", "rounded", "square"], icon: ["circle", "squircle", "rounded", "square"], button: ["pill", "rounded", "soft", "sharp"], card: ["round", "medium", "soft", "sharp"], media: ["round", "medium", "soft", "sharp"] };
 const HEX = /^#[0-9a-f]{6}$/i;
-/* v2.230 background catalogue ids (mirror of prefs-bgs.js) */
-const BG_IDS = ["plain", "pattern", "dots", "gradient", "circuit", "nodes", "code", "pixel", "signal", "blueprint", "hex", "neon", "pi", "pidigits", "mining", "chain", "coins", "orbit", "stars", "dunes", "asir", "redsea", "aurora", "leaves", "mesh", "blobs", "lines", "andalus", "glass"];
+/* v2.230/2.231 background catalogue ids (mirror of prefs-bgs.js) */
+const BG_IDS = ["plain", "pattern", "dots", "gradient", "circuit", "nodes", "code", "pixel", "signal", "blueprint", "hex", "neon", "pi", "pidigits", "mining", "chain", "coins", "orbit", "stars", "dunes", "asir", "redsea", "aurora", "leaves", "mesh", "blobs", "lines", "andalus", "glass",
+  /* v2.231 seasons */ "lanterns", "crescent", "star8", "mashrabiya", "eid", "hajj", "qadr", "kufic", "national", "sadu", "qatt", "skyline", "dates", "winter", "spring", "summer", "autumn", "rain", "newyear", "xmas", "halloween", "hearts", "thanks"];
 const UI_ENUMS = { gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"],
   /* v2.229 stage 2b */ darkLevel: ["navy", "grey"], iconStyle: ["outline", "duo", "filled"], iconStroke: ["thin", "normal", "bold"], iconColor: ["theme", "neutral", "colorful"], iconSize: ["s", "m", "l"],
   navStyle: ["float", "attached", "icons"], heroStyle: ["auto", "minimal"], bg: BG_IDS, chatBg: BG_IDS, bgLevel: ["soft", "mid", "strong"], bubble: ["round", "rounded", "sharp"] };
@@ -74,7 +75,7 @@ function checkUi(key, v) {
     case "darkAt": return v === "" || (typeof v === "string" && DARK_AT.test(v)) ? null : "وقت غير صالح";
     case "warm": return Number.isInteger(v) && v >= 0 && v <= 40 && v % 5 === 0 ? null : "قيمة غير صالحة";
     case "bubbleHex": return v === "" || (typeof v === "string" && HEX.test(v)) ? null : "لون غير صالح";
-    case "oled": case "bgMotion": return isBool(v) ? null : "قيمة غير صالحة";
+    case "oled": case "bgMotion": case "bgSeasonAuto": case "bgWestern": return isBool(v) ? null : "قيمة غير صالحة";
     case "density": return DENSITIES.includes(v) ? null : "كثافة عرض غير معروفة";
     case "icon": return findIcon(v) ? null : "أيقونة غير معروفة";
     case "nav": return Array.isArray(v) && v.length === NAV.length && new Set(v).size === NAV.length && v.every((x) => NAV.includes(x)) ? null : "ترتيب شريط التنقل غير صالح";

@@ -74,7 +74,7 @@
   const BGIDS = BG.ids;
   const DEF = { theme: "system", palette: "violet", oled: false, density: "comfortable", nav: NAV, icon: "classic",
     accentHex: "", secondary: "", gradStyle: "theme", season: "", seasonAuto: false, shapes: {}, cardStyle: "shadow", fontScale: 100, font: "default", weight: "normal", leading: "comfortable",
-    darkAt: "", darkLevel: "navy", warm: 0, iconStyle: "outline", iconStroke: "normal", iconColor: "theme", iconSize: "m", navStyle: "float", heroStyle: "auto", bg: "plain", chatBg: "plain", bubble: "round", bubbleHex: "", bgLevel: "mid", bgMotion: false };
+    darkAt: "", darkLevel: "navy", warm: 0, iconStyle: "outline", iconStroke: "normal", iconColor: "theme", iconSize: "m", navStyle: "float", heroStyle: "auto", bg: "plain", chatBg: "plain", bubble: "round", bubbleHex: "", bgLevel: "mid", bgMotion: false, bgSeasonAuto: true, bgWestern: false };
   const ENUM = { darkLevel: ["navy", "grey"], iconStyle: ["outline", "duo", "filled"], iconStroke: ["thin", "normal", "bold"], iconColor: ["theme", "neutral", "colorful"], iconSize: ["s", "m", "l"],
     navStyle: ["float", "attached", "icons"], heroStyle: ["auto", "minimal"], bg: BGIDS, chatBg: BGIDS, bgLevel: ["soft", "mid", "strong"], bubble: ["round", "rounded", "sharp"], gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"] };
   const KEYS = Object.keys(DEF);
@@ -92,7 +92,7 @@
   const persist = () => ls.set("mp.prefs", JSON.stringify({ v: st, dirty: [...dirty], rev, sync, user: saved.user || null }));
   const okShapes = (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.entries(v).every(([k, x]) => SHAPE_V[k] && (x in SHAPE_V[k] || ((k === "avatar" || k === "icon") && /^r(?:[0-9]|[1-4][0-9]|50)$/.test(x))));
   const T = "(?:[01][0-9]|2[0-3]):[0-5][0-9]", DARK_AT = new RegExp(`^${T}-${T}$`);
-  const valid = (k, v) => ENUM[k] ? ENUM[k].includes(v) : k === "darkAt" ? v === "" || DARK_AT.test(v) : k === "warm" ? Number.isInteger(v) && v >= 0 && v <= 40 && v % 5 === 0 : k === "accentHex" || k === "secondary" || k === "bubbleHex" ? v === "" || /^#[0-9a-f]{6}$/i.test(v) : k === "season" ? v === "" || !!SEASON[v] : k === "seasonAuto" || k === "bgMotion" ? typeof v === "boolean" : k === "shapes" ? okShapes(v) : k === "fontScale" ? Number.isInteger(v) && v >= 90 && v <= 125 && v % 5 === 0 :
+  const valid = (k, v) => ENUM[k] ? ENUM[k].includes(v) : k === "darkAt" ? v === "" || DARK_AT.test(v) : k === "warm" ? Number.isInteger(v) && v >= 0 && v <= 40 && v % 5 === 0 : k === "accentHex" || k === "secondary" || k === "bubbleHex" ? v === "" || /^#[0-9a-f]{6}$/i.test(v) : k === "season" ? v === "" || !!SEASON[v] : k === "seasonAuto" || k === "bgMotion" || k === "bgSeasonAuto" || k === "bgWestern" ? typeof v === "boolean" : k === "shapes" ? okShapes(v) : k === "fontScale" ? Number.isInteger(v) && v >= 90 && v <= 125 && v % 5 === 0 :
     k === "theme" ? ["system", "light", "dark"].includes(v) : k === "palette" ? v === "custom" || !!PAL[v] : k === "oled" ? typeof v === "boolean" : k === "density" ? ["comfortable", "compact"].includes(v) : k === "icon" ? !!ICONS[v] || /^c[0-9a-f]{6}$/.test(v) : k === "nav" ? Array.isArray(v) && v.length === NAV.length && NAV.every((x) => v.includes(x)) : false;
   st.nav = fixNav(st.nav); if (!valid("nav", st.nav)) st.nav = NAV;
   /* the background drift rests on low battery (where the browser tells us) */
@@ -151,6 +151,28 @@
   /* v2.230 backgrounds: drawn in the accent of the palette in effect (light and dark each their own), at three strengths,
    * with an optional slow drift that stops under reduced motion (system or app setting) and on low battery */
   const BGO = { soft: [0.12, 0.1], mid: [0.2, 0.17], strong: [0.3, 0.26] };
+  /* v2.231 seasonal backgrounds: in season the app background wears the season (Hijri dates via Intl umalqura), then returns
+   * to the user's own; world holidays only when «إظهار الأعياد العالمية» is on. The ordinary seasons are picked by hand. */
+  function bgSeasonAt(d = new Date(), western = false) {
+    let m = 0, day = 0;
+    try { const q = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric", day: "numeric" }).formatToParts(d); m = +q.find((x) => x.type === "month").value; day = +q.find((x) => x.type === "day").value; } catch { /* no Hijri calendar */ }
+    const gm = d.getMonth() + 1, gd = d.getDate();
+    if (m === 9) return day >= 21 ? "qadr" : "lanterns";
+    if ((m === 10 && day <= 3) || (m === 12 && day >= 10 && day <= 13)) return "eid";
+    if (m === 12 && day >= 8 && day <= 9) return "hajj";
+    if (m === 1 && day <= 3) return "kufic";
+    if (gm === 9 && gd >= 22 && gd <= 24) return "national";
+    if (gm === 2 && gd >= 21 && gd <= 23) return "sadu";
+    if (western) {
+      if ((gm === 12 && gd === 31) || (gm === 1 && gd === 1)) return "newyear";
+      if (gm === 12 && gd >= 24 && gd <= 26) return "xmas";
+      if (gm === 10 && gd === 31) return "halloween";
+      if (gm === 2 && gd === 14) return "hearts";
+      if (gm === 11 && d.getDay() === 4 && gd >= 22 && gd <= 28) return "thanks";
+    }
+    return "";
+  }
+  const effBg = (s) => (s.bgSeasonAuto && BG.has(bgSeasonAt(new Date(), s.bgWestern)) && bgSeasonAt(new Date(), s.bgWestern)) || s.bg;
   function bgRule(s, id, sel, page) {
     if (!id || id === "plain" || !BG.has(id)) return "";
     const P = effPal(s), [ol, od] = BGO[s.bgLevel] || BGO.mid, basic = BG.group(id) === "basic";
@@ -176,7 +198,7 @@
     if (s.navStyle === "attached") out += "@media (max-width:759px){html:root:root .bottomnav{inset-inline:0;bottom:0;max-width:none;border-radius:0;border-width:1px 0 0;height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);box-shadow:none}}";
     else if (s.navStyle === "icons") out += "@media (max-width:759px){html:root:root .bottomnav a small{display:none}}";
     if (s.heroStyle === "minimal") out += "html:root:root body.on-home .hb-hero{background:var(--card)!important;color:var(--text)!important;box-shadow:0 0 0 1px var(--line)!important}html:root:root body.on-home .hb-hero :is(h1,h2,b,p,span,small,a,button){color:var(--text)!important}html:root:root body.on-home .hb-hero :is(a,button){background:var(--accent2)!important;border-color:transparent!important;color:var(--accent-ink)!important}html:root:root .pf-hero{background:var(--pv-card)!important;color:var(--pv-text)!important;border:1px solid var(--pv-line)}";
-    out += bgRule(s, s.bg, "body", true);
+    out += bgRule(s, effBg(s), "body", true);
     out += bgRule(s, s.chatBg, ":is(.cm-thread,#msgs,.pf-chat)", false);
     if (s.bubble !== "round") out += `html:root:root :is(.cm-b,.bubble,.pf-chat span){border-radius:${s.bubble === "rounded" ? 12 : 4}px!important}`;
     if (s.bubbleHex) { const a = derive(s.bubbleHex)[2][0]; out += `html:root:root :is(.cm-m.me .cm-b,.bubble.me,.pf-chat .me){background:${a}!important;color:#fff!important}`; }
@@ -344,7 +366,8 @@
   /* v2.230 background picker: a tab per group, a live tile per background (drawn by CSSOM after render: no inline styles) */
   const bgTab = { bg: "", chatBg: "" };
   function bgPicker(key, attr, label) {
-    const cur = st[key], tab = bgTab[key] || (cur === "plain" ? "basic" : BG.group(cur)), groups = BG.groups.length ? BG.groups : [["basic", "الأساسية"]];
+    const cur = st[key], groups = (BG.groups.length ? BG.groups : [["basic", "الأساسية"]]).filter(([g]) => g !== "western" || st.bgWestern || BG.group(cur) === "western");
+    const tab = groups.some(([g]) => g === bgTab[key]) ? bgTab[key] : cur === "plain" ? "basic" : BG.group(cur);
     const ids = tab === "basic" ? ["plain", ...BG.list.filter((x) => x[1] === "basic").map((x) => x[0])] : BG.list.filter((x) => x[1] === tab).map((x) => x[0]);
     return `<div class="pf-bgtabs" role="group" aria-label="${esc(label)}: المجموعات">${groups.map(([g, l]) => `<button type="button" data-pfbgt="${key}:${g}" aria-pressed="${g === tab}">${esc(l)}</button>`).join("")}</div>
       <div class="pf-opts pf-bgs" role="group" aria-label="${esc(label)}">${ids.map((id) => `<button type="button" class="pf-o" ${attr}="${id}" aria-pressed="${cur === id}"><i class="pf-bgt" data-pfbgv="${id}" aria-hidden="true"><b></b><b></b></i><span>${esc(id === "plain" ? "سادة" : BG.name(id))}</span></button>`).join("")}</div>`;
@@ -441,7 +464,9 @@
         <h4>خلفية التطبيق</h4>${bgPicker("bg", "data-pfbg", "خلفية التطبيق")}
         <h4>شدة الخلفية</h4>${seg("data-pfbgl", st.bgLevel, [["soft", "خفيفة"], ["mid", "متوسطة"], ["strong", "واضحة"]], "شدة الخلفية")}
         <label class="chk pf-gap"><input type="checkbox" id="pf-bgm" ${st.bgMotion ? "checked" : ""}> حركة خفيفة للخلفية</label>
-        <p class="muted pf-note">الحركة تتوقف مع «تقليل الحركة» وعند انخفاض البطارية. كل الخلفيات بلونك وتتبع الوضع الداكن.</p>
+        <label class="chk"><input type="checkbox" id="pf-bgsea" ${st.bgSeasonAuto ? "checked" : ""}> تلبس المواسم تلقائياً ثم ترجع لخلفيتي</label>
+        <label class="chk"><input type="checkbox" id="pf-bgwest" ${st.bgWestern ? "checked" : ""}> إظهار الأعياد العالمية</label>
+        <p class="muted pf-note">الحركة تتوقف مع «تقليل الحركة» وعند انخفاض البطارية. كل الخلفيات بلونك وتتبع الوضع الداكن. المواسم: رمضان والعشر الأواخر والعيدين والحج ورأس السنة الهجرية واليوم الوطني ويوم التأسيس.</p>
         <h4>فقاعات الرسائل</h4><div class="pf-chat pf-card" aria-hidden="true"><span class="them">هلا، كيف الحال؟</span><span class="me">تمام الحمد لله</span></div>
         ${seg("data-pfbub", st.bubble, [["round", "دائرية"], ["rounded", "مستديرة"], ["sharp", "حادة"]], "شكل الفقاعات")}
         <div class="pf-sec pf-gap" role="group" aria-label="لون فقاعاتي"><button type="button" class="pf-sc none" data-pfbubc="" aria-pressed="${!st.bubbleHex}" aria-label="لون التطبيق"></button>${SEC.map((c) => `<button type="button" class="pf-sc" data-pfbubc="${c}" aria-pressed="${st.bubbleHex === c}" style="background:${c}" aria-label="${c}"></button>`).join("")}<label class="pf-sc pf-rainbow"><input type="color" id="pf-bubc" value="${esc(st.bubbleHex || "#a855f7")}" aria-label="لون فقاعات مخصص">+</label></div>
@@ -472,6 +497,8 @@
     one("data-pfnav", "navStyle"); one("data-pfhero", "heroStyle"); one("data-pfbg", "bg"); one("data-pfcbg", "chatBg"); one("data-pfbgl", "bgLevel");
     on2("[data-pfbgt]", "click", (b) => { const [k, g] = b.dataset.pfbgt.split(":"); bgTab[k] = g; re(); keepFocus(`[data-pfbgt="${k}:${g}"]`); });
     box.querySelector("#pf-bgm").addEventListener("change", (e) => { set("bgMotion", e.target.checked); re(); });
+    box.querySelector("#pf-bgsea").addEventListener("change", (e) => { set("bgSeasonAuto", e.target.checked); re(); });
+    box.querySelector("#pf-bgwest").addEventListener("change", (e) => { set("bgWestern", e.target.checked); re(); });
     paintTiles(box); one("data-pfbub", "bubble"); one("data-pfbubc", "bubbleHex");
     box.querySelector("#pf-bubc").addEventListener("change", (e) => { set("bubbleHex", e.target.value.toLowerCase()); re(); });
     box.querySelector("#pf-icc").addEventListener("change", (e) => { set("icon", "c" + e.target.value.toLowerCase().slice(1)); re(); });
@@ -578,7 +605,7 @@
 .pf-note{font-size:var(--fs-xs);margin:6px 0 0}#mp-ap h3{margin:0 0 8px;font-size:var(--fs-lg)}`;
   document.head.appendChild(sty);
 
-  window.MPPrefs = { get: () => ({ ...st, nav: [...st.nav], sync }), set, pull, apply, css: (s) => css({ ...DEF, ...s }), shapes: SHAPE_V, palettes: Object.keys(PAL), icons: Object.keys(ICONS) };
+  window.MPPrefs = { get: () => ({ ...st, nav: [...st.nav], sync }), set, pull, apply, css: (s) => css({ ...DEF, ...s }), bgSeasonAt, shapes: SHAPE_V, palettes: Object.keys(PAL), icons: Object.keys(ICONS) };
   apply(); bindStream(); meCheck(); pull();
   if (/^#\/settings\/appearance/.test(location.hash) && typeof route === "function") route();
 })();

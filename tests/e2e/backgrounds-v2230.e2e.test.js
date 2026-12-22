@@ -25,7 +25,7 @@ test.after(async () => { await c?.close(); await S?.close(); });
 test("tabs per group, live tiles, the four originals still in «الأساسية»", async () => {
   await open();
   const tabs = await p.$$eval('[data-pfbgt^="bg:"]', (b) => b.map((x) => x.dataset.pfbgt.split(":")[1]));
-  assert.deepEqual(tabs, ["basic", "tech", "pi", "nature", "art"]);
+  assert.deepEqual(tabs.slice(0, 5), ["basic", "tech", "pi", "nature", "art"]);
   assert.deepEqual(await p.$$eval("[data-pfbg]", (b) => b.map((x) => x.dataset.pfbg)), ["plain", "pattern", "dots", "gradient"]);
   await p.click('[data-pfbgt="bg:tech"]'); await p.waitForSelector('[data-pfbg="circuit"]');
   assert.equal((await p.$$("[data-pfbg]")).length, 8);
