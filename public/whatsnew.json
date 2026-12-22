@@ -1,5 +1,27 @@
 [
   {
+    "v": "2.228.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "المظهر على ذوقك: الألوان والأشكال والخط",
+      "items": [
+        "معاينة حية بأربع شاشات، وإطلالات جاهزة كنقطة بداية",
+        "13 لوناً أساسياً ولون مخصص يُصحَّح تلقائياً ليبقى مقروءاً، ولون ثانوي وسمات موسمية",
+        "شكل مستقل للصور الشخصية والأيقونات والأزرار والبطاقات والصور، مع نمط البطاقات",
+        "حجم الخط ونوعه وسُمكه وتباعد الأسطر"
+      ]
+    },
+    "en": {
+      "title": "Appearance your way: colours, shapes and text",
+      "items": [
+        "A live preview with four screens, and ready-made looks as a starting point",
+        "13 main colours plus a custom colour kept readable automatically, a secondary colour and seasonal looks",
+        "Separate shapes for profile photos, icons, buttons, cards and media, plus card style",
+        "Text size, typeface, weight and line spacing"
+      ]
+    }
+  },
+  {
     "v": "2.227.0",
     "date": "2026-12-22",
     "ar": {

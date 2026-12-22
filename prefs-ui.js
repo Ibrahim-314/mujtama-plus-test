@@ -16,19 +16,60 @@
   const NAV_L = { home: "الرئيسية", explore: "استكشف", communities: "المجتمعات", notifications: "الإشعارات", menu: "ملفي" };
   /* same table as server/lib/prefs-lib.js: brand gradient, light [accent, accent2, ink], dark [accent, accent2, ink] */
   const PAL = {
-    violet: ["بنفسجي", ["#6d3cf4", "#c04cf0", "#ff7ab6"], ["#6d3cf4", "#efe9ff", "#4f22d1"], ["#9a7bff", "#231c3d", "#b9a4ff"]],
+    violet: ["بنفسجي", ["#29164f", "#6d3cf4", "#7c3aed"], ["#6d3cf4", "#f1ecff", "#5630c8"], ["#6d3cf4", "#30234f", "#d4c6ff"]], // v2.227: = theme.css defaults
     ocean: ["محيط", ["#0b6bcb", "#1aa3c8", "#4fd1c5"], ["#0b63c1", "#e3f0ff", "#084e98"], ["#5aa9ff", "#0f2338", "#9cccff"]],
     forest: ["غابة", ["#1e7a46", "#3fa34d", "#a3d65c"], ["#1d7a44", "#e3f5e9", "#135a31"], ["#4fd18b", "#10291b", "#9ff0c3"]],
     sunset: ["غروب", ["#e8590c", "#f0396b", "#ffb347"], ["#c2410c", "#fff0e6", "#9a3412"], ["#ff9a5c", "#3a1d0e", "#ffc49e"]],
     rose: ["وردي", ["#d6336c", "#f06595", "#ffa8c5"], ["#c2255c", "#ffe8f0", "#9c1d4a"], ["#ff7aa8", "#3a1424", "#ffb3cd"]],
     gold: ["ذهبي", ["#b7791f", "#d69e2e", "#f6e05e"], ["#8a5a00", "#fff5d6", "#6e4300"], ["#f2c14e", "#33270c", "#ffe08a"]],
-    graphite: ["رمادي", ["#374151", "#6b7280", "#9ca3af"], ["#374151", "#eceef2", "#1f2937"], ["#c4cad4", "#1f232a", "#e5e7eb"]]
+    graphite: ["رمادي", ["#374151", "#6b7280", "#9ca3af"], ["#374151", "#eceef2", "#1f2937"], ["#c4cad4", "#1f232a", "#e5e7eb"]],
+    teal: ["فيروزي", ["#0b3f3a", "#0f766e", "#14b8a6"], ["#0f766e", "#e0f5f2", "#0b4f49"], ["#0f766e", "#12302d", "#9eeee2"]],
+    crimson: ["قرمزي", ["#5c0d1d", "#e11d48", "#fb7185"], ["#be123c", "#ffe8ec", "#8a0f2c"], ["#be123c", "#3a1420", "#ffb3c1"]],
+    indigo: ["نيلي", ["#1e1b4b", "#4f46e5", "#818cf8"], ["#4f46e5", "#eef0ff", "#3730a3"], ["#4f46e5", "#232552", "#c7ccff"]],
+    amber: ["كهرماني", ["#3f2a05", "#a16207", "#f59e0b"], ["#8a5300", "#fff4dc", "#6b4000"], ["#a16207", "#33270c", "#ffe08a"]],
+    navy: ["كحلي", ["#0b1a3f", "#1e3a8a", "#3b82f6"], ["#1e3a8a", "#e6ecfb", "#172c6a"], ["#1e40af", "#16223f", "#b8ccff"]],
+    ruby: ["ياقوتي", ["#4c0519", "#be123c", "#f43f5e"], ["#9f1239", "#ffe4e8", "#7a0d2b"], ["#be123c", "#3b1220", "#ffb4c2"]]
   };
+  /* v2.228 — colour maths for a free colour: every shade is derived from one accent and checked for WCAG AA */
+  const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const toHex = (c) => "#" + c.map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, "0")).join("");
+  const mix = (a, b, t) => { const A = hx(a), B = hx(b); return toHex(A.map((x, i) => x + (B[i] - x) * t)); };
+  const lum = (h) => { const c = hx(h).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const until = (c, ok, step) => { for (let i = 0; i < 40 && !ok(c); i++) c = step(c); return c; };
+  function derive(hex, end) {
+    const a = until(hex.toLowerCase(), (c) => contrast(c, "#ffffff") >= 4.6, (c) => mix(c, "#000000", 0.08));
+    const a2 = mix(a, "#ffffff", 0.9), ink = until(a, (c) => contrast(c, a2) >= 7, (c) => mix(c, "#000000", 0.1));
+    const b3 = end || until(mix(a, "#ffffff", 0.15), (c) => contrast(c, "#ffffff") >= 4.5, (c) => mix(c, "#000000", 0.05));
+    const d2 = mix(a, "#18283b", 0.75), dink = until(mix(a, "#ffffff", 0.6), (c) => contrast(c, "#18283b") >= 7, (c) => mix(c, "#ffffff", 0.1));
+    return ["", [mix(a, "#000000", 0.6), a, b3], [a, a2, ink], [a, d2, dink]];
+  }
+  /* optional seasonal looks: [name, accent, gradient end]; «auto» shows the one in season, then returns to your own theme */
+  const SEASON = { ramadan: ["رمضان", "#1f6f5c", "#d4a373"], eid: ["العيد", "#7e22ce", "#f59e0b"], national: ["اليوم الوطني", "#006c35", "#2fbf71"], founding: ["يوم التأسيس", "#7a4a24", "#c8a165"] };
+  function seasonNow(d = new Date()) {
+    let m = 0, day = 0;
+    try { const p = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric", day: "numeric" }).formatToParts(d); m = +p.find((x) => x.type === "month").value; day = +p.find((x) => x.type === "day").value; } catch { /* no Hijri calendar */ }
+    const gm = d.getMonth() + 1, gd = d.getDate();
+    if (m === 9) return "ramadan";
+    if ((m === 10 && day <= 3) || (m === 12 && day >= 10 && day <= 13)) return "eid";
+    if (gm === 9 && gd >= 22 && gd <= 24) return "national";
+    if (gm === 2 && gd >= 21 && gd <= 23) return "founding";
+    return "";
+  }
+  /** the palette in effect: a season (picked, or in season with «auto»), a free colour, or a named theme */
+  function effPal(s) {
+    const z = s.season || (s.seasonAuto ? seasonNow() : "");
+    if (z && SEASON[z]) return derive(SEASON[z][1], SEASON[z][2]);
+    if (s.palette === "custom" && /^#[0-9a-f]{6}$/i.test(s.accentHex || "")) return derive(s.accentHex);
+    return PAL[s.palette] || PAL.violet;
+  }
   const ICONS = { classic: ["الأصلية", "#6d3cf4", "#c04cf0", "#fff"], ocean: ["محيط", "#0b6bcb", "#4fd1c5", "#fff"], forest: ["غابة", "#1e7a46", "#a3d65c", "#fff"], sunset: ["غروب", "#e8590c", "#ffb347", "#fff"], rose: ["وردي", "#d6336c", "#ffa8c5", "#fff"], gold: ["ذهبي", "#8a5a00", "#f6e05e", "#fff"], midnight: ["منتصف الليل", "#000", "#15131d", "#9a7bff"] };
   const LIGHT = { bg: "#f5f4fa", card: "#ffffff", text: "#15121f", muted: "#625c76", line: "#e9e6f2" };
   const DARK = { bg: "#0b0a10", card: "#15131d", text: "#f3f1fa", muted: "#8f89a3", line: "#24212f" };
   const OLED = { bg: "#000", "bg-2": "#000", card: "#000", elev: "#0a0a0a", line: "#1f1f1f", "line-2": "#2a2a2a", glass: "rgba(0,0,0,.85)" };
-  const DEF = { theme: "system", palette: "violet", oled: false, density: "comfortable", nav: NAV, icon: "classic" };
+  const DEF = { theme: "system", palette: "violet", oled: false, density: "comfortable", nav: NAV, icon: "classic",
+    accentHex: "", secondary: "", gradStyle: "theme", season: "", seasonAuto: false, shapes: {}, cardStyle: "shadow", fontScale: 100, font: "default", weight: "normal", leading: "comfortable" };
+  const ENUM = { gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"] };
   const KEYS = Object.keys(DEF);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -42,13 +83,15 @@
   const dirty = new Set(saved.dirty || []);
   let rev = saved.rev || null, sync = saved.sync !== false;
   const persist = () => ls.set("mp.prefs", JSON.stringify({ v: st, dirty: [...dirty], rev, sync, user: saved.user || null }));
-  const valid = (k, v) => k === "theme" ? ["system", "light", "dark"].includes(v) : k === "palette" ? !!PAL[v] : k === "oled" ? typeof v === "boolean" : k === "density" ? ["comfortable", "compact"].includes(v) : k === "icon" ? !!ICONS[v] : k === "nav" ? Array.isArray(v) && v.length === NAV.length && NAV.every((x) => v.includes(x)) : false;
+  const okShapes = (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.entries(v).every(([k, x]) => SHAPE_V[k] && (x in SHAPE_V[k] || ((k === "avatar" || k === "icon") && /^r(?:[0-9]|[1-4][0-9]|50)$/.test(x))));
+  const valid = (k, v) => ENUM[k] ? ENUM[k].includes(v) : k === "accentHex" || k === "secondary" ? v === "" || /^#[0-9a-f]{6}$/i.test(v) : k === "season" ? v === "" || !!SEASON[v] : k === "seasonAuto" ? typeof v === "boolean" : k === "shapes" ? okShapes(v) : k === "fontScale" ? Number.isInteger(v) && v >= 90 && v <= 125 && v % 5 === 0 :
+    k === "theme" ? ["system", "light", "dark"].includes(v) : k === "palette" ? v === "custom" || !!PAL[v] : k === "oled" ? typeof v === "boolean" : k === "density" ? ["comfortable", "compact"].includes(v) : k === "icon" ? !!ICONS[v] : k === "nav" ? Array.isArray(v) && v.length === NAV.length && NAV.every((x) => v.includes(x)) : false;
   st.nav = fixNav(st.nav); if (!valid("nav", st.nav)) st.nav = NAV;
 
   /* ---------- CSS generation ---------- */
   const vars = (o) => Object.entries(o).map(([k, v]) => `--${k}:${v}`).join(";");
   function palVars(id, dark, oled) {
-    const p = PAL[id] || PAL.violet, a = dark ? p[3] : p[2];
+    const p = Array.isArray(id) ? id : PAL[id] || PAL.violet, a = dark ? p[3] : p[2];
     return { "brand-1": p[1][0], "brand-2": p[1][1], "brand-3": p[1][2], accent: a[0], accent2: a[1], "accent-ink": a[2], ...(dark && oled ? OLED : {}) };
   }
   /* v2.226 «هوية شاملة»: a chosen palette reaches every surface. Home pins its own violet on body.on-home (homehub.css), so the
@@ -56,44 +99,63 @@
    * non-default palette is on: identity colours elsewhere read var(--pal-*, <their current colour>), so the default look is unchanged. */
   const PALX = "--pal-grad:linear-gradient(135deg,var(--brand-1),var(--brand-2));--pal-accent:var(--accent);--pal-b2:var(--brand-2)";
   const HOMEX = (dark) => `--accent-soft:var(--accent2);--info:var(--accent);--chip-on-bg:var(--accent);--chip-on-fg:${dark ? "#0b0a10" : "#fff"};--hero-grad:linear-gradient(118deg,color-mix(in srgb,var(--brand-1) 55%,#000),color-mix(in srgb,var(--brand-1) 85%,#000) 48%,var(--brand-1));--hb-hero-bg:radial-gradient(circle at 88% 18%,color-mix(in srgb,var(--brand-3) 30%,transparent),transparent 31%),linear-gradient(128deg,color-mix(in srgb,var(--brand-1) 35%,#000) 0%,color-mix(in srgb,var(--brand-1) 75%,#000) 54%,var(--brand-1) 100%);--hb-hero-sh:0 18px 42px -24px color-mix(in srgb,var(--brand-1) 72%,transparent);--hb-hero-dot:color-mix(in srgb,var(--brand-3) 45%,#fff)`;
-  /* Shape registry (v2.226, groundwork for user-chosen shapes): each kind is independent of the palette. Nothing is emitted
-   * unless a shape is set, so the current radii stay exactly as they are. */
+  /* Shape registry: each kind is independent of the palette. Nothing is emitted unless a shape is set, so the radii stay
+   * exactly as they are by default. .pf-* are the live preview's own copies on #/settings/appearance. */
   const SHAPE_SEL = {
-    avatar: ".av,.tb-av,.top-actions .tb-me .tb-av,.post-head .av,.hb-pa .av,body.on-home .wrap>.post-card .post-head>.av",
-    icon: ".icon-btn,.top-actions .icon-btn,.li .ico,a.card>.ei:first-child,.card>span[aria-hidden=true]:first-child>.ei,.hb-action-icon,.hb-center-i,.hb-center-v2 .hb-center-i",
-    button: ".btn",
-    card: ".card,body.on-home #view>.wrap>.card,.card.cm-sec",
-    media: ".media,body.on-home .wrap>.post-card .post-open>.media,body.on-home .wrap>.post-card .post-open>.gallery"
+    avatar: ".av,.tb-av,.top-actions .tb-me .tb-av,.post-head .av,.hb-pa .av,body.on-home .wrap>.post-card .post-head>.av,.pf-av",
+    icon: ".icon-btn,.top-actions .icon-btn,.li .ico,a.card>.ei:first-child,.card>span[aria-hidden=true]:first-child>.ei,.hb-action-icon,.hb-center-i,.hb-center-v2 .hb-center-i,.pf-ico",
+    button: ".btn,.pf-btn",
+    card: ".card,.post-card,body.on-home #view>.wrap>.card,.card.cm-sec,.pf-card",
+    media: ".media,body.on-home .wrap>.post-card .post-open>.media,body.on-home .wrap>.post-card .post-open>.gallery,.pf-media"
   };
   const SHAPE_V = {
-    avatar: { circle: "50%", squircle: "32%", rounded: "18%", square: "0" },
-    icon: { circle: "50%", squircle: "32%", rounded: "18%", square: "0" },
-    button: { pill: "999px", rounded: "12px", sharp: "4px" },
-    card: { round: "26px", medium: "14px", sharp: "4px" },
-    media: { round: "22px", medium: "12px", sharp: "0" }
+    avatar: { circle: "50%", squircle: "32%", rounded: "14%", square: "0" },
+    icon: { circle: "50%", squircle: "32%", rounded: "14%", square: "0" },
+    button: { pill: "999px", rounded: "12px", soft: "6px", sharp: "0" },
+    card: { round: "26px", medium: "18px", soft: "8px", sharp: "0" },
+    media: { round: "22px", medium: "12px", soft: "4px", sharp: "0" }
   };
+  const shapeVal = (k, x) => (x && /^r\d+$/.test(x) ? x.slice(1) + "%" : x && SHAPE_V[k][x]);
   function shapeCss(s) {
     let out = "";
     for (const k of Object.keys(SHAPE_SEL)) {
-      const v = s.shapes && SHAPE_V[k][s.shapes[k]];
+      const v = s.shapes && shapeVal(k, s.shapes[k]);
       if (v == null) continue;
       out += `html:root:root :is(${SHAPE_SEL[k]}){border-radius:${v}!important}`;
       if (k === "avatar") out += `html:root:root .av.ring::after{border-radius:${v}!important}`;
     }
     return out;
   }
+  const FONTS = { naskh: '"Noto Naskh Arabic","Geeza Pro","Traditional Arabic","Times New Roman",serif', modern: 'Tahoma,"Segoe UI","Noto Kufi Arabic",system-ui,sans-serif', compact: '-apple-system,"SF Arabic","Segoe UI","Noto Sans Arabic",system-ui,sans-serif' };
+  const FS = { xs: 12, sm: 13, md: 15, lg: 17, xl: 20, "2xl": 22, "3xl": 26, num: 28 };
+  /** reading: size, typeface (device fonts only, nothing downloaded), weight, line spacing */
+  function typeCss(s) {
+    let out = "";
+    if (s.fontScale && s.fontScale !== 100) { const k = s.fontScale / 100; out += `html:root:root:root{${Object.entries(FS).map(([n, v]) => `--fs-${n}:${+(v * k).toFixed(2)}px`).join(";")}}html:root:root body{font-size:${+(15.5 * k).toFixed(2)}px}`; }
+    if (FONTS[s.font]) out += `html:root:root:root{--font:${FONTS[s.font]}}` + (s.font === "compact" ? "html:root:root body{letter-spacing:-.01em}" : "");
+    if (s.weight === "medium") out += "html:root:root body{font-weight:500}"; else if (s.weight === "bold") out += "html:root:root body{font-weight:600}";
+    if (s.leading === "tight") out += "html:root:root body,html:root:root .post-card p,html:root:root .bubble{line-height:1.45}"; else if (s.leading === "loose") out += "html:root:root body,html:root:root .post-card p,html:root:root .bubble{line-height:1.85}";
+    return out;
+  }
   function css(s) {
     let out = "";
-    if (s.palette !== "violet") {
-      const l = vars(palVars(s.palette, false));
+    const P = effPal(s), own = P !== PAL.violet;
+    if (own) {
+      const l = vars(palVars(P, false));
       out += `html:root:root{${l};${PALX}}html:root:root body.on-home{${l};${HOMEX(false)}}`;
     }
-    if (s.palette !== "violet" || s.oled) {
-      const d = vars(palVars(s.palette, true, s.oled));
+    if (own || s.oled) {
+      const d = vars(palVars(P, true, s.oled));
       out += `html:root:root[data-theme=dark]{${d}}@media (prefers-color-scheme:dark){html:root:root:not([data-theme=light]){${d}}}`;
-      if (s.palette !== "violet") { const hd = `${d};${HOMEX(true)}`; out += `html:root:root[data-theme=dark] body.on-home{${hd}}@media (prefers-color-scheme:dark){html:root:root:not([data-theme=light]) body.on-home{${hd}}}`; }
+      if (own) { const hd = `${d};${HOMEX(true)}`; out += `html:root:root[data-theme=dark] body.on-home{${hd}}@media (prefers-color-scheme:dark){html:root:root:not([data-theme=light]) body.on-home{${hd}}}`; }
     }
+    /* secondary colour (gradient end, glow, support colour) and gradient style: on top of any palette, light and dark */
+    if (s.secondary) out += `html:root:root,html:root:root[data-theme],html:root:root body.on-home,html:root:root[data-theme] body.on-home{--brand-3:${s.secondary};--brand-support:${s.secondary}}`;
+    if (s.gradStyle === "solid") out += "html:root:root,html:root:root[data-theme],html:root:root body.on-home,html:root:root[data-theme] body.on-home{--grad:var(--brand-2);--hero-grad:var(--brand-2);--hb-hero-bg:var(--brand-2);--pal-grad:var(--brand-2)}";
     out += shapeCss(s);
+    if (s.cardStyle === "border") out += "html:root:root :is(.card,.post-card,.pf-card){box-shadow:0 0 0 1px var(--line)!important}";
+    else if (s.cardStyle === "flat") out += "html:root:root :is(.card,.post-card,.pf-card){box-shadow:none!important;border-color:transparent!important}";
+    out += typeCss(s);
     if (s.density === "compact") out += "html:root:root{--s3:8px;--s4:12px;--s5:15px;--s6:18px;--r:14px;--nav-h:58px;--top-h:50px}.card{margin-bottom:8px}.post-card{padding:10px 12px 6px}.post-card .actions{margin-top:2px}body{line-height:1.45}";
     if (s.nav.join() !== NAV.join()) out += s.nav.map((r, i) => `.bottomnav a[data-r=${r}]{order:${i + 1}}`).join("") + ".bottomnav .side-only{order:7}.bottomnav .side-compose{order:9}";
     return out;
@@ -141,7 +203,7 @@
       requestAnimationFrame(() => requestAnimationFrame(() => H.classList.remove("no-tx")));
     }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = darkNow() ? (st.oled ? "#000000" : DARK.bg) : (PAL[st.palette] || PAL.violet)[2][0];
+    if (meta) meta.content = darkNow() ? (st.oled ? "#000000" : DARK.bg) : effPal(st)[2][0];
     orderNav(); applyIcon();
   }
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => apply());
@@ -149,12 +211,18 @@
   /* ---------- server sync ---------- */
   const api = (m, p, b) => Remote.api(m, p, b);
   let pushT = 0, syncing = null;
+  let seenAt = 0; // newest server write adopted: a slower, older answer (a pull that crossed a save) must not undo a newer choice
+  const tOf = (x) => (typeof x === "number" ? x : Date.parse(x) || 0);
   function adopt(r) {
     if (!r || !r.prefs) return;
-    const ui = r.prefs.ui || {};
+    const at = tOf(r.syncedAt);
+    if (at && at < seenAt) return;
+    if (at) seenAt = at;
+    const ui = r.prefs.ui || {}, before = JSON.stringify(st);
     for (const k of KEYS) if (!dirty.has(k)) { const u = k === "nav" ? fixNav(ui[k]) : ui[k], v = k in ui && valid(k, u) ? u : undefined; if (v !== undefined) st[k] = v; }
     rev = r.rev; persist(); apply();
-    if (/^#\/settings\/appearance/.test(location.hash) && !document.getElementById("mp-ap")?.contains(document.activeElement)) render();
+    // re-draw the settings screen only when another device changed something: a needless re-draw under a finger loses the tap
+    if (JSON.stringify(st) !== before && /^#\/settings\/appearance/.test(location.hash) && !document.getElementById("mp-ap")?.contains(document.activeElement)) render();
   }
   async function push() {
     if (!on() || !sync || !dirty.size) return;
@@ -205,37 +273,116 @@
   function previewInto(box, s) {
     const dark = s.theme === "dark" || (s.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
     const base = dark ? { ...DARK, ...(s.oled ? { bg: "#000", card: "#000", line: "#1f1f1f" } : {}) } : LIGHT;
-    const v = { ...base, ...palVars(s.palette, dark, s.oled) };
+    const v = { ...base, ...palVars(effPal(s), dark, s.oled) };
+    if (s.secondary) v["brand-3"] = s.secondary;
     for (const [k, x] of Object.entries(v)) box.style.setProperty("--pv-" + k, x);
+    box.style.setProperty("--pv-grad", s.gradStyle === "solid" ? v["brand-2"] : `linear-gradient(128deg,${v["brand-1"]},${v["brand-2"]} 60%,${v["brand-3"]})`);
     box.classList.toggle("pf-compact", s.density === "compact");
+  }
+  const PRESETS = {
+    calm: ["هادئ", { palette: "ocean", season: "", secondary: "", gradStyle: "solid", cardStyle: "border", leading: "loose", shapes: { avatar: "squircle", icon: "squircle", button: "rounded", card: "medium", media: "medium" } }],
+    vivid: ["حيوي", { palette: "sunset", season: "", secondary: "#f59e0b", gradStyle: "theme", cardStyle: "shadow", leading: "comfortable", shapes: { avatar: "circle", icon: "circle", button: "pill", card: "round", media: "round" } }],
+    classic: ["كلاسيكي", { palette: "violet", season: "", secondary: "", gradStyle: "theme", cardStyle: "shadow", leading: "comfortable", font: "default", weight: "normal", shapes: {} }],
+    night: ["ليلي", { theme: "dark", oled: true, palette: "navy", season: "", secondary: "", gradStyle: "solid", cardStyle: "flat", shapes: { button: "soft", card: "soft", media: "soft" } }]
+  };
+  const SEC = ["#18a999", "#a855f7", "#f59e0b", "#0ea5e9", "#22c55e", "#f43f5e"];
+  const SHAPE_L = { circle: "دائري", squircle: "شبه دائري", rounded: "مستطيل", square: "مربع", pill: "حبة", soft: "شبه حادة", sharp: "حادة", round: "دائرية", medium: "متوسطة" };
+  const KIND_L = { avatar: ["الصور الشخصية", "للعرض عندك فقط"], icon: ["حاويات الأيقونات", "الاختصارات والقوائم"], button: ["الأزرار", ""], card: ["البطاقات", ""], media: ["صور ومقاطع المنشورات", ""] };
+  const seg = (attr, cur, items, label) => `<div class="seg" role="group" aria-label="${esc(label)}">${items.map(([k, l]) => `<button type="button" ${attr}="${k}" aria-pressed="${cur === k}" class="${cur === k ? "on" : ""}">${esc(l)}</button>`).join("")}</div>`;
+  const opts = (attr, cur, items, label, cls) => `<div class="pf-opts ${cls || ""}" role="group" aria-label="${esc(label)}">${items.map(([k, l, art]) => `<button type="button" class="pf-o" ${attr}="${k}" aria-pressed="${cur === k}">${art || ""}<span>${esc(l)}</span></button>`).join("")}</div>`;
+  const shapeArt = (k, x) => { const r = shapeVal(k, x), wide = k === "button" || k === "card" || k === "media"; return `<i class="pf-shp${wide ? " w" : ""}" style="border-radius:${wide && r === "999px" ? "999px" : wide ? `calc(${r} * .5)` : r}" aria-hidden="true"></i>`; };
+  const PVT = { home: "الرئيسية", post: "منشور", chat: "الرسائل", me: "ملفي" };
+  let pvTab = "home";
+  function pvBody(t) {
+    const ico = (d) => `<span class="pf-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${d}"/></svg></span>`;
+    if (t === "chat") return `<div class="pf-card pf-chat"><span class="them">هلا، كيف الحال؟</span><span class="me">تمام الحمد لله</span><span class="them">نلتقي في المجتمع</span></div>`;
+    if (t === "me") return `<div class="pf-card pf-me"><span class="pf-av lg"></span><b>إبراهيم</b><small>@you</small><span class="pf-btn">تعديل الملف</span></div>`;
+    const post = `<div class="pf-card pf-post"><div class="pf-ph"><span class="pf-av"></span><div><b>سارة</b> <small>· الآن</small></div></div><p>هكذا ستبدو منشوراتك بذوقك أنت</p><div class="pf-media"></div><span class="pf-btn">متابعة</span> <span class="pf-chip">#تصميم</span></div>`;
+    if (t === "post") return post;
+    return `<div class="pf-hero"><small>صباح الخير،</small><b>إبراهيم</b></div><div class="pf-acts">${[["M4 20h4L19 9l-4-4L4 16z", "أنشئ"], ["M3 6h18v13H3zM3 10h18", "أنتج"], ["M3 7h18v13H3zM9 7V5h6v2", "اعمل"], ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4", "اكتشف"]].map(([d, l]) => `<span class="pf-act">${ico(d)}<small>${l}</small></span>`).join("")}</div>${post}`;
   }
   function render() {
     const box = document.getElementById("mp-ap"); if (!box) return;
-    if (!undo) undo = { ...st, nav: [...st.nav] };
+    if (!undo) undo = JSON.parse(JSON.stringify({ ...st }));
+    const custom = st.palette === "custom" && st.accentHex, P = effPal(st), sh = st.shapes || {};
+    const aa = contrast(P[2][0], "#ffffff");
     box.innerHTML = `
-      <div class="card pf-pv" id="pf-pv" aria-label="معاينة فورية" role="img"><div class="pf-pvh"><b>+</b> مجتمع بلس</div>
-        <div class="pf-pvc"><div class="pf-av"></div><div><b>سارة</b> <small>· الآن</small><p>هكذا ستبدو منشوراتك بهذه السمة</p><span class="pf-btn">متابعة</span> <span class="pf-chip">#تصميم</span></div></div>
+      <div class="card pf-pv" id="pf-pv" aria-label="معاينة فورية">
+        <div class="pf-pvt" role="group" aria-label="المعاينة">${Object.entries(PVT).map(([k, l]) => `<button type="button" data-pvt="${k}" aria-pressed="${pvTab === k}">${l}</button>`).join("")}</div>
+        <div class="pf-pvb" role="img" aria-label="معاينة المظهر">${pvBody(pvTab)}</div>
         <div class="pf-pvn">${st.nav.map((r, i) => `<span class="${i === 0 ? "on" : ""}">${esc(NAV_L[r])}</span>`).join("")}</div></div>
-      <div class="u-g8 u-m0 u-mb10 row"><button type="button" class="btn ghost" id="pf-undo">↶ تراجع</button><button type="button" class="btn ghost" id="pf-reset">الإعدادات الافتراضية</button></div>
-      <div class="card"><h3>وضع العرض</h3><div class="seg" role="group" aria-label="وضع العرض">${[["system", "تلقائي"], ["light", "فاتح"], ["dark", "داكن"]].map(([k, l]) => `<button type="button" data-pfmode="${k}" aria-pressed="${st.theme === k}" class="${st.theme === k ? "on" : ""}">${l}</button>`).join("")}</div>
-        <label class="chk"><input type="checkbox" id="pf-oled" ${st.oled ? "checked" : ""}> أسود حقيقي لشاشات OLED (في الوضع الداكن)</label></div>
-      <div class="card"><h3>سمة الألوان</h3><div class="pf-grid" role="group" aria-label="سمة الألوان">${Object.entries(PAL).map(([id, p]) => tile("pal:" + id, st.palette === id, p[0], `<i class="pf-sw" style="background:linear-gradient(135deg,${p[1][0]},${p[1][1]} 60%,${p[1][2]})" aria-hidden="true"></i>`)).join("")}</div></div>
-      <div class="card"><h3>كثافة العرض</h3><div class="seg" role="group" aria-label="كثافة العرض">${[["comfortable", "مريح"], ["compact", "مضغوط"]].map(([k, l]) => `<button type="button" data-pfden="${k}" aria-pressed="${st.density === k}" class="${st.density === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
-      <div class="card"><h3>ترتيب شريط التنقل</h3><ol class="pf-nav">${st.nav.map((r, i) => `<li><span>${esc(NAV_L[r])}</span><button type="button" class="btn ghost" data-pfup="${r}" ${i === 0 ? "disabled" : ""} aria-label="تحريك ${esc(NAV_L[r])} للأعلى">↑</button><button type="button" class="btn ghost" data-pfdn="${r}" ${i === NAV.length - 1 ? "disabled" : ""} aria-label="تحريك ${esc(NAV_L[r])} للأسفل">↓</button></li>`).join("")}</ol></div>
-      <div class="card"><h3>أيقونة التطبيق</h3><div class="pf-grid" role="group" aria-label="أيقونة التطبيق">${Object.entries(ICONS).map(([id, c]) => tile("ic:" + id, st.icon === id, c[0], iconArt(c))).join("")}</div>
-        <p class="muted pf-note">تظهر الأيقونة الجديدة عند إضافة التطبيق إلى الشاشة الرئيسية؛ على بعض الأجهزة يلزم إعادة إضافته.</p></div>
+      <div class="pf-bar"><button type="button" class="btn ghost" id="pf-undo">↶ تراجع</button><button type="button" class="btn ghost" id="pf-reset">الإعدادات الافتراضية</button><button type="button" class="btn ghost" id="pf-rand">فاجئني</button></div>
+      <nav class="pf-tabs" aria-label="أقسام المظهر">${[["c", "الألوان"], ["d", "العرض"], ["s", "الأشكال"], ["f", "الخط"], ["n", "التنقل والأيقونة"]].map(([k, l]) => `<button type="button" data-pfgo="${k}">${l}</button>`).join("")}</nav>
+
+      <section class="card" id="pf-s-c"><h3>إطلالات جاهزة</h3><p class="muted pf-note">نقطة بداية فقط، وبعدها غيّر أي خيار وحده.</p>
+        ${opts("data-pfpre", "", Object.entries(PRESETS).map(([k, p]) => [k, p[0]]), "إطلالات جاهزة", "c4")}
+        <h4>اللون الأساسي</h4>
+        <div class="pf-grid" role="group" aria-label="سمة الألوان">${Object.entries(PAL).map(([id, p]) => tile("pal:" + id, !st.season && st.palette === id, p[0], `<i class="pf-sw" style="background:linear-gradient(135deg,${p[1][0]},${p[1][1]} 60%,${p[1][2]})" aria-hidden="true"></i>`)).join("")}
+          <label class="pf-t pf-pick${custom && !st.season ? " on" : ""}"><input type="color" id="pf-acc" value="${esc(st.accentHex || effPal(st)[2][0])}" aria-label="لون مخصص"><i class="pf-sw pf-rainbow" aria-hidden="true">+</i><span>لون مخصص</span></label></div>
+        <p class="pf-note"><span class="pf-aa">✓ <span>مقروء</span> <bdi>${aa.toFixed(1)}:1</bdi></span> أي لون تختاره يُصحَّح تلقائياً حتى تبقى الأزرار والنصوص واضحة.</p>
+        <h4>اللون الثانوي</h4><p class="muted pf-note">نهاية التدرج والتوهج واللمسات الثانوية.</p>
+        <div class="pf-sec" role="group" aria-label="اللون الثانوي"><button type="button" class="pf-sc none" data-pfsec="" aria-pressed="${!st.secondary}" aria-label="من السمة"></button>${SEC.map((c) => `<button type="button" class="pf-sc" data-pfsec="${c}" aria-pressed="${st.secondary === c}" style="background:${c}" aria-label="${c}"></button>`).join("")}<label class="pf-sc pf-rainbow"><input type="color" id="pf-sec" value="${esc(st.secondary || "#a855f7")}" aria-label="لون ثانوي مخصص">+</label></div>
+        <h4>بطاقة الترحيب والأزرار</h4>${seg("data-pfgrad", st.gradStyle, [["theme", "تدرّج من لوني"], ["solid", "لون واحد"]], "التدرج")}
+        <h4>سمات موسمية</h4>
+        <div class="pf-sea" role="group" aria-label="سمات موسمية">${Object.entries(SEASON).map(([k, z]) => `<button type="button" class="pf-o" data-pfsea="${k}" aria-pressed="${st.season === k}"><i style="background:linear-gradient(135deg,${z[1]},${z[2]})" aria-hidden="true"></i><span>${esc(z[0])}</span></button>`).join("")}</div>
+        <label class="chk"><input type="checkbox" id="pf-seaauto" ${st.seasonAuto ? "checked" : ""}> تفعيل تلقائي في موسمها ثم الرجوع لسمتي</label></section>
+
+      <section class="card" id="pf-s-d"><h3>وضع العرض</h3>${seg("data-pfmode", st.theme, [["system", "تلقائي"], ["light", "فاتح"], ["dark", "داكن"]], "وضع العرض")}
+        <label class="chk"><input type="checkbox" id="pf-oled" ${st.oled ? "checked" : ""}> أسود حقيقي لشاشات OLED (في الوضع الداكن)</label>
+        <h4>كثافة العرض</h4>${seg("data-pfden", st.density, [["comfortable", "مريح"], ["compact", "مضغوط"]], "كثافة العرض")}</section>
+
+      <section class="card" id="pf-s-s"><h3>الأشكال والحواف</h3><p class="muted pf-note">كل عنصر له شكله، مستقل عن الألوان والسمات.</p>
+        ${Object.keys(SHAPE_V).map((k) => {
+          const cur = sh[k] || "", rv = /^r\d+$/.test(cur) ? +cur.slice(1) : (k === "avatar" || k === "icon") ? parseInt(SHAPE_V[k][cur] || "32", 10) : 0;
+          return `<div class="pf-el"><b>${KIND_L[k][0]}</b>${KIND_L[k][1] ? `<small class="muted">${KIND_L[k][1]}</small>` : ""}</div>${opts("data-pfshape", k + ":" + cur, Object.keys(SHAPE_V[k]).map((x) => [k + ":" + x, SHAPE_L[x], shapeArt(k, x)]), KIND_L[k][0], "c4")}
+          ${k === "avatar" || k === "icon" ? `<label class="pf-range"><span>حاد</span><input type="range" min="0" max="50" step="2" value="${rv}" data-pfr="${k}" aria-label="درجة استدارة ${KIND_L[k][0]}"><span>دائري</span></label>` : ""}`;
+        }).join("")}
+        <h4>نمط البطاقات</h4>${seg("data-pfcs", st.cardStyle, [["shadow", "بظل"], ["border", "بحدود"], ["flat", "مسطحة"]], "نمط البطاقات")}</section>
+
+      <section class="card" id="pf-s-f"><h3>الخط والقراءة</h3>
+        <h4>حجم الخط</h4><label class="pf-range"><span class="sm">أ</span><input type="range" id="pf-fs" min="90" max="125" step="5" value="${st.fontScale}" aria-label="حجم الخط"><span class="lg">أ</span><output id="pf-fsv">${st.fontScale}%</output></label>
+        <h4>نوع الخط</h4>${opts("data-pffont", st.font, [["default", "الافتراضي"], ["naskh", "نسخي"], ["modern", "عصري"], ["compact", "مضغوط"]], "نوع الخط", "c4")}
+        <p class="muted pf-note">من خطوط جهازك فقط، بدون تحميل إضافي.</p>
+        <h4>سُمك النص</h4>${seg("data-pfw", st.weight, [["normal", "عادي"], ["medium", "متوسط"], ["bold", "عريض"]], "سمك النص")}
+        <h4>تباعد الأسطر</h4>${seg("data-pflead", st.leading, [["tight", "مضغوط"], ["comfortable", "مريح"], ["loose", "واسع"]], "تباعد الأسطر")}
+        <a class="li pf-link" href="#/settings/display"><span>التباين العالي وتقليل الحركة</span><small class="muted">إمكانية الوصول</small></a></section>
+
+      <section class="card" id="pf-s-n"><h3>ترتيب شريط التنقل</h3><ol class="pf-nav">${st.nav.map((r, i) => `<li><span>${esc(NAV_L[r])}</span><button type="button" class="btn ghost" data-pfup="${r}" ${i === 0 ? "disabled" : ""} aria-label="تحريك ${esc(NAV_L[r])} للأعلى">↑</button><button type="button" class="btn ghost" data-pfdn="${r}" ${i === NAV.length - 1 ? "disabled" : ""} aria-label="تحريك ${esc(NAV_L[r])} للأسفل">↓</button></li>`).join("")}</ol>
+        <h3 class="pf-h">أيقونة التطبيق</h3><div class="pf-grid" role="group" aria-label="أيقونة التطبيق">${Object.entries(ICONS).map(([id, c]) => tile("ic:" + id, st.icon === id, c[0], iconArt(c))).join("")}</div>
+        <p class="muted pf-note">تظهر الأيقونة الجديدة عند إضافة التطبيق إلى الشاشة الرئيسية؛ على بعض الأجهزة يلزم إعادة إضافته.</p></section>
       <div class="card"><label class="chk"><input type="checkbox" id="pf-sync" ${sync ? "checked" : ""} ${on() ? "" : "disabled"}> مزامنة هذه الإعدادات بين أجهزتي</label>
         <p class="muted pf-note" id="pf-st" role="status">${on() ? (sync ? "تُحفظ في حسابك وتصل إلى أجهزتك الأخرى تلقائياً." : "محفوظة على هذا الجهاز فقط.") : "سجّل الدخول لمزامنتها بين أجهزتك."}</p></div>`;
     previewInto(box.querySelector("#pf-pv"), st);
+    const keepFocus = (sel) => setTimeout(() => document.querySelector(sel)?.focus(), 0);
     const re = () => { render(); };
-    box.querySelectorAll("[data-pfmode]").forEach((b) => b.addEventListener("click", () => { set("theme", b.dataset.pfmode); if (typeof applyShell === "function") applyShell(); re(); }));
+    const on2 = (sel, ev, fn) => box.querySelectorAll(sel).forEach((b) => b.addEventListener(ev, (e) => fn(b, e)));
+    on2("[data-pvt]", "click", (b) => { pvTab = b.dataset.pvt; re(); keepFocus(`[data-pvt="${pvTab}"]`); });
+    on2("[data-pfgo]", "click", (b) => box.querySelector("#pf-s-" + b.dataset.pfgo)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
+    on2("[data-pfmode]", "click", (b) => { set("theme", b.dataset.pfmode); if (typeof applyShell === "function") applyShell(); re(); keepFocus(`[data-pfmode="${b.dataset.pfmode}"]`); });
     box.querySelector("#pf-oled").addEventListener("change", (e) => { set("oled", e.target.checked); re(); });
-    box.querySelectorAll("[data-pfden]").forEach((b) => b.addEventListener("click", () => { set("density", b.dataset.pfden); re(); }));
+    on2("[data-pfden]", "click", (b) => { set("density", b.dataset.pfden); re(); keepFocus(`[data-pfden="${b.dataset.pfden}"]`); });
+    on2("[data-pfpre]", "click", (b) => { for (const [k, v] of Object.entries(PRESETS[b.dataset.pfpre][1])) set(k, v); if (typeof applyShell === "function") applyShell(); re(); keepFocus(`[data-pfpre="${b.dataset.pfpre}"]`); });
+    box.querySelector("#pf-acc").addEventListener("input", (e) => { st.accentHex = e.target.value; previewInto(box.querySelector("#pf-pv"), { ...st, palette: "custom", season: "" }); });
+    box.querySelector("#pf-acc").addEventListener("change", (e) => { set("accentHex", e.target.value.toLowerCase()); set("season", ""); set("palette", "custom"); re(); });
+    on2("[data-pfsec]", "click", (b) => { set("secondary", b.dataset.pfsec); re(); keepFocus(`[data-pfsec="${b.dataset.pfsec}"]`); });
+    box.querySelector("#pf-sec").addEventListener("change", (e) => { set("secondary", e.target.value.toLowerCase()); re(); });
+    on2("[data-pfgrad]", "click", (b) => { set("gradStyle", b.dataset.pfgrad); re(); keepFocus(`[data-pfgrad="${b.dataset.pfgrad}"]`); });
+    on2("[data-pfsea]", "click", (b) => { const z = b.dataset.pfsea; set("season", st.season === z ? "" : z); re(); keepFocus(`[data-pfsea="${z}"]`); });
+    box.querySelector("#pf-seaauto").addEventListener("change", (e) => { set("seasonAuto", e.target.checked); re(); });
+    on2("[data-pfshape]", "click", (b) => { const [k, x] = b.dataset.pfshape.split(":"); set("shapes", { ...(st.shapes || {}), [k]: x }); re(); keepFocus(`[data-pfshape="${k}:${x}"]`); });
+    on2("[data-pfr]", "change", (b) => { const k = b.dataset.pfr; set("shapes", { ...(st.shapes || {}), [k]: "r" + b.value }); re(); keepFocus(`[data-pfr="${k}"]`); });
+    on2("[data-pfcs]", "click", (b) => { set("cardStyle", b.dataset.pfcs); re(); keepFocus(`[data-pfcs="${b.dataset.pfcs}"]`); });
+    const fs = box.querySelector("#pf-fs");
+    fs.addEventListener("input", () => { box.querySelector("#pf-fsv").textContent = fs.value + "%"; });
+    fs.addEventListener("change", () => { set("fontScale", +fs.value); re(); keepFocus("#pf-fs"); });
+    on2("[data-pffont]", "click", (b) => { set("font", b.dataset.pffont); re(); keepFocus(`[data-pffont="${b.dataset.pffont}"]`); });
+    on2("[data-pfw]", "click", (b) => { set("weight", b.dataset.pfw); re(); keepFocus(`[data-pfw="${b.dataset.pfw}"]`); });
+    on2("[data-pflead]", "click", (b) => { set("leading", b.dataset.pflead); re(); keepFocus(`[data-pflead="${b.dataset.pflead}"]`); });
     box.querySelectorAll("[data-pf]").forEach((b) => {
       const [kind, id] = b.dataset.pf.split(":");
-      b.addEventListener("click", () => { set(kind === "pal" ? "palette" : "icon", id); re(); setTimeout(() => document.querySelector(`[data-pf="${kind}:${id}"]`)?.focus(), 0); });
+      b.addEventListener("click", () => { if (kind === "pal") { set("season", ""); set("palette", id); } else set("icon", id); re(); setTimeout(() => document.querySelector(`[data-pf="${kind}:${id}"]`)?.focus(), 0); });
       if (kind === "pal") {
-        const pv = () => previewInto(box.querySelector("#pf-pv"), { ...st, palette: id });
+        const pv = () => previewInto(box.querySelector("#pf-pv"), { ...st, palette: id, season: "", seasonAuto: false });
         const back = () => previewInto(box.querySelector("#pf-pv"), st);
         b.addEventListener("pointerenter", pv); b.addEventListener("focus", pv); b.addEventListener("pointerleave", back); b.addEventListener("blur", back);
       }
@@ -245,6 +392,11 @@
     box.querySelectorAll("[data-pfdn]").forEach((b) => b.addEventListener("click", () => move(b.dataset.pfdn, 1)));
     box.querySelector("#pf-undo").addEventListener("click", () => { const u = undo; for (const k of KEYS) if (JSON.stringify(st[k]) !== JSON.stringify(u[k])) set(k, u[k]); if (typeof applyShell === "function") applyShell(); re(); });
     box.querySelector("#pf-reset").addEventListener("click", () => { for (const k of KEYS) if (JSON.stringify(st[k]) !== JSON.stringify(DEF[k])) set(k, DEF[k]); if (typeof applyShell === "function") applyShell(); re(); });
+    box.querySelector("#pf-rand").addEventListener("click", () => {
+      const pick = (a) => a[Math.floor(Math.random() * a.length)];
+      set("season", ""); set("palette", pick(Object.keys(PAL))); set("secondary", pick(["", ...SEC])); set("gradStyle", pick(ENUM.gradStyle)); set("cardStyle", pick(ENUM.cardStyle));
+      set("shapes", Object.fromEntries(Object.keys(SHAPE_V).map((k) => [k, pick(Object.keys(SHAPE_V[k]))]))); re(); keepFocus("#pf-rand");
+    });
     box.querySelector("#pf-sync").addEventListener("change", (e) => { sync = e.target.checked; if (sync) KEYS.forEach((k) => dirty.add(k)); persist(); if (sync) pull(true); re(); });
     window.MPI18n?.apply?.(view);
   }
@@ -257,24 +409,45 @@
     return {  };
   });
   MPRoutes.add("settings", (a, b, next) => (a === "appearance" ? screen() : next()));
-  const setCard = () => { if (/^#\/settings\/?(\?|$)/.test(location.hash) && !document.getElementById("mp-pf-set")) (view.querySelector(".wrap .card") || view).insertAdjacentHTML("beforebegin", `<a class="u-db u-ci card" id="mp-pf-set" href="#/settings/appearance"><svg class=ei aria-hidden=true><use href=#i-palette /></svg> <b>المظهر والتخصيص</b><div class="muted">السمات، الوضع الداكن OLED، الكثافة، شريط التنقل، أيقونة التطبيق</div></a>`); };
+  const setCard = () => { if (/^#\/settings\/?(\?|$)/.test(location.hash) && !document.getElementById("mp-pf-set")) (view.querySelector(".wrap .card") || view).insertAdjacentHTML("beforebegin", `<a class="u-db u-ci card" id="mp-pf-set" href="#/settings/appearance"><svg class=ei aria-hidden=true><use href=#i-palette /></svg> <b>المظهر والتخصيص</b><div class="muted">الألوان والأشكال والخط، الوضع الداكن، شريط التنقل، أيقونة التطبيق</div></a>`); };
   if (typeof Views !== "undefined" && Views.settings) { MPSettings.add(function () { setCard(); }); }
 
   /* ---------- chunk styles (settings screen only; themes themselves are generated above) ---------- */
   const sty = document.createElement("style");
-  sty.textContent = `.pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
-.pf-t{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer}
-.pf-t[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent2)}.pf-t:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.pf-sw{display:block;width:40px;height:40px;border-radius:50%}.pf-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;font-style:normal;font-size:30px;font-weight:900;line-height:1}
+  sty.textContent = `.pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
+.pf-t{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer;min-height:44px}
+.pf-t[aria-pressed=true],.pf-t.on,.pf-o[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent2)}.pf-t:focus-visible,.pf-o:focus-visible,.pf-sc:focus-visible,#mp-ap .seg button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pf-sw{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font-style:normal;color:#fff;font-weight:900}.pf-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;font-style:normal;font-size:30px;font-weight:900;line-height:1}
+.pf-rainbow{background:conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#d946ef,#f43f5e)}.pf-pick{position:relative}.pf-pick input,.pf-sc input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pf-aa{display:inline-block;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok-ink);font-weight:700}
+.pf-sec{display:flex;flex-wrap:wrap;gap:10px}.pf-sc{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line);color:#fff;font-weight:900;cursor:pointer;padding:0}
+.pf-sc[aria-pressed=true]{box-shadow:0 0 0 3px var(--accent)}.pf-sc.none{background:var(--grad)}
+.pf-opts{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}.pf-opts.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pf-o{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:9px 4px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-xs);cursor:pointer}
+.pf-o[aria-pressed=true]{font-weight:750}
+.pf-shp{display:block;width:30px;height:30px;background:var(--grad)}.pf-shp.w{width:40px;height:26px}
+.pf-sea{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pf-sea .pf-o{flex-direction:row;justify-content:flex-start;padding:10px;font-size:var(--fs-sm)}.pf-sea i{flex:none;width:28px;height:28px;border-radius:9px}
+.pf-el{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:14px 0 8px}.pf-el small{font-size:var(--fs-xs)}
+.pf-range{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:var(--fs-xs);color:var(--muted)}.pf-range input{flex:1;accent-color:var(--accent);min-height:44px}.pf-range .lg{font-size:var(--fs-xl)}.pf-range output{min-width:44px;text-align:center;font-weight:700;color:var(--text)}
+.pf-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.pf-bar .btn{flex:1}
+.pf-tabs{position:sticky;top:calc(var(--top-h) + env(safe-area-inset-top));z-index:3;display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin-bottom:6px;background:var(--bg);scrollbar-width:none}
+.pf-tabs button{flex:none;min-height:40px;border:0;padding:0 14px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px var(--line);color:var(--text-2);font:inherit;font-size:var(--fs-sm);font-weight:650}
+#mp-ap section{scroll-margin-top:calc(var(--top-h) + 64px)}#mp-ap h4{margin:16px 0 8px;font-size:var(--fs-md)}#mp-ap .pf-h{margin-top:18px}
+.pf-link{margin-top:12px;justify-content:space-between}
 .pf-pv{background:var(--pv-bg);color:var(--pv-text);border:1px solid var(--pv-line);overflow:hidden;padding:0}
-.pf-pvh{padding:10px 14px;font-weight:800;border-bottom:1px solid var(--pv-line);background:var(--pv-card)}.pf-pvh b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;color:#fff;background:linear-gradient(135deg,var(--pv-brand-1),var(--pv-brand-2) 60%,var(--pv-brand-3))}
-.pf-pvc{display:flex;gap:10px;margin:12px;padding:12px;border-radius:14px;background:var(--pv-card);border:1px solid var(--pv-line)}.pf-pvc p{margin:4px 0 8px}.pf-pvc small{color:var(--pv-muted)}
-.pf-av{flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--pv-brand-1),var(--pv-brand-3))}
-.pf-btn{display:inline-block;padding:5px 14px;border-radius:999px;background:var(--pv-accent);color:var(--white);font-weight:700;font-size:var(--fs-sm)}.pf-chip{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--pv-accent2);color:var(--pv-accent-ink);font-size:12.5px}
-.pf-pvn{display:flex;justify-content:space-around;padding:8px;border-top:1px solid var(--pv-line);background:var(--pv-card);font-size:11.5px;color:var(--pv-muted)}.pf-pvn .on{color:var(--pv-accent);font-weight:800}
-.pf-compact .pf-pvc{margin:8px;padding:8px}.pf-compact .pf-pvh{padding:6px 12px}
-.pf-nav{list-style:none;margin:0;padding:0}.pf-nav li{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}.pf-nav li span{flex:1}.pf-nav .btn{padding:4px 12px;min-width:40px}
-.pf-note{font-size:12.5px;margin:6px 0 0}#mp-ap h3{margin:0 0 8px;font-size:16px}`;
+.pf-pvt{display:flex;gap:4px;padding:6px;background:var(--pv-card);border-bottom:1px solid var(--pv-line)}.pf-pvt button{flex:1;min-height:36px;border:0;border-radius:999px;background:none;color:var(--pv-muted);font:inherit;font-size:var(--fs-xs);font-weight:650}.pf-pvt button[aria-pressed=true]{background:var(--pv-accent2);color:var(--pv-accent-ink)}
+.pf-pvb{padding:10px}.pf-card{background:var(--pv-card);border:1px solid var(--pv-line);border-radius:14px;padding:10px}
+.pf-hero{display:flex;flex-direction:column;padding:14px;border-radius:14px;color:#fff;background:var(--pv-grad)}.pf-hero small{opacity:.85}.pf-hero b{font-size:var(--fs-xl)}
+.pf-acts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.pf-act{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border-radius:12px;background:var(--pv-card);border:1px solid var(--pv-line)}
+.pf-ico{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--pv-accent2);color:var(--pv-accent-ink)}.pf-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.pf-ph{display:flex;gap:8px;align-items:center}.pf-post p{margin:6px 0}.pf-media{height:70px;margin:6px 0 8px;border-radius:10px;background:linear-gradient(135deg,#fbbf24,#f472b6 50%,var(--pv-brand-2))}
+.pf-av{flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--pv-brand-1),var(--pv-brand-3))}.pf-av.lg{width:64px;height:64px}
+.pf-me{display:flex;flex-direction:column;align-items:center;gap:4px}.pf-chat{display:flex;flex-direction:column;gap:6px}.pf-chat span{max-width:75%;padding:7px 11px;border-radius:16px;font-size:var(--fs-sm)}.pf-chat .me{align-self:flex-start;background:var(--pv-accent);color:#fff}.pf-chat .them{align-self:flex-end;background:var(--pv-bg)}
+.pf-btn{display:inline-block;padding:5px 14px;border-radius:999px;background:var(--pv-accent);color:var(--white);font-weight:700;font-size:var(--fs-sm)}.pf-chip{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--pv-accent2);color:var(--pv-accent-ink);font-size:var(--fs-xs)}
+.pf-pvn{display:flex;justify-content:space-around;padding:8px;border-top:1px solid var(--pv-line);background:var(--pv-card);font-size:var(--fs-xs);color:var(--pv-muted)}.pf-pvn .on{color:var(--pv-accent);font-weight:800}
+.pf-compact .pf-pvb{padding:6px}
+.pf-nav{list-style:none;margin:0;padding:0}.pf-nav li{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}.pf-nav li span{flex:1}.pf-nav .btn{padding:4px 12px;min-width:44px}
+.pf-note{font-size:var(--fs-xs);margin:6px 0 0}#mp-ap h3{margin:0 0 8px;font-size:var(--fs-lg)}`;
   document.head.appendChild(sty);
 
   window.MPPrefs = { get: () => ({ ...st, nav: [...st.nav], sync }), set, pull, apply, css: (s) => css({ ...DEF, ...s }), shapes: SHAPE_V, palettes: Object.keys(PAL), icons: Object.keys(ICONS) };
