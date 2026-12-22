@@ -4,12 +4,12 @@
  * Loaded after styles.css; overrides it without touching markup contracts.
  * ===================================================================== */
 :root {
-  --brand-1: #142B46; --brand-2: #236BB3; --brand-3: #236BB3; --brand-support: #18A999;
+  --brand-1: #29164F; --brand-2: #6D3CF4; --brand-3: #7C3AED; --brand-support: #18A999;
   --grad: linear-gradient(135deg, var(--brand-1) 0%, var(--brand-2) 60%, var(--brand-3) 100%);
   --bg: #F4F6FA; --bg-2: #EAF0F6; --card: #FFFFFF; --elev: #FFFFFF;
   --text: #16283B; --text-2: #3C5067; --muted: #5B6F84; --line: #E2E8F0; --line-2: #CFD9E5;
-  --accent: #236BB3; --accent2: #EAF3FB; --accent-ink: #1D568F;
-  --like: #f0396b; --repost: #18a676; --info: #236BB3; --warn: #e8932a; --danger: #d42f3f; --ok: #18a676; --ok-ink: #0f7a4a;
+  --accent: #6D3CF4; --accent2: #F1ECFF; --accent-ink: #5630C8;
+  --like: #f0396b; --repost: #18a676; --info: #6D3CF4; --warn: #e8932a; --danger: #d42f3f; --ok: #18a676; --ok-ink: #0f7a4a;
   --r-xs: 8px; --r-sm: 12px; --r: 18px; --r-lg: 24px; --r-xl: 30px;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px;
   /* v2.32 refined system: type scale, 4-pt spacing, 4 radii, control heights, semantic colours (see gallery.html) */
@@ -32,25 +32,25 @@
 html:root[data-theme=dark] {
   --bg: #0E1726; --bg-2: #142235; --card: #18283B; --elev: #203249;
   --text: #F2F6FC; --text-2: #D2DFED; --muted: #A4B5C8; --line: #2A3C51; --line-2: #3B5068;
-  --accent: #236BB3; --accent2: #1D3650; --accent-ink: #A9CFFF; --info: #79B8F5; --ok-ink: #75E1B5;
+  --accent: #6D3CF4; --accent2: #30234F; --accent-ink: #D4C6FF; --info: #A78BFA; --ok-ink: #75E1B5;
   --sh-1: 0 0 0 1px var(--line); --sh-2: 0 0 0 1px var(--line), 0 10px 30px -12px #000; --sh-3: 0 30px 70px -20px #000c;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) { html:root:not([data-theme=light]):not([data-theme=dark]) {
   --bg: #0E1726; --bg-2: #142235; --card: #18283B; --elev: #203249;
   --text: #F2F6FC; --text-2: #D2DFED; --muted: #A4B5C8; --line: #2A3C51; --line-2: #3B5068;
-  --accent: #236BB3; --accent2: #1D3650; --accent-ink: #A9CFFF; --info: #79B8F5; --ok-ink: #75E1B5;
+  --accent: #6D3CF4; --accent2: #30234F; --accent-ink: #D4C6FF; --info: #A78BFA; --ok-ink: #75E1B5;
   --sh-1: 0 0 0 1px var(--line); --sh-2: 0 0 0 1px var(--line), 0 10px 30px -12px #000; --sh-3: 0 30px 70px -20px #000c;
   color-scheme: dark;
 } }
 
 html:root[data-theme=light] {
-  --brand-1: #142B46; --brand-2: #236BB3; --brand-3: #236BB3; --brand-support: #18A999;
+  --brand-1: #29164F; --brand-2: #6D3CF4; --brand-3: #7C3AED; --brand-support: #18A999;
   --grad: linear-gradient(135deg, var(--brand-1) 0%, var(--brand-2) 60%, var(--brand-3) 100%);
   --bg: #F4F6FA; --bg-2: #EAF0F6; --card: #FFFFFF; --elev: #FFFFFF;
   --text: #16283B; --text-2: #3C5067; --muted: #5B6F84; --line: #E2E8F0; --line-2: #CFD9E5;
-  --accent: #236BB3; --accent2: #EAF3FB; --accent-ink: #1D568F;
-  --like: #f0396b; --repost: #18a676; --info: #236BB3; --warn: #e8932a; --danger: #d42f3f; --ok: #18a676; --ok-ink: #0f7a4a;
+  --accent: #6D3CF4; --accent2: #F1ECFF; --accent-ink: #5630C8;
+  --like: #f0396b; --repost: #18a676; --info: #6D3CF4; --warn: #e8932a; --danger: #d42f3f; --ok: #18a676; --ok-ink: #0f7a4a;
   --r-xs: 8px; --r-sm: 12px; --r: 18px; --r-lg: 24px; --r-xl: 30px;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px;
   --sh-1: 0 1px 2px rgba(22, 40, 59, .05), 0 1px 1px rgba(22, 40, 59, .03);
@@ -883,8 +883,8 @@ button.list.li { cursor: pointer; }
   --chip-on-bg: var(--accent); --chip-on-fg: #fff;
   --pattern-dots: radial-gradient(circle, #ffffff30 1.2px, transparent 1.6px) 0 0 / 22px 22px; --scrim: #0000004d; --shade: #00000024; --gloss: #ffffff40;
 }
-html:root[data-theme=dark] { --card-bd: transparent; --sh-card-lg: 0 0 0 1px var(--line), 0 26px 50px -26px #000; --chip-on-bg: #1D3650; --chip-on-fg: #A9CFFF; --danger-ink: #ff6b78; }
-@media (prefers-color-scheme: dark) { html:root:not([data-theme=light]):not([data-theme=dark]) { --card-bd: transparent; --sh-card-lg: 0 0 0 1px var(--line), 0 26px 50px -26px #000; --chip-on-bg: #1D3650; --chip-on-fg: #A9CFFF; --danger-ink: #ff6b78; } }
+html:root[data-theme=dark] { --card-bd: transparent; --sh-card-lg: 0 0 0 1px var(--line), 0 26px 50px -26px #000; --chip-on-bg: #30234F; --chip-on-fg: #D4C6FF; --danger-ink: #ff6b78; }
+@media (prefers-color-scheme: dark) { html:root:not([data-theme=light]):not([data-theme=dark]) { --card-bd: transparent; --sh-card-lg: 0 0 0 1px var(--line), 0 26px 50px -26px #000; --chip-on-bg: #30234F; --chip-on-fg: #D4C6FF; --danger-ink: #ff6b78; } }
 body { line-height: 1.6; font-synthesis-weight: none; } /* no optimizeLegibility: it costs layout time on every screen (perf A/B) */
 .ic { stroke-width: 1.75; }
 h2 { line-height: 1.3; }

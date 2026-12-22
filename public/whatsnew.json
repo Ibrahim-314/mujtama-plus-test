@@ -1,5 +1,25 @@
 [
   {
+    "v": "2.227.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "البنفسجي هوية التطبيق كله",
+      "items": [
+        "اللون الافتراضي صار بنفسجياً في كل الصفحات، وليس الرئيسية فقط",
+        "الأزرار والروابط والشارات بنفس الهوية في الوضعين الفاتح والداكن",
+        "سمات الألوان الأخرى تعمل كما هي من «المظهر والتخصيص»"
+      ]
+    },
+    "en": {
+      "title": "Violet is now the whole app's identity",
+      "items": [
+        "The default colour is violet on every page, not just Home",
+        "Buttons, links and badges share the same identity in light and dark",
+        "Other colour themes still work from Appearance"
+      ]
+    }
+  },
+  {
     "v": "2.226.0",
     "date": "2026-12-22",
     "ar": {
