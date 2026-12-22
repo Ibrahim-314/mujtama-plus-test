@@ -38,7 +38,7 @@ test("appearance screen: palette + live preview, mode + OLED, density, nav order
   await p.focus('[data-pf="pal:ocean"]');
   // dark + true black OLED
   await p.click('[data-pfmode="dark"]');
-  await p.check("#pf-oled");
+  await p.click('[data-pfdark="black"]'); // v2.229: OLED is one of the three darkness levels (was a checkbox)
   await until(p, () => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() === "#000" && document.documentElement.dataset.theme === "dark");
   assert.equal(await rootVar(p, "--accent"), "#5aa9ff");
   assert.equal(await p.getAttribute('meta[name="theme-color"]', "content"), "#000000");

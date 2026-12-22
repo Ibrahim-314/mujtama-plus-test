@@ -117,7 +117,7 @@ module.exports = (ctx, opts = {}) => {
 
   /* alternate app icons + manifest (public, cacheable; the client swaps <link rel=manifest|apple-touch-icon|icon>) */
   R.get("/api/prefs/icons/:file", async (req, res) => {
-    const m = /^([a-z]+)-(\d+)\.png$/.exec(req.params.file || "");
+    const m = /^([a-z]+|c[0-9a-f]{6})-(\d+)\.png$/.exec(req.params.file || ""); // v2.229: + custom colour icons «c<hex>»
     const png = m && L.iconPng(m[1], Number(m[2]));
     if (!png) throw E.nf();
     res.writeHead(200, { "Content-Type": "image/png", "Content-Length": png.length, "Cache-Control": "public, max-age=604800, immutable", "X-Content-Type-Options": "nosniff" });
@@ -126,7 +126,7 @@ module.exports = (ctx, opts = {}) => {
   });
   R.get("/api/prefs/manifest.webmanifest", async (req, res) => {
     const id = String(req.query?.icon || "classic");
-    if (!L.ICONS.some((i) => i.id === id)) throw E.nf();
+    if (!L.findIcon(id)) throw E.nf();
     const own = L.manifest(id), base = defaultManifest();
     const body = JSON.stringify(base ? { ...base, background_color: own.background_color, theme_color: own.theme_color, icons: own.icons } : own);
     res.writeHead(200, { "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" });

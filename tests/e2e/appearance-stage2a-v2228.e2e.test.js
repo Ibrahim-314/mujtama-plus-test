@@ -26,7 +26,7 @@ test.after(async () => { await c?.close(); await S?.close(); });
 
 test("page: sections, live preview tabs, presets are only a starting point", async () => {
   await open();
-  for (const id of ["#pf-s-c", "#pf-s-d", "#pf-s-s", "#pf-s-f", "#pf-s-n", "#pf-pv"]) assert.ok(await p.$(id), id);
+  for (const id of ["#pf-s-c", "#pf-s-d", "#pf-s-s", "#pf-s-i", "#pf-s-f", "#pf-s-u", "#pf-pv"]) assert.ok(await p.$(id), id);
   for (const t of ["post", "chat", "me", "home"]) { await p.click(`[data-pvt="${t}"]`); assert.equal(await p.getAttribute(`[data-pvt="${t}"]`, "aria-pressed"), "true"); }
   await p.click('[data-pfpre="vivid"]');
   let s = await ui(); assert.equal(s.palette, "sunset"); assert.equal(s.shapes.avatar, "circle");
