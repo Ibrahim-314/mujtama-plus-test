@@ -95,24 +95,47 @@
   const R = {
     welcome() {
       const me = S.me(), m = C.mjt;
-      const coin = m && m.st === "ok" && m.d && m.d.balance && !m.d.frozen ? `<a class="hb-pill" href="#/mjt">${ic("coin")}<span>مجتمع كوين</span> <b data-noi18n dir="ltr">${h(m.d.balance.mjt)}</b></a>` : "";
-      return `<section class="hb-hi" id="hb-s-welcome" aria-label="الترحيب"><div class="hb-hi-t"><p class="hb-hi-g"><span>${greet()}</span> <b data-noi18n>${h(me.name)}</b></p><p class="hb-hi-s">مجتمعك، عملك، ونموّك</p>
-        <div class="hb-hi-a"><a class="hb-pill" href="#/me">${ic("user")}<span>ملفي الشخصي</span></a>${coin}</div></div></section>`;
+      const coin = m && m.st === "ok" && m.d && m.d.balance && !m.d.frozen ? `<a class="hb-pill" href="#/mjt">${ic("coin")}<span>مجتمع كوين</span><b data-noi18n dir="ltr">${h(m.d.balance.mjt)}</b></a>` : "";
+      return `<section class="hb-hero" id="hb-s-welcome" aria-label="الترحيب">
+        <div class="hb-hero-copy">
+          <span class="hb-hero-eyebrow">${ic("sparkle")} مساحتك في مجتمع بلس</span>
+          <p class="hb-hero-g"><span>${greet()}</span><b data-noi18n>${h(me.name)}</b></p>
+          <p class="hb-hero-s">أفكارك وعملك وتطورك… تبدأ من هنا.</p>
+          <div class="hb-hero-actions"><a class="hb-hero-profile" href="#/me">${ic("user")}<span>ملفي الشخصي</span><span class="hb-hero-arrow" aria-hidden="true">↗</span></a>${coin}</div>
+        </div>
+        <span class="hb-hero-art" aria-hidden="true"><span class="hb-hero-art-ring"></span><span class="hb-hero-art-core">${ic("sparkles")}</span><i></i></span>
+      </section>`;
     },
     quick() {
-      const Q = [["#/home", "أنشئ", "pen", "compose"], ["#/studio", "أنتج", "clapper"], ["#/jobs", "اعمل", "brief"], ["#/explore", "اكتشف", "search"]];
-      return `<section class="hb-sec" id="hb-s-quick" aria-label="اختصاراتك"><div class="hb-qa">${Q.map(([href, t, i, act]) => `<a class="hb-q" href="${href}"${act ? ` data-hb="${act}" role="button"` : ""}><span class="hb-qi">${ic(i)}</span><span>${t}</span></a>`).join("")}</div></section>`;
+      const Q = [
+        ["#/home", "أنشئ", "pen", "شارك فكرة أو منشوراً", "compose"],
+        ["#/studio", "أنتج", "clapper", "حوّل أفكارك إلى محتوى"],
+        ["#/jobs", "اعمل", "brief", "تصفّح الفرص والخدمات"],
+        ["#/explore", "اكتشف", "compass", "اعثر على ما يهمك"]
+      ];
+      return `<section class="hb-sec hb-quick" id="hb-s-quick" aria-label="اختصاراتك">
+        ${sh("ابدأ بخطوة", null)}
+        <div class="hb-action-grid">${Q.map(([href, title, icon, desc, act], i) => `<a class="hb-action" href="${href}"${act ? ` data-hb="${act}" role="button"` : ""}>
+          <span class="hb-action-icon hb-action-icon-${i + 1}">${ic(icon)}</span>
+          <span class="hb-action-copy"><b>${title}</b><small>${desc}</small></span>
+          <span class="hb-action-arrow" aria-hidden="true">↗</span>
+        </a>`).join("")}</div>
+      </section>`;
     },
     centers() {
       const items = [
-        ["#/communities", "المجتمع والتواصل", "users", "شارك وتواصل مع المجتمعات والأعضاء"],
-        ["#/aihub", "الذكاء والإنتاج", "sparkle", "حلّل وأنتج وطوّر أفكارك"],
-        ["#/jobs", "الأعمال والخدمات", "brief", "الوظائف والعمل الحر والعقود والمشاريع"],
-        ["#/market", "السوق التجاري", "coin", "تصفّح المنتجات والمتاجر"],
-        ["#/cv", "المسار المهني", "user", "ملفك المهني ومهاراتك وفرصك"],
-        ["#/courses", "التعلم والتطوير", "book", "الدورات والمعرفة والشهادات"]
+        ["#/communities", "المجتمع والتواصل", "users", "مساحة للنقاش والتعارف والمشاركة", "مجتمع"],
+        ["#/aihub", "الذكاء والإنتاج", "sparkle", "أدوات تساعدك على التفكير والإنتاج", "إنتاج"],
+        ["#/jobs", "الأعمال والخدمات", "brief", "وظائف وخدمات وعقود ومشاريع", "أعمال"],
+        ["#/market", "السوق التجاري", "store", "منتجات ومتاجر وفرص تجارية", "تجارة"],
+        ["#/cv", "المسار المهني", "user", "ملفك المهني وخبراتك ومهاراتك", "مهنة"],
+        ["#/courses", "التعلم والتطوير", "book", "معرفة ودورات تساعدك على النمو", "تعلم"]
       ];
-      return `<section class="hb-sec" id="hb-s-centers">${sh("اكتشف مراكز مجتمع بلس", "#/explore", "كل المراكز")}<div class="hb-centers">${items.map(([href, title, icon, desc]) => `<a class="hb-center" href="${href}"><span class="hb-center-i">${ic(icon)}</span><span class="hb-center-t"><b>${title}</b><small>${desc}</small></span><span class="hb-center-go" aria-hidden="true">›</span></a>`).join("")}</div></section>`;
+      return `<section class="hb-sec hb-centers-section" id="hb-s-centers">${sh("استكشف عوالم مجتمع بلس", "#/explore", "عرض الكل")}<div class="hb-centers">${items.map(([href, title, icon, desc, tag], i) => `<a class="hb-center hb-center-v2" href="${href}" data-center="${i + 1}">
+        <span class="hb-center-top"><small>${tag}</small><span class="hb-center-go" aria-hidden="true">↗</span></span>
+        <span class="hb-center-i">${ic(icon)}</span>
+        <span class="hb-center-t"><b>${title}</b><small>${desc}</small></span>
+      </a>`).join("")}</div></section>`;
     },
     attention() {
       const list = pickPosts();
