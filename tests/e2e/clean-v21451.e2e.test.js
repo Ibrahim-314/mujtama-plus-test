@@ -91,11 +91,11 @@ test("c: #/admin/ops readable at 390 (tables stack, no overflow); 1440 keeps the
 });
 
 test("d: #more-sentinel is not a skeleton at rest", async () => {
-  await p.goto(S.base + "/?nosw#/home");
+  await p.goto(S.base + "/?nosw#/communities/posts"); // v2.232: the feed moved from Home to Communities › «المنشورات»
   await p.waitForSelector("#hcomp");
   // enough posts for a second page (feedLimit = 10)
   await p.evaluate(async () => { for (let i = 0; i < 14; i++) await fetch("/api/posts", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "mujtama" }, body: JSON.stringify({ text: "منشور اختبار الحارس " + i }) }); });
-  await p.goto(S.base + "/?nosw#/home");
+  await p.goto(S.base + "/?nosw#/communities/posts"); // v2.232: the feed moved from Home to Communities › «المنشورات»
   await p.waitForSelector("#hcomp");
   await p.waitForTimeout(800);
   const s = await p.evaluate(() => { const e = document.querySelector("#more-sentinel"); return e ? { skel: e.classList.contains("skel"), h: Math.round(e.getBoundingClientRect().height) } : null; });
@@ -103,5 +103,5 @@ test("d: #more-sentinel is not a skeleton at rest", async () => {
     assert.equal(s.skel, false, "no .skel at rest");
     assert.ok(s.h <= 1, "1px sentinel: " + s.h);
   }
-  assert.deepEqual(await axe(p), [], "axe home 390");
+  assert.deepEqual(await axe(p), [], "axe feed 390");
 });

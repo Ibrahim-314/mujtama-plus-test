@@ -39,7 +39,7 @@ const check = () => p.evaluate(() => {
 });
 
 test("tap like on mobile: same feed container + card nodes, no entrance replay, no scroll / layout jump (incl. server refresh)", async () => {
-  await p.goto(S.base + "/?nosw#/home");
+  await p.goto(S.base + "/?nosw#/communities/posts"); // v2.232: the feed moved from Home to Communities › «المنشورات»
   await p.waitForFunction(() => document.querySelectorAll("#view .post-card [data-react]").length >= 6, null, { timeout: 20000 });
   await p.waitForTimeout(1200); // let first-paint enhancers (stories, digest, chunks) settle
   // v2.155: the home hub (welcome, quick links, «يستحق اهتمامك», …) sits above the feed, so a fixed 500 px no longer reaches a post;

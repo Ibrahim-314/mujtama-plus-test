@@ -17,8 +17,8 @@
   const rid = (p) => p + "_" + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 
   /* ---------- traffic sources for analytics: every view says where it came from ---------- */
-  const sourceNow = () => { const r = (location.hash.split("/")[1] || "home").split("?")[0]; return { home: view._htab === "following" ? "following" : "feed", u: "profile", me: "profile", explore: view._q ? "search" : "explore", search: "search", tag: "explore", topic: "explore", c: "community", communities: "community", notifications: "notification", shorts: "shorts", clips: "shorts", post: document.referrer ? "share" : "direct" }[r] || "direct"; };
-  let lastSource = "direct"; addEventListener("hashchange", (e) => { const from = (new URL(e.oldURL).hash.split("/")[1] || "home").split("?")[0]; lastSource = { home: "feed", u: "profile", me: "profile", explore: "explore", c: "community", notifications: "notification", shorts: "shorts", clips: "shorts" }[from] || "direct"; });
+  const sourceNow = () => { const r = (location.hash.split("/")[1] || "home").split("?")[0]; if (window.MPFeedOn?.()) return view._htab === "following" ? "following" : "feed"; /* v2.232: the feed lives in Communities › «المنشورات» */ return { home: view._htab === "following" ? "following" : "feed", u: "profile", me: "profile", explore: view._q ? "search" : "explore", search: "search", tag: "explore", topic: "explore", c: "community", communities: "community", notifications: "notification", shorts: "shorts", clips: "shorts", post: document.referrer ? "share" : "direct" }[r] || "direct"; };
+  let lastSource = "direct"; addEventListener("hashchange", (e) => { const oh = new URL(e.oldURL).hash, from = (oh.split("/")[1] || "home").split("?")[0]; if (window.MPFeedOn?.(oh)) { lastSource = "feed"; return; } lastSource = { home: "feed", u: "profile", me: "profile", explore: "explore", c: "community", notifications: "notification", shorts: "shorts", clips: "shorts" }[from] || "direct"; });
   if (typeof Remote !== "undefined" && Remote.use) Remote.use(function viewSource(req, next) {
     if (req.method === "POST" && /^\/api\/posts\/[^/]+\/view$/.test(req.path) && !req.body) req = { ...req, body: { source: location.hash.startsWith("#/post/") ? lastSource : sourceNow() } };
     return next(req);
@@ -307,7 +307,7 @@
   document.addEventListener("mp:post-created", (e) => { if (e.detail?.type === "story") storiesCache = null; });
   async function loadStories(force) { if (!online()) return []; if (!force && storiesCache && Date.now() - storiesAt < 30e3) return storiesCache; storiesCache = (await api("GET", "/api/stories")).stories; storiesAt = Date.now(); return storiesCache; }
   async function storiesBar() {
-    if (!online() || location.hash.split("/")[1] !== "home") return;
+    if (!online() || !window.MPFeedOn?.()) return; /* v2.232: stories moved with the feed to Communities › «المنشورات» */
     const groups = await loadStories().catch(() => []);
     const anchor = view.querySelector("#hcomp"), slot = anchor?.querySelector(".h2c-av"); if (!anchor) return;
     const me = S.me(), mine = groups.find(g => g.user.id === DB.me);
@@ -323,8 +323,8 @@
       if (slot && slot.innerHTML !== btn) slot.innerHTML = btn;
     } else {
       if (slot?.querySelector("#st-new")) slot.innerHTML = homeAv();
-      const html = `<div class="stories-bar" data-keep="stories" data-keep-before="#hub-st,#hcomp" role="group" aria-label="القصص"><button class="st-item" id="st-new">${mine ? ring(me, true) : `<span class="st-ring add">${face(me)}<i>${ic("plus", "xs")}</i></span>`}<span>${mine ? "قصتك" : "أضف قصة"}</span></button>${others.map(g => `<button class="st-item" data-st="${g.user.id}">${ring(g.user, g.allSeen)}<span>${esc(g.user.name.split(" ")[0])}</span></button>`).join("")}</div>`;
-      if (cur && cur.outerHTML !== html) cur.outerHTML = html; else if (!cur) (view.querySelector("#hub-st") || anchor).insertAdjacentHTML("beforebegin", html); // v2.29: in place, no jump
+      const html = `<div class="stories-bar" data-keep="stories" data-keep-before="#hcomp" role="group" aria-label="القصص"><button class="st-item" id="st-new">${mine ? ring(me, true) : `<span class="st-ring add">${face(me)}<i>${ic("plus", "xs")}</i></span>`}<span>${mine ? "قصتك" : "أضف قصة"}</span></button>${others.map(g => `<button class="st-item" data-st="${g.user.id}">${ring(g.user, g.allSeen)}<span>${esc(g.user.name.split(" ")[0])}</span></button>`).join("")}</div>`;
+      if (cur && cur.outerHTML !== html) cur.outerHTML = html; else if (!cur) anchor.insertAdjacentHTML("beforebegin", html); // v2.29: in place, no jump
       document.querySelectorAll(".stories-bar").forEach((x, i) => { if (i) x.remove(); });
     }
     const add = $("#st-new"); if (add) add.onclick = (e) => { e.stopPropagation(); if (mine) storyViewer(groups, groups.indexOf(mine)); else openComposer({ type: "story" }); };

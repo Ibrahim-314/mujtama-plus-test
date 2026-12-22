@@ -148,7 +148,7 @@ test("lazy chunk: ads-ui is its own chunk, not in core (core ≤ 90 KB br); «ا
 });
 
 test("promoted card: «مُروَّج» + advertiser, accessible name, never the first slot; impression once (≥50% ≥1 s), click once on open", async () => {
-  await go("#/home"); await P.evaluate(() => scrollTo(0, 0));
+  await go("#/communities/posts"); await P.evaluate(() => scrollTo(0, 0));
   await until(() => document.querySelectorAll("#view .ad-card[data-ad]").length >= 1, null, 20000);
   const info = await P.evaluate(() => { const cards = [...document.querySelectorAll("#view .wrap > .post-card")]; const ad = document.querySelector(".ad-card[data-ad=ac_1]"); const lbl = ad && document.getElementById(ad.getAttribute("aria-labelledby"));
     return { idx: cards.indexOf(ad), role: ad?.getAttribute("role"), name: lbl?.textContent, more: ad?.querySelector("[data-ad-more]")?.getAttribute("aria-label") }; });
@@ -180,7 +180,7 @@ test("promoted card: «مُروَّج» + advertiser, accessible name, never the
 });
 
 test("⋯ menu: «لماذا أرى هذا الإعلان؟» sheet (reasons + prefs link), keyboard, hide ad, hide advertiser", async () => {
-  await go("#/home"); await until(() => !!document.querySelector(".ad-card[data-ad=ac_1] [data-ad-more]"), null, 15000);
+  await go("#/communities/posts"); await until(() => !!document.querySelector(".ad-card[data-ad=ac_1] [data-ad-more]"), null, 15000);
   await P.focus(".ad-card[data-ad=ac_1] [data-ad-more]"); await P.keyboard.press("Enter");
   await P.waitForSelector(".ad-sheet #ad-m-why");
   assert.equal(await P.getAttribute(".ad-sheet", "role"), "dialog");
@@ -328,7 +328,7 @@ test("real CSP (no 'unsafe-inline'): deep link to a dashboard, pause, feed ad me
   await p.waitForSelector("[data-ad-act=pause]", { timeout: 15000 });
   assert.match((await (await p.request.get(S.base + "/")).headers()["content-security-policy"]) || "", /script-src 'self'/);
   await p.click("[data-ad-act=pause]"); await until(() => !!document.querySelector("[data-ad-act=resume]"), null, 12000, p);
-  await p.evaluate(() => { location.hash = "#/home"; });
+  await p.evaluate(() => { location.hash = "#/communities/posts"; });
   await until(() => !!document.querySelector(".ad-card [data-ad-more]"), null, 20000, p);
   await p.click(".ad-card [data-ad-more]"); await p.click("#ad-m-why"); await p.waitForSelector(".ad-why li");
   await p.click("#ad-w-prefs"); await until(() => location.hash === "#/settings/ads" && !!document.querySelector("#ad-pz"), null, 12000, p);
@@ -392,7 +392,7 @@ test("real P40 server (no ads / Pi stubs): wizard on own post → submit → adm
   // the campaign was activated server-side (DB + bus), not through this page, and the client keeps its ranked «لك» list for
   // 60 s (discovery-ui fetchRanked, refreshed when stale/older) — so reopen home with a real reload, as a viewer arriving now
   // would (a hash-only goto is a same-document navigation and keeps the cache)
-  await p.evaluate(() => { location.hash = "#/home"; }); await p.reload(); await p.evaluate(() => scrollTo(0, 0));
+  await p.evaluate(() => { location.hash = "#/communities/posts"; }); await p.reload(); await p.evaluate(() => scrollTo(0, 0));
   await until((c) => !!document.querySelector(`#view .ad-card[data-ad="${c}"]`), cid, 20000, p);
   const info = await p.evaluate((c) => { const cards = [...document.querySelectorAll("#view .wrap > .post-card")], ad = document.querySelector(`.ad-card[data-ad="${c}"]`); return { idx: cards.indexOf(ad), lbl: document.getElementById(ad.getAttribute("aria-labelledby"))?.textContent }; }, cid);
   assert.ok(info.idx >= 1, "never the first slot"); assert.match(info.lbl, /مُروَّج/); assert.match(info.lbl, /متجر سالم/);

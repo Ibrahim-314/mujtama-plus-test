@@ -650,6 +650,62 @@
   /* v2.57: the old settings, moderation and health screens open their section of the admin panel (#/cadmin/:id?s=…) —
    * every old link keeps working; the screens themselves are hosted inside the panel */
   const toPanel = (cid, s) => { const c = String(cid || "").split("?")[0]; location.replace(`#/cadmin/${c}${s ? "?s=" + s : ""}`); };
-  MPRoutes.extend((a, b) => ({ cmod: () => toPanel(a, "moderation"), cset: () => toPanel(a, "general"), chealth: () => toPanel(a, "health"), wiki: () => wikiView(a, decodeURIComponent((b || "new").split("?")[0])), join: () => joinLanding(a), events: () => eventsView(), event: () => online() ? eventPage(a) : (window.V12 ? V12.event(a) : _event(a)) }));
+  MPRoutes.extend((a, b) => ({ feed: () => (window.MPFeedLink ? MPFeedLink(a) : location.replace("#/communities/posts")), cmod: () => toPanel(a, "moderation"), cset: () => toPanel(a, "general"), chealth: () => toPanel(a, "health"), wiki: () => wikiView(a, decodeURIComponent((b || "new").split("?")[0])), join: () => joinLanding(a), events: () => eventsView(), event: () => online() ? eventPage(a) : (window.V12 ? V12.event(a) : _event(a)) }));
+  /* v2.232: moved here from app.js with the feed (Communities › «المنشورات»). v2.145 H2 «أول 5 ثواني»: the Home composer = one row (avatar + «ماذا تريد أن تنشر؟») and one row of 7 icon-only shortcuts, each
+   * opening the EXISTING editor flow for that type (no new feature). Icons from the approved mockup; the thread icon is dots on a
+   * vertical line with text lines. The avatar slot also carries the add-story «+» when nobody has an active story (content-ui.js). */
+  window.HOME_Q = [["img", "صورة", "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 8a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM21 16l-5-5-9 9"],
+    ["video", "فيديو", "M5 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM16 10l5-3v10l-5-3"],
+    ["audio", "مقطع صوتي", "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"],
+    ["poll", "استطلاع", "M5 20V10M12 20V4M19 20v-7"],
+    ["thread", "سلسلة", "M6 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 17a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 7v10M11 5h9M11 9h6M11 19h9"],
+    ["article", "مقال", "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"],
+    ["ai", "ساعدني في الكتابة", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"]];
+
+  window.homeCompose = function (k) {
+    const type = ["video", "audio", "poll", "thread", "article"].includes(k) ? k : "post";
+    const inEd = (sel, then) => { let n = 0; const t = setInterval(() => { const el = document.querySelector("#composer3 " + sel); if (el || ++n > 60) { clearInterval(t); if (el) then(el); } }, 50); };
+    return Promise.resolve(openComposer({ type })).then(() => {
+      if (k === "img") inEd("[data-tool=img]", (b) => b.click()); /* the editor's own image picker */
+      if (k === "ai") { const C = window.MPChunks; (C ? C.load("ai").catch(() => { }).then(() => C.load("assistant")).catch(() => { }) : Promise.resolve()).then(() => inEd(".mp-asb", (b) => b.click())); } /* «✨ المساعد» of the editor */
+    });
+  };
+  /* v2.232 «المجتمعات» in two sections — «المنشورات» (the feed + editor, moved from Home; app.js Views.feed) and «المجتمعات» (this
+   * directory). One section bar on both: live counts (new posts since the last visit · communities you belong to), a sliding
+   * indicator, the last section remembered (app.js commRoute), the reading position kept per section while switching. */
+  const segY = {}; let segFrom = null;
+  const segN = () => {
+    let seen = 0; try { seen = +localStorage.getItem("mp_comm_seen_" + DB.me) || 0; } catch { /* storage off */ }
+    const fresh = seen ? S.visiblePosts().filter(p => p.author !== DB.me && p.type !== "story" && Date.parse(p.createdAt) > seen).length : 0;
+    return { posts: fresh, groups: DB.communities.filter(c => { const m = S.membership(c.id); return m && !["pending", "banned"].includes(m.role); }).length };
+  };
+  const segHTML = (sec) => {
+    const n = segN(), from = segFrom && segFrom !== sec ? segFrom : sec;
+    const it = (k, l, i) => `<a class="cm-sg${k === sec ? " on" : ""}" href="#/communities/${k}" data-sec="${k}"${k === sec ? ' aria-current="page"' : ""}>${ic(i, "sm")}<span>${l}</span>${n[k] ? `<b class="cm-n"><span class="vh">${k === "posts" ? "منشورات جديدة" : "مجتمعاتك"}: </span>${n[k] > 99 ? "99+" : n[k]}</b>` : ""}</a>`;
+    return `<div class="cm-segbar"><nav class="cm-seg" data-on="${from}" aria-label="أقسام المجتمعات">${it("posts", "المنشورات", "doc")}${it("groups", "المجتمعات", "users")}<i class="cm-ind" aria-hidden="true"></i></nav></div>`;
+  };
+  function segBind(sec) {
+    const bar = view.querySelector(".cm-seg"); if (!bar) return;
+    if (bar.dataset.on !== sec) requestAnimationFrame(() => requestAnimationFrame(() => { bar.dataset.on = sec; }));
+    bar.onclick = (e) => {
+      const a = e.target.closest("a[data-sec]"); if (!a) return; e.preventDefault();
+      if (a.dataset.sec === sec) { scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+      segY[sec] = scrollY; segFrom = sec; location.replace(a.getAttribute("href"));
+    };
+  }
+  const onGroups = () => /^#\/communities(\/groups)?\/?(\?|$)/.test(location.hash) && !window.MPFeedOn?.();
+  /* the directory re-renders itself (search, sort, category): wrap whatever Views.communities is now so the bar stays on top */
+  function segPut() { const w = view.querySelector(".wrap"); if (!w || !onGroups()) return; if (!w.querySelector(":scope > .cm-segbar")) w.insertAdjacentHTML("afterbegin", segHTML("groups")); segBind("groups"); }
+  window.MPCommSeg = {
+    html: segHTML, bind: segBind,
+    groups() { if (!Views.communities.__seg) { const f = Views.communities; Views.communities = function () { const r = f.apply(this, arguments); segPut(); return r; }; Views.communities.__seg = 1; } return Views.communities(); },
+    done(sec) {
+      if (sec === "posts") try { localStorage.setItem("mp_comm_seen_" + DB.me, String(Date.now())); } catch { /* storage off */ }
+      const y = segFrom ? segY[sec] : 0; segFrom = null;
+      if (y && !window.__softRender) requestAnimationFrame(() => scrollTo(0, y));
+    }
+  };
+  /* the chunk can land while a section is already on screen (dev, or a re-render race): give it its bar */
+  if (window.MPFeedOn?.() && view.querySelector(".wrap.cm-posts") && !view.querySelector(".cm-segbar")) { view.querySelector(".wrap.cm-posts").insertAdjacentHTML("afterbegin", segHTML("posts")); segBind("posts"); }
   window.MPCommunities = { communityPage, eventPage, modView, wikiView, invitesSheet, memberSheet, ROLE_AR, ask: actSheet, MUTE_CHOICES, qrSvg, eventCreate }; // v2.60: + qrSvg (invite QR in the panel), eventCreate (events section) // v2.59: ask = the unified action sheet // v2.58: growthPanel + healthView moved into the cadmin chunk (only the panel hosts them)
 })();

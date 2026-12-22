@@ -58,11 +58,13 @@ test("article: TOC, font size, reading progress, paragraph comment, SSR page", a
 
 test("stories: create a story, see the ring, open the viewer", async () => {
   const p = await page(MOBILE); await login(p, "writer");
+  await p.evaluate(() => { location.hash = "#/communities/posts"; }); /* v2.232: the stories slot moved with the feed to Communities › «المنشورات» */
   await p.waitForSelector("#st-new"); await p.click("#st-new"); await p.waitForSelector(".story-pick");
   await p.fill("#c3-text", "صباح الخير من جدة"); await p.click("#c3-pub"); await p.waitForSelector("#composer3", { state: "detached" });
   const fan = await page(MOBILE); await onboard(fan, S.base, "fan_one", "متابع");
   await fan.evaluate(async () => { const u = DB.users.find(x => x.handle === "writer"); await fetch("/api/follows/" + u.id, { method: "PUT", headers: { "X-Requested-With": "mujtama" } }); });
   await fan.reload(); await fan.waitForSelector(".bottomnav a[data-r=home]"); await dismissTour(fan);
+  await fan.evaluate(() => { location.hash = "#/communities/posts"; });
   await fan.waitForSelector("[data-st]"); await fan.click("[data-st]"); await fan.waitForSelector("#story-viewer .sv-text");
   assert.match(await fan.textContent(".sv-text"), /صباح الخير/);
   await fan.click(".sv-x"); await fan.waitForSelector("[data-st] .st-ring.seen");

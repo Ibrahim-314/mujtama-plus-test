@@ -38,7 +38,7 @@
   const norm = (h) => (!h || h === "#" || h === "#/" ? "#/home" : h);
   const here = () => norm(location.hash);
   const key = (h = here()) => seg(h)[0] || "home";
-  const isRoot = (h = here()) => { const s = seg(h); return TABS.includes(s[0] || "home") && !s[1] && !(h.split("?")[1] || "").includes("s="); };
+  const isRoot = (h = here()) => { const s = seg(h); return TABS.includes(s[0] || "home") && (!s[1] || s[0] === "communities") && !(h.split("?")[1] || "").includes("s="); }; // v2.232: both Communities sections are the tab root
   const defOwner = (r) => STRONG[r] || Object.keys(FAM).find((t) => FAM[t].includes(r)) || "menu";
   const ownerFor = (h, prev) => { const r = key(h); return TABS.includes(r) ? r : CONTEXTUAL.includes(r) ? prev || defOwner(r) : defOwner(r); };
 
@@ -131,6 +131,7 @@
     const ob = !(typeof DB !== "undefined" && DB.onboarded) || document.body.classList.contains("ob");
     document.body.classList.toggle("nav-deep", !root && !ob);
     document.body.classList.toggle("on-home", r === "home" && !ob); // v2.145 H2: thinner bar on Home (phones)
+    document.body.classList.toggle("on-feed", !ob && !!window.MPFeedOn?.(h)); // v2.232: the posts feed (moved from Home) keeps its card styles
     back.hidden = root || ob;
     nav.querySelectorAll("a[data-r]").forEach((a) => { const on = a.dataset.r === o; a.classList.toggle("active", on); a.classList.toggle("owner", on && a.dataset.r !== r); });
     nav.querySelectorAll("a[data-side]").forEach((a) => a.classList.toggle("active", a.dataset.side === r && (r !== "me" || !seg(h)[1])));

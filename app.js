@@ -188,34 +188,12 @@ const PostHooks = (() => {
   }
   return { inner: (n, r, mw) => add("inner", n, r, mw), card: (n, r, mw) => add("card", n, r, mw), list: (k) => st[k].mws.map(h => h.name + ":" + h.rank) };
 })();
-/* v2.145 H2 «أول 5 ثواني»: the Home composer = one row (avatar + «ماذا تريد أن تنشر؟») and one row of 7 icon-only shortcuts, each
- * opening the EXISTING editor flow for that type (no new feature). Icons from the approved mockup; the thread icon is dots on a
- * vertical line with text lines. The avatar slot also carries the add-story «+» when nobody has an active story (content-ui.js). */
-const HOME_Q = [["img", "صورة", "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 8a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM21 16l-5-5-9 9"],
-  ["video", "فيديو", "M5 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM16 10l5-3v10l-5-3"],
-  ["audio", "مقطع صوتي", "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"],
-  ["poll", "استطلاع", "M5 20V10M12 20V4M19 20v-7"],
-  ["thread", "سلسلة", "M6 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 17a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 7v10M11 5h9M11 9h6M11 19h9"],
-  ["article", "مقال", "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"],
-  ["ai", "ساعدني في الكتابة", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"]];
+/* v2.145 H2 «أول 5 ثواني»: the composer's row of 7 icon-only shortcuts (HOME_Q) and homeCompose() live in the communities chunk
+ * (community-ui.js) since v2.232 — the feed and its editor moved to Communities › «المنشورات», a route that waits for that chunk. */
 const homeAv = () => av(S.me()).replace(/^<a href="[^"]*"/, '<span aria-hidden="true"').replace(/<\/a>$/, "</span>"); /* no link inside the composer card */
-function homeCompose(k) {
-  const type = ["video", "audio", "poll", "thread", "article"].includes(k) ? k : "post";
-  const inEd = (sel, then) => { let n = 0; const t = setInterval(() => { const el = document.querySelector("#composer3 " + sel); if (el || ++n > 60) { clearInterval(t); if (el) then(el); } }, 50); };
-  return Promise.resolve(openComposer({ type })).then(() => {
-    if (k === "img") inEd("[data-tool=img]", (b) => b.click()); /* the editor's own image picker */
-    if (k === "ai") { const C = window.MPChunks; (C ? C.load("ai").catch(() => { }).then(() => C.load("assistant")).catch(() => { }) : Promise.resolve()).then(() => inEd(".mp-asb", (b) => b.click())); } /* «✨ المساعد» of the editor */
-  });
-}
-/* v2.155: the hub chunk (homehub-ui.js) draws search, welcome and sections above the composer; its last height is reserved here so the feed never jumps */
+/* v2.155: the hub chunk (homehub-ui.js) draws the Home sections; its last height is reserved here so nothing jumps when it lands.
+ * v2.232: «فاتك اليوم» lives at the end of Home now (discovery-ui.js paints it into the hub), not above the feed. */
 const homeHubSlot = () => { const n = +localStorage.getItem("mp_hub_h") || 0; return n && !window.MPHubFailed ? `<div id="hub-slot" aria-hidden="true">${'<div class="skel"></div>'.repeat(Math.min(8, Math.round(n / 150)))}</div>` : ""; };
-/* v2.148.1: «فاتك اليوم» gets its place in the first frame (the discovery chunk fills it later), so the feed never moves down */
-const homeDigSlot = () => {
-  if (feedMode !== "for" || !navigator.onLine || localStorage.getItem("mp_digest_hidden") === new Date().toDateString()) return "";
-  try { const c = JSON.parse(localStorage.getItem("mp_digest_cache") || "null"); if (c && c.day === new Date().toDateString() && !(c.d && c.d.summary && c.d.summary.points && c.d.summary.points.length)) return ""; } catch { /* no cache */ }
-  const n = Math.max(0, Math.round(((+localStorage.getItem("mp_dig_h") || 184) - 184) / 22)); /* v2.149.0: 22 px skeleton lines up to the card's last height */
-  return `<section class="card d-digest d-dig-slot" aria-hidden="true"><div class="skel"></div>${'<div class="skel line"></div>'.repeat(Math.min(n, 12))}</section>`;
-};
 /* v2.149.0: the first Home frame draws the tab row the discovery chunk will draw (the user's last tabs, «⋯» and the editor
  * button), so the pre-2.148 row (with «الأحدث» «استكشف») never shows for a second before it is replaced */
 const HOME_MORE = ["chrono", "latest", "discover"];
@@ -228,27 +206,46 @@ function homeTabs() {
     (more ? `<button class="d-tabedit" id="d-tabmore" aria-label="المزيد من التبويبات" aria-haspopup="dialog" title="المزيد من التبويبات">${ico("more")}</button>` : "") +
     `<button class="d-tabedit" id="d-tabedit" aria-label="تخصيص تبويبات الخلاصة وترتيبها" title="تخصيص التبويبات">${ico("sliders")}</button>`;
 }
+/* v2.232 «الرئيسية ٣»: Home is the hub only (homehub-ui.js draws it into #hub-slot). The posts feed and its editor MOVED (nothing
+ * removed) into Communities → «المنشورات» (#/communities/posts); the directory is «المجتمعات» (#/communities/groups). A bare
+ * #/communities opens the section used last («المنشورات» first time). HomeHooks now decorate that feed (stories, challenges,
+ * circle card, feed tabs, ads, wellbeing). Old feed links (#/feed, #/home/<tab>, #/home?feed=<tab>) land on the posts section. */
+const commSec = (a) => { let s = a; if (s !== "posts" && s !== "groups") try { s = localStorage.getItem("mp_comm_sec"); } catch { /* storage off */ } return s === "groups" ? s : "posts"; };
+/** true while the posts feed (Communities › «المنشورات») is the screen */
+window.MPFeedOn = (h = location.hash) => { const s = String(h).replace(/^#\/?/, "").split("?")[0].split("/"); return s[0] === "communities" && commSec(s[1]) === "posts"; };
+/* the section bar (counts, sliding indicator, remembered scroll) comes with the communities chunk (community-ui.js), which this
+ * route always waits for (chunks.js) */
+function commRoute(a) {
+  const sec = commSec(a), K = window.MPCommSeg; try { localStorage.setItem("mp_comm_sec", sec); } catch { /* storage off */ }
+  if (sec === "posts") Views.feed(); else if (K) K.groups(); else Views.communities();
+  K?.done(sec);
+}
 const Views = {
-  home() { return HomeHooks.run(Views._homeBase, this, arguments); },
-  _homeBase() {
+  home() {
+    if (!window.__softRender || !view.querySelector(":scope > .hb-home")) view.innerHTML = `<div class="wrap hb-home">${homeHubSlot() || '<div id="hub-slot"></div>'}</div>`;
+    if (window.MPHub) MPHub.mount(); else if (window.MPHubFailed) location.replace("#/communities/posts"); /* the hub chunk failed: the feed is the content */
+  },
+  feed() { return HomeHooks.run(Views._feedBase, this, arguments); },
+  _feedBase() {
     const list = Feed.build(feedMode), shown = list.slice(0, feedLimit);
     const trends = Trends.list(3), sugComm = DB.communities.find(c => !S.membership(c.id)), sugUser = DB.users.find(u => u.id !== DB.me && !S.follows(DB.me, u.id) && !DB.blocked.includes(u.id));
-    let html = `<div class="wrap">${homeHubSlot()}
+    let html = `<div class="wrap cm-posts">${window.MPCommSeg ? MPCommSeg.html("posts") : ""}<h2 class="vh">المنشورات</h2>
       <div class="card composer-bar h2c" id="hcomp"><div class="h2c-r1"><span class="h2c-av">${homeAv()}</span><button type="button" class="fake" id="cbar">ماذا تريد أن تنشر؟</button></div>
-      <div class="h2c-q" role="group" aria-label="نوع المنشور">${HOME_Q.map(([k, l, d]) => `<button type="button" class="h2c-b" data-q="${k}" aria-label="${l}" title="${l}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`).join("")}</div></div>
-      <div class="tabs">${homeTabs()}</div>${homeDigSlot()}`;
+      <div class="h2c-q" role="group" aria-label="نوع المنشور">${(window.HOME_Q || []).map(([k, l, d]) => `<button type="button" class="h2c-b" data-q="${k}" aria-label="${l}" title="${l}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`).join("")}</div></div>
+      <div class="tabs">${homeTabs()}</div>`;
     if (!shown.length) html += `${UI.empty({ title: "لا يوجد محتوى هنا بعد", text: "تابع أشخاصاً وانضم إلى مجتمعات لتمتلئ خلاصتك.", action: '<a class="btn" href="#/explore">اكتشف أشخاصاً ومجتمعات</a>' })}`;
     shown.forEach((p, i) => {
       html += postCard(p);
       if (i === 2 && trends.length) html += `<div class="card discover"><b><svg class=ei aria-hidden=true><use href=#i-fire /></svg> رائج الآن</b>${trends.map(t => `<a class="trend" href="#/tag/${encodeURIComponent(t.tag)}"><span><bdi>#${esc(t.tag)}</bdi></span><span class="muted">${t.unique} مشارك</span></a>`).join("")}</div>`;
-      if (i === 5 && sugComm && !window.MPHub?.on("communities")) html += `<div class="card discover"><div class="muted">مجتمع مقترح لك</div><div class="u-mt8 row"><div class="av" style="background:${sugComm.color}"><svg class=ei aria-hidden=true><use href=#i-users /></svg></div><a href="#/c/${sugComm.id}" class="grow"><b>${esc(sugComm.name)}</b><div class="muted">${esc(sugComm.desc)}</div></a><button class="btn" data-join="${sugComm.id}">انضم</button></div></div>`;
+      if (i === 5 && sugComm) html += `<div class="card discover"><div class="muted">مجتمع مقترح لك</div><div class="u-mt8 row"><div class="av" style="background:${sugComm.color}"><svg class=ei aria-hidden=true><use href=#i-users /></svg></div><a href="#/c/${sugComm.id}" class="grow"><b>${esc(sugComm.name)}</b><div class="muted">${esc(sugComm.desc)}</div></a><button class="btn" data-join="${sugComm.id}">انضم</button></div></div>`;
       if (i === 8 && sugUser) html += `<div class="card discover"><div class="muted">شخص قد يهمك</div><div class="u-mt8 row">${av(sugUser)}<a href="#/u/${sugUser.handle}" class="grow"><b>${esc(sugUser.name)}</b><div class="muted">${esc(sugUser.bio)}</div></a><button class="btn" data-follow="${sugUser.id}">تابع</button></div></div>`;
     });
     if (list.length > feedLimit) html += `<div id="more-sentinel" aria-hidden="true"></div>`; // v2.145.1: a skeleton only while the next 10 load
     else if (shown.length) html += `<div class="empty">وصلت للنهاية <a href="#/explore" class="u-c-ac">استكشف المزيد</a></div>`;
     view.innerHTML = html + "</div>";
+    window.MPCommSeg?.bind("posts");
     $("#cbar").onclick = () => openComposer();
-    $("#hcomp").onclick = (e) => { const q = e.target.closest("[data-q]"); if (q) homeCompose(q.dataset.q); else if (!e.target.closest("button")) openComposer(); };
+    $("#hcomp").onclick = (e) => { const q = e.target.closest("[data-q]"); if (q) window.homeCompose?.(q.dataset.q); else if (!e.target.closest("button")) openComposer(); };
     view.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { feedMode = b.dataset.mode; feedLimit = 10; rerender(); });
     const sen = $("#more-sentinel");
     if (sen) new IntersectionObserver((en, ob) => { if (en[0].isIntersecting) { ob.disconnect(); sen.classList.add("skel"); setTimeout(() => {
@@ -527,7 +524,7 @@ function route() {
   if (window.MPNav) MPNav.paint(); else document.querySelectorAll(".bottomnav a[data-r]").forEach(x => x.classList.toggle("active", x.dataset.r === r));
   if (view._route !== h) { view._ctab = view._ptab = view._csort = view._ltab = null; if (r !== "explore") view._q = ""; scrollTo(0, 0); }
   view._route = h;
-  ({ home: () => Views.home(), explore: () => Views.explore(), communities: () => Views.communities(), c: () => Views.community(a), notifications: () => Views.notifications(),
+  ({ home: () => Views.home(), explore: () => Views.explore(), communities: () => commRoute(a), c: () => Views.community(a), notifications: () => Views.notifications(),
     me: () => Views.profile(), u: () => Views.profile(a), post: () => Views.post(a), topic: () => Views.topic(a), tag: () => Views.tag(a), follows: () => Views.follows(a, b),
     messages: () => Views.messages(), chat: () => Views.chat(a), library: () => Views.library(), settings: () => Views.settings(), ...(window.ExtraRoutes ? window.ExtraRoutes(a, b) : {}) }[r] || Views.notFound)();
   App.refreshBadges();

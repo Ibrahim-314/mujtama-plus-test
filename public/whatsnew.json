@@ -1,5 +1,27 @@
 [
   {
+    "v": "2.232.0",
+    "date": "2026-12-23",
+    "ar": {
+      "title": "رئيسية أوضح ومجتمعات بقسمين",
+      "items": [
+        "الرئيسية صارت بداية يومك: ترحيب أقصر، اختصاراتك الأربعة، «أكمل من حيث توقفت»، آخر منشورين «من مجتمعك»، المراكز الست في شبكة مختصرة، «فرص مختارة لك»، ثم «فاتك اليوم»",
+        "«أكمل من حيث توقفت» و«فرص مختارة لك» تظهران فقط إذا كان عندك شيء حقيقي: دورة لم تكملها، مسودة، صفحة زرتها، أو فرص منشورة",
+        "المنشورات والمحرر انتقلت إلى «المجتمعات» ← «المنشورات» بكل مزاياها: التبويبات و«⋯»، القصص، أزرار المحرر (سلسلة، استطلاع، صور وفيديو)، والتمرير المستمر",
+        "«المجتمعات» صار بقسمين واضحين: «المنشورات» و«المجتمعات»، ويتذكر آخر قسم فتحته، ولكل قسم رابط مباشر"
+      ]
+    },
+    "en": {
+      "title": "A clearer Home and two-part Communities",
+      "items": [
+        "Home is where your day starts: a shorter welcome, your four shortcuts, “Pick up where you left off”, the two latest posts “From your community”, the six hubs in a compact grid, “Opportunities picked for you”, then “What you missed today”",
+        "“Pick up where you left off” and “Opportunities picked for you” appear only when there is something real: an unfinished course, a draft, a page you visited, or published openings",
+        "Posts and the editor moved to Communities › Posts with everything they had: tabs and “⋯”, stories, the editor buttons (thread, poll, photos and video) and endless scrolling",
+        "Communities now has two clear sections, Posts and Communities; it remembers the last one you opened, and each has its own link"
+      ]
+    }
+  },
+  {
     "v": "2.231.0",
     "date": "2026-12-22",
     "ar": {

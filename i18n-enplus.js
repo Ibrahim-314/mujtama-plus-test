@@ -4392,4 +4392,18 @@
 "تلبس المواسم تلقائياً ثم ترجع لخلفيتي": "Wear the season automatically, then return to my background",
 "إظهار الأعياد العالمية": "Show world holidays",
 "الحركة تتوقف مع «تقليل الحركة» وعند انخفاض البطارية. كل الخلفيات بلونك وتتبع الوضع الداكن. المواسم: رمضان والعشر الأواخر والعيدين والحج ورأس السنة الهجرية واليوم الوطني ويوم التأسيس.": "Motion stops with “Reduce motion” and on low battery. Every background uses your colour and follows dark mode. Seasons: Ramadan and its last ten nights, both Eids, Hajj, Hijri New Year, National Day and Founding Day.",
+// v2.232 «الرئيسية ٣»: Home sections, Communities › Posts / Communities
+"نهارك سعيد،": "Good afternoon,",
+"أكمل من حيث توقفت": "Pick up where you left off",
+"من مجتمعك": "From your community",
+"فرص مختارة لك": "Opportunities picked for you",
+"المراكز": "Hubs",
+"مراكز مجتمع بلس": "Mujtama Plus hubs",
+"تابع الدرس": "Continue lesson",
+"التقدّم": "Progress",
+"لا منشورات جديدة بعد.": "No new posts yet.",
+"افتح المنشورات وشارك أول منشور": "Open Posts and share the first one",
+"مشروع وفريق": "Project & team",
+"أقسام المجتمعات": "Community sections",
+"المنشورات والمحرر في «المجتمعات»": "Posts and the editor are in “Communities”",
 });

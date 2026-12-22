@@ -208,7 +208,7 @@ test("every registered route is reachable from the hub (or is a content page tha
     return { keys: Object.keys(MPRoutes.table("", "")), hub: MPMenu.items().map((x) => x.r), aliases: MPMenu.aliases(), hrefs: [...document.querySelectorAll("#mn-hub a[href^='#/']")].map((a) => a.getAttribute("href")), inHub: MPMenu.items().map((x) => x.r).filter((x) => window.MPHubs && MPHubs.hubFor(x)), pi: MPMenu.items().filter((x) => x.pi).map((x) => x.r), door: MPMenu.items().filter((x) => x.door).map((x) => x.r), doorPages: window.MPDoors ? MPDoors.pages() : [] };
   });
   const keys = [...new Set([...CORE, ...r.keys])];
-  const reach = new Set(["home", "menu", ...r.hub.map((h) => h.split("?")[0].split("/")[0]), ...Object.keys(r.aliases)]);
+  const reach = new Set(["home", "menu", "feed" /* v2.232: #/feed only forwards old feed links to Communities › «المنشورات» */, ...r.hub.map((h) => h.split("?")[0].split("/")[0]), ...Object.keys(r.aliases)]);
   const missing = keys.filter((k) => !PARAM.has(k) && !reach.has(k));
   assert.deepEqual(missing, [], "routes with no way in from the hub");
   for (const h of r.hub) { const top = h.split("?")[0].split("/")[0]; assert.ok(keys.includes(top), "hub entry " + h + " is a registered route"); }

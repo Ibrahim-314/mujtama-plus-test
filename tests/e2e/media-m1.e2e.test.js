@@ -78,7 +78,7 @@ test("single image: full width at real proportions in the community and the publ
     assert.ok(Math.abs(c.h / c.w - 1.25) < 0.03 || c.h >= Math.min(620, 0.75 * (await u.evaluate(() => innerHeight))) - 2, `${tag}: a tall photo gets 4:5 (${c.w}×${c.h})`);
     await shot(u, `e2e-community-${tag}`);
     const three = await probeImg(u, P.three.id); assert.equal(three.n, 3); assert.match(three.gal, /\bg3\b/); assert.equal(three.inAvatar, false);
-    await go(u, "#/home"); await u.waitForSelector(`.post-open[data-open="#/post/${P.feed1.id}"] .gallery.g1 img`);
+    await go(u, "#/communities/posts"); /* v2.232: the feed lives in Communities › «المنشورات» */ await u.waitForSelector(`.post-open[data-open="#/post/${P.feed1.id}"] .gallery.g1 img`);
     await u.locator(`.post-open[data-open="#/post/${P.feed1.id}"] .gallery img`).scrollIntoViewIfNeeded();
     const f = await until(async () => { const r = await probeImg(u, P.feed1.id); return r && r.loaded && r.h > 100 && Math.abs(r.w / r.h - 16 / 9) < 0.05 ? r : null; }).catch(async (e) => { const r = await probeImg(u, P.feed1.id); throw new Error(`${tag}: a wide photo never settled at 16:9 (${r?.w}×${r?.h}, ${r?.gal}) — ${e.message}`); });
     assert.equal(f.inAvatar, false); assert.ok(f.w >= f.cardW - 2, `${tag}: feed image full width`); assert.ok(Math.abs(f.w / f.h - 16 / 9) < 0.05, `${tag}: a wide photo keeps 16:9 (${f.w}×${f.h})`);
@@ -116,7 +116,7 @@ test("lightbox: tap opens, keyboard + swipe move (RTL and LTR), zoom, Escape clo
     await u.keyboard.press("Enter"); await u.waitForSelector(".mp-lb"); await u.click('[data-lb="close"]'); await u.waitForSelector(".mp-lb", { state: "detached" });
     // double tap still likes the post (no viewer)
     if (tag === "390-light") {
-      await go(u, "#/home"); const one = u.locator(`.post-open[data-open="#/post/${P.feed1.id}"] img[data-gal]`); await one.waitFor(); await one.scrollIntoViewIfNeeded(); await one.dblclick();
+      await go(u, "#/communities/posts"); const one = u.locator(`.post-open[data-open="#/post/${P.feed1.id}"] img[data-gal]`); await one.waitFor(); await one.scrollIntoViewIfNeeded(); await one.dblclick();
       await u.waitForSelector(`[data-react="${P.feed1.id}"].on`); await u.waitForTimeout(450); assert.equal(await u.$(".mp-lb"), null, "double tap = like, not the viewer");
     }
     await u.context().close();

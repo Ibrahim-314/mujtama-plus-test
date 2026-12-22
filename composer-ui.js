@@ -604,7 +604,7 @@
         const r = Cmd.createPost(K.toLocal(st)); if (r.error) return showErr(r.error);
         if (st.legacyId && typeof DB !== "undefined") { DB.drafts = DB.drafts.filter(x => x.id !== st.legacyId); save(); }
         published = true; close(true); toast(T(r.post.status === "pending" ? "أُرسل لمراجعة مشرفي المجتمع" : r.post.status === "scheduled" ? "جُدول المنشور" : "تم النشر"));
-        if (location.hash !== "#/home" && mode === "general") location.hash = "#/home"; else rerender(); return;
+        if (!window.MPFeedOn?.() && mode === "general") location.hash = "#/communities/posts"; else rerender(); return; /* v2.232: the feed moved to Communities › «المنشورات» */
       }
       const p = K.plan(st, { now: new Date(), seriesParts: st.series && typeof DB !== "undefined" ? DB.posts.filter(x => x.series === st.series).length : 0 });
       hooks().forEach(h => { if (active(h)) try { h.apply?.(p.posts[0], hx); } catch { } });
@@ -635,7 +635,7 @@
       if (typeof refresh === "function") await refresh().catch(() => { });
       if (mode === "community" && /^#\/c\//.test(location.hash) && typeof route === "function") route();
       if (window.MPCelebrate && firstEver) MPCelebrate("أول منشور لك");
-      if (st.type === "story") location.hash = "#/home";
+      if (st.type === "story" || (mode === "general" && /^#?\/?(home)?$/.test(location.hash.split("?")[0]))) location.hash = "#/communities/posts"; /* v2.232: a post or story started on Home shows where it lives now, the feed */
     }
     pub.onclick = publish;
 

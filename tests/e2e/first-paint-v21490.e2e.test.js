@@ -22,9 +22,11 @@ test("v2.149.0: after boot each tab keeps one icon pair and the side logo holds 
     await c.close();
   }
 });
-test("v2.149.0: Home's first frame is the current design (no old tabs) and a saved dark shell paints dark from the start", async () => {
+test("v2.149.0: the feed's first frame is the current design (no old tabs) and a saved dark shell paints dark from the start", async () => {
   const c = await S.browser.newContext({ ...MOBILE }); const p = await c.newPage();
   await onboard(p, S.base, "fp_home", "أول"); await dismissTour(p);
+  /* v2.232: the feed and its tabs moved from Home to Communities › «المنشورات», so the tabs' first frame is checked there */
+  await p.evaluate(() => { location.hash = "#/communities/posts"; }); await p.waitForSelector("#view .wrap.cm-posts .tabs [data-mode]", { timeout: 15000 });
   await p.evaluate(() => { DB.settings.theme = "dark"; save(); applyShell(); }); await p.waitForTimeout(2500); // as the settings buttons do
   await c.addInitScript(() => { window.__fv = null; window.__th = []; const tick = () => { window.__th.push(document.documentElement.dataset.theme || ""); const t = document.querySelector("#view .tabs"); if (t && !window.__fv) window.__fv = [...t.querySelectorAll("[data-mode]")].map((b) => b.dataset.mode); if (performance.now() < 6000) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
   await p.reload(); await p.waitForTimeout(4000);

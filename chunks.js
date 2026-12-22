@@ -3,7 +3,7 @@
  * In development every script is already on the page, so nothing is fetched. */
 (function Chunks() {
   try { const c = localStorage.getItem("mp.ui"); if (c) { const s = document.createElement("style"); s.id = "mp-ui"; s.textContent = c; document.head.append(s); } } catch { } // phase 44: saved theme/density/nav before first render
-  const ROUTES = { communities: ["c", "cmod", "cset", "chealth", "wiki", "join", "event", "events", "communities"],
+  const ROUTES = { communities: ["c", "cmod", "cset", "chealth", "wiki", "join", "event", "events", "communities", "feed"],
     discovery: ["search", "explore", "topic", "tag", "library", "collection", "sc", "lists", "list", "digest", "feedprefs"],
     comms: ["messages", "chat", "chatinfo", "newgroup", "safety", "e2ee", "devices", "message-requests"],
     notify: ["notifications", "notifsettings", "nsettings", "emailprefs", "email-prefs", "unsubscribe", "reset"],

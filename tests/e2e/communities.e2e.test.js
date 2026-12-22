@@ -77,7 +77,7 @@ test("events: book the last seat, waitlist, QR ticket, organiser check-in by cod
 
 test("directory, health report, settings and invite landing", async () => {
   const o = await page(DESKTOP); await login(o, "c_owner");
-  await o.goto(S.base + "/?nosw#/communities"); await o.waitForSelector(".dir-c"); assert.ok(await o.$(`.dir-c[href="#/c/${cid}"]`));
+  await o.goto(S.base + "/?nosw#/communities/groups"); /* v2.232: the directory is Communities › «المجتمعات» */ await o.waitForSelector(".dir-c"); assert.ok(await o.$(`.dir-c[href="#/c/${cid}"]`));
   await o.goto(S.base + "/?nosw#/chealth/" + cid); await o.waitForSelector(".h-ring"); assert.ok(await o.$(".h-tips li"));
   // v2.57: #/cset opens «عام والهوية» in the admin panel (identity moved there; save through the unsaved-changes bar)
   await o.goto(S.base + "/?nosw#/cset/" + cid); await o.waitForSelector('#ca-form [data-k="icon"]'); assert.match(o.url(), /#\/cadmin\/.+\?s=general$/);

@@ -41,7 +41,7 @@ for (const f of files) {
 // keys that are layer plumbing, not routes (object keys inside handlers that happen to look like arrows)
 const NOT_ROUTES = new Set(["onclick", "then", "catch", "onload", "onerror", "default"]);
 // internal redirects: the route only forwards to another screen (which has its own entry)
-const REDIRECTS = { cmod: "#/cadmin/:id?s=moderation", cset: "#/cadmin/:id?s=general", chealth: "#/cadmin/:id?s=health" };
+const REDIRECTS = { cmod: "#/cadmin/:id?s=moderation", cset: "#/cadmin/:id?s=general", chealth: "#/cadmin/:id?s=health", feed: "#/communities/posts" /* v2.232: old feed links forward to Communities › «المنشورات» */ };
 const covered = (r) => !!(match("#/" + r, R) || match("#/" + r + "/x1", R) || match("#/" + r + "/x1/x2", R));
 const missing = [...routes.keys()].filter((r) => !NOT_ROUTES.has(r) && !REDIRECTS[r] && !covered(r)).sort();
 // inner sections: every cadmin ?s=, studio tab and community tab has its own entry (or the page-wide one)

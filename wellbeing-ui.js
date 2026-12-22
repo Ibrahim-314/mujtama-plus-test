@@ -137,7 +137,7 @@ ${F} *{animation:none!important;transition:none!important;scroll-behavior:auto!i
     <p class="muted">${esc(T(older ? "شاهدت كل الجديد منذ زيارتك السابقة." : "لا جديد الآن. عُد لاحقاً، وخذ وقتك."))}</p>
     ${older ? `<button class="btn ghost" id="wb-older">${esc(T("عرض المنشورات الأقدم"))}</button> ` : ""}<a class="btn ghost" href="#/wellbeing">${esc(T("وقتي على مجتمع بلس"))}</a></div>`;
   function enhanceHome() {
-    if (!/^(#\/?(home)?)?$/.test(location.hash.split("?")[0])) return;
+    if (!window.MPFeedOn?.()) return; /* v2.232: the feed lives in Communities › «المنشورات» */
     const wrap = typeof view !== "undefined" && view?.querySelector(".wrap"); if (!wrap || wrap.dataset.wb) return;
     wrap.dataset.wb = "1";
     const end = wrap.lastElementChild;
