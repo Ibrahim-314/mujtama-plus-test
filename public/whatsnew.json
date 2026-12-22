@@ -1,5 +1,27 @@
 [
   {
+    "v": "2.229.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "المظهر على ذوقك: الداكن والأيقونات والواجهة",
+      "items": [
+        "وضع داكن مجدول بين وقتين، ودرجة الداكن (رمادي أو كحلي أو أسود OLED)، وضوء دافئ للعين ليلاً",
+        "الأيقونات: النمط والسُمك واللون والحجم، وأيقونة التطبيق بلونك",
+        "شريط التنقل عائم أو ملتصق أو أيقونات فقط، وبطاقة ترحيب بسيطة، وخلفيات للتطبيق والمحادثات",
+        "فقاعات الرسائل بشكلك ولونك، ورمز تشارك به مظهرك مع أي عضو"
+      ]
+    },
+    "en": {
+      "title": "Appearance your way: dark mode, icons and interface",
+      "items": [
+        "Scheduled dark mode, darkness level (grey, navy or OLED black) and a warm light for night",
+        "Icons: style, stroke, colour and size, plus an app icon in your colour",
+        "Floating, attached or icons-only navigation bar, a simple welcome card, and app and chat backgrounds",
+        "Message bubbles in your shape and colour, and a code to share your look with any member"
+      ]
+    }
+  },
+  {
     "v": "2.228.0",
     "date": "2026-12-22",
     "ar": {

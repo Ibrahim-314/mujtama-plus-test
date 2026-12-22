@@ -29,7 +29,17 @@ const PALETTES = [
 const SEASONS = ["ramadan", "eid", "national", "founding"];
 const SHAPE_KINDS = { avatar: ["circle", "squircle", "rounded", "square"], icon: ["circle", "squircle", "rounded", "square"], button: ["pill", "rounded", "soft", "sharp"], card: ["round", "medium", "soft", "sharp"], media: ["round", "medium", "soft", "sharp"] };
 const HEX = /^#[0-9a-f]{6}$/i;
-const UI_ENUMS = { gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"] };
+const UI_ENUMS = { gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"],
+  /* v2.229 stage 2b */ darkLevel: ["navy", "grey"], iconStyle: ["outline", "duo", "filled"], iconStroke: ["thin", "normal", "bold"], iconColor: ["theme", "neutral", "colorful"], iconSize: ["s", "m", "l"],
+  navStyle: ["float", "attached", "icons"], heroStyle: ["auto", "minimal"], bg: ["plain", "pattern", "dots", "gradient"], chatBg: ["plain", "pattern", "dots", "gradient"], bubble: ["round", "rounded", "sharp"] };
+const TIME = "(?:[01][0-9]|2[0-3]):[0-5][0-9]", DARK_AT = new RegExp(`^${TIME}-${TIME}$`);
+/** a custom app icon: «c» + the user's colour; drawn like the catalogue icons (colour → lighter colour, white «+») */
+const mixHex = (a, b, t) => "#" + [1, 3, 5].map((i) => { const x = parseInt(a.slice(i, i + 2), 16), y = parseInt(b.slice(i, i + 2), 16); return Math.round(x + (y - x) * t).toString(16).padStart(2, "0"); }).join("");
+function findIcon(id) {
+  const known = ICONS.find((i) => i.id === id); if (known) return known;
+  const m = /^c([0-9a-f]{6})$/.exec(String(id || "")); if (!m) return null;
+  const hex = "#" + m[1]; return { id, name: "مخصصة", c: [hex, mixHex(hex, "#ffffff", 0.35), "#ffffff"] };
+}
 function checkShapes(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
   return Object.entries(v).every(([k, x]) => SHAPE_KINDS[k] && (SHAPE_KINDS[k].includes(x) || ((k === "avatar" || k === "icon") && /^r(?:[0-9]|[1-4][0-9]|50)$/.test(x))));
@@ -57,10 +67,14 @@ function checkUi(key, v) {
     case "seasonAuto": return isBool(v) ? null : "قيمة غير صالحة";
     case "shapes": return checkShapes(v) ? null : "شكل غير صالح";
     case "fontScale": return Number.isInteger(v) && v >= 90 && v <= 125 && v % 5 === 0 ? null : "حجم خط غير صالح";
-    case "gradStyle": case "cardStyle": case "font": case "weight": case "leading": return UI_ENUMS[key].includes(v) ? null : "قيمة غير صالحة";
+    case "gradStyle": case "cardStyle": case "font": case "weight": case "leading": case "darkLevel": case "iconStyle": case "iconStroke": case "iconColor": case "iconSize":
+    case "navStyle": case "heroStyle": case "bg": case "chatBg": case "bubble": return UI_ENUMS[key].includes(v) ? null : "قيمة غير صالحة";
+    case "darkAt": return v === "" || (typeof v === "string" && DARK_AT.test(v)) ? null : "وقت غير صالح";
+    case "warm": return Number.isInteger(v) && v >= 0 && v <= 40 && v % 5 === 0 ? null : "قيمة غير صالحة";
+    case "bubbleHex": return v === "" || (typeof v === "string" && HEX.test(v)) ? null : "لون غير صالح";
     case "oled": return isBool(v) ? null : "قيمة غير صالحة";
     case "density": return DENSITIES.includes(v) ? null : "كثافة عرض غير معروفة";
-    case "icon": return ICONS.some((i) => i.id === v) ? null : "أيقونة غير معروفة";
+    case "icon": return findIcon(v) ? null : "أيقونة غير معروفة";
     case "nav": return Array.isArray(v) && v.length === NAV.length && new Set(v).size === NAV.length && v.every((x) => NAV.includes(x)) ? null : "ترتيب شريط التنقل غير صالح";
     case "sync": return isBool(v) ? null : "قيمة غير صالحة";
     default: return "إعداد غير معروف";
@@ -74,10 +88,11 @@ const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(d
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const cache = new Map();
 function iconPng(id, size) {
-  const icon = ICONS.find((i) => i.id === id);
+  const icon = findIcon(id);
   if (!icon || !SIZES.includes(size)) return null;
   const k = id + ":" + size;
   if (cache.has(k)) return cache.get(k);
+  if (cache.size > 300) cache.clear(); // custom colours: keep the cache bounded
   const [a, b, p] = icon.c.map(rgb), n = size;
   const th = Math.round(n * 0.15), len = Math.round(n * 0.5), c0 = Math.round((n - th) / 2), l0 = Math.round((n - len) / 2);
   const raw = Buffer.alloc((n * 3 + 1) * n);
@@ -96,7 +111,7 @@ function iconPng(id, size) {
 }
 const iconHref = (id, size) => `/api/prefs/icons/${id}-${size}.png`;
 function manifest(id) {
-  const icon = ICONS.find((i) => i.id === id) || ICONS[0];
+  const icon = findIcon(id) || ICONS[0];
   return {
     name: "مجتمع بلس", short_name: "مجتمع+", id: "/", start_url: "/#/home", scope: "/", display: "standalone", dir: "rtl", lang: "ar",
     background_color: icon.c[0], theme_color: icon.c[0],
@@ -112,4 +127,4 @@ function catalog() {
   };
 }
 
-module.exports = { MODES, DENSITIES, NAV, normUi, PALETTES, ICONS, SIZES, checkUi, iconPng, iconHref, manifest, catalog, crc32 };
+module.exports = { MODES, DENSITIES, NAV, normUi, PALETTES, ICONS, SIZES, checkUi, findIcon, iconPng, iconHref, manifest, catalog, crc32 };
