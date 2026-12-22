@@ -69,11 +69,14 @@
   const OLED = { bg: "#000", "bg-2": "#000", card: "#000", elev: "#0a0a0a", line: "#1f1f1f", "line-2": "#2a2a2a", glass: "rgba(0,0,0,.85)" };
   /* v2.229 darkness levels: «navy» is theme.css's own dark; «grey» a neutral, softer dark */
   const GREY = { bg: "#16181d", "bg-2": "#1c1f25", card: "#22252c", elev: "#2a2e36", line: "#32363f", "line-2": "#3e434d", glass: "rgba(28,31,37,.86)" };
+  /* v2.230: the background catalogue (prefs-bgs.js, same chunk) */
+  const BG = window.PrefsBG || { ids: ["plain", "pattern", "dots", "gradient"], groups: [], list: [], has: () => false, group: () => "basic", look: () => null };
+  const BGIDS = BG.ids;
   const DEF = { theme: "system", palette: "violet", oled: false, density: "comfortable", nav: NAV, icon: "classic",
     accentHex: "", secondary: "", gradStyle: "theme", season: "", seasonAuto: false, shapes: {}, cardStyle: "shadow", fontScale: 100, font: "default", weight: "normal", leading: "comfortable",
-    darkAt: "", darkLevel: "navy", warm: 0, iconStyle: "outline", iconStroke: "normal", iconColor: "theme", iconSize: "m", navStyle: "float", heroStyle: "auto", bg: "plain", chatBg: "plain", bubble: "round", bubbleHex: "" };
+    darkAt: "", darkLevel: "navy", warm: 0, iconStyle: "outline", iconStroke: "normal", iconColor: "theme", iconSize: "m", navStyle: "float", heroStyle: "auto", bg: "plain", chatBg: "plain", bubble: "round", bubbleHex: "", bgLevel: "mid", bgMotion: false };
   const ENUM = { darkLevel: ["navy", "grey"], iconStyle: ["outline", "duo", "filled"], iconStroke: ["thin", "normal", "bold"], iconColor: ["theme", "neutral", "colorful"], iconSize: ["s", "m", "l"],
-    navStyle: ["float", "attached", "icons"], heroStyle: ["auto", "minimal"], bg: ["plain", "pattern", "dots", "gradient"], chatBg: ["plain", "pattern", "dots", "gradient"], bubble: ["round", "rounded", "sharp"], gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"] };
+    navStyle: ["float", "attached", "icons"], heroStyle: ["auto", "minimal"], bg: BGIDS, chatBg: BGIDS, bgLevel: ["soft", "mid", "strong"], bubble: ["round", "rounded", "sharp"], gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"] };
   const KEYS = Object.keys(DEF);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -89,9 +92,11 @@
   const persist = () => ls.set("mp.prefs", JSON.stringify({ v: st, dirty: [...dirty], rev, sync, user: saved.user || null }));
   const okShapes = (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.entries(v).every(([k, x]) => SHAPE_V[k] && (x in SHAPE_V[k] || ((k === "avatar" || k === "icon") && /^r(?:[0-9]|[1-4][0-9]|50)$/.test(x))));
   const T = "(?:[01][0-9]|2[0-3]):[0-5][0-9]", DARK_AT = new RegExp(`^${T}-${T}$`);
-  const valid = (k, v) => ENUM[k] ? ENUM[k].includes(v) : k === "darkAt" ? v === "" || DARK_AT.test(v) : k === "warm" ? Number.isInteger(v) && v >= 0 && v <= 40 && v % 5 === 0 : k === "accentHex" || k === "secondary" || k === "bubbleHex" ? v === "" || /^#[0-9a-f]{6}$/i.test(v) : k === "season" ? v === "" || !!SEASON[v] : k === "seasonAuto" ? typeof v === "boolean" : k === "shapes" ? okShapes(v) : k === "fontScale" ? Number.isInteger(v) && v >= 90 && v <= 125 && v % 5 === 0 :
+  const valid = (k, v) => ENUM[k] ? ENUM[k].includes(v) : k === "darkAt" ? v === "" || DARK_AT.test(v) : k === "warm" ? Number.isInteger(v) && v >= 0 && v <= 40 && v % 5 === 0 : k === "accentHex" || k === "secondary" || k === "bubbleHex" ? v === "" || /^#[0-9a-f]{6}$/i.test(v) : k === "season" ? v === "" || !!SEASON[v] : k === "seasonAuto" || k === "bgMotion" ? typeof v === "boolean" : k === "shapes" ? okShapes(v) : k === "fontScale" ? Number.isInteger(v) && v >= 90 && v <= 125 && v % 5 === 0 :
     k === "theme" ? ["system", "light", "dark"].includes(v) : k === "palette" ? v === "custom" || !!PAL[v] : k === "oled" ? typeof v === "boolean" : k === "density" ? ["comfortable", "compact"].includes(v) : k === "icon" ? !!ICONS[v] || /^c[0-9a-f]{6}$/.test(v) : k === "nav" ? Array.isArray(v) && v.length === NAV.length && NAV.every((x) => v.includes(x)) : false;
   st.nav = fixNav(st.nav); if (!valid("nav", st.nav)) st.nav = NAV;
+  /* the background drift rests on low battery (where the browser tells us) */
+  try { navigator.getBattery?.().then((b) => { const f = () => document.documentElement.toggleAttribute("data-lowbat", !b.charging && b.level < 0.2); f(); b.addEventListener("levelchange", f); b.addEventListener("chargingchange", f); }).catch(() => {}); } catch { /* no Battery API */ }
 
   /* ---------- CSS generation ---------- */
   const vars = (o) => Object.entries(o).map(([k, v]) => `--${k}:${v}`).join(";");
@@ -143,8 +148,20 @@
     return out;
   }
   /* v2.229 stage 2b: icons, navigation bar, welcome card, backgrounds, chat — each on its own, over any palette */
-  const PATTERN = { pattern: "radial-gradient(circle at 50% 0,color-mix(in srgb,var(--accent) 16%,transparent) 2px,transparent 3px),linear-gradient(45deg,transparent 46%,color-mix(in srgb,var(--accent) 9%,transparent) 47% 53%,transparent 54%),linear-gradient(-45deg,transparent 46%,color-mix(in srgb,var(--accent) 9%,transparent) 47% 53%,transparent 54%)", dots: "radial-gradient(color-mix(in srgb,var(--accent) 20%,transparent) 1.5px,transparent 2px)", gradient: "linear-gradient(180deg,var(--accent2),var(--bg) 70%)" };
-  const PSIZE = { pattern: "22px 22px", dots: "14px 14px", gradient: "100% 100%" };
+  /* v2.230 backgrounds: drawn in the accent of the palette in effect (light and dark each their own), at three strengths,
+   * with an optional slow drift that stops under reduced motion (system or app setting) and on low battery */
+  const BGO = { soft: [0.12, 0.1], mid: [0.2, 0.17], strong: [0.3, 0.26] };
+  function bgRule(s, id, sel, page) {
+    if (!id || id === "plain" || !BG.has(id)) return "";
+    const P = effPal(s), [ol, od] = BGO[s.bgLevel] || BGO.mid, basic = BG.group(id) === "basic";
+    const one = (a, o) => { const v = BG.look(id, { a: basic ? "var(--accent)" : a, g: "#e0a800", o }); return v && `background-image:${v.img};background-size:${v.size};background-position:${v.pos || "0 0"};background-repeat:${v.rep || "repeat"}${page ? ";background-attachment:fixed" : ""}`; };
+    const L = one(P[2][0], ol), D = one(P[3][2], od);
+    let out = `html:root:root ${sel}{${L}}`;
+    if (D !== L) out += `html:root:root[data-theme=dark] ${sel}{${D}}@media (prefers-color-scheme:dark){html:root:root:not([data-theme=light]) ${sel}{${D}}}`;
+    const v = BG.look(id, { a: "#000", g: "#000", o: 0.2 }), m = page && s.bgMotion && v && /^(\d+)px (\d+)px$/.exec(v.size);
+    if (m) out += `@keyframes mp-bgdrift{to{background-position:${m[1] * 4}px ${m[2] * 4}px}}@media (prefers-reduced-motion:no-preference){html:root:root:not([data-a11y~=reduce-motion]):not([data-lowbat]) ${sel}{animation:mp-bgdrift 90s linear infinite}}`;
+    return out;
+  }
   const TONES = ["#0f766e", "#1d4ed8", "#b45309", "#be123c", "#7e22ce", "#15803d"];
   const ICO = ".li .ico,.hb-action-icon,.hb-center-i,.pf-ico";
   function lookCss(s) {
@@ -159,8 +176,8 @@
     if (s.navStyle === "attached") out += "@media (max-width:759px){html:root:root .bottomnav{inset-inline:0;bottom:0;max-width:none;border-radius:0;border-width:1px 0 0;height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);box-shadow:none}}";
     else if (s.navStyle === "icons") out += "@media (max-width:759px){html:root:root .bottomnav a small{display:none}}";
     if (s.heroStyle === "minimal") out += "html:root:root body.on-home .hb-hero{background:var(--card)!important;color:var(--text)!important;box-shadow:0 0 0 1px var(--line)!important}html:root:root body.on-home .hb-hero :is(h1,h2,b,p,span,small,a,button){color:var(--text)!important}html:root:root body.on-home .hb-hero :is(a,button){background:var(--accent2)!important;border-color:transparent!important;color:var(--accent-ink)!important}html:root:root .pf-hero{background:var(--pv-card)!important;color:var(--pv-text)!important;border:1px solid var(--pv-line)}";
-    if (PATTERN[s.bg]) out += `html:root:root body{background-image:${PATTERN[s.bg]};background-size:${PSIZE[s.bg]};background-attachment:fixed}`;
-    if (PATTERN[s.chatBg]) out += `html:root:root :is(.cm-thread,#msgs,.pf-chat){background-image:${PATTERN[s.chatBg]};background-size:${PSIZE[s.chatBg]}}`;
+    out += bgRule(s, s.bg, "body", true);
+    out += bgRule(s, s.chatBg, ":is(.cm-thread,#msgs,.pf-chat)", false);
     if (s.bubble !== "round") out += `html:root:root :is(.cm-b,.bubble,.pf-chat span){border-radius:${s.bubble === "rounded" ? 12 : 4}px!important}`;
     if (s.bubbleHex) { const a = derive(s.bubbleHex)[2][0]; out += `html:root:root :is(.cm-m.me .cm-b,.bubble.me,.pf-chat .me){background:${a}!important;color:#fff!important}`; }
     return out;
@@ -324,7 +341,21 @@
   const opts = (attr, cur, items, label, cls) => `<div class="pf-opts ${cls || ""}" role="group" aria-label="${esc(label)}">${items.map(([k, l, art]) => `<button type="button" class="pf-o" ${attr}="${k}" aria-pressed="${cur === k}">${art || ""}<span>${esc(l)}</span></button>`).join("")}</div>`;
   const shapeArt = (k, x) => { const r = shapeVal(k, x), wide = k === "button" || k === "card" || k === "media"; return `<i class="pf-shp${wide ? " w" : ""}" style="border-radius:${wide && r === "999px" ? "999px" : wide ? `calc(${r} * .5)` : r}" aria-hidden="true"></i>`; };
   const PVT = { home: "الرئيسية", post: "منشور", chat: "الرسائل", me: "ملفي" };
-  const BGS = [["plain", "سادة"], ["pattern", "زخرفة"], ["dots", "نقاط"], ["gradient", "تدرّج"]];
+  /* v2.230 background picker: a tab per group, a live tile per background (drawn by CSSOM after render: no inline styles) */
+  const bgTab = { bg: "", chatBg: "" };
+  function bgPicker(key, attr, label) {
+    const cur = st[key], tab = bgTab[key] || (cur === "plain" ? "basic" : BG.group(cur)), groups = BG.groups.length ? BG.groups : [["basic", "الأساسية"]];
+    const ids = tab === "basic" ? ["plain", ...BG.list.filter((x) => x[1] === "basic").map((x) => x[0])] : BG.list.filter((x) => x[1] === tab).map((x) => x[0]);
+    return `<div class="pf-bgtabs" role="group" aria-label="${esc(label)}: المجموعات">${groups.map(([g, l]) => `<button type="button" data-pfbgt="${key}:${g}" aria-pressed="${g === tab}">${esc(l)}</button>`).join("")}</div>
+      <div class="pf-opts pf-bgs" role="group" aria-label="${esc(label)}">${ids.map((id) => `<button type="button" class="pf-o" ${attr}="${id}" aria-pressed="${cur === id}"><i class="pf-bgt" data-pfbgv="${id}" aria-hidden="true"><b></b><b></b></i><span>${esc(id === "plain" ? "سادة" : BG.name(id))}</span></button>`).join("")}</div>`;
+  }
+  function paintTiles(box) {
+    const P = effPal(st), dark = document.documentElement.dataset.theme === "dark", o = (BGO[st.bgLevel] || BGO.mid)[dark ? 1 : 0];
+    box.querySelectorAll("[data-pfbgv]").forEach((e) => {
+      const id = e.dataset.pfbgv, v = BG.look(id, { a: BG.group(id) === "basic" ? "var(--accent)" : dark ? P[3][2] : P[2][0], g: "#e0a800", o });
+      if (!v) return; e.style.backgroundImage = v.img; e.style.backgroundSize = v.size.replace(/(\d+)px/g, (_, n) => Math.round(n * 0.6) + "px"); e.style.backgroundPosition = v.pos || "0 0"; e.style.backgroundRepeat = v.rep || "repeat";
+    });
+  }
   /* «مشاركة مظهري»: every look option in one pasteable code (not the nav order, the app icon or sync) */
   const SHARE = () => KEYS.filter((k) => k !== "nav" && k !== "icon");
   const b64u = (t) => btoa(unescape(encodeURIComponent(t))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -407,11 +438,14 @@
         <h4>شريط التنقل</h4>${seg("data-pfnav", st.navStyle, [["float", "عائم"], ["attached", "ملتصق"], ["icons", "أيقونات فقط"]], "شريط التنقل")}
         <ol class="pf-nav" aria-label="ترتيب شريط التنقل">${st.nav.map((r, i) => `<li><span>${esc(NAV_L[r])}</span><button type="button" class="btn ghost" data-pfup="${r}" ${i === 0 ? "disabled" : ""} aria-label="تحريك ${esc(NAV_L[r])} للأعلى">↑</button><button type="button" class="btn ghost" data-pfdn="${r}" ${i === NAV.length - 1 ? "disabled" : ""} aria-label="تحريك ${esc(NAV_L[r])} للأسفل">↓</button></li>`).join("")}</ol>
         <h4>بطاقة الترحيب</h4>${seg("data-pfhero", st.heroStyle, [["auto", "بألواني"], ["minimal", "بسيطة"]], "بطاقة الترحيب")}
-        <h4>خلفية التطبيق</h4>${opts("data-pfbg", st.bg, BGS.map(([k, l]) => [k, l, `<i class="pf-bgi pf-bg-${k}" aria-hidden="true"></i>`]), "خلفية التطبيق", "c4")}
+        <h4>خلفية التطبيق</h4>${bgPicker("bg", "data-pfbg", "خلفية التطبيق")}
+        <h4>شدة الخلفية</h4>${seg("data-pfbgl", st.bgLevel, [["soft", "خفيفة"], ["mid", "متوسطة"], ["strong", "واضحة"]], "شدة الخلفية")}
+        <label class="chk pf-gap"><input type="checkbox" id="pf-bgm" ${st.bgMotion ? "checked" : ""}> حركة خفيفة للخلفية</label>
+        <p class="muted pf-note">الحركة تتوقف مع «تقليل الحركة» وعند انخفاض البطارية. كل الخلفيات بلونك وتتبع الوضع الداكن.</p>
         <h4>فقاعات الرسائل</h4><div class="pf-chat pf-card" aria-hidden="true"><span class="them">هلا، كيف الحال؟</span><span class="me">تمام الحمد لله</span></div>
         ${seg("data-pfbub", st.bubble, [["round", "دائرية"], ["rounded", "مستديرة"], ["sharp", "حادة"]], "شكل الفقاعات")}
         <div class="pf-sec pf-gap" role="group" aria-label="لون فقاعاتي"><button type="button" class="pf-sc none" data-pfbubc="" aria-pressed="${!st.bubbleHex}" aria-label="لون التطبيق"></button>${SEC.map((c) => `<button type="button" class="pf-sc" data-pfbubc="${c}" aria-pressed="${st.bubbleHex === c}" style="background:${c}" aria-label="${c}"></button>`).join("")}<label class="pf-sc pf-rainbow"><input type="color" id="pf-bubc" value="${esc(st.bubbleHex || "#a855f7")}" aria-label="لون فقاعات مخصص">+</label></div>
-        <h4>خلفية المحادثات</h4>${opts("data-pfcbg", st.chatBg, BGS.map(([k, l]) => [k, l, `<i class="pf-bgi pf-bg-${k}" aria-hidden="true"></i>`]), "خلفية المحادثات", "c4")}
+        <h4>خلفية المحادثات</h4>${bgPicker("chatBg", "data-pfcbg", "خلفية المحادثات")}
         <h4>مشاركة مظهري</h4>
         <div class="pf-code"><input id="pf-code" readonly value="${esc(shareCode())}" aria-label="رمز مظهري" dir="ltr"><button type="button" class="btn" id="pf-copy">نسخ</button></div>
         <div class="pf-code"><input id="pf-paste" placeholder="الصق رمز مظهر هنا" aria-label="رمز مظهر من عضو آخر" dir="ltr"><button type="button" class="btn ghost" id="pf-apply">تطبيق</button></div>
@@ -435,7 +469,10 @@
     const warm = box.querySelector("#pf-warm"); warm.addEventListener("change", () => { set("warm", +warm.value); re(); keepFocus("#pf-warm"); });
     const one = (attr, key) => on2(`[${attr}]`, "click", (b) => { const v = b.getAttribute(attr); set(key, v); re(); keepFocus(`[${attr}="${v}"]`); });
     one("data-pfist", "iconStyle"); one("data-pfisw", "iconStroke"); one("data-pficol", "iconColor"); one("data-pfisz", "iconSize");
-    one("data-pfnav", "navStyle"); one("data-pfhero", "heroStyle"); one("data-pfbg", "bg"); one("data-pfcbg", "chatBg"); one("data-pfbub", "bubble"); one("data-pfbubc", "bubbleHex");
+    one("data-pfnav", "navStyle"); one("data-pfhero", "heroStyle"); one("data-pfbg", "bg"); one("data-pfcbg", "chatBg"); one("data-pfbgl", "bgLevel");
+    on2("[data-pfbgt]", "click", (b) => { const [k, g] = b.dataset.pfbgt.split(":"); bgTab[k] = g; re(); keepFocus(`[data-pfbgt="${k}:${g}"]`); });
+    box.querySelector("#pf-bgm").addEventListener("change", (e) => { set("bgMotion", e.target.checked); re(); });
+    paintTiles(box); one("data-pfbub", "bubble"); one("data-pfbubc", "bubbleHex");
     box.querySelector("#pf-bubc").addEventListener("change", (e) => { set("bubbleHex", e.target.value.toLowerCase()); re(); });
     box.querySelector("#pf-icc").addEventListener("change", (e) => { set("icon", "c" + e.target.value.toLowerCase().slice(1)); re(); });
     box.querySelector("#pf-copy").addEventListener("click", async () => { const c = box.querySelector("#pf-code"); let ok = false; try { await navigator.clipboard.writeText(c.value); ok = true; } catch { c.select(); } box.querySelector("#pf-code-st").textContent = ok ? "نُسخ الرمز." : "حدّد الرمز وانسخه."; });
@@ -507,6 +544,8 @@
 .pf-aa{display:inline-block;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok-ink);font-weight:700}
 .pf-sec{display:flex;flex-wrap:wrap;gap:10px}.pf-sc{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line);color:#fff;font-weight:900;cursor:pointer;padding:0}
 .pf-sc[aria-pressed=true]{box-shadow:0 0 0 3px var(--accent)}.pf-sc.none{background:var(--grad)}
+.pf-bgtabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 8px}.pf-bgtabs button{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg-2);color:var(--text);font:inherit;font-size:var(--fs-xs);cursor:pointer}.pf-bgtabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.pf-bgt{display:flex;flex-direction:column;gap:4px;width:100%;height:64px;padding:7px;border-radius:10px;background-color:var(--bg);box-shadow:0 0 0 1px var(--line)}.pf-bgt b{height:10px;border-radius:4px;background:var(--card)}.pf-bgt b+b{width:65%}
 .pf-opts{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}.pf-opts.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pf-o{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:9px 4px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-xs);cursor:pointer}
 .pf-o[aria-pressed=true]{font-weight:750}
@@ -533,9 +572,7 @@
 .pf-compact .pf-pvb{padding:6px}
 .pf-nav{list-style:none;margin:0;padding:0}.pf-nav li{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}.pf-nav li span{flex:1}.pf-nav .btn{padding:4px 12px;min-width:44px}
 .pf-times{display:flex;gap:12px;margin-top:10px}.pf-times label{display:flex;align-items:center;gap:6px}.pf-times input{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit}
-.pf-dk{display:block;width:100%;height:24px;border-radius:8px;box-shadow:0 0 0 1px var(--line)}.pf-dk-grey{background:#22252c}.pf-dk-navy{background:#18283b}.pf-dk-black{background:#000}.pf-bgi{display:block;width:100%;height:38px;border-radius:9px;background-color:var(--bg-2)}
-.pf-bg-pattern{background-image:radial-gradient(circle at 50% 0,color-mix(in srgb,var(--accent) 18%,transparent) 2px,transparent 3px),linear-gradient(45deg,transparent 46%,color-mix(in srgb,var(--accent) 14%,transparent) 47% 53%,transparent 54%),linear-gradient(-45deg,transparent 46%,color-mix(in srgb,var(--accent) 14%,transparent) 47% 53%,transparent 54%);background-size:14px 14px}
-.pf-bg-dots{background-image:radial-gradient(color-mix(in srgb,var(--accent) 28%,transparent) 1.5px,transparent 2px);background-size:9px 9px}.pf-bg-gradient{background-image:linear-gradient(180deg,var(--accent2),var(--bg-2))}
+.pf-dk{display:block;width:100%;height:24px;border-radius:8px;box-shadow:0 0 0 1px var(--line)}.pf-dk-grey{background:#22252c}.pf-dk-navy{background:#18283b}.pf-dk-black{background:#000}
 #pf-s-u .pf-chat{margin:0 0 10px;background:var(--bg-2)}#pf-s-u .pf-chat .me{background:var(--accent)}#pf-s-u .pf-chat .them{background:var(--card)}.pf-gap{margin-top:10px}
 .pf-code{display:flex;gap:8px;margin-top:8px}.pf-code input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg-2);color:var(--text);font:inherit;font-size:var(--fs-sm)}
 .pf-note{font-size:var(--fs-xs);margin:6px 0 0}#mp-ap h3{margin:0 0 8px;font-size:var(--fs-lg)}`;

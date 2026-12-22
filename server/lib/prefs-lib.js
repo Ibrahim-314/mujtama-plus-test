@@ -29,9 +29,11 @@ const PALETTES = [
 const SEASONS = ["ramadan", "eid", "national", "founding"];
 const SHAPE_KINDS = { avatar: ["circle", "squircle", "rounded", "square"], icon: ["circle", "squircle", "rounded", "square"], button: ["pill", "rounded", "soft", "sharp"], card: ["round", "medium", "soft", "sharp"], media: ["round", "medium", "soft", "sharp"] };
 const HEX = /^#[0-9a-f]{6}$/i;
+/* v2.230 background catalogue ids (mirror of prefs-bgs.js) */
+const BG_IDS = ["plain", "pattern", "dots", "gradient", "circuit", "nodes", "code", "pixel", "signal", "blueprint", "hex", "neon", "pi", "pidigits", "mining", "chain", "coins", "orbit", "stars", "dunes", "asir", "redsea", "aurora", "leaves", "mesh", "blobs", "lines", "andalus", "glass"];
 const UI_ENUMS = { gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"],
   /* v2.229 stage 2b */ darkLevel: ["navy", "grey"], iconStyle: ["outline", "duo", "filled"], iconStroke: ["thin", "normal", "bold"], iconColor: ["theme", "neutral", "colorful"], iconSize: ["s", "m", "l"],
-  navStyle: ["float", "attached", "icons"], heroStyle: ["auto", "minimal"], bg: ["plain", "pattern", "dots", "gradient"], chatBg: ["plain", "pattern", "dots", "gradient"], bubble: ["round", "rounded", "sharp"] };
+  navStyle: ["float", "attached", "icons"], heroStyle: ["auto", "minimal"], bg: BG_IDS, chatBg: BG_IDS, bgLevel: ["soft", "mid", "strong"], bubble: ["round", "rounded", "sharp"] };
 const TIME = "(?:[01][0-9]|2[0-3]):[0-5][0-9]", DARK_AT = new RegExp(`^${TIME}-${TIME}$`);
 /** a custom app icon: «c» + the user's colour; drawn like the catalogue icons (colour → lighter colour, white «+») */
 const mixHex = (a, b, t) => "#" + [1, 3, 5].map((i) => { const x = parseInt(a.slice(i, i + 2), 16), y = parseInt(b.slice(i, i + 2), 16); return Math.round(x + (y - x) * t).toString(16).padStart(2, "0"); }).join("");
@@ -68,11 +70,11 @@ function checkUi(key, v) {
     case "shapes": return checkShapes(v) ? null : "شكل غير صالح";
     case "fontScale": return Number.isInteger(v) && v >= 90 && v <= 125 && v % 5 === 0 ? null : "حجم خط غير صالح";
     case "gradStyle": case "cardStyle": case "font": case "weight": case "leading": case "darkLevel": case "iconStyle": case "iconStroke": case "iconColor": case "iconSize":
-    case "navStyle": case "heroStyle": case "bg": case "chatBg": case "bubble": return UI_ENUMS[key].includes(v) ? null : "قيمة غير صالحة";
+    case "navStyle": case "heroStyle": case "bg": case "chatBg": case "bubble": case "bgLevel": return UI_ENUMS[key].includes(v) ? null : "قيمة غير صالحة";
     case "darkAt": return v === "" || (typeof v === "string" && DARK_AT.test(v)) ? null : "وقت غير صالح";
     case "warm": return Number.isInteger(v) && v >= 0 && v <= 40 && v % 5 === 0 ? null : "قيمة غير صالحة";
     case "bubbleHex": return v === "" || (typeof v === "string" && HEX.test(v)) ? null : "لون غير صالح";
-    case "oled": return isBool(v) ? null : "قيمة غير صالحة";
+    case "oled": case "bgMotion": return isBool(v) ? null : "قيمة غير صالحة";
     case "density": return DENSITIES.includes(v) ? null : "كثافة عرض غير معروفة";
     case "icon": return findIcon(v) ? null : "أيقونة غير معروفة";
     case "nav": return Array.isArray(v) && v.length === NAV.length && new Set(v).size === NAV.length && v.every((x) => NAV.includes(x)) ? null : "ترتيب شريط التنقل غير صالح";
