@@ -15,6 +15,7 @@ const leaks = () => p.evaluate((V) => {
   const out = [];
   for (const e of document.querySelectorAll("#view *, .topbar *, .bottomnav *")) {
     const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    if (e.closest(".post-card .media")) continue; /* v2.232: the feed now sits on #/communities — a post's own media colours are its author's content, not the theme */
     const cs = getComputedStyle(e);
     for (const k of ["color", "backgroundColor", "borderTopColor", "fill", "stroke", "backgroundImage", "boxShadow"]) {
       const v = cs[k]; if (v && V.some((x) => v.includes(x))) out.push(`${e.className || e.tagName} ${k}`);

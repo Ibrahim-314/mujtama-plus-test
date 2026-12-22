@@ -285,7 +285,7 @@
     const n3 = $("#n3"); if (n3) { const old = n3.onclick; n3.onclick = () => { old(); if (online()) api("POST", "/api/onboarding/onboarded").catch(() => { }); setTimeout(() => startTour(true), 600); }; }
   };
 
-  const TOUR = [["#cbar", "انشر من هنا", "منشور، استطلاع، مقال أو فيديو. لمسة واحدة."], [".tabs", "خلاصتك", "«لك» مرتبة حسب اهتماماتك، و«الأحدث» بالترتيب الزمني."], ['.bottomnav a[data-r="explore"]', "استكشف", "الرائج والمجتمعات والأشخاص الذين قد يهمّونك."], ['.bottomnav a[data-r="notifications"]', "الإشعارات", "التفاعلات والإشارات وطلبات المتابعة."], ['.bottomnav a[data-r="menu"]', "الملف الشخصي", "حسابك في مكان واحد: ملفك، المحفظة، عملك وشهاداتك، المحفوظات والإعدادات — وصفحات الاكتشاف في «استكشف»."], ["#tbMe", "ملفك", "صورتك أعلى الشاشة تفتح ملفك. أكمله لتظهر للأشخاص المناسبين."]];
+  const TOUR = [["#cbar,[data-hb=compose]", "انشر من هنا", "منشور، استطلاع، مقال أو فيديو. لمسة واحدة."], [".wrap>.tabs,[data-r=communities]", "خلاصتك", "«لك» مرتبة حسب اهتماماتك، و«الأحدث» بالترتيب الزمني."], /* v2.232: the composer and feed moved from Home to Communities › «المنشورات» */ ['.bottomnav a[data-r="explore"]', "استكشف", "الرائج والمجتمعات والأشخاص الذين قد يهمّونك."], ['.bottomnav a[data-r="notifications"]', "الإشعارات", "التفاعلات والإشارات وطلبات المتابعة."], ['.bottomnav a[data-r="menu"]', "الملف الشخصي", "حسابك في مكان واحد: ملفك، المحفظة، عملك وشهاداتك، المحفوظات والإعدادات — وصفحات الاكتشاف في «استكشف»."], ["#tbMe", "ملفك", "صورتك أعلى الشاشة تفتح ملفك. أكمله لتظهر للأشخاص المناسبين."]];
   async function startTour(force) {
     if (document.querySelector(".tour,.piw")) return; // v2.149.15: never over the Pi welcome
     let st = { tourDone: localStorage.getItem("mp_tour") === "1", experiments: {} };
@@ -329,7 +329,7 @@
   function paintChallenges(st) {
     const c = st.challenges; document.querySelector(".challenges")?.remove();
     if (!c.active || location.hash.split("/")[1] !== "home") return;
-    const anchor = view.querySelector("#hcomp") || view.querySelector(".tabs"); if (!anchor) return;
+    const anchor = view.querySelector("#hb-s-quick"); if (!anchor) return; /* v2.232: under Home's shortcuts (the composer moved to Communities) */
     // v2.145 H2: one ~48 px bar (progress ring x/5 · title · «التالي: … · N أيام متبقية» · chevron); a tap opens the full list
     // below it (each open step is a button that takes you there). Open/closed is remembered on this device; closed by default.
     const open = localStorage.getItem("mp_ch_open") === "1", next = c.items.find(x => !x.done), n = c.items.length;
@@ -357,7 +357,7 @@
   }
   /* v2.149.0: before the first fetch of this visit, paint the last known bar in the same frame as Home so it never pushes the feed down */
   const chCached = () => { try { const c = JSON.parse(localStorage.getItem("mp_ch_cache") || "null"); return c && c.me === DB.me && c.st && c.st.challenges ? c.st : null; } catch { return null; } };
-  HomeHooks.section("challenges", 20, function () { const st = chState || (online() && DB.onboarded && !actAs() ? chCached() : null); if (st) paintChallenges(st); challengesCard(); });
+  window.MPCh = function () { const st = chState || (online() && DB.onboarded && !actAs() ? chCached() : null); if (st) paintChallenges(st); challengesCard(); };
   /* any action that may complete a challenge refreshes the card soon after */
   document.addEventListener("click", (e) => { if (e.target.closest("#pub, [data-follow], [data-join]")) setTimeout(() => challengesCard(true), 1200); }, true);
   function celebrate(text) {

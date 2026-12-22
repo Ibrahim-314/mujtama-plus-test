@@ -116,7 +116,7 @@ test("minor: the labelled post never reaches the client; #/age lists the protect
 });
 
 test("composer chips and the urgent report sheet", async () => {
-  await B.evaluate(() => { location.hash = "#/home"; });
+  await B.evaluate(() => { location.hash = "#/communities/posts"; }); // v2.232: the composer moved from Home to Communities › «المنشورات»
   await B.waitForSelector("#cbar", { state: "visible" }); await B.click("#cbar");
   await B.waitForSelector("#composer3 #mn-lbl [data-mn-l=violence]", { state: "attached" }); await B.evaluate(() => { document.querySelector("#composer3 #c3-opts").open = true; });
   await B.fill("#c3-text", "مشهد قتال من فيلم الأكشن الجديد");

@@ -350,3 +350,31 @@
 .c-page .tabs.c-tabs { padding-inline-end: var(--s7); -webkit-mask-image: linear-gradient(to left, transparent, black var(--s7)); mask-image: linear-gradient(to left, transparent, black var(--s7)); }
 [dir=ltr] .c-page .tabs.c-tabs { -webkit-mask-image: linear-gradient(to right, transparent, black var(--s7)); mask-image: linear-gradient(to right, transparent, black var(--s7)); }
 .c-page .c-compose { border-radius: var(--r); }
+
+/* ---------- v2.232 «المجتمعات» in two sections: «المنشورات» (the feed + editor moved from Home) · «المجتمعات» (directory) ----------
+ * One sticky segmented control on both sections (links: #/communities/posts · #/communities/groups), a sliding indicator, live
+ * counts (new posts since the last visit · communities you belong to). On phones it slides away with the top bar while reading
+ * down; the feed tabs then take its place. Reduced motion: no slide. */
+.cm-segbar { position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top)); z-index: 7; margin: calc(var(--s3) * -1) calc(var(--s3) * -1) var(--s3); padding: var(--s2) var(--s3); background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); transition: top .2s var(--ease), transform .2s var(--ease); }
+.cm-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 44px; padding: 4px; border-radius: var(--r-pill); background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--line); }
+.cm-sg { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; border-radius: var(--r-pill); color: var(--muted); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; transition: color .2s; }
+.cm-sg .ic { width: 18px; height: 18px; flex: none; }
+.cm-sg > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-sg.on { color: var(--text); font-weight: 800; }
+.cm-sg.on .ic { color: var(--accent-ink); }
+.cm-sg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cm-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-ink); font-size: var(--fs-xs); font-weight: 800; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.cm-sg.on .cm-n { background: var(--accent); color: var(--on-accent); }
+.cm-ind { position: absolute; inset-block: 4px; inset-inline-start: 4px; width: calc(50% - 4px); border-radius: var(--r-pill); background: var(--card); box-shadow: var(--sh-1); transition: transform .28s var(--ease); }
+.cm-seg[data-on=groups] .cm-ind { transform: translateX(100%); }
+[dir=rtl] .cm-seg[data-on=groups] .cm-ind { transform: translateX(-100%); }
+.wrap.cm-posts { --cm-seg-h: 60px; }
+body.on-feed #view > .wrap.cm-posts > .tabs { top: calc(var(--top-h) + env(safe-area-inset-top) + var(--cm-seg-h)); }
+@media (max-width: 759px) {
+  body.bars-off .cm-segbar { top: env(safe-area-inset-top); }
+  body.on-feed.bars-off .cm-segbar { transform: translateY(calc(-100% - var(--s3))); }
+  body.on-feed.bars-off #view > .wrap.cm-posts > .tabs { top: env(safe-area-inset-top); }
+}
+@media (prefers-reduced-motion: reduce) { .cm-segbar, .cm-ind, .cm-sg { transition: none; } }
+html[data-a11y~=reduce-motion] :is(.cm-segbar, .cm-ind, .cm-sg) { transition: none; }
+@media (forced-colors: active) { .cm-seg { border: 1px solid CanvasText; } .cm-sg.on { outline: 2px solid Highlight; } }

@@ -230,7 +230,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
   const ago = (iso) => (typeof relTime === "function" ? relTime(iso) : "");
   function points(sum, { onCite } = {}) {
     if (!sum || !sum.points?.length) return "";
-    return `<ul class="d-points">${sum.points.map(p => `<li>${h(p.text)}${(p.cites || []).map(c => `<button class="d-cite" data-cite="${h(c.id || c)}" data-kind="${h(c.kind || "post")}" aria-label="المصدر: ${h(c.author || "منشور")}">${h(c.author ? c.author.split(" ")[0] : "مصدر")}</button>`).join("")}</li>`).join("")}</ul>`;
+    return `<ul class="d-points">${sum.points.map(p => `<li><span data-noi18n dir="auto">${h(p.text)}</span>${(p.cites || []).map(c => `<button class="d-cite" data-cite="${h(c.id || c)}" data-kind="${h(c.kind || "post")}" aria-label="المصدر: ${h(c.author || "منشور")}">${c.author ? `<bdi data-noi18n>${h(c.author.split(" ")[0])}</bdi>` : "مصدر"}</button>`).join("")}</li>`).join("")}</ul>`;
   }
   const aiLabel = (sum) => `<span class="d-ai" title="${h(sum?.label || "ملخص مولّد آلياً")}">${ic("sparkle", "xs")} مولّد آلياً</span>`;
 
@@ -313,7 +313,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
    * differs, but never under the viewer's thumb (scrolled down, a sheet open, typing) */
   function reorderIfNeeded(mode) {
     const eff = FD.prefs?.chrono && feedMode === "for" ? "chrono" : feedMode;
-    if (mode !== eff || !/^#?\/?(home)?$|^#\/home/.test(location.hash || "#/home") || scrollY > 400 || !$("#sheet")?.classList.contains("hidden") || ["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement?.tagName)) return;
+    if (mode !== eff || !window.MPFeedOn?.() || scrollY > 400 || !$("#sheet")?.classList.contains("hidden") || ["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement?.tagName)) return;
     const shown = [...view.querySelectorAll(".wrap > .post-card")].map(c => c.querySelector("[data-more]")?.dataset.more);
     if (!shown.length) return;
     const next = Feed.build(feedMode).slice(0, shown.length).map(p => p.id);
@@ -367,7 +367,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
   }
   function enhanceHome() {
     if (online() && (!booted || bootedFor !== DB.me)) { ready(); return; }
-    if (!online() || !view || !String(location.hash || "#/home").match(/^#?\/?(home)?$|^#\/home/)) return;
+    if (!online() || !view || !window.MPFeedOn?.()) return; /* v2.232: the feed lives in Communities › «المنشورات» */
     const tabs = view.querySelector(".tabs"); if (!tabs) return;
     const html = tabsHTML();
     if (html && tabs.dataset.dg !== "1") {
@@ -393,7 +393,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
   function markSeenSoon(times) {
     const newest = Math.max(...times); if (!newest || Date.now() - FD.lastSeenSent < 30e3) return;
     clearTimeout(FD.seenTimer);
-    FD.seenTimer = setTimeout(() => { if (!document.hidden && /home/.test(location.hash || "#/home")) { FD.lastSeenSent = Date.now(); api("POST", "/api/feed/seen", { at: new Date(newest).toISOString() }).then(r => { if (FD.prefs) FD.prefsNext = r.seenAt; }).catch(() => { }); } }, 4000);
+    FD.seenTimer = setTimeout(() => { if (!document.hidden && window.MPFeedOn?.()) { FD.lastSeenSent = Date.now(); api("POST", "/api/feed/seen", { at: new Date(newest).toISOString() }).then(r => { if (FD.prefs) FD.prefsNext = r.seenAt; }).catch(() => { }); } }, 4000);
   }
   addEventListener("hashchange", () => { if (FD.prefsNext && FD.prefs) { FD.prefs.seenAt = FD.prefsNext; FD.prefsNext = null; } });
   /* meaningful-read signal: a post ≥ 60% visible for 8 s counts as a read (once per session) */
@@ -442,36 +442,37 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
     };
     paint();
   }
-  /* «فاتك اليوم» card on Home (once per day, dismissible) */
+  /* «فاتك اليوم» card on Home (once per day, dismissible).
+   * v2.232 «الرئيسية ٣»: it is Home's community digest, the last section of the hub (#hb-dig, drawn empty by homehub-ui.js) —
+   * one card, never repeated above the feed (which moved to Communities › «المنشورات»). Painted from the same-day cache at once,
+   * refreshed quietly; a day with no summary shows nothing. */
   const DIG_KEY = "mp_digest_hidden";
   let digestCache = null;
-  /* v2.148.1: no jump on Home — the card paints from the same-day cache at once; with no cache a fixed-height slot is held
-   * under the tabs until the digest arrives, so the feed below never moves when it lands */
   const DIG_CACHE = "mp_digest_cache";
   const digSaved = () => { try { const c = JSON.parse(localStorage.getItem(DIG_CACHE) || "null"); return c && c.day === new Date().toDateString() ? c : null; } catch { return null; } };
+  const homeR = () => (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] || "home") === "home";
+  let digFetch = null;
   async function digestCard() {
-    if (feedMode !== "for" || localStorage.getItem(DIG_KEY) === new Date().toDateString()) { view.querySelectorAll(".d-digest").forEach((x) => x.remove()); return; }
-    if (view.querySelector(".d-digest:not(.d-dig-slot)")) { view.querySelectorAll(".d-dig-slot").forEach((x) => x.remove()); return; } /* the card is kept across soft re-renders (data-keep) */
-    const anchor0 = view.querySelector(".tabs"); if (!anchor0) return;
+    view.querySelectorAll(".wrap > .d-digest").forEach((x) => x.remove()); /* never inside the feed */
+    const host = view.querySelector("#hb-dig"); if (!host || !homeR()) return;
+    const off = () => { host.hidden = true; host.replaceChildren(); delete host.dataset.at; };
+    if (localStorage.getItem(DIG_KEY) === new Date().toDateString() || !online()) return off();
     digestCache ||= digSaved();
-    let slot = view.querySelector(".d-dig-slot"); /* app.js paints this slot with the first frame */
-    if (!digestCache && !slot) { anchor0.insertAdjacentHTML("afterend", `<section class="card d-digest d-dig-slot" aria-hidden="true"><div class="skel"></div></section>`); slot = view.querySelector(".d-dig-slot"); }
-    const drop = () => { slot?.remove(); };
     const hasPts = (c) => !!(c && c.d && c.d.summary && c.d.summary.points && c.d.summary.points.length);
     const stale = !digestCache || !hasPts(digestCache) || Date.now() - digestCache.at > 30 * 60e3; /* an empty day is never trusted: new posts may land any minute */
-    if (stale && !slot) { /* paint the cached card now, refresh quietly for next time */ const had = hasPts(digestCache); api("GET", "/api/digest/daily").then((d) => { digestCache = { at: Date.now(), day: new Date().toDateString(), d }; try { localStorage.setItem(DIG_CACHE, JSON.stringify(digestCache)); } catch { } if (!had && hasPts(digestCache)) digestCard(); }).catch(() => { }); }
-    else if (stale) { try { digestCache = { at: Date.now(), day: new Date().toDateString(), d: await api("GET", "/api/digest/daily") }; try { localStorage.setItem(DIG_CACHE, JSON.stringify(digestCache)); } catch { } } catch { return drop(); } }
-    const d = digestCache.d; if (!d || !d.summary || !d.summary.points.length || !/home/.test(location.hash || "#/home") || (view.querySelector(".d-digest") && !slot)) return drop();
-    if (slot && !document.body.contains(slot)) return;
-    const anchor = view.querySelector(".tabs"); if (!anchor) return drop();
-    const html = `<section class="card d-digest" data-keep="digest" data-keep-before=".wrap > .tabs + *" aria-labelledby="d-dig-h"><button class="d-icon-btn d-x" id="d-dig-x" aria-label="إخفاء ملخص اليوم">${ic("x", "sm")}</button>
+    if (stale && !digFetch) { const had = hasPts(digestCache) && digestCache.at; digFetch = api("GET", "/api/digest/daily").then((d) => { digestCache = { at: Date.now(), day: new Date().toDateString(), d }; try { localStorage.setItem(DIG_CACHE, JSON.stringify(digestCache)); } catch { } if (!had && hasPts(digestCache)) digestCard(); }).catch(() => { }).finally(() => { digFetch = null; }); }
+    if (!hasPts(digestCache)) return off();
+    if (!host.hidden && host.dataset.at === String(digestCache.at) && host.firstElementChild) return;
+    const d = digestCache.d;
+    host.innerHTML = `<div class="card d-digest"><button class="d-icon-btn d-x" id="d-dig-x" aria-label="إخفاء ملخص اليوم">${ic("x", "sm")}</button>
       <h2 id="d-dig-h">${ic("sparkle", "sm")} فاتك اليوم</h2><div class="u-t-sm muted">${nf(d.counts.posts)} منشوراً جديداً من ${nf(d.counts.people)} شخصاً${d.counts.comments ? ` · ${nf(d.counts.comments)} تعليقاً على منشوراتك` : ""}</div>
-      ${points({ points: d.summary.points.slice(0, 3) })}<div class="d-sum-foot">${aiLabel(d.summary)}<a href="#/digest" style="font-weight:800;color:var(--accent-ink)">الملخص كاملاً <span class="fwd" aria-hidden="true">←</span></a></div></section>`;
-    if (slot) slot.outerHTML = html; else anchor.insertAdjacentHTML("afterend", html);
-    requestAnimationFrame(() => { const c = view.querySelector(".d-digest:not(.d-dig-slot)"); if (c) try { localStorage.setItem("mp_dig_h", String(c.offsetHeight)); } catch { /* storage off */ } }); // v2.149.0: Home's slot takes this height
-    $("#d-dig-x").onclick = () => { localStorage.setItem(DIG_KEY, new Date().toDateString()); view.querySelector(".d-digest")?.remove(); };
-    view.querySelectorAll(".d-digest [data-cite]").forEach(b => b.onclick = () => (location.hash = "#/post/" + b.dataset.cite));
+      ${points({ points: d.summary.points.slice(0, 3) })}<div class="d-sum-foot">${aiLabel(d.summary)}<a href="#/digest" class="d-dig-all">الملخص كاملاً <span class="fwd" aria-hidden="true">←</span></a></div></div>`;
+    host.dataset.at = String(digestCache.at); host.hidden = false;
+    window.MPI18n?.apply?.(host);
+    host.querySelector("#d-dig-x").onclick = () => { localStorage.setItem(DIG_KEY, new Date().toDateString()); off(); };
+    host.querySelectorAll("[data-cite]").forEach(b => b.onclick = () => (location.hash = "#/post/" + b.dataset.cite));
   }
+  window.MPDigestHome = () => { if (online() && booted) digestCard(); };
   HomeHooks.section("discovery", 40, enhanceHome);
 
   /* ---------- «لماذا أرى هذا» + «أكثر/أقل من هذا» in the post menu ---------- */
@@ -949,11 +950,12 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
   /* a refresh can carry a newer last-visit mark or a digest that was empty at boot: reload both, but keep the
    * marker the viewer is looking at stable while Home is open (the new mark applies on next navigation) */
   async function refreshPrefs() {
-    const shown = FD.prefs?.seenAt, onHome = /^#?\/?(home)?$|^#\/home/.test(location.hash || "#/home");
+    const shown = FD.prefs?.seenAt, onHome = !!window.MPFeedOn?.(); /* v2.232: «onHome» = the feed is on screen (Communities › «المنشورات») */
     await loadPrefs(true); if (!FD.prefs) return;
     if (onHome && shown && FD.prefs.seenAt !== shown) { FD.prefsNext = FD.prefs.seenAt; FD.prefs.seenAt = shown; }
     if (digestCache && !digestCache.d?.summary?.points?.length) digestCache = null;
-    if (onHome) { caughtUpMarker(); digestCard(); }
+    if (window.MPFeedOn?.()) caughtUpMarker(); /* v2.232: the feed may have opened while the prefs were loading (Home → «المنشورات») */
+    if (homeR()) digestCard();
   }
   addEventListener("online", () => syncNow().then(() => { if (/library|collection/.test(location.hash)) route(); }));
   navigator.serviceWorker?.addEventListener?.("message", (e) => { if (e.data === "mp-saved-sync") syncNow(); });
@@ -1219,7 +1221,8 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
       await Promise.all([loadPrefs(), loadFollows(), loadLocal()]);
       mirror(); fetchRanked(FD.prefs?.chrono ? "chrono" : "for"); syncNow();
       const r = (location.hash.split("/")[1] || "home").split("?")[0];
-      if (r === "home") enhanceHome();
+      if (window.MPFeedOn?.()) enhanceHome();
+      if (r === "home") digestCard();
       if (r === "post") enhancePost(location.hash.split("/")[2]);
     })();
   }

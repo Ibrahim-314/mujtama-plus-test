@@ -52,9 +52,9 @@ test("screen reader + keyboard: skip link, landmarks, names, focus after navigat
   await until(() => location.hash === "#/menu" && document.getElementById("mp-a11y-live")?.textContent.startsWith("صفحة"));
   assert.equal(await p.evaluate(() => document.querySelector(".bottomnav a[aria-current=page]")?.dataset.r), "menu");
   // modal sheet: focus inside, Escape closes, focus returns to the opener
-  await p.goto(S.base + "/?nosw#/home");
+  await p.goto(S.base + "/?nosw#/communities/posts"); // v2.232: the composer moved from Home to Communities › «المنشورات»
   await p.waitForSelector("#cbar");
-  await p.focus("#cbar"); // v2.139: the Home composer bar is the keyboard entry (floating button removed)
+  await p.focus("#cbar"); // v2.139: the composer bar is the keyboard entry (floating button removed)
   await p.keyboard.press("Enter");
   await until(() => document.querySelector("body > [role=dialog][aria-modal=true]:not(#sheet)")?.contains(document.activeElement)); // the composer
   await p.keyboard.press("Escape");
@@ -117,7 +117,7 @@ test("posts: role=article, named actions, j/k, image alt text", async () => {
   const st = await p.waitForFunction(snap, r.mid, { timeout: 10000 }).then(h => h.jsonValue()).catch(async () => (await p.evaluate(mid => { const m = document.querySelector(`.media[data-mid="${mid}"]`); return { role: m?.getAttribute("role"), alt: m?.getAttribute("aria-label"), btn: !!m?.querySelector(".mp-alt-b") }; }, r.mid)));
   assert.equal(st.role, "img"); assert.equal(st.alt, "شمس برتقالية تغرب فوق بحر هادئ");
   assert.ok(st.btn, "owner gets the ALT editor");
-  await p.goto(S.base + "/?nosw#/home");
+  await p.goto(S.base + "/?nosw#/communities/posts"); // v2.232: the feed moved from Home to Communities › «المنشورات»
   // v2.54: home can re-render once more as late chunks arrive; read the label from the same frame that has the articles
   const labels = await p.waitForFunction(() => { const a = document.querySelectorAll("#view [role=article]"); return a.length > 1 && a[0].querySelector("[data-react]")?.getAttribute("aria-label"); }, null, { timeout: 15000 }).then(h => h.jsonValue());
   assert.match(labels, /^إعجاب/);

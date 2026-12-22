@@ -530,6 +530,6 @@
   if (typeof DB !== "undefined" && DB.onboarded) {
     if (/^#\/(ads|settings\/ads)(\/|$|\?)/.test(location.hash)) route();
     else if (/^#\/settings\/?(\?|$)/.test(location.hash)) setCard();
-    else if (/^#?\/?(home)?$|^#\/home/.test(location.hash || "#/home") && promotedMap(typeof feedMode !== "undefined" ? feedMode : "for")?.size && document.getElementById("sheet")?.classList.contains("hidden") && typeof rerender === "function") rerender();
+    else if (window.MPFeedOn?.() && promotedMap(typeof feedMode !== "undefined" ? feedMode : "for")?.size && document.getElementById("sheet")?.classList.contains("hidden") && typeof rerender === "function") rerender();
   }
 })();

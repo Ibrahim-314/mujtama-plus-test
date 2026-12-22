@@ -103,7 +103,7 @@ test("cards reserve 16:9 before the photo loads (community + public feed); old p
     assert.ok(Math.abs(c.w / c.h - 16 / 9) < 0.03, `${tag}: community card box is 16:9 before load (${c.w}×${c.h})`);
     assert.deepEqual([c.wAttr, c.hAttr], ["1600", "900"]);
     if (SHOTS) await u.screenshot({ path: path.join(SHOTS, `m2-dims-community-${tag}.png`) });
-    await go(u, "#/home"); await u.waitForSelector(`.post-open[data-open="#/post/${P.pub.id}"] .gallery.g1 img`, { timeout: 20000 });
+    await go(u, "#/communities/posts"); /* v2.232: the feed lives in Communities › «المنشورات» */ await u.waitForSelector(`.post-open[data-open="#/post/${P.pub.id}"] .gallery.g1 img`, { timeout: 20000 });
     const f = await probe(u, P.pub.id);
     assert.equal(f.complete, false, tag + ": feed photo still held back");
     assert.ok(Math.abs(f.w / f.h - 16 / 9) < 0.03, `${tag}: public card box is 16:9 before load (${f.w}×${f.h}, ${f.ar})`);

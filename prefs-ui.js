@@ -112,11 +112,11 @@
   /* Shape registry: each kind is independent of the palette. Nothing is emitted unless a shape is set, so the radii stay
    * exactly as they are by default. .pf-* are the live preview's own copies on #/settings/appearance. */
   const SHAPE_SEL = {
-    avatar: ".av,.tb-av,.top-actions .tb-me .tb-av,.post-head .av,.hb-pa .av,body.on-home .wrap>.post-card .post-head>.av,.pf-av",
+    avatar: ".av,.tb-av,.top-actions .tb-me .tb-av,.post-head .av,.hb-pa .av,body.on-feed .wrap>.post-card .post-head>.av,.pf-av",
     icon: ".icon-btn,.top-actions .icon-btn,.li .ico,a.card>.ei:first-child,.card>span[aria-hidden=true]:first-child>.ei,.hb-action-icon,.hb-center-i,.hb-center-v2 .hb-center-i,.pf-ico",
     button: ".btn,.pf-btn",
-    card: ".card,.post-card,body.on-home #view>.wrap>.card,.card.cm-sec,.pf-card",
-    media: ".media,body.on-home .wrap>.post-card .post-open>.media,body.on-home .wrap>.post-card .post-open>.gallery,.pf-media"
+    card: ".card,.post-card,body.on-feed #view>.wrap>.card,.card.cm-sec,.pf-card",
+    media: ".media,body.on-feed .wrap>.post-card .post-open>.media,body.on-feed .wrap>.post-card .post-open>.gallery,.pf-media"
   };
   const SHAPE_V = {
     avatar: { circle: "50%", squircle: "32%", rounded: "14%", square: "0" },

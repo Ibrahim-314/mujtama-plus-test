@@ -78,7 +78,7 @@ test("P63: hub tabs, campaign, deal room (brand); creator delivers in the UI →
   await until(p, () => !!document.querySelector("#view .ptn-bar"), null, 20000);
   assert.match(await p.textContent("#view .ptn-bar"), /محتوى مدفوع · شراكة مع متجر التقنية/);
   assert.deepEqual(await axe(p), []);
-  await go(p, "#/home"); await p.waitForTimeout(600);
+  await go(p, "#/communities/posts"); await p.waitForTimeout(600); // v2.232: the feed moved from Home to Communities › «المنشورات»
   await until(p, (id) => { const c = [...document.querySelectorAll("#view .post-card")].find((x) => x.querySelector(`[data-react="${id}"]`)); return !c || !!c.querySelector(".ptn-bar"); }, kpost.id);
 });
 

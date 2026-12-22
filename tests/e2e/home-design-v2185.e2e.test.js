@@ -8,7 +8,10 @@ const { startStack, onboard, MOBILE } = require("./harness");
 let S;
 test.before(async () => { process.env.SEED_ROOT = require("node:path").join(__dirname, "..", ".."); S = await startStack({ seedDemo: true }); });
 test.after(async () => { await S.close(); });
-const ALL = { order: ["quick", "centers", "attention", "communities", "opps", "studio", "learn", "ai"], hidden: [] };
+/* v2.232 «الرئيسية ٣»: layouts carry v: 3 (older ones reset once to the approved order); the feed, its tabs and the composer MOVED
+ * from Home to Communities › «المنشورات» (o.feed opens it), so the feed checks run there and the hub checks stay on Home. */
+const ALL = { v: 3, order: ["quick", "continue", "community", "centers", "opps", "attention", "communities", "studio", "learn", "ai"], hidden: [] };
+const FEED = "#view .wrap.cm-posts > .post-card .actions";
 async function open(name, o = {}) {
   const c = await S.browser.newContext({ ...MOBILE, timezoneId: "Asia/Riyadh", reducedMotion: o.motion || "reduce", colorScheme: o.dark ? "dark" : "light" });
   const p = await c.newPage(); const errors = []; p.on("pageerror", (e) => errors.push(e.message));
@@ -18,7 +21,9 @@ async function open(name, o = {}) {
   await p.waitForSelector("#view .hub #hb-s-welcome", { timeout: 30000 });
   if (o.en) { await p.waitForFunction(() => window.MPI18n && window.MPI18n.setLang, null, { timeout: 30000 }); await p.evaluate(() => window.MPI18n.setLang("en")); await p.waitForFunction(() => document.documentElement.dir === "ltr"); }
   if (o.dark) await p.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
-  await p.waitForSelector("#view .wrap > .post-card .actions"); await p.waitForTimeout(1200);
+  if (o.feed) { await p.evaluate(() => { location.hash = "#/communities/posts"; }); await p.waitForSelector(FEED, { timeout: 30000 }); }
+  else await p.waitForSelector("#view .hub #hb-s-centers");
+  await p.waitForTimeout(1200);
   return { c, p, errors };
 }
 /* every lazy hub section filled (they load as they near the screen), then back to the top */
@@ -30,7 +35,7 @@ const contrast = (p) => p.evaluate(() => {
   const blend = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
   const bgOf = (el) => { const st = []; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (/url\(|gradient/.test(cs.backgroundImage)) return null; const c = parse(cs.backgroundColor); if (c && c[3] > 0) { st.push(c); if (c[3] >= 1) break; } } let b = [255, 255, 255, 1]; if (!st.length || st[st.length - 1][3] < 1) b = parse(getComputedStyle(document.body).backgroundColor) || b; for (let i = st.length - 1; i >= 0; i--) b = blend(st[i], b); return b; };
   const low = [], seen = new Set(); let n = 0;
-  const roots = [...document.querySelectorAll("#view .hub, #view #hcomp, #view .wrap > .tabs")].concat([...document.querySelectorAll("#view .wrap > .post-card")].slice(0, 4));
+  const roots = [...document.querySelectorAll("#view .hub, #view .cm-segbar, #view #hcomp, #view .wrap > .tabs")].concat([...document.querySelectorAll("#view .wrap > .post-card")].slice(0, 4));
   for (const root of roots) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let t; (t = w.nextNode());) {
@@ -57,9 +62,9 @@ const smallTargets = (p, sel) => p.evaluate((sel) => [...document.querySelectorA
 test("header: full-width search (single avatar in app bar), compact welcome; section heads fit their box (Arabic and English)", async () => {
   const { c, p, errors } = await open("hd_head", { all: true });
   await fill(p);
-  const top = await p.evaluate(() => { const f = document.querySelector(".hb-top .hb-search"), b = f.getBoundingClientRect(); return { me: document.querySelectorAll("#view .hub .hb-me, #view .hub .hb-top .av").length, sw: Math.round(b.width), vw: document.querySelector("#view .hub").getBoundingClientRect().width, hi: Math.round(document.querySelector("#hb-s-welcome").getBoundingClientRect().height), av: !!document.querySelector("#hb-s-welcome .av"), first: document.querySelector("#view .hub > section").id }; });
+  const top = await p.evaluate(() => { const f = document.querySelector(".hb-top .hb-search"), b = f.getBoundingClientRect(); return { me: document.querySelectorAll("#view .hub .hb-me, #view .hub .hb-top .av").length, sw: Math.round(b.width), vw: document.querySelector("#view .hub").getBoundingClientRect().width, hi: Math.round(document.querySelector("#hb-s-welcome").getBoundingClientRect().height), av: (() => { const a = document.querySelector("#hb-s-welcome .av"); return a ? !!a.closest('[aria-hidden="true"]') : null; })(), first: document.querySelector("#view .hub > section").id }; });
   assert.equal(top.me, 0, "no second avatar in the hub (the app bar already shows it)"); assert.ok(top.sw >= top.vw - 2, "search spans the hub width: " + top.sw + "/" + top.vw);
-  assert.ok(top.hi <= 132, "compact welcome card: " + top.hi); assert.equal(top.av, false, "no avatar in the welcome card"); assert.equal(top.first, "hb-s-welcome");
+  assert.ok(top.hi <= 132, "compact welcome card: " + top.hi); assert.equal(top.av, true, "v2.232: the welcome card shows the approved decorative avatar (aria-hidden, not a second link)"); assert.equal(top.first, "hb-s-welcome");
   const fit = () => p.evaluate(() => {
     const bad = [];
     for (const h of document.querySelectorAll("#view .hub .hb-sh")) {
@@ -82,10 +87,10 @@ test("header: full-width search (single avatar in app bar), compact welcome; sec
 });
 
 test("feed tabs: sticky under the bar after scrolling (and when the bar slides away), glass once stuck, toggle group aria", async () => {
-  const { c, p, errors } = await open("hd_tabs");
+  const { c, p, errors } = await open("hd_tabs", { feed: true });
   const aria = await p.evaluate(() => { const t = document.querySelector("#view .wrap > .tabs"); return { role: t.getAttribute("role"), label: t.getAttribute("aria-label"), pressed: [...t.querySelectorAll(".tab")].map((b) => b.getAttribute("aria-pressed")) }; });
   assert.equal(aria.role, "group"); assert.ok(aria.label, "labelled"); assert.ok(aria.pressed.length >= 2 && aria.pressed.filter((x) => x === "true").length === 1, "one pressed tab: " + aria.pressed);
-  const where = () => p.evaluate(() => { const t = document.querySelector("#view .wrap > .tabs"), r = t.getBoundingClientRect(), b = document.querySelector(".topbar").getBoundingClientRect(), on = t.querySelector(".tab.on"), o = on.getBoundingClientRect(), hit = document.elementFromPoint(o.left + o.width / 2, o.top + o.height / 2);
+  const where = () => p.evaluate(() => { const t = document.querySelector("#view .wrap > .tabs"), r = t.getBoundingClientRect(), b = (document.querySelector("#view .cm-segbar") || document.querySelector(".topbar")).getBoundingClientRect(), on = t.querySelector(".tab.on"), o = on.getBoundingClientRect(), hit = document.elementFromPoint(o.left + o.width / 2, o.top + o.height / 2);
     return { top: Math.round(r.top), bottom: Math.round(r.bottom), barBottom: Math.round(b.bottom), barsOff: document.body.classList.contains("bars-off"), stuck: t.classList.contains("hb-stuck"), bg: getComputedStyle(t).backgroundColor, blur: getComputedStyle(t).backdropFilter, hit: !!(hit && hit.closest(".tabs")), y: scrollY }; });
   const before = await where(); assert.equal(before.stuck, false, "not glass before it sticks");
   await p.evaluate(() => scrollTo(0, document.querySelector("#view .wrap > .tabs").getBoundingClientRect().top + scrollY + 1400)); await p.waitForTimeout(500);
@@ -107,7 +112,7 @@ test("feed tabs: sticky under the bar after scrolling (and when the bar slides a
 });
 
 test("feed post card: name → handle · time, verified on the name's line, fixed media ratio, even 44 px actions; composer opens the editor", async () => {
-  const { c, p, errors } = await open("hd_card");
+  const { c, p, errors } = await open("hd_card", { feed: true });
   const cards = await p.evaluate(() => [...document.querySelectorAll("#view .wrap > .post-card")].slice(0, 8).map((card) => {
     const m = card.querySelector(".post-head .meta"), name = m.querySelector(".name"), hd = m.querySelector(".handle"), v = m.querySelector(".verified"), bd = m.querySelector(".badge-v");
     const rn = name.getBoundingClientRect(), rh = hd.getBoundingClientRect(), mid = (r) => r.top + r.height / 2;
@@ -137,7 +142,7 @@ test("feed post card: name → handle · time, verified on the name's line, fixe
   await p.click("#cbar"); await p.waitForSelector("#composer3", { state: "visible", timeout: 15000 });
   assert.deepEqual(errors, []); await c.close();
   /* a post type button opens the editor with that type */
-  const o2 = await open("hd_card2"); await o2.p.click('#hcomp [data-q="poll"]'); await o2.p.waitForSelector("#composer3", { state: "visible", timeout: 15000 });
+  const o2 = await open("hd_card2", { feed: true }); await o2.p.click('#hcomp [data-q="poll"]'); await o2.p.waitForSelector("#composer3", { state: "visible", timeout: 15000 });
   assert.deepEqual(o2.errors, []); await o2.c.close();
 });
 
@@ -149,6 +154,9 @@ test("contrast AA + focus rings in light, dark, English and English dark; list s
     await p.focus("#view .hub .hb-more"); await p.keyboard.press("Shift+Tab"); await p.keyboard.press("Tab"); await p.waitForTimeout(400); /* the global reduced-motion transition settles first */
     const ring = await p.evaluate(() => { const a = document.activeElement, cs = getComputedStyle(a); return { cls: a.className, w: cs.outlineWidth, s: cs.outlineStyle }; });
     assert.equal(ring.s, "solid", "focus ring: " + JSON.stringify(ring)); assert.equal(ring.w, "2px");
+    /* the composer, tabs and first feed cards, now in Communities › «المنشورات» */
+    await p.evaluate(() => { location.hash = "#/communities/posts"; }); await p.waitForSelector(FEED, { timeout: 30000 }); await p.waitForTimeout(800);
+    const r2 = await contrast(p); assert.ok(r2.n > 20, "feed text runs checked: " + r2.n); assert.deepEqual(r2.low, [], "feed " + JSON.stringify(o));
     assert.deepEqual(errors, []); await c.close();
   }
   /* skeleton: the opportunities list loads slowly → blocks in the list's shape (aria-busy), breathing; still under reduced motion */
@@ -158,7 +166,7 @@ test("contrast AA + focus rings in light, dark, English and English dark; list s
     S.app.ctx.rl?.w?.clear?.(); await onboard(p, S.base, "hd_sk_" + motion.slice(0, 2), "رائدة"); await p.waitForSelector("#view .hub #hb-s-opps");
     await p.locator("#hb-s-opps").scrollIntoViewIfNeeded(); await p.waitForSelector("#hb-s-opps .hb-load .hb-kb", { timeout: 8000 });
     const sk = await p.evaluate(() => { const l = document.querySelector("#hb-s-opps .hb-load"), b = l.querySelector(".hb-kb"); return { busy: l.getAttribute("aria-busy"), rows: l.querySelectorAll(".hb-k[aria-hidden=true]").length, anim: getComputedStyle(b).animationName, h: Math.round(l.querySelector(".hb-k").getBoundingClientRect().height) }; });
-    assert.equal(sk.busy, "true"); assert.equal(sk.rows, 3); assert.ok(sk.h >= 60, "rows in the list's final height");
+    assert.equal(sk.busy, "true"); assert.equal(sk.rows, 2); /* v2.232: «فرص مختارة لك» is a row of cards, two placeholders */ assert.ok(sk.h >= 60, "rows in the list's final height");
     assert.equal(sk.anim, motion === "reduce" ? "none" : "hbk", motion);
     await c.close();
   }

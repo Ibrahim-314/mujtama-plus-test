@@ -61,7 +61,7 @@ test("390 Arabic light: main tabs + first half of the hub, with real content", a
   assert.ok(hub.length > 100, "the hub lists its screens");
   assert.deepEqual(await sweep(p, vh, [...MAIN, ...hub.slice(0, Math.ceil(hub.length / 2))], "390/ar"), []);
   // opened layers: the post «⋯» sheet and the composer
-  await p.evaluate(() => { location.hash = "#/home"; }); await p.waitForSelector(".post-card [data-more]", { timeout: 10000 });
+  await p.evaluate(() => { location.hash = "#/communities/posts"; }); await p.waitForSelector(".post-card [data-more]", { timeout: 10000 }); // v2.232: the feed moved to Communities › «المنشورات»
   await p.click(".post-card [data-more]"); await p.waitForSelector("#sheet .menu");
   assert.deepEqual((await scan(p, vh)).map((b) => `sheet «${b.text}» covered by ${b.by}`), []);
   await p.evaluate(() => closeSheet());

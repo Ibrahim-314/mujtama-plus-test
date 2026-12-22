@@ -37,7 +37,7 @@ test("wellbeing screen, local-only usage, hide counts persisted", async () => {
   await until(() => true); await new Promise((r) => setTimeout(r, 400));
   assert.equal((await S.app.ctx.db.get("SELECT hide_counts FROM wellbeing_settings WHERE user_id=$1", [uid])).hide_counts, 1);
   for (let i = 0; i < 13; i++) S.app.ctx.rl.w.clear(), assert.equal((await call("POST", "/api/posts", { text: `منشور هادئ رقم ${i + 1} عن التوازن الرقمي` })).status, 200);
-  await p.goto(S.base + "/?nosw#/home"); await p.reload();
+  await p.goto(S.base + "/?nosw#/communities/posts"); await p.reload(); // v2.232: the feed moved from Home to Communities › «المنشورات»
   await p.waitForSelector(".actions .a-like", { timeout: 15000 });
   await until(() => document.body.dataset.wbHide === "1", null, 15000);
   const shown = await p.evaluate(() => [...document.querySelectorAll(".actions .a-like>span:last-child, .actions .a-com>span, .actions .views")].filter((e) => getComputedStyle(e).display !== "none").length);
@@ -47,7 +47,7 @@ test("wellbeing screen, local-only usage, hide counts persisted", async () => {
 test("focus mode: no infinite scroll, explicit more button, caught-up screen at the end", async () => {
   await p.goto(S.base + "/?nosw#/wellbeing"); await p.waitForSelector("#wb-focus", { timeout: 15000 });
   await p.check("#wb-focus"); await until(() => document.body.dataset.wbFocus === "1");
-  await p.goto(S.base + "/?nosw#/home");
+  await p.goto(S.base + "/?nosw#/communities/posts");
   await p.waitForSelector("#wb-calm", { timeout: 15000 });
   await p.waitForSelector("#wb-more", { timeout: 10000 });
   assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector("#more-sentinel")).display), "none", "sentinel never intersects");

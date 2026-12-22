@@ -24,7 +24,7 @@ test.before(async () => {
 test.after(async () => { await S.close(); assert.deepEqual(errors, [], "no uncaught page errors"); });
 
 test("feed: server-ranked «لك» with new-first and the caught-up marker; chronological tab; why-am-I-seeing-this; less of this", async () => {
-  await go("#/home", "#d-tabedit");
+  await go("#/communities/posts", "#d-tabedit") /* v2.232: the feed lives in Communities › «المنشورات» */;
   assert.ok(await P.evaluate(() => Object.keys(window.__CHUNKS || {}).includes("discovery")), "discovery code is a separate chunk");
   assert.equal(await P.getAttribute('.tabs [data-mode="for"]', "aria-pressed"), "true");
   await P.waitForSelector(".d-caught", { timeout: 8000 });
@@ -35,9 +35,11 @@ test("feed: server-ranked «لك» with new-first and the caught-up marker; chro
     return out; });
   assert.ok(split.above.length && split.above.every(Boolean), "new posts first");
   assert.ok(split.below.length && split.below.every(x => !x), "older posts after the marker");
-  // the digest card («فاتك اليوم») with an AI label
-  await P.waitForSelector(".d-digest", { timeout: 8000 });
-  assert.match(await P.textContent(".d-digest .d-ai"), /مولّد آلياً/);
+  // the digest card («فاتك اليوم») with an AI label — v2.232: it is Home's last section now, never above the feed
+  assert.equal(await P.$(".wrap.cm-posts .d-digest"), null, "no digest card inside the feed");
+  await go("#/home", "#hb-dig .d-digest");
+  assert.match(await P.textContent("#hb-dig .d-digest .d-ai"), /مولّد آلياً/);
+  await go("#/communities/posts", "#d-tabedit");
 
   // chronological tab: strictly newest first
   await P.click('#d-tabmore'); await P.click('#sheet [data-mode="chrono"]'); /* v2.148.0: «زمني» lives in «⋯» */ await P.waitForSelector('.tabs [data-mode="chrono"][aria-pressed="true"]');
@@ -56,7 +58,7 @@ test("feed: server-ranked «لك» with new-first and the caught-up marker; chro
   await P.evaluate(() => closeSheet());
 
   // «أقل من هذا» hides the post and is recorded (and listed on the feed settings page)
-  const victim = W.posts.jed3; await go("#/home", "#d-tabedit");
+  const victim = W.posts.jed3; await go("#/communities/posts", "#d-tabedit") /* v2.232: the feed lives in Communities › «المنشورات» */;
   await until((id) => !!document.querySelector(`.post-card [data-more="${id}"]`), victim).catch(() => {});
   if (await P.$(`.post-card [data-more="${victim}"]`)) { await openMenu(victim); await sheetButton("أقل من هذا").click(); }
   else await call("POST", "/api/feed/feedback", { post: victim, signal: "less" });
@@ -174,7 +176,7 @@ test("collections: grid, create, private note, move between folders, share witho
  * inside that window; here the flush timer is held so it deterministically does — the change must still reach the server. */
 /* global flushTimer */ // sync.js: the pending 60 ms flush (null once flushed)
 test("collections sync never swallows a change saved just before it lands (the change still reaches the server)", async () => {
-  await go("#/home", "#d-tabedit");
+  await go("#/communities/posts", "#d-tabedit") /* v2.232: the feed lives in Communities › «المنشورات» */;
   await P.evaluate(() => MPDiscovery.syncNow()); // nothing in flight
   const probe = "p" + Date.now();
   const r = await P.evaluate(async (v) => {
