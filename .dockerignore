@@ -1,0 +1,9 @@
+node_modules
+server/node_modules
+server/storage
+dist
+tests/visual/output
+*.sqlite*
+.env
+.git
+docs/mjt-token

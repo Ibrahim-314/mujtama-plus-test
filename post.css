@@ -1,0 +1,75 @@
+/* v2.184 «تصميم تفاصيل المنشور» — the post page (#/post/<id>), decorated by post-ui.js. App tokens only (brand violet through
+ * --accent / --accent-ink / --chip-on-*, success through --ok*), logical properties only, so RTL and LTR, light and dark follow. */
+/* sticky bar: back · title · share · more (44 px targets); it replaces the shell bar's own back + title on this page */
+body:has(#view .pd-top) .topbar :is(.tb-back, .tb-title) { display: none; }
+.pd > .pd-top { position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top)); z-index: 15; display: flex; align-items: center; gap: var(--s1); margin: calc(var(--s3) * -1) calc(var(--s3) * -1) 0; padding: var(--s1) var(--s2); background: var(--glass, var(--card)); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); border-block-end: 1px solid var(--line); transition: top .3s var(--ease); }
+@media (max-width: 759px) { body.bars-off .pd > .pd-top { top: env(safe-area-inset-top); } }
+.pd-top .pd-t, .wrap .pd-top .pd-t { flex: 1; display: block; line-height: 1.3; min-width: 0; margin: 0; font-size: var(--fs-lg); font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd .pd-ib { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; gap: 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); cursor: pointer; }
+.pd .pd-ib:hover { background: var(--bg-2); color: var(--text); }
+.pd .pd-ib .ic { width: 22px; height: 22px; }
+[dir=rtl] .pd-top a.back .ic { transform: scaleX(-1); }
+/* the page help «؟» (help-ui.js) sits right after the title; the bar never wraps */
+.pd > .pd-top.hp-has { flex-wrap: nowrap; column-gap: var(--s1); }
+.pd > .pd-top.hp-has > :is(a, button) { flex-basis: auto; }
+.pd > .pd-top.hp-has > .pd-t { flex: 0 1 auto; max-width: none; }
+.pd > .pd-top.hp-has > .hp-btn { margin-block: 0; margin-inline-end: auto; }
+/* the post itself: no card frame, bigger text, media edge to edge on phones */
+.pd > .card.pd-post { background: none; box-shadow: none; border: 0; border-radius: 0; padding: var(--s4) 0 0; margin: 0; }
+.pd-post .post-head { gap: var(--s3); }
+.pd-post .post-head .av { width: 48px; height: 48px; border-radius: 16px; }
+.pd-post .post-head .name { font-size: var(--fs-md); font-weight: 800; color: var(--text); }
+.pd-post .post-head .handle { margin-top: 2px; }
+.pd-post .post-open { cursor: default; }
+.pd-post .post-open > .body { font-size: var(--fs-lg); line-height: 1.85; margin: var(--s3) 0; }
+.pd-post .gallery, .pd-post .post-open > .media { width: auto; margin-inline: calc(var(--s3) * -1); border-radius: 0; }
+.pd-post .post-open > .media { aspect-ratio: 16 / 9; height: auto !important; }
+@media (min-width: 760px) { .pd-post .gallery, .pd-post .post-open > .media { margin-inline: 0; border-radius: var(--r-lg, 16px); } }
+/* stats line, then an evenly spaced action bar; the counts live in the stats line here */
+.pd-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); padding: var(--s3) 0 var(--s2); color: var(--muted); font-size: var(--fs-sm); border-block-end: 1px solid var(--line); }
+.pd-stats b { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }
+.pd-stats i { font-style: normal; }
+body:is([data-wb-hide="1"], [data-wb-focus="1"]) .pd-stats { display: none; }
+.pd-post .actions { justify-content: space-around; margin: 0; padding: var(--s1) 0; border-block-end: 1px solid var(--line); }
+.pd-post .actions button { min-width: 48px; height: 44px; justify-content: center; }
+.pd-post .actions :is(.a-like > span:last-child:not(.emo), .a-com > span, .a-rep > span), .pd-post .actions .views { display: none; }
+.pd-post .actions .ic { width: 22px; height: 22px; }
+/* comments: a plain section, bubbles, thread lines */
+.pd > .card.cm-sec { background: none; box-shadow: none; border: 0; border-radius: 0; padding: var(--s2) 0 0; margin: 0; }
+.pd .cm-hd { min-height: 44px; }
+.pd .pd-sort { display: flex; gap: var(--s2); background: none; padding: 2px 0 4px; border-radius: 0; margin: var(--s2) 0; }
+.pd .pd-sort button { flex: none; min-height: 40px; padding: 0 14px; border-radius: var(--r-pill); background: var(--card); border: 1px solid var(--line-2); box-shadow: none; color: var(--text-2); font: 700 var(--fs-sm)/1.3 var(--font); position: relative; }
+.pd .pd-sort button::after { content: ""; position: absolute; inset: -2px 0; }
+.pd .pd-sort button[aria-pressed=true] { background: var(--chip-on-bg); border-color: transparent; color: var(--chip-on-fg); }
+.pd .pd-q { position: relative; display: block; margin: var(--s2) 0; }
+.pd .pd-q > .ic { position: absolute; inset-inline-start: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.pd .pd-q > input { min-height: 44px; border-radius: var(--r-pill); padding-inline-start: 42px; margin: 0; }
+.pd .comment { border: 0; padding: 0; margin: var(--s4) 0 0; }
+.pd .comment > .row { gap: var(--s2); align-items: center; }
+.pd .comment > .row .grow { min-width: 0; font-size: var(--fs-sm); }
+.pd .comment > .row b { color: var(--text); }
+.pd .comment > :is(.cbody, .cact, .pt-reveal) { margin-inline-start: 42px; }
+.pd .comment > .cbody { margin-block: 4px 0; padding: var(--s2) var(--s3); background: var(--bg-2); border-radius: 18px; border-start-start-radius: 6px; line-height: 1.7; color: var(--text); width: fit-content; max-width: calc(100% - 42px); }
+.pd .comment > .cact { gap: var(--s1); margin-top: 2px; flex-wrap: wrap; }
+.pd .comment > .cact button { position: relative; min-height: 32px; min-width: 44px; justify-content: center; padding: 0 var(--s2); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
+.pd .comment > .cact button::after { content: ""; position: absolute; inset: -6px 0; }
+.pd .comment > .cact button:hover { background: var(--bg-2); color: var(--text); }
+.pd .comment > .cact button.on { color: var(--accent-ink); }
+.pd .comment .comment { position: relative; margin-inline-start: 16px; padding-inline-start: 24px; border-inline-start: 2px solid var(--line-2); margin-top: var(--s3); }
+.pd .comment.accepted > .cbody { background: var(--ok-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ok) 55%, transparent); }
+.pd .comment.accepted > .row .sbadge.ok { color: color-mix(in srgb, var(--ok-ink) 75%, var(--text)); background: var(--ok-soft); font-weight: 800; }
+.pd .cm-pad { height: 96px; }
+/* compose bar: my avatar · rounded input · icon send; a «ردّ على فلان ✕» chip while replying */
+.chatbar.pd-cb { flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--card); border-block-start: 1px solid var(--line); box-shadow: var(--sh-2); border-radius: 22px 22px 0 0; }
+@media (max-width: 759px) { body.bars-off .chatbar.pd-cb { bottom: 0; padding-block-end: calc(var(--s2) + env(safe-area-inset-bottom)); } }
+@media (min-width: 760px) { .chatbar.pd-cb { border-radius: 22px; } }
+.pd-cb > .pd-me { width: 34px; height: 34px; flex: none; }
+.pd-cb > #cin { flex: 1; min-width: 0; min-height: 44px; margin: 0; border-radius: var(--r-pill); background: var(--bg-2); box-shadow: none; backdrop-filter: none; border: 1px solid var(--line-2); padding-inline: var(--s4); }
+.pd-cb > .pd-send { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.pd-cb .pd-si { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[dir=rtl] .pd-cb .pd-si { transform: scaleX(-1); }
+.pd-cb > .pd-rc { order: -1; flex: 0 0 100%; display: flex; align-items: center; gap: 4px; min-height: 36px; padding-inline: var(--s3) 0; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-ink); font-size: var(--fs-sm); font-weight: 700; }
+.pd-cb > .pd-rc bdi { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-cb .pd-rx { flex: none; margin-inline-start: auto; width: 44px; height: 44px; margin-block: -4px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; padding: 0; }
+.pd :is(.pd-ib, .pd-sort button, .cact button):focus-visible, .pd-cb :is(.pd-send, .pd-rx, #cin):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (forced-colors: active) { .pd .pd-sort button[aria-pressed=true] { outline: 2px solid Highlight; } .pd .comment > .cbody { border: 1px solid CanvasText; } }

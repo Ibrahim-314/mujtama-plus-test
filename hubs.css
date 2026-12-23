@@ -1,0 +1,3 @@
+/* v2.168 hub tabs: one row under the page title on every screen of a hub (hubs-ui.js); scrolls sideways, never sticky */
+.hub-tabs { position: static; flex-wrap: nowrap; margin: 2px -12px 8px; background: none; }
+.hub-tabs .tab { flex: 0 0 auto; display: inline-flex; align-items: center; }

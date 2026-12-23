@@ -1,0 +1,4490 @@
+[
+  {
+    "v": "2.232.0",
+    "date": "2026-12-23",
+    "ar": {
+      "title": "رئيسية أوضح ومجتمعات بقسمين",
+      "items": [
+        "الرئيسية صارت بداية يومك: ترحيب أقصر، اختصاراتك الأربعة، «أكمل من حيث توقفت»، آخر منشورين «من مجتمعك»، المراكز الست في شبكة مختصرة، «فرص مختارة لك»، ثم «فاتك اليوم»",
+        "«أكمل من حيث توقفت» و«فرص مختارة لك» تظهران فقط إذا كان عندك شيء حقيقي: دورة لم تكملها، مسودة، صفحة زرتها، أو فرص منشورة",
+        "المنشورات والمحرر انتقلت إلى «المجتمعات» ← «المنشورات» بكل مزاياها: التبويبات و«⋯»، القصص، أزرار المحرر (سلسلة، استطلاع، صور وفيديو)، والتمرير المستمر",
+        "«المجتمعات» صار بقسمين واضحين: «المنشورات» و«المجتمعات»، ويتذكر آخر قسم فتحته، ولكل قسم رابط مباشر"
+      ]
+    },
+    "en": {
+      "title": "A clearer Home and two-part Communities",
+      "items": [
+        "Home is where your day starts: a shorter welcome, your four shortcuts, “Pick up where you left off”, the two latest posts “From your community”, the six hubs in a compact grid, “Opportunities picked for you”, then “What you missed today”",
+        "“Pick up where you left off” and “Opportunities picked for you” appear only when there is something real: an unfinished course, a draft, a page you visited, or published openings",
+        "Posts and the editor moved to Communities › Posts with everything they had: tabs and “⋯”, stories, the editor buttons (thread, poll, photos and video) and endless scrolling",
+        "Communities now has two clear sections, Posts and Communities; it remembers the last one you opened, and each has its own link"
+      ]
+    }
+  },
+  {
+    "v": "2.231.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "خلفيات المواسم",
+      "items": [
+        "23 خلفية جديدة: مواسم إسلامية (فوانيس رمضان، ليلة القدر، العيد، الحج، الخط الكوفي…)، ومواسم سعودية (اليوم الوطني، السدو، القط العسيري…)، والفصول الأربعة والمطر",
+        "تلبس الخلفية الموسم تلقائياً بالتقويم الهجري ثم ترجع لخلفيتك، وتقدر تطفيها",
+        "الأعياد العالمية موجودة لكنها مطفأة، وتظهر فقط إذا فعّلتها"
+      ]
+    },
+    "en": {
+      "title": "Seasonal backgrounds",
+      "items": [
+        "23 new backgrounds: Islamic seasons (Ramadan lanterns, Laylat al-Qadr, Eid, Hajj, Kufic…), Saudi seasons (National Day, Sadu, Al-Qatt Al-Asiri…), the four seasons and rain",
+        "The background wears the season automatically by the Hijri calendar, then returns to yours; you can turn it off",
+        "World holidays are available but off, and appear only if you turn them on"
+      ]
+    }
+  },
+  {
+    "v": "2.230.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "خلفيات جديدة بلونك",
+      "items": [
+        "25 خلفية جديدة في المظهر والتخصيص: تقنية، وإلهام Pi، وطبيعة وفضاء، وفنية",
+        "كل خلفية مرسومة بلونك وتتبع الوضع الداكن، بدون تحميل صور",
+        "شدة الخلفية: خفيفة أو متوسطة أو واضحة، وحركة خفيفة اختيارية تتوقف مع تقليل الحركة وانخفاض البطارية",
+        "نفس الخلفيات متاحة للمحادثات، وتدخل في رمز «مشاركة مظهري»"
+      ]
+    },
+    "en": {
+      "title": "New backgrounds in your colour",
+      "items": [
+        "25 new backgrounds in Appearance: tech, Pi-inspired, nature & space, and artistic",
+        "Every background is drawn in your colour and follows dark mode, with no image downloads",
+        "Background strength (light, medium, bold) and optional gentle motion that stops with reduced motion and on low battery",
+        "The same backgrounds for chats, included in your shareable look code"
+      ]
+    }
+  },
+  {
+    "v": "2.229.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "المظهر على ذوقك: الداكن والأيقونات والواجهة",
+      "items": [
+        "وضع داكن مجدول بين وقتين، ودرجة الداكن (رمادي أو كحلي أو أسود OLED)، وضوء دافئ للعين ليلاً",
+        "الأيقونات: النمط والسُمك واللون والحجم، وأيقونة التطبيق بلونك",
+        "شريط التنقل عائم أو ملتصق أو أيقونات فقط، وبطاقة ترحيب بسيطة، وخلفيات للتطبيق والمحادثات",
+        "فقاعات الرسائل بشكلك ولونك، ورمز تشارك به مظهرك مع أي عضو"
+      ]
+    },
+    "en": {
+      "title": "Appearance your way: dark mode, icons and interface",
+      "items": [
+        "Scheduled dark mode, darkness level (grey, navy or OLED black) and a warm light for night",
+        "Icons: style, stroke, colour and size, plus an app icon in your colour",
+        "Floating, attached or icons-only navigation bar, a simple welcome card, and app and chat backgrounds",
+        "Message bubbles in your shape and colour, and a code to share your look with any member"
+      ]
+    }
+  },
+  {
+    "v": "2.228.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "المظهر على ذوقك: الألوان والأشكال والخط",
+      "items": [
+        "معاينة حية بأربع شاشات، وإطلالات جاهزة كنقطة بداية",
+        "13 لوناً أساسياً ولون مخصص يُصحَّح تلقائياً ليبقى مقروءاً، ولون ثانوي وسمات موسمية",
+        "شكل مستقل للصور الشخصية والأيقونات والأزرار والبطاقات والصور، مع نمط البطاقات",
+        "حجم الخط ونوعه وسُمكه وتباعد الأسطر"
+      ]
+    },
+    "en": {
+      "title": "Appearance your way: colours, shapes and text",
+      "items": [
+        "A live preview with four screens, and ready-made looks as a starting point",
+        "13 main colours plus a custom colour kept readable automatically, a secondary colour and seasonal looks",
+        "Separate shapes for profile photos, icons, buttons, cards and media, plus card style",
+        "Text size, typeface, weight and line spacing"
+      ]
+    }
+  },
+  {
+    "v": "2.227.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "البنفسجي هوية التطبيق كله",
+      "items": [
+        "اللون الافتراضي صار بنفسجياً في كل الصفحات، وليس الرئيسية فقط",
+        "الأزرار والروابط والشارات بنفس الهوية في الوضعين الفاتح والداكن",
+        "سمات الألوان الأخرى تعمل كما هي من «المظهر والتخصيص»"
+      ]
+    },
+    "en": {
+      "title": "Violet is now the whole app's identity",
+      "items": [
+        "The default colour is violet on every page, not just Home",
+        "Buttons, links and badges share the same identity in light and dark",
+        "Other colour themes still work from Appearance"
+      ]
+    }
+  },
+  {
+    "v": "2.226.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "سمة الألوان تشمل التطبيق كله",
+      "items": [
+        "السمة التي تختارها من «المظهر والتخصيص» تغيّر الصفحة الرئيسية وبطاقة الترحيب أيضاً",
+        "ألوان لوحة المجتمع والاستكشاف والمكالمات والقريبين تتبع سمتك",
+        "الشكل الافتراضي كما هو بدون أي تغيير"
+      ]
+    },
+    "en": {
+      "title": "Your colour theme now covers the whole app",
+      "items": [
+        "The theme you pick in Appearance now also changes Home and the welcome card",
+        "Community dashboard, Discover, calls and Nearby follow your theme",
+        "The default look stays exactly the same"
+      ]
+    }
+  },
+  {
+    "v": "2.225.0",
+    "date": "2026-12-22",
+    "ar": {
+      "title": "رئيسية جديدة أوضح بالعربي والإنجليزي",
+      "items": [
+        "بطاقة ترحيب أقصر على الهاتف تُظهر ما بعدها أسرع",
+        "بطاقات «ابدأ بخطوة» ومراكز مجتمع بلس مترجمة بالكامل للإنجليزية",
+        "أسهم موحدة تتبع اتجاه اللغة"
+      ]
+    },
+    "en": {
+      "title": "A clearer new home in Arabic and English",
+      "items": [
+        "A shorter welcome card on phones so more shows sooner",
+        "«Take a step» cards and Mujtama+ centres fully translated into English",
+        "Consistent arrows that follow the language direction"
+      ]
+    }
+  },
+  {
+    "v": "2.224.0",
+    "date": "2026-12-21",
+    "ar": {
+      "title": "بداية رئيسية أبسط واكتشاف أوضح",
+      "items": [
+        "اختصارات رئيسية مختصرة لأهم ما تريد فعله",
+        "بوابة أوضح للوصول إلى مراكز مجتمع بلس الأساسية",
+        "الحفاظ على تخصيص الصفحة والخلاصة والتحميل التدريجي"
+      ]
+    },
+    "en": {
+      "title": "A simpler home and clearer discovery",
+      "items": [
+        "Four focused shortcuts for common actions",
+        "A clearer gateway to the core Mujtama+ centres",
+        "Home customisation, feed and lazy loading preserved"
+      ]
+    }
+  },
+  {
+    "v": "2.223.0",
+    "date": "2026-12-21",
+    "ar": {
+      "title": "هوية بصرية جديدة بالكحلي والأزرق",
+      "items": [
+        "ألوان جديدة بالكحلي والأزرق مع تباين أوضح للنصوص في الوضعين الفاتح والداكن",
+        "تحسين ألوان البطاقات والروابط والتنقل في الوضع الداكن",
+        "ملف تنسيق أخف بإزالة أنماط قديمة مكررة دون أي تغيير في الشكل"
+      ]
+    },
+    "en": {
+      "title": "A new navy and blue look",
+      "items": [
+        "New navy and blue colours with clearer text contrast in light and dark mode",
+        "Improved card, link and navigation colours in dark mode",
+        "A lighter stylesheet: duplicate legacy styles removed with no visual change"
+      ]
+    }
+  },
+  {
+    "v": "2.222.0",
+    "date": "2026-12-21",
+    "ar": {
+      "title": "حدود يومية أدق للإكراميات والدعم",
+      "items": [
+        "جعل الحد اليومي للإكراميات والدعم الشهري ذرّياً وآمناً عند وصول الطلبات بالتزامن",
+        "منع تجاوز الحد اليومي نتيجة الطلبات المتزامنة"
+      ]
+    },
+    "en": {
+      "title": "Stricter daily limits for tips and support",
+      "items": [
+        "Make the daily limits for tips and monthly support atomic and safe under concurrent requests",
+        "Prevent concurrent requests from exceeding the daily limit"
+      ]
+    }
+  },
+  {
+    "v": "2.221.0",
+    "date": "2026-12-21",
+    "ar": {
+      "title": "حماية أدق لحد التقدير اليومي",
+      "items": [
+        "منع تجاوز الحد اليومي للتقدير عند وصول طلبات متزامنة",
+        "ضمان احتساب التقدير وخصم نقاط MJT مرة واحدة فقط ضمن معاملة المحفظة"
+      ]
+    },
+    "en": {
+      "title": "Stronger daily appreciation limits",
+      "items": [
+        "Prevent concurrent requests from exceeding the daily appreciation limit",
+        "Keep appreciation counting and MJT deductions atomic within the wallet transaction"
+      ]
+    }
+  },
+  {
+    "v": "2.220.0",
+    "date": "2026-12-21",
+    "ar": {
+      "title": "معالجة آمنة للتبرعات قيد المراجعة",
+      "items": [
+        "إضافة اعتماد التبرعات بعد إعادة التحقق من دفعة Pi الأصلية وأهلية الحملة والجهة",
+        "تسجيل الاسترداد فقط بعد التحقق من دفعة Pi مكتملة إلى المتبرع ومنع إعادة استخدام المعاملات"
+      ]
+    },
+    "en": {
+      "title": "Safe resolution for donation reviews",
+      "items": [
+        "Approve reviewed donations only after re-verifying the original Pi payment and campaign eligibility",
+        "Record refunds only after verifying a completed Pi payment to the donor and prevent transaction reuse"
+      ]
+    }
+  },
+  {
+    "v": "2.219.0",
+    "date": "2026-12-21",
+    "ar": {
+      "title": "حماية أفضل للتبرعات والبلاغات",
+      "items": [
+        "تنظيم البلاغات المتزامنة على الحملات حتى لا تضيع البلاغات أو يختل احتساب الإشارة",
+        "تنسيق إنهاء الحملات تلقائياً مع عمليات التبرع لتجنب إكمال تبرع بعد انتهاء الحملة",
+        "حفظ اتساق حالة الحملة عند إغلاق البلاغات أو ورود بلاغات جديدة بالتزامن"
+      ]
+    },
+    "en": {
+      "title": "Safer donations, reports and campaign expiry",
+      "items": [
+        "Serialize concurrent campaign reports so reports are not lost and flag counts stay consistent",
+        "Coordinate automatic campaign expiry with donations to prevent completion after a campaign has ended",
+        "Keep campaign flag state consistent when reports are dismissed or new reports arrive concurrently"
+      ]
+    }
+  },
+  {
+    "v": "2.218.0",
+    "date": "2026-12-20",
+    "ar": {
+      "title": "تحقق أدق من تحويلات Pi",
+      "items": [
+        "التحقق من دفعات Pi المكتملة قبل تسجيل تمويل صندوق المكافآت أو صرف المكافآت للجمعيات والأعضاء",
+        "مطابقة المبلغ وحساب المستلم واتجاه التحويل وشبكة Testnet قبل اعتماد العملية",
+        "منع إعادة استخدام معرّف الدفع أو رقم المعاملة، وحفظ رقم المعاملة الفعلي في سجل التبرعات"
+      ]
+    },
+    "en": {
+      "title": "Stronger Pi transfer verification",
+      "items": [
+        "Verify completed Pi payments before recording rewards-pool funding or payouts to charities and members",
+        "Match the amount, recipient account, transfer direction and Testnet network before accepting a transfer",
+        "Prevent payment or transaction reuse and record the actual blockchain transaction ID for donations"
+      ]
+    }
+  },
+  {
+    "v": "2.217.0",
+    "date": "2026-12-20",
+    "ar": {
+      "title": "تحسين إعادة الاشتراك بالدعم",
+      "items": [
+        "إمكانية بدء الدعم من جديد بعد إلغاء الاشتراك السابق وحسم دفعته",
+        "منع الدفعات القديمة المعلّقة من تفعيل اشتراك جديد بالخطأ",
+        "حفظ سجل الدفعات السابقة مع بدء دورة دعم جديدة بشكل صحيح"
+      ]
+    },
+    "en": {
+      "title": "Safer support resubscriptions",
+      "items": [
+        "Allow members to restart support after a previous cancellation and payment settlement",
+        "Prevent an older pending payment from activating a newer subscription by mistake",
+        "Preserve previous payment history while starting a fresh support period"
+      ]
+    }
+  },
+  {
+    "v": "2.215.0",
+    "date": "2026-12-20",
+    "ar": {
+      "title": "حماية أفضل للتبرعات",
+      "items": [
+        "إيقاف إكمال التبرع إذا أُوقفت الحملة أو عُلّقت الجهة المستفيدة قبل اكتمال العملية",
+        "معالجة حالات تزامن الدفع مع تغيير حالة الحملة، حتى لا يُعتمد التبرع في حالة لم تعد مسموحة",
+        "تحويل العملية إلى المراجعة عند تغيّر حالة الحملة بدلاً من إكمالها تلقائياً"
+      ]
+    },
+    "en": {
+      "title": "Safer donations",
+      "items": [
+        "A donation can no longer complete if its campaign is paused or its beneficiary is suspended before the operation finishes",
+        "Handle payment and campaign-state changes safely when they happen at the same time",
+        "Move the donation to review when the campaign state changes instead of completing it automatically"
+      ]
+    }
+  },
+  {
+    "v": "2.214.0",
+    "date": "2026-12-20",
+    "ar": {
+      "title": "تحسينات على النقاط والاستبدال",
+      "items": [
+        "حماية عمليات منح النقاط وعكسها من تعارض العمليات المتزامنة",
+        "إعادة مطابقة رصيد العضو مع سجل النقاط بعد عمليات المنح والعكس",
+        "منع صرف طلبات الاستبدال التي لم تعد مدعومة برصيد صحيح، ومعالجة حالات القرار المكرر"
+      ]
+    },
+    "en": {
+      "title": "Points and redemption improvements",
+      "items": [
+        "Protect points awards and reversals from conflicting simultaneous operations",
+        "Reconcile member balances with the points ledger after awards and reversals",
+        "Prevent redemption requests from being paid when no longer backed by a valid balance, and handle duplicate decisions safely"
+      ]
+    }
+  },
+  {
+    "v": "2.213.0",
+    "date": "2026-12-18",
+    "ar": {
+      "title": "تحسينات أمان",
+      "items": [
+        "صور ووسائط الحساب المحذوف لا تظهر بعد حذفه",
+        "حماية أقوى لصلاحيات إدارة المنصة"
+      ]
+    },
+    "en": {
+      "title": "Security improvements",
+      "items": [
+        "Photos and media of a deleted account are no longer shown",
+        "Stronger protection of platform admin rights"
+      ]
+    }
+  },
+  {
+    "v": "2.212.1",
+    "date": "2026-12-18",
+    "ar": {
+      "title": "حذف الحساب يحذف ملفاتك فعلاً",
+      "items": [
+        "عند حذف حسابك تُحذف ملفاتك نفسها: الصور والفيديو وكل نسخه، وصورة الملف، ومرفقات المحادثات والذكاء الاصطناعي، والرفع غير المكتمل",
+        "إذا تعذّر حذف ملف يبقى الطلب مفتوحاً ويُعاد تلقائياً حتى يكتمل"
+      ]
+    },
+    "en": {
+      "title": "Deleting your account deletes your files",
+      "items": [
+        "Deleting your account now removes the files themselves: photos, videos and all their versions, your profile picture, chat and AI attachments, and unfinished uploads",
+        "If a file cannot be removed, the request stays open and is retried until it completes"
+      ]
+    }
+  },
+  {
+    "v": "2.212.0",
+    "date": "2026-12-17",
+    "ar": {
+      "title": "السوق: إدارة الطلبات للبائع",
+      "items": [
+        "طلباتك في أقسام بعدّادات: يحتاج إجراء، قيد التجهيز، في الطريق، مكتملة، مع بحث وترتيب وتحميل المزيد",
+        "الشحن ورقم التتبع في خطوة واحدة، وإشعار واحد للمشتري",
+        "سجل لكل طلب: من فعل ماذا ومتى، وتنبيه للمشتري عند الإلغاء أو الاسترداد"
+      ]
+    },
+    "en": {
+      "title": "Market: order management for sellers",
+      "items": [
+        "Your orders in sections with counts: needs action, preparing, on the way, completed, with search, sort and load more",
+        "Shipping and the tracking number in one step, and one notice to the buyer",
+        "A history for every order: who did what and when, and the buyer is told about a cancellation or refund"
+      ]
+    }
+  },
+  {
+    "v": "2.211.0",
+    "date": "2026-12-16",
+    "ar": {
+      "title": "السوق: إدارة المخزون للبائع",
+      "items": [
+        "شاشة «المخزون» داخل «منتجاتي»: المتاح والمحجوز وحالة كل منتج وكل خيار",
+        "أضف أو اخصم أو اضبط الكمية مع السبب، وحد تنبيه لكل منتج وخيار (الافتراضي ٣)",
+        "سجل حركة لكل منتج، وإعادة المرتجع للمخزون بعد فحصه، وتنبيه للطلب المدفوع بلا مخزون كافٍ"
+      ]
+    },
+    "en": {
+      "title": "Market: inventory for sellers",
+      "items": [
+        "An Inventory view inside My products: available, held and the state of every product and option",
+        "Add, remove or set stock with a reason, and an alert threshold per product and option (default 3)",
+        "A stock history for each product, restocking an inspected return, and an alert for a paid order without enough stock"
+      ]
+    }
+  },
+  {
+    "v": "2.210.0",
+    "date": "2026-12-16",
+    "ar": {
+      "title": "السوق: رئيسية جديدة للوحة البائع",
+      "items": [
+        "ما يحتاج انتباهك أولاً: طلبات للشحن ونزاعات واسترجاع وعروض ومخزون",
+        "صافي مبيعاتك لليوم أو ٧ أيام أو ٣٠ يوماً، مع تفصيل الإجمالي والمستردّ والرسوم والضمان",
+        "قائمة بداية للمتجر الجديد، واختصارات لإدارة متجرك"
+      ]
+    },
+    "en": {
+      "title": "Market: a new seller home",
+      "items": [
+        "What needs you first: orders to ship, disputes, returns, offers and stock",
+        "Your net sales for today, 7 or 30 days, with gross, refunds, fees and escrow broken down",
+        "A start checklist for new stores, and shortcuts to manage your store"
+      ]
+    }
+  },
+  {
+    "v": "2.209.0",
+    "date": "2026-12-15",
+    "ar": {
+      "title": "السوق: إدارة منتجاتك أسهل",
+      "items": [
+        "بحث وتصفية بست حالات مع أعدادها، وسبع طرق ترتيب في «منتجاتي»",
+        "إجراءات جماعية بتأكيد قبل التنفيذ، ومعاينة الأسعار قبل وبعد مع إمكانية التراجع",
+        "إضافة منتج بأربع خطوات، وتعديل بتبويبات يوضح ما تغيّر قبل الحفظ"
+      ]
+    },
+    "en": {
+      "title": "Market: easier product management",
+      "items": [
+        "Search, six status filters with counts and seven sorts in «My products»",
+        "Bulk actions confirm first, show old and new prices, and can be undone",
+        "Add a product in four steps; edit in tabs that show what changed before saving"
+      ]
+    }
+  },
+  {
+    "v": "2.208.0",
+    "date": "2026-12-14",
+    "ar": {
+      "title": "السوق: متجرك بهويتك",
+      "items": [
+        "اختر لون متجرك من ستة ألوان أو اكتب كود HEX، مع فحص تباين للوضعين الفاتح والداكن",
+        "معاينة حية للون قبل الحفظ، والقوالب الثلاثة باقية بشخصياتها",
+        "حالات أوضح للمتجر: غير متاح، في إجازة، بلا منتجات، وبطاقة الدفع الآمن بالضمان"
+      ]
+    },
+    "en": {
+      "title": "Market: your store, your identity",
+      "items": [
+        "Pick your store colour from six or type a HEX code, with a contrast check for light and dark",
+        "A live colour preview before saving; all three templates keep their character",
+        "Clearer store states: unavailable, on vacation, no products, plus the secure escrow card"
+      ]
+    }
+  },
+  {
+    "v": "2.207.0",
+    "date": "2026-12-14",
+    "ar": {
+      "title": "السوق: طلباتك أوضح",
+      "items": [
+        "قائمة طلبات أهدأ: الجارية أولاً ثم السابقة",
+        "حالة كل طلب برقاقة قصيرة وأيقونة، والسعر بأرقام عربية",
+        "تاريخ واحد واضح في صفحة الطلب"
+      ]
+    },
+    "en": {
+      "title": "Market: clearer orders",
+      "items": [
+        "A calmer orders list: active first, then past",
+        "Each order's status as a short chip with an icon",
+        "One clear date format on the order page"
+      ]
+    }
+  },
+  {
+    "v": "2.206.0",
+    "date": "2026-12-14",
+    "ar": {
+      "title": "السوق: سلة ودفع أوضح",
+      "items": [
+        "رأس واحد للسلة فيه عدد القطع والمتاجر، والباقي في «المزيد»",
+        "كل متجر في بطاقة، وكود الخصم والمجموع في سطر واحد",
+        "العنوان تختاره بلمسة، والملخص بأرقام عربية",
+        "زر واحد «إتمام الشراء» مع الإجمالي، وورقة دفع أهدأ"
+      ]
+    },
+    "en": {
+      "title": "Market: a clearer cart and checkout",
+      "items": [
+        "One cart header with the item and store count; the rest under «More»",
+        "Each store in a card, coupon and total on one row",
+        "Pick the address with one tap; the summary in Arabic digits",
+        "One «Checkout» with the total, and a calmer payment sheet"
+      ]
+    }
+  },
+  {
+    "v": "2.205.0",
+    "date": "2026-12-14",
+    "ar": {
+      "title": "السوق: صفحة منتج أوضح",
+      "items": [
+        "معرض بصور مصغّرة وعدّاد، وتكبير بملء الشاشة مع المصغّرات",
+        "الألوان دوائر والمقاسات أزرار، وأول خيار متوفر مختار لك",
+        "زر واحد واضح «اشترِ الآن» والسلة بجانبه، والباقي في «المزيد»",
+        "أقسام الوصف والمواصفات والتقييمات والأسئلة تحت بعض مع شريط ينقلك بينها"
+      ]
+    },
+    "en": {
+      "title": "Market: a clearer product page",
+      "items": [
+        "Gallery with thumbnails and a counter, full-screen zoom with thumbnails",
+        "Colours as swatches, sizes as chips, the first option in stock picked for you",
+        "One clear «Buy now» with the cart beside it; the rest under «More»",
+        "Description, specs, reviews and questions on one page with a sticky section bar"
+      ]
+    }
+  },
+  {
+    "v": "2.204.0",
+    "date": "2026-12-14",
+    "ar": {
+      "title": "السوق: واجهة أهدأ وبحث أسهل",
+      "items": [
+        "رأس واحد فيه طلباتي والمحفوظات والسلة بدل صف التبويبات، والبحث يبقى أعلى الشاشة",
+        "التصفية صارت ورقة سفلية: النوع والحالة والسعر والمدينة، وتشوف النتائج مباشرة",
+        "عدّاد واحد لعروض اليوم، والبانر يتحرك بالسحب فقط",
+        "كروت منتجات أنظف: شارة وحدة فقط، والخصم يظهر مرة وحدة بجانب السعر"
+      ]
+    },
+    "en": {
+      "title": "Market: a calmer home and easier search",
+      "items": [
+        "One header with orders, saved and cart instead of the tab row, and search stays at the top",
+        "Filters now open in a bottom sheet: type, condition, price and city, with live results",
+        "One countdown for today's deals, and the banner only moves when you swipe",
+        "Cleaner product cards: a single badge, and the discount shown once next to the price"
+      ]
+    }
+  },
+  {
+    "v": "2.203.0",
+    "date": "2026-12-14",
+    "ar": {
+      "title": "السوق: شكل موحّد وأوضح",
+      "items": [
+        "شريط الشراء صار ثابتاً أسفل الشاشة وما يتداخل مع شريط التنقل",
+        "السعر يظهر مرة وحدة، وزر أساسي واحد في كل شاشة والباقي في «المزيد»",
+        "كروت منتجات موحّدة بشارة وحدة وصورة بديلة أنيقة للمنتجات بلا صور",
+        "صيغة تاريخ وحدة في كل شاشات السوق"
+      ]
+    },
+    "en": {
+      "title": "Market: one clearer look",
+      "items": [
+        "The buy bar now stays at the bottom of the screen and never overlaps the navigation bar",
+        "The price shows once, with one main button per screen and the rest under «More»",
+        "Consistent product cards with a single badge and a calm placeholder for items without photos",
+        "One date format across every market screen"
+      ]
+    }
+  },
+  {
+    "v": "2.202.0",
+    "date": "2026-12-13",
+    "ar": {
+      "title": "السوق: ثقة بعد الشراء وأدوات قوية للبائع",
+      "items": [
+        "خط زمني واضح لكل طلب: مدفوع ← تجهيز ← شُحن ← وصل، مع رقم التتبع ورابط شركة الشحن والمحادثة داخل الطلب",
+        "طلب استرجاع بخطوات واضحة وصور، و«اطلب مرة ثانية» بلمسة، وفاتورة الطلب PDF",
+        "شارة «بائع موثق» برونزي وفضي وذهبي، وسياسات الشحن والاسترجاع والكفالة في صفحة المنتج والمتجر، والإبلاغ عن منتج أو متجر",
+        "لوحة البائع: رسوم المبيعات والزيارات ونسبة التحويل أسبوعياً وشهرياً، وأفضل المنتجات ومصادر الزيارات",
+        "تعديل السعر والكمية والحذف لعدة منتجات معاً، ونسخ منتج بلمسة",
+        "إضافة منتج: الذكاء يكتب العنوان والوصف من الصورة بحسابك، واقتراح سعر من منتجات مشابهة، وحفظ تلقائي ومعاينة «كيف يراه المشتري» وجدولة النشر",
+        "«من نحن» لقصة المتجر ورابط قصير للمتجر /s/اسم-متجرك"
+      ]
+    },
+    "en": {
+      "title": "Market: after-sale trust and seller power tools",
+      "items": [
+        "A clear timeline on every order: paid → preparing → shipped → delivered, with the tracking number, a carrier link and the chat inside the order",
+        "Return requests with clear steps and photos, reorder in one tap, and an order invoice PDF",
+        "«Verified seller» bronze, silver and gold badges, shipping / returns / warranty policies on the product and store, and reporting a product or store",
+        "Seller dashboard: sales, visits and conversion charts by week and month, top products and traffic sources",
+        "Bulk edit price and stock, bulk delete, and duplicate a product in one tap",
+        "Add product: AI writes the title and description from a photo with your own connection, a price suggestion from similar items, auto-save, a «how buyers see it» preview and scheduled publishing",
+        "An «About us» story for your store and a short store link /s/your-store"
+      ]
+    }
+  },
+  {
+    "v": "2.201.0",
+    "date": "2026-12-13",
+    "ar": {
+      "title": "السوق: سلة، خيارات وعروض المواسم",
+      "items": [
+        "عروض المواسم أعلى السوق (رمضان، اليوم الوطني…) وعروض اليوم بعدّاد لكل منتج",
+        "«مختار لك»، «وصل حديثاً»، «الأكثر مبيعاً هذا الأسبوع» و«متاجر من مجتمعاتك»",
+        "خيارات المنتج: المقاس واللون والسعة بكمية وسعر لكل خيار، وفيديو قصير للمنتج وتكبير الصور باللمس",
+        "سلة تجمع منتجات عدة متاجر، مع عناوين شحن محفوظة وملخص واضح قبل الدفع، وكل منتج يُدفع بالضمان",
+        "تقييمات المنتج بالصور وشارة «مشتري مؤكد» وتصفية حسب النجوم أو الصور، و«يُشترى معه غالباً»",
+        "«نبّهني» إذا نزل السعر أو رجع المنتج، و«باقي N فقط» و«يشاهدونه الآن»، وزر المساعد صار داخل شريط الشراء"
+      ]
+    },
+    "en": {
+      "title": "Market: cart, options and seasonal offers",
+      "items": [
+        "Seasonal banners at the top of the market (Ramadan, National Day…) and today's deals with a countdown on each item",
+        "«Picked for you», «Just arrived», «Best sellers this week» and «Stores from your communities»",
+        "Product options: size, colour and capacity with their own stock and price, a short product video and pinch-to-zoom photos",
+        "A cart that holds items from several stores, saved shipping addresses and a clear summary before paying — every item still paid through escrow",
+        "Product reviews with photos, a «verified buyer» badge and filters by stars or photos, plus «Often bought together»",
+        "«Notify me» on a price drop or when an item is back, «only N left» and «N viewing now», and the assistant button now sits inside the buy bar"
+      ]
+    }
+  },
+  {
+    "v": "2.200.0",
+    "date": "2026-12-13",
+    "ar": {
+      "title": "السوق أذكى وأسهل",
+      "items": [
+        "اقتراحات أثناء البحث وعمليات بحثك السابقة، وترتيب ظاهر (الأحدث، الأرخص، الأغلى، الأكثر مبيعاً، الأعلى تقييماً) مع رقائق التصفية ومسح الكل",
+        "«شاهدتها مؤخراً» في السوق وصفحة المنتج، و«من نفس المتجر» و«قد يعجبك أيضاً»",
+        "صفحة المنتج: زر مشاركة، توزيع التقييمات من ٥ إلى ١، وسرعة رد البائع وشحنه",
+        "الفئات تثبت أعلى الشاشة وأنت تتصفح، وعدد المحفوظات يظهر على تبويبها، وتحميل أنعم بهياكل البطاقات",
+        "لوحة البائع: إجراءات سريعة، تنبيهات الطلبات والعروض والمخزون القليل، وإيقاف أو تفعيل عدة منتجات مرة وحدة",
+        "صفحة الطلب توضح خطوتك التالية، وإصلاحات في القوائم والأسماء وزر المساعد"
+      ]
+    },
+    "en": {
+      "title": "A smarter, easier market",
+      "items": [
+        "Search suggestions and your recent searches, visible sorting (newest, cheapest, priciest, best selling, top rated) with filter chips and clear all",
+        "«Recently viewed» on the market and product page, plus «From the same store» and «You may also like»",
+        "Product page: share button, 5-to-1 rating breakdown, and how fast the seller replies and ships",
+        "Categories stay pinned while you browse, your saved count shows on its tab, and smoother loading with card skeletons",
+        "Seller dashboard: quick actions, alerts for orders, offers and low stock, and pause or activate several products at once",
+        "The order page shows your next step, plus fixes to lists, names and the assistant button"
+      ]
+    }
+  },
+  {
+    "v": "2.199.0",
+    "date": "2026-12-13",
+    "ar": {
+      "title": "سوق واحد للملموس والرقمي",
+      "items": [
+        "واجهة سوق جديدة: بحث كبير، مبدّل الكل/ملموس/رقمي، فئات بأيقونات، عروض اليوم بعدّاد، متاجر مميزة، والأكثر مبيعاً",
+        "المنتجات الرقمية صارت داخل السوق: تظهر في البحث والفلتر «رقمي»، وصفحة منتج واحدة للملموس والرقمي مع شريط شراء ثابت",
+        "لوحة بائع واحدة: مبيعاتك ٣٠ يوماً وطلباتك المنتظرة وثقة متجرك، ومنتجاتك الملموسة والرقمية معاً، والطلبات والعروض، والمتجر، والنمو",
+        "إضافة منتج تبدأ بسؤال «ملموس ولا رقمي؟»",
+        "٣ قوالب احترافية لمتجرك: كلاسيك، معرض، بوتيك، تختار لونها وغلافها وشعارها، ومتجرك الحالي ينتقل لأقرب قالب تلقائياً"
+      ]
+    },
+    "en": {
+      "title": "One market for physical and digital",
+      "items": [
+        "A new market home: big search, All / Physical / Digital switch, icon categories, today's deals with a countdown, featured stores and best sellers",
+        "Digital products now live in the market: they show in search and the Digital filter, with one product page for both and a sticky buy bar",
+        "One seller dashboard: 30-day sales, orders waiting and store trust, your physical and digital products together, orders and offers, your store and growth",
+        "Adding a product starts with «Physical or digital?»",
+        "3 professional store templates — Classic, Gallery, Boutique — with your colour, cover and logo; your current store moves to the nearest template automatically"
+      ]
+    }
+  },
+  {
+    "v": "2.198.0",
+    "date": "2026-12-12",
+    "ar": {
+      "title": "متجري العالمي: متجرك بتصميم احترافي",
+      "items": [
+        "واجهة متجر جديدة كلياً: غلاف وشعار وشريط ثقة (التقييم، المبيعات، سرعة الشحن، المتابعون) وشارات مثل «يرد بسرعة» و«شحن سريع»",
+        "6 ثيمات مختلفة فعلاً: أنيق، جريء، هادئ، تقني، تراثي، بسيط — كل ثيم يغيّر الغلاف وشكل البطاقات وترتيب الأقسام",
+        "أقسام ترتبها وتخفيها: منتجات مميزة، عروض بعدّاد، مجموعات، كل المنتجات مع بحث وفلتر داخل المتجر، تقييمات، أسئلة شائعة، سياسات، عن المتجر",
+        "محرّر متجر بتبويبات ومعاينة حية على شكل جوال، ورابط المتجر مع بطاقة QR للمشاركة",
+        "«صمّم متجري بالذكاء»: 3 تصاميم كاملة تطبّقها بضغطة، وتعديل بكلمة مثل «خلّ المتجر أفخم»، وكتابة الأسئلة والسياسات والمجموعات ونصوص رمضان والعيد واليوم الوطني",
+        "نقاط متجرك من 100 مع تعديلات واضحة، وإحصاءات الزيارات والأكثر مشاهدة",
+        "كوبونات المتجر تُطبّق على سعر الطلب، ووضع الإجازة يوقف الطلبات الجديدة بلطف، وشريط إعلان أعلى المتجر، و«اسأل المتجر» يجاوب الزوار"
+      ]
+    },
+    "en": {
+      "title": "My Global Store: a professional storefront",
+      "items": [
+        "A brand-new storefront: cover, logo, trust strip (rating, sales, shipping speed, followers) and badges such as «Fast replies» and «Fast shipping»",
+        "6 genuinely different themes: Elegant, Bold, Calm, Tech, Heritage, Minimal — each changes the cover, card style and section layout",
+        "Sections you reorder and hide: featured, offers with countdown, collections, all products with in-store search and filter, reviews, FAQ, policies, about",
+        "A store builder with tabs and a live phone preview, plus the store link with a QR share card",
+        "«Design my store with AI»: 3 complete designs applied in one tap, edit by a short command like «make it more luxurious», and generated FAQ, policies, collections and Ramadan / Eid / National Day texts",
+        "A store score out of 100 with clear fixes, and visit stats with the most viewed products",
+        "Store coupons applied to the order price, vacation mode that politely pauses new orders, an announcement bar, and «Ask the store» for visitors"
+      ]
+    }
+  },
+  {
+    "v": "2.197.0",
+    "date": "2026-12-12",
+    "ar": {
+      "title": "السوق بلس: 17 إضافة للبائع والمشتري",
+      "items": [
+        "المفضلة مع تنبيه نزول السعر ورجوع التوفر، وبحث محفوظ ينبهك أول ما ينزل إعلان يطابق",
+        "«قدّم عرضاً»: تقترح سعرك والبائع يقبل أو يرفض أو يرد بسعر، والعرض المقبول تشتري به خلال 48 ساعة",
+        "أسئلة وأجوبة علنية تحت كل إعلان، ومنتجات مشابهة، وملخص تقييمات البائع",
+        "فلتر «قريب مني» بالمدينة، و«مساعد الشراء» يرشح لك حسب طلبك وميزانيتك",
+        "متجرك الخاص: شعار ونبذة ولون ورابط تشاركه، ومتابعة المتاجر مع تنبيه بكل جديد، وشارة «بائع موثوق»",
+        "خصم لفترة محدودة بسعر مشطوب، ونسخ الإعلان بضغطة، وردود جاهزة، وتنبيه قرب نفاد الكمية، وتقرير أسبوعي",
+        "تتبع الشحنة مع رابط شركة الشحن، والبائع يقيّم المشتري بعد الاستلام",
+        "«انشر في مجتمعاتي» للمنشور الترويجي: مجتمع أو أكثر أو الكل بضغطة"
+      ]
+    },
+    "en": {
+      "title": "Market Plus: 17 buyer and seller features",
+      "items": [
+        "Favourites with price-drop and back-in-stock alerts, plus saved searches that alert on new matches",
+        "Make an offer: the seller accepts, declines or counters; an accepted offer buys one piece at that price within 48 h",
+        "Public Q&A under every listing, similar listings and a seller review summary",
+        "«Near me» city filter and a shopping assistant that matches your need and budget",
+        "Your own store: tagline, about, colour and a share link; follow stores for new-listing alerts; «Trusted seller» badge",
+        "Timed discounts with the old price struck through, one-tap listing copy, quick replies, low-stock alerts and a weekly report",
+        "Shipment tracking with the carrier's link, and sellers can rate buyers after delivery",
+        "«Share to my communities» for the promo post: one, several or all in one tap"
+      ]
+    }
+  },
+  {
+    "v": "2.196.0",
+    "date": "2026-12-12",
+    "ar": {
+      "title": "سوق بتصميم جديد",
+      "items": [
+        "واجهة السوق الجديدة: بطاقة ترحيب، بحث وفئات أوضح، وبطاقات منتجات أنظف",
+        "صفحة إضافة إعلان مقسّمة لأقسام: التفاصيل، السعر والتصنيف، التسليم، الصور",
+        "تحسين صفحة المنتج وطلباتي ومستشار المتجر بالوضعين الفاتح والداكن"
+      ]
+    },
+    "en": {
+      "title": "Redesigned market",
+      "items": [
+        "New market home: welcome card, clearer search and categories, cleaner product cards",
+        "New listing form split into sections: details, price and category, delivery, photos",
+        "Polished product page, My orders and Store Advisor in light and dark"
+      ]
+    }
+  },
+  {
+    "v": "2.195.1",
+    "date": "2026-12-12",
+    "ar": {
+      "title": "إصلاح السوق",
+      "items": [
+        "رجعت صفحة إضافة إعلان وطلباتي ومستشار المتجر تشتغل"
+      ]
+    },
+    "en": {
+      "title": "Market fix",
+      "items": [
+        "New listing, My orders and Store Advisor pages load again"
+      ]
+    }
+  },
+  {
+    "v": "2.195.0",
+    "date": "2026-12-12",
+    "ar": {
+      "title": "مستشار المتجر بالذكاء الاصطناعي",
+      "items": [
+        "عند إضافة منتج: وصف بثلاث نبرات، عناوين مقترحة، الفئة والوسوم، ترجمة إنجليزية، وفحص قبل النشر",
+        "تحت السعر: نطاق أسعار الإعلانات المشابهة في السوق للاسترشاد، والسعر قرارك",
+        "صفحة «مستشار المتجر» من طلباتي: ملخّص آراء العملاء، ومسودة رد لكل تقييم تعدّلها وتنشرها",
+        "تبويب النمو: مشاهدات وطلبات كل إعلان، تنبيه للي يُشاف وما ينباع، نصيحة لكل إعلان، ومنشور ترويجي جاهز"
+      ]
+    },
+    "en": {
+      "title": "AI Store Advisor",
+      "items": [
+        "When adding a listing: descriptions in 3 tones, suggested titles, category and tags, English translation and a pre-publish check",
+        "Under the price: the price range of similar listings, for guidance only",
+        "Store Advisor page: customer review summary and a drafted reply per review that you edit and post",
+        "Growth tab: views and orders per listing, seen-not-sold alerts, a tip per listing and a ready promo post"
+      ]
+    }
+  },
+  {
+    "v": "2.194.0",
+    "date": "2026-12-11",
+    "ar": {
+      "title": "محادثة الذكاء صارت أونس",
+      "items": [
+        "تحية باسمك حسب الوقت، وبطاقات بداية بأيقونات: اكتب، تعلّم، أفكار، شغل",
+        "مزاج للخلفية تختاره من زر الألوان: توهّج، نجوم، شفق، هادئ",
+        "اقتراحات متابعة تحت كل رد: اختصره، وضّح أكثر، أمثلة، نقاط",
+        "زر يقرأ لك الرد بصوت، ومدة القراءة للردود الطويلة، وزر للنزول لآخر المحادثة"
+      ]
+    },
+    "en": {
+      "title": "A friendlier AI chat",
+      "items": [
+        "A greeting with your name and starter cards: Write, Learn, Ideas, Work",
+        "Pick a background mood: Glow, Stars, Dusk, Calm",
+        "Follow-up chips under each reply: shorten, explain more, examples, bullets",
+        "Read a reply aloud, reading time on long replies, and a jump-to-latest button"
+      ]
+    }
+  },
+  {
+    "v": "2.193.0",
+    "date": "2026-12-11",
+    "ar": {
+      "title": "محادثة الذكاء بمظهر أجمل",
+      "items": [
+        "خلفية ناعمة بتوهّج خفيف بلون التطبيق، وشريط علوي وخانة كتابة زجاجية",
+        "ردود الذكاء بنص مريح للقراءة مثل شات جي بي تي: عناوين وقوائم واقتباسات وأكواد مرتبة",
+        "أيقونة للمساعد، وزر نسخ تحت كل رد، ومؤشر كتابة أثناء وصول الرد"
+      ]
+    },
+    "en": {
+      "title": "A nicer-looking AI chat",
+      "items": [
+        "A soft glow background in the app's colour, with a glassy top bar and composer",
+        "Replies read like ChatGPT: clean headings, lists, quotes and code blocks",
+        "An assistant avatar, a copy button under each reply, and a live typing caret"
+      ]
+    }
+  },
+  {
+    "v": "2.192.0",
+    "date": "2026-12-11",
+    "ar": {
+      "title": "محادثة الذكاء بصفحة كاملة",
+      "items": [
+        "محادثة مركز الذكاء صارت صفحة مستقلة بملء الشاشة مع شريط علوي ورجوع سريع",
+        "خانة كتابة أكبر وأوضح تكبر مع النص، وتحفظ مسودتك، وتعدّ الأحرف قرب الحد",
+        "اقتراحات للبدء، وقائمة محادثاتك من زر واحد"
+      ]
+    },
+    "en": {
+      "title": "AI chat on its own page",
+      "items": [
+        "The AI Hub chat is now a full-screen page with a top bar and quick back",
+        "A bigger, clearer composer that grows with your text, keeps your draft and counts characters near the limit",
+        "Starter suggestions, and your chats one tap away"
+      ]
+    }
+  },
+  {
+    "v": "2.191.1",
+    "date": "2026-12-11",
+    "ar": {
+      "title": "ربط OpenRouter يعمل من متصفح Pi",
+      "items": [
+        "زر «اربط بضغطة واحدة» يفتح صفحة OpenRouter في متصفح الجهاز بدل أن تُحجب داخل متصفح Pi",
+        "بعد الموافقة تظهر صفحة «تم الربط» وترجع لمجتمع بلس فتجد الاتصال جاهزاً تلقائياً"
+      ]
+    },
+    "en": {
+      "title": "OpenRouter linking works from Pi Browser",
+      "items": [
+        "«Link in one tap» opens OpenRouter in the device browser instead of being blocked inside Pi Browser",
+        "After you approve, a «Linked» page shows and the connection appears in Mujtama Plus automatically"
+      ]
+    }
+  },
+  {
+    "v": "2.191.0",
+    "date": "2026-12-11",
+    "ar": {
+      "title": "مركز الذكاء: أرفق صوراً وملفات",
+      "items": [
+        "زر واحد لإرفاق صور (JPEG وPNG وWebP) وملفات PDF وWord وExcel وTXT وCSV وJSON والشيفرة، مع معاينة وتقدّم الرفع وإزالة قبل الإرسال",
+        "لا يُرسل شيء قبل أن تضغط «إرسال»، ويذهب المرفق إلى مزوّدك أنت فقط ولنموذج يقبله فعلاً — ولا ننقل رسالتك إلى نموذج آخر",
+        "فحص حقيقي لنوع الملف ومنع البرامج والسكربتات، وحذف بيانات الموقع من الصور، والمرفقات تظهر في سجل المحادثة"
+      ]
+    },
+    "en": {
+      "title": "AI Hub: attach images and files",
+      "items": [
+        "One button to attach images (JPEG, PNG, WebP) and PDF, Word, Excel, TXT, CSV, JSON and code files, with a preview, upload progress and remove before sending",
+        "Nothing is sent until you tap «Send»; the attachment goes to your own provider only, and only to a model that really takes it — we never move your message to another model",
+        "Real file-type checks, executables and scripts blocked, location data stripped from photos, and attachments shown in the chat history"
+      ]
+    }
+  },
+  {
+    "v": "2.190.0",
+    "date": "2026-12-11",
+    "ar": {
+      "title": "مركز الذكاء: الرد يظهر أثناء كتابته",
+      "items": [
+        "يظهر رد النموذج كلمة بكلمة مع حالة «يفكّر» ثم «يكتب الرد»، وزر «إيقاف» يوقف الطلب لدى المزوّد ويحتفظ بما كُتب",
+        "تنسيق أوضح للردود الطويلة، والشيفرة في صندوق مع زر نسخ، واسم النموذج ظاهر في المحادثة",
+        "إن انقطع الاتصال نعيد الوصل بالرد نفسه دون إرسال طلب جديد أو احتسابه مرتين، وقائمة صادقة بما يدعمه كل اتصال الآن"
+      ]
+    },
+    "en": {
+      "title": "AI Hub: replies appear as they are written",
+      "items": [
+        "The model's reply appears word by word with «thinking» then «writing» states, and «Stop» stops the request at the provider and keeps what was written",
+        "Clearer long replies, code in a box with a copy button, and the model name shown in the chat",
+        "If the connection drops we reconnect to the same reply without a new request or a double count, and an honest list of what each connection supports now"
+      ]
+    }
+  },
+  {
+    "v": "2.189.2",
+    "date": "2026-12-11",
+    "ar": {
+      "title": "مركز الذكاء: وضوح التكلفة وOpenRouter Auto",
+      "items": [
+        "ملاحظة واضحة عند إضافة اتصال وعند اختيار النموذج: تربط حسابك ومفتاحك أنت، وتدفع للمزوّد مباشرة، واشتراك Plus Pro لا يشمل رصيد API",
+        "بجانب «OpenRouter Auto» تنبيه بأن النموذج الفعلي قد يتغير وأن التكلفة غير ثابتة، ولا نعرض له سعراً تقديرياً",
+        "بعد كل رد عبر OpenRouter نعرض النموذج الذي أجاب فعلاً والتكلفة كما ذكرها OpenRouter في رده فقط"
+      ]
+    },
+    "en": {
+      "title": "AI Hub: clear costs and OpenRouter Auto",
+      "items": [
+        "A clear note when adding a connection and picking a model: you link your own account and key, pay the provider directly, and Plus Pro includes no API credit",
+        "Next to «OpenRouter Auto»: the actual model may change and the cost is not fixed; no estimated price is shown for it",
+        "After each OpenRouter reply we show the model that actually answered and the cost exactly as OpenRouter stated it in the reply"
+      ]
+    }
+  },
+  {
+    "v": "2.189.1",
+    "date": "2026-12-11",
+    "ar": {
+      "title": "مركز الذكاء: نماذج موثّقة فقط",
+      "items": [
+        "راجعنا كل نموذج مسجّل لدى المزوّدين الثمانية من صفحاتهم الرسمية وصحّحنا قدرات بعضها",
+        "لا يُعرض للاختيار إلا نموذج قدراته موثّقة؛ النموذج غير الموثّق يظهر بوسم «قدراته غير موثّقة» ومحادثاتك القديمة عليه تستمر",
+        "النموذج الذي أوقفه مزوّده أو صار يحوّله لنموذج آخر لا نرسل إليه بدلاً عنك، ونطلب منك اختيار نموذج",
+        "صفحة النماذج توضّح أن مجتمع بلس يرسل نصاً ويستقبل رداً نصياً فقط حالياً"
+      ]
+    },
+    "en": {
+      "title": "AI Hub: verified models only",
+      "items": [
+        "Every registered model of all eight providers was re-checked against its official page, and some capabilities were corrected",
+        "Only models with verified capabilities can be picked; an unverified one is labelled «Capabilities unverified» and your old conversations on it keep working",
+        "A model its provider retired or reroutes to another model is never used on your behalf; you are asked to pick a model",
+        "The models page states that Mujtama+ currently sends text and receives a text reply only"
+      ]
+    }
+  },
+  {
+    "v": "2.189.0",
+    "date": "2026-12-11",
+    "ar": {
+      "title": "مركز الذكاء: ربط المزوّدين وإدارة اتصالاتك",
+      "items": [
+        "ربط كل مزوّد بواجهته الحقيقية: Gemini وClaude بواجهتيهما الأصليتين، وOpenAI وDeepSeek وMistral وGroq وGrok وOpenRouter حسب توثيق كل منها",
+        "صفحات جديدة في مركز الذكاء: المزوّدون، اتصالاتي، إضافة اتصال، تفاصيل الاتصال، النماذج المتاحة، والاتصال والنموذج الافتراضيان",
+        "«اختبر الاتصال» مجاناً: يفحص المفتاح وصلاحيته والوصول للنموذج ويخبرك بالسبب الحقيقي عند الفشل (مفتاح غير صالح، رصيد غير كافٍ، صلاحية ناقصة، نموذج غير متاح، حد طلبات، تعطل لدى المزوّد) مع الحل، والاختبار الحي اختياري وبموافقتك فقط",
+        "لكل نموذج قدراته الموثّقة (نص، صور، صوت، فيديو، PDF) من صفحة المزوّد الرسمية، ونعرض ما يتيحه حسابك فقط",
+        "لا يُنقل طلبك إلى مزوّد أو حساب آخر دون اختيارك، والتقدير المالي يظهر فقط حين يعلن المزوّد أسعاره ويُوسم «تقدير وليس فاتورة»",
+        "اشتراكات ChatGPT Plus وClaude Pro وGoogle AI Pro لا تشمل الوصول البرمجي؛ تحتاج مفتاح API من منصة المطورين"
+      ]
+    },
+    "en": {
+      "title": "AI Hub: provider links and connection management",
+      "items": [
+        "Every provider is wired to its real API: Gemini and Claude through their native APIs; OpenAI, DeepSeek, Mistral, Groq, Grok and OpenRouter per each one's docs",
+        "New AI Hub pages: providers, my connections, add a connection, connection details, available models, default connection and model",
+        "Free «Test connection»: checks the key, its expiry and model access, and tells you the real reason when it fails (invalid key, insufficient balance, missing permission, model unavailable, rate limit, provider outage) with a fix; the live test is optional and only with your consent",
+        "Each model shows its documented capabilities (text, images, audio, video, PDF) from the provider's official page, and only what your account can use",
+        "Your request never moves to another provider or account without your choice; a cost estimate appears only when the provider publishes prices, labelled «estimate, not an invoice»",
+        "ChatGPT Plus, Claude Pro and Google AI Pro plans do not include API access; you need an API key from the developer platform"
+      ]
+    }
+  },
+  {
+    "v": "2.188.1",
+    "date": "2026-12-10",
+    "ar": {
+      "title": "إغلاق المرحلة الأولى لمركز الذكاء",
+      "items": [
+        "لا مفتاح ذكاء للتطبيق في أي مكان: الملخّصات تُبنى من جمل المنشور نفسها دون أي مزوّد خارجي، ووصف الصور والتفريغ الصوتي الآلي متوقفان مؤقتاً حتى يعودا على حسابك الخاص",
+        "ربط Claude يعمل بشكل أدق مع طبقة التوافق لدى Anthropic",
+        "تحقّق كامل من ترحيل قاعدة البيانات على PostgreSQL مع إمكانية التراجع دون فقد أي بيانات قديمة",
+        "أول فتح لصفحات المحفظة والعمل والاستوديو يُرسم مرة واحدة بلا وميض، والرجوع إليها يبقيك حيث كنت؛ وإجابة «اسأل عن يومك» تظهر حتى لو تحدّثت الصفحة أثناء انتظارها",
+        "نتيجة «التجربة الآمنة» وفحص المفتاح في صفحة تفعيل مدفوعات Pi تظهر وتبقى حتى لو تحدّثت الصفحة أثناء الانتظار، وصفحات التحويلات لا تعود إلى هيكل التحميل عند تحديثها"
+      ]
+    },
+    "en": {
+      "title": "AI Hub phase 1 close-out",
+      "items": [
+        "No app AI key anywhere: summaries are built from the post's own sentences with no external provider; automatic image descriptions and voice transcripts pause until they return on your own account",
+        "Claude connections work more reliably with Anthropic's compatibility layer",
+        "Database migration fully verified on PostgreSQL, reversible with no loss of old data",
+        "Wallet, work and studio pages draw once on first open with no flash, and going back keeps your place; an «Ask about your day» answer shows even if the page refreshed while you waited",
+        "The Pi payments activation page shows and keeps the «safe trial» and key-check result even if the page refreshes while you wait, and transfers pages no longer flash back to the loading skeleton when they refresh"
+      ]
+    }
+  },
+  {
+    "v": "2.188.0",
+    "date": "2026-12-10",
+    "ar": {
+      "title": "مركز الذكاء الجديد بحسابك الخاص",
+      "items": [
+        "محرك ذكاء واحد للتطبيق كله: تربط حسابك لدى المزوّد (OpenRouter بضغطة واحدة، أو مفتاح Gemini أو Groq أو OpenAI أو Claude أو DeepSeek أو Mistral أو Grok)، وتقدر تربط أكثر من حساب",
+        "مفاتيحك مشفّرة على الخادم ولا تظهر لأحد — حتى الإدارة؛ يظهر لك آخر ٤ أحرف فقط",
+        "الاستخدام يُحتسب على حسابك لدى المزوّد مباشرة؛ مجتمع بلس لا يدفع عنك ولا يبيع رصيداً، والذكاء متاح لأعضاء Plus النشطين",
+        "أُزيلت الترجمة الآلية، وانتقلت أدوات الذكاء ومساعد بلس إلى المحرك الجديد"
+      ]
+    },
+    "en": {
+      "title": "The new AI Hub, on your own account",
+      "items": [
+        "One AI engine for the whole app: link your own provider account (OpenRouter in one tap, or a Gemini, Groq, OpenAI, Claude, DeepSeek, Mistral or Grok key), and link more than one",
+        "Your keys are encrypted on the server and shown to no one — not even admins; you only see the last 4 characters",
+        "Usage is billed to your own provider account; Mujtama+ pays nothing and sells no credits, and AI is for active Plus members",
+        "Automatic translation was removed; the AI tools and Plus Assistant now run on the new engine"
+      ]
+    }
+  },
+  {
+    "v": "2.187.0",
+    "date": "2026-12-09",
+    "ar": {
+      "title": "مساعد بلس وزر ✨ في كل صفحة",
+      "items": [
+        "«مساعد بلس» محادثة واحدة تفهم الفصحى واللهجة السعودية، تدوّر لك في التطبيق على المنشورات والمجتمعات والوظائف والدورات وتعطيك روابطها",
+        "زر ✨ في كل صفحة يفتح أدوات تناسبها: لخّص المنشور أو اشرحه أو اقترح رداً، «هل تناسبني؟» للوظيفة، «اختبرني» للدورة والدرس، وتحسين النص وأنت تكتب",
+        "كل رابط يظهر لك من نتائج التطبيق نفسها، والمساعد يقول لك بصراحة إذا ما لقى شيء",
+        "يعمل لمشتركي Plus، أو بحسابك المربوط في مركز الذكاء، أو من حصتك المجانية اليومية — وإذا ما كان مفعّلاً يقول لك «غير مفعّل بعد» بدون أي دفع"
+      ]
+    },
+    "en": {
+      "title": "Plus Assistant and the ✨ button on every page",
+      "items": [
+        "«Plus Assistant» is one chat that understands English and Arabic (including Saudi dialect); it searches posts, communities, jobs and courses in the app and links you to them",
+        "The ✨ button on every page opens the tools that fit it: summarize, explain or get a reply idea for a post, «Does it fit me?» for a job, «Quiz me» for a course or lesson, and polish your text while you write",
+        "Every link you see comes from the app's own results, and the assistant says so plainly when it finds nothing",
+        "Works for Plus members, with your own account linked in the AI Hub, or on your free daily allowance — and when it's off it says «Not available yet», with nothing to pay"
+      ]
+    }
+  },
+  {
+    "v": "2.186.0",
+    "date": "2026-12-09",
+    "ar": {
+      "title": "Plus بأمانة: لا اشتراك قبل أن تعمل الخدمة",
+      "items": [
+        "كل ميزة في Plus تظهر بحالتها الحقيقية: «شغّالة» أو «قريباً»",
+        "زر الاشتراك يتوقف تلقائياً ويظهر «قريباً» ما دامت خدمات الذكاء غير مفعّلة، فلا أحد يدفع على خدمة لا تعمل",
+        "المشتركون الحاليون يحصلون على يوم إضافي مجاني عن كل يوم توقفت فيه الخدمة",
+        "المساعد الذكي والترجمة جاهزان للتشغيل بمفتاح واحد، والبحث يعمل بالكلمات حين لا يتوفر البحث بالمعنى"
+      ]
+    },
+    "en": {
+      "title": "Honest Plus: no subscription until it works",
+      "items": [
+        "Every Plus feature shows its real state: «Working» or «Coming soon»",
+        "The subscribe button pauses itself and shows «Coming soon» while the AI services are off, so nobody pays for a service that doesn't work",
+        "Current subscribers get one free extra day for every day the service was down",
+        "The AI assistant and translation are ready to switch on with a single key, and search falls back to keywords when meaning-based search isn't available"
+      ]
+    }
+  },
+  {
+    "v": "2.185.1",
+    "date": "2026-12-09",
+    "ar": {
+      "title": "أيقونات صغيرة أوضح",
+      "items": [
+        "الأيقونات الصغيرة في كل الصفحات تظهر كاملة بعد زيارة استكشف أو مركز الأمان"
+      ]
+    },
+    "en": {
+      "title": "Clearer small icons",
+      "items": [
+        "Small icons on every page stay visible after visiting Explore or the Safety centre"
+      ]
+    }
+  },
+  {
+    "v": "2.185.0",
+    "date": "2026-12-09",
+    "ar": {
+      "title": "رئيسية أنظف وأجمل",
+      "items": [
+        "بحث بعرض كامل، وبطاقة ترحيب أصغر وأنيقة تترك مساحة أكبر لما يهمك",
+        "عناوين الأقسام وروابط «عرض الكل» والبطاقات بنفس تصميم استكشف، والشرائط الأفقية تنزلق وتقف بدقة عند الحافة",
+        "بطاقة المنشور أوضح: الاسم ثم المعرّف والوقت، شارة التوثيق بجانب الاسم، الصور بنسبة ثابتة بزوايا مستديرة، وأزرار تفاعل موزّعة بالتساوي وسهلة اللمس",
+        "تبويبات الخلاصة تبقى ظاهرة أسفل الشريط وأنت تتصفّح، بخلفية زجاجية",
+        "خانة الكتابة أنعم، والوضع الداكن بظلال وحدود أهدأ"
+      ]
+    },
+    "en": {
+      "title": "A cleaner, more polished Home",
+      "items": [
+        "A full-width search, and a smaller, elegant welcome card leaves more room for what matters",
+        "Section titles, “See all” links and cards now match Explore, and horizontal rows glide and snap neatly to the edge",
+        "Clearer posts: name, then handle and time, the verified badge beside the name, photos in a fixed rounded frame, and evenly spaced, easy-to-tap actions",
+        "Feed tabs stay visible under the top bar as you scroll, on a frosted background",
+        "A softer compose box, and calmer shadows and borders in dark mode"
+      ]
+    }
+  },
+  {
+    "v": "2.184.0",
+    "date": "2026-12-09",
+    "ar": {
+      "title": "صفحة منشور أوضح وأريح",
+      "items": [
+        "شريط علوي ثابت فيه الرجوع والمشاركة وخيارات المنشور، يبقى معك وأنت تقرأ",
+        "المنشور بعرض الصفحة بخط أكبر، والصور من الحافة للحافة، وسطر يجمع التفاعلات والتعليقات والمشاهدات فوق أزرار التفاعل",
+        "التعليقات في فقاعات، والردود متصلة بخط واضح، وأفضل إجابة مميّزة بلون النجاح",
+        "شريط الكتابة بصورتك وزر إرسال، ولما ترد على أحد يظهر «ردّ على فلان ✕» وتقدر تلغيه بلمسة"
+      ]
+    },
+    "en": {
+      "title": "A clearer, calmer post page",
+      "items": [
+        "A sticky top bar with back, share and the post's options that stays with you while you read",
+        "The post spans the page with bigger text, edge-to-edge photos, and one line of reactions, comments and views above the action buttons",
+        "Comments in bubbles, replies joined by a clear thread line, and the best answer highlighted in green",
+        "The reply bar shows your avatar and a send button; replying shows “Replying to … ✕” so you can cancel with one tap"
+      ]
+    }
+  },
+  {
+    "v": "2.183.0",
+    "date": "2026-12-08",
+    "ar": {
+      "title": "استكشف أسرع وأوضح",
+      "items": [
+        "كل قسم في استكشف يعرض هيكلاً خفيفاً بشكله الحقيقي وهو يتحمّل، بدل مساحة فاضية أو قفزة في الصفحة",
+        "الأقسام البعيدة في الصفحة تتحمّل لما تقترب منها، فتفتح استكشف أسرع",
+        "تحسينات وصول: حلقة تركيز واضحة على البلاطات والتبويبات والرقائق، ومساحة لمس أكبر للأزرار الصغيرة",
+        "إصلاح: إحصاءات التجّار تظهر كاملة بدل أن تنقطع"
+      ]
+    },
+    "en": {
+      "title": "A faster, clearer Explore",
+      "items": [
+        "Each Explore section shows a light skeleton in its real shape while it loads, instead of empty space or a jump",
+        "Sections further down load as you get close to them, so Explore opens faster",
+        "Accessibility: a clear focus ring on tiles, tabs and chips, and bigger touch areas for small buttons",
+        "Fix: merchant stats show in full instead of being cut off (“1,240 orders done”)"
+      ]
+    }
+  },
+  {
+    "v": "2.182.0",
+    "date": "2026-12-08",
+    "ar": {
+      "title": "الثقة في استكشف",
+      "items": [
+        "وسم صغير يوضّح من صنع القسم: «رسمي» لما تصنعه المنصة مثل الأبواب و«ملفات الأسبوع»، و«من المجتمع» لما يصنعه الرواد مثل الغرف والفعاليات والتجّار",
+        "شارة توثيق واحدة بنفس الشكل بجانب الرواد والتجّار والمجتمعات الموثّقة",
+        "رابط «كيف نوثّق؟» في أقسام المجتمع يأخذك إلى «مركز الأمان»",
+        "إصلاح: تحية الرئيسية واضحة في وضع عُسر القراءة، وفلاتر الفعاليات ووقتها يظهران كاملين بالإنقليزي"
+      ]
+    },
+    "en": {
+      "title": "Trust on Explore",
+      "items": [
+        "A small tag shows who made each section: “Official” for what the platform makes, like the doors and Weekly picks, and “Community” for what members make, like rooms, events and merchants",
+        "One verified badge, the same everywhere, next to verified pioneers, merchants and communities",
+        "A “How we verify” link in community sections takes you to the Safety center",
+        "Fixes: the Home greeting is readable in dyslexia mode, and the event filters and times show in full in English"
+      ]
+    }
+  },
+  {
+    "v": "2.181.0",
+    "date": "2026-12-08",
+    "ar": {
+      "title": "مكوّنات استكشف الموحّدة",
+      "items": [
+        "كل أقسام استكشف بنفس الشكل: نفس البطاقات والزوايا والظلال ونفس عناوين الأقسام",
+        "عناوين الأقسام بأيقونة في مربع ناعم ورابط «الكل» أسهل في اللمس",
+        "أزرار التصفية في الفعاليات والتطبيقات والأبواب صارت بنفس الشكل",
+        "لا شيء حُذف: كل الصفحات والروابط تعمل كما هي"
+      ]
+    },
+    "en": {
+      "title": "Unified Explore components",
+      "items": [
+        "Every Explore section now shares the same cards, corners, shadows and section headers",
+        "Section headers have their icon in a soft tile and an easier-to-tap “See all” link",
+        "The filters in events, apps and the doors now look the same",
+        "Nothing removed: every page and link works as before"
+      ]
+    }
+  },
+  {
+    "v": "2.180.1",
+    "date": "2026-12-08",
+    "ar": {
+      "title": "تحسينات على استكشف",
+      "items": [
+        "«غلاف اليوم» صار بطاقة أصغر والصورة تملأها كاملة",
+        "أيقونة درع جديدة لـ«مركز الأمان» في شبكة التطبيقات",
+        "اسم «أدوات وشفافية» يظهر كاملًا بالإنقليزي"
+      ]
+    },
+    "en": {
+      "title": "Explore polish",
+      "items": [
+        "“Today’s cover” is a smaller card with the photo filling it",
+        "A new shield icon for “Safety center” in the apps grid",
+        "The “Tools” tile name no longer gets cut off"
+      ]
+    }
+  },
+  {
+    "v": "2.180.0",
+    "date": "2026-12-08",
+    "ar": {
+      "title": "هيكل استكشف الجديد",
+      "items": [
+        "استكشف بترتيب أوضح: البحث أولاً ثم «غلاف اليوم» كبطاقة مدمجة تحته مباشرة",
+        "شبكة تطبيقات بأيقونات ملوّنة: الأبواب الستة و«مركز الأمان» والمجرّة بلمسة واحدة، و«كل الأبواب» يفتح الدليل الكامل",
+        "بعدها «الآن» (المباشر والفعاليات) ثم «لك» (بطاقات الاكتشاف) ثم المواضيع و«ملفات الأسبوع» و«تطبيقات وتجّار»",
+        "«ألبوم اليوم» باقٍ في آخر الصفحة، ولا شيء حُذف: كل الصفحات والروابط تعمل كما هي"
+      ]
+    },
+    "en": {
+      "title": "New Explore structure",
+      "items": [
+        "A clearer Explore: search first, then «Today's cover» as a compact card right under it",
+        "An app grid with colourful icons: the six doors, the Safety center and the Galaxy in one tap, and «All doors» opens the full directory",
+        "Then «Now» (live and events), «For you» (discovery cards), topics, «This week's collections» and «Apps & merchants»",
+        "«Today's album» stays at the end of the page, and nothing was removed: every page and link works as before"
+      ]
+    }
+  },
+  {
+    "v": "2.179.0",
+    "date": "2026-12-08",
+    "quiet": true,
+    "ar": {
+      "title": "تنظيف استكشف",
+      "items": [
+        "استكشف أخف وأسرع تحميلًا بعد حذف أنماط قديمة غير مستخدمة، بدون أي تغيير في الشكل"
+      ]
+    },
+    "en": {
+      "title": "Explore cleanup",
+      "items": [
+        "Explore is lighter and loads faster after removing unused old styles, with no change in how it looks"
+      ]
+    }
+  },
+  {
+    "v": "2.178.0",
+    "date": "2026-12-08",
+    "ar": {
+      "title": "«ملفي» وتصميم جديد لاستكشف",
+      "items": [
+        "التبويب الخامس صار «ملفي»: بطاقة ملفك وإحصاءاتك، بطاقة المحفظة، ثم أقسامك مرتبة: المحفظة، حسابي، عملي وشهاداتي، الرسائل، الإبداع، الاشتراكات، الإعدادات، الأمان، المساعدة",
+        "استكشف بتصميم جديد: بطاقة بنفسجية فيها البحث ورقائق سريعة، وعدّادات حيّة لما يحدث الآن والفعاليات والصفحات",
+        "«أبواب الاكتشاف» دليل بتبويبات، وباب سادس «أدوات وشفافية» للتحقق من الشهادات وتقارير الشفافية وبوابة المطورين",
+        "المجرّة والمواضيع والقارئ والتطبيقات و«مركز الأمان» وصفحة الفعالية صارت بنفس شكل التطبيق",
+        "لا شيء حُذف: البحث يجد كل صفحة، والروابط القديمة تعمل"
+      ]
+    },
+    "en": {
+      "title": "“Profile” and a new Explore",
+      "items": [
+        "The fifth tab is now “Profile”: your profile card and stats, the wallet card, then your sections in order: wallet, account, work & certificates, messages, creation, subscriptions, settings, security, help",
+        "Explore has a new design: a purple card with the search and quick chips, plus live counters for what’s on now, this week’s events and pages",
+        "The discovery doors are a tabbed directory, with a sixth door “Tools & transparency” for certificate checks, transparency reports and the developer portal",
+        "The galaxy, topics, reader, apps, the safety centre and the event page now share the app’s look",
+        "Nothing removed: search finds every page and old links still work"
+      ]
+    }
+  },
+  {
+    "v": "2.177.0",
+    "date": "2026-12-08",
+    "ar": {
+      "title": "استكشف بهوية التطبيق",
+      "items": [
+        "صفحة استكشف صارت بنفس شكل بقية الصفحات: الخط والألوان والبطاقات والشريطان العلوي والسفلي",
+        "عنوان واضح وبحث بارز في الأعلى، ثم أبواب الاكتشاف كبلاطات وصول سريع",
+        "الأقسام كلها كما هي: يحدث الآن، الفعاليات، غلاف اليوم، المواضيع، بطاقات الاكتشاف، ملفات الأسبوع، التطبيقات والتجّار، ألبوم اليوم",
+        "صفحة كل باب: رأس واضح، وصفحاته في قائمة مرتبة"
+      ]
+    },
+    "en": {
+      "title": "Explore in the app's own look",
+      "items": [
+        "Explore now looks like the rest of the app: the same font, colours, cards, top bar and tab bar",
+        "A clear title and a prominent search at the top, then the discovery doors as quick-access tiles",
+        "Every section is still there: Live now, events, today's cover, topics, discovery cards, files of the week, apps and merchants, today's album",
+        "Each door's page: a clear header and its pages in a tidy list"
+      ]
+    }
+  },
+  {
+    "v": "2.176.0",
+    "date": "2026-12-05",
+    "ar": {
+      "title": "استكشف: «أبواب الاكتشاف»",
+      "items": [
+        "صفحات الاكتشاف صارت في خمسة أبواب داخل استكشف: تعلّم واشتغل، تواصل وشارك، أماكن ومواسم، صناعة ومحتوى، سوق",
+        "كل باب يفتح صفحة تجمع صفحاته، مع تلميحات حيّة مثل الدورات الجديدة والغرف المباشرة",
+        "بحث استكشف يجد صفحات الأبواب بالاسم",
+        "«المزيد» صار أخفّ: صفحاتك وأدواتك الشخصية، وصف «انتقل إلى استكشف» يفتح الأبواب",
+        "الروابط القديمة ما زالت تعمل، وبحث «المزيد» يجد كل الصفحات"
+      ]
+    },
+    "en": {
+      "title": "Explore: “Discovery doors”",
+      "items": [
+        "The discovery pages now live behind five doors in Explore: Learn & work, Connect & join, Places & seasons, Make & create, Market",
+        "Each door opens a page of its pages, with live hints such as new courses and live rooms",
+        "Explore search finds the door pages by name",
+        "“More” is lighter: your own pages and tools, and a “Go to Explore” row that opens the doors",
+        "Old links still work, and the search in “More” still finds every page"
+      ]
+    }
+  },
+  {
+    "v": "2.175.0",
+    "date": "2026-12-05",
+    "ar": {
+      "title": "استكشف: «نبض الآن»",
+      "items": [
+        "«نبض الآن» أعلى استكشف: الغرف الصوتية والفعاليات التي تحدث الآن، واضغط أي دائرة لتعرض بطاقتها",
+        "«فعاليات الرواد»: أونلاين أو حضوري، اختر مدينتك ويومك، والأوقات بتوقيتك",
+        "«سأحضر» يحجز مقعدك المجاني، واختر متى نذكّرك: قبل يوم، قبل ساعة، أو عند البدء",
+        "«ليش أشوف هذا؟» مع «أكثر من هذا» و«أقل من هذا»",
+        "«صمّم استكشافك»: اختر اهتماماتك ونوع المحتوى ورتّب استكشف على ذوقك",
+        "صفحة جديدة لكل فعالية داخل استكشف: البرنامج، المكان، ومن سيحضر"
+      ]
+    },
+    "en": {
+      "title": "Explore: “Pulse now”",
+      "items": [
+        "“Pulse now” at the top of Explore: voice rooms and events happening right now — tap a circle to see its card",
+        "“Pioneer events”: online or in person, pick your city and day, times in your own time zone",
+        "“I'm going” books your free seat; choose when we remind you: a day before, an hour before or when it starts",
+        "“Why am I seeing this?” with “More like this” and “Less like this”",
+        "“Design your Explore”: pick your interests and content types and order Explore your way",
+        "A new event view inside Explore: the programme, the place and who's going"
+      ]
+    }
+  },
+  {
+    "v": "2.174.0",
+    "date": "2026-12-04",
+    "ar": {
+      "title": "استكشف: «تطبيقات وتجّار» و«مركز الأمان»",
+      "items": [
+        "«تطبيقات وتجّار» تحت «ملفات الأسبوع»: تطبيقات منظومة الباي بتقييمها وعدد روادها، مع «جديد» و«رائج»، وأقسام: ألعاب، أدوات، تعليم، تجارة، اجتماعي",
+        "«تجّار موثّقون» بحلقة «ثقة» وطلباتهم المكتملة وسنوات نشاطهم، و«زر المتجر» يوصلك لمتجرهم في «السوق» إن كان لهم متجر",
+        "صفحة لكل تطبيق وتاجر: صور، و«لماذا نثق به» (هوية موثّقة، تقييمات المجتمع، سجل البلاغات، مدة النشاط)، وآراء الرواد، وقيّمه بنفسك",
+        "«مركز الأمان»: «افحص قبل ما تضغط» لأي رابط أو اسم مستخدم — آمن، مشبوه، أو احتيال معروف مع الأسباب",
+        "«درع الرائد» يقيس حمايتك خطوة بخطوة، و«تنبيهات احتيال» بكيف تحمي نفسك من «مين نت» المزيّف والتوثيق الوهمي و«ضاعف الباي»",
+        "«بلّغ عن احتيال» بلقطة شاشة اختيارية وخيار «خبّئ اسمي»، ويراجع فريق الأمان كل بلاغ ونخبرك إذا تأكّد"
+      ]
+    },
+    "en": {
+      "title": "Explore: “Apps and merchants” and the “Safety center”",
+      "items": [
+        "“Apps and merchants” under “Weekly picks”: Pi ecosystem apps with their rating and pioneers, “New” and “Trending”, and sections: Games, Tools, Learning, Trade, Social",
+        "“Verified merchants” with a trust ring, completed orders and years active; “Visit the shop” takes you to their Marketplace shop when they have one",
+        "A page for every app and merchant: photos, “Why we trust it” (verified identity, community reviews, report history, time active), pioneer reviews, and your own review",
+        "“Safety center”: “Check before you tap” for any link or username — safe, suspicious or a known scam, with the reasons",
+        "“Pioneer shield” measures your protection step by step, and “Scam alerts” show how to protect yourself from fake Mainnet, fake KYC and “Double your Pi”",
+        "“Report a scam” with an optional screenshot and “Hide my name”; the safety team reviews every report and tells you when it's confirmed"
+      ]
+    }
+  },
+  {
+    "v": "2.173.0",
+    "date": "2026-12-03",
+    "ar": {
+      "title": "استكشف: «ملفات الأسبوع»",
+      "items": [
+        "«ملفات الأسبوع» تحت بطاقات الاكتشاف: رفّ من أغلفة مجلة لكل عدد أسبوعي، بقصص ورواد واقتباسات وصور مختارة",
+        "«منتقى بعناية» من المحرّرين و«جمعناه لك» من المواضيع الأقوى والصاعدة هذا الأسبوع، و«لك» على ما يناسب اهتماماتك",
+        "افتح الملف واقلب صفحاته كالكتاب: اسحب الصفحة، أو استخدم الأسهم ولوحة المفاتيح، مع «كلمة المحرّر» ورائد الأسبوع",
+        "«تابع الملف» ونخبرك أول ما تنضاف قصة جديدة، و«احفظ» تجده في «محفوظاتي» بأرشيف الأعداد",
+        "«أرشيف الأعداد»: كل ملف نشرناه، حسب الأسبوع أو حسب الموضوع",
+        "مع «تقليل الحركة» تتبدّل الصفحات بلا تقليب وكل شيء يعمل"
+      ]
+    },
+    "en": {
+      "title": "Explore: “Weekly picks”",
+      "items": [
+        "“Weekly picks” under the discovery cards: a shelf of magazine covers for each weekly issue, with chosen stories, pioneers, quotes and photos",
+        "“Hand-picked” by the editors and “Gathered for you” from this week's strongest and rising topics, with “For you” on the ones that match your interests",
+        "Open a collection and turn its pages like a book: drag the page, or use the arrows and the keyboard, with the editor's note and the pioneer of the week",
+        "“Follow collection” and we'll tell you as soon as a new story is added; “Save” keeps it under “My saves” in the issue archive",
+        "“Issue archive”: every collection we published, by week or by topic",
+        "With Reduce motion the pages switch without turning and everything still works"
+      ]
+    }
+  },
+  {
+    "v": "2.172.0",
+    "date": "2026-12-03",
+    "ar": {
+      "title": "استكشف: «بطاقات الاكتشاف» و«مجرّة المواضيع»",
+      "items": [
+        "«بطاقات الاكتشاف» تحت حلقات المواضيع: رواد ومواضيع ومجتمعات لم تتابعها بعد، بصور كبيرة وسبب «لأنك…» لكل بطاقة",
+        "اسحب البطاقة يميناً للمتابعة أو الانضمام، ويساراً لـ«بعدين» — أو استخدم أزرار «تابِع» و«مو مهتم» و«بعدين»، وتتعلّم البطاقات من اختياراتك",
+        "«مجرّة المواضيع»: فقاعات مصوّرة يكبر حجمها مع نشاط الموضوع اليوم، والموضوع الصاعد ينبض بملصق «يطلع الآن»",
+        "اضغط مطوّلاً على فقاعة لتثبيتها أو إخفائها: المثبّتة تتقدّم حلقات المواضيع، والمخفيّة تختفي من اقتراحاتك، مع «تراجع»",
+        "المس فقاعة لتفتح صفحة الموضوع: منشورات اليوم، عدد الرواد، نمو الأسبوع، أبرز القصص ورواد يلمعون فيه",
+        "مع «تقليل الحركة» تبقى البطاقات والمجرّة ثابتة وكل شيء يعمل، وبالأزرار ولوحة المفاتيح"
+      ]
+    },
+    "en": {
+      "title": "Explore: “Discovery cards” and the “Topic galaxy”",
+      "items": [
+        "“Discovery cards” under the topic rings: pioneers, topics and communities you don't follow yet, in big photos with a “Because you…” reason on each",
+        "Swipe a card right to follow or join, left for “Later” — or use the Follow, Not interested and Later buttons; the cards learn from your choices",
+        "“Topic galaxy”: photo bubbles that grow with each topic's activity today, and the rising one pulses with a “Rising now” sticker",
+        "Long-press a bubble to pin or hide it: pinned topics lead the rings, hidden ones leave your suggestions, with “Undo”",
+        "Tap a bubble to open the topic: posts today, pioneers, this week's growth, top stories and pioneers shining there",
+        "With “Reduce motion” the cards and the galaxy stay still and everything still works, with buttons and the keyboard"
+      ]
+    }
+  },
+  {
+    "v": "2.171.0",
+    "date": "2026-12-02",
+    "ar": {
+      "title": "استكشف بشكل جديد: «ألبوم مشرق»",
+      "items": [
+        "«غلاف اليوم»: أبرز القصص بصور كبيرة تتقلّب وحدها — اسحب للتالية أو المس الصورة للإيقاف",
+        "«حلقات المواضيع»: مواضيعك والوسوم الرائجة في حلقات ملوّنة، مع شارة «جديد» عند وجود منشورات جديدة",
+        "«ألبوم اليوم»: قصة اليوم، رائد مميز تتابعه بلمسة، مجتمع مقترح تنضم إليه بلمسة، و«دليل الرائد» لخطوتك التالية",
+        "البحث في أعلى الصفحة مع اقتراحات فورية وعمليات بحثك الأخيرة على هذا الجهاز",
+        "«تابع المشاهدة» انتقل إلى «المحفوظات»، و«فيديوتك» و«السوق» و«غرف صوتية» و«فاتك اليوم» في القائمة كما هي",
+        "مع «تقليل الحركة» تبقى الصفحة ثابتة وكل شيء يعمل"
+      ]
+    },
+    "en": {
+      "title": "A new Explore: “Bright Album”",
+      "items": [
+        "“Today's cover”: the top stories in big photos that turn by themselves — swipe for the next, tap the photo to pause",
+        "“Topic rings”: your topics and trending hashtags in colourful rings, with a “New” badge when there are fresh posts",
+        "“Today's album”: the story of the day, a featured pioneer you can follow in one tap, a community for you to join in one tap, and the pioneer guide's next step",
+        "Search at the top with instant suggestions and your recent searches on this device",
+        "“Continue watching” moved to Saved; Vidtik, Marketplace, Audio rooms and “You missed today” are in the menu as before",
+        "With Reduce motion the page stays still and everything still works"
+      ]
+    }
+  },
+  {
+    "v": "2.170.0",
+    "date": "2026-12-02",
+    "ar": {
+      "title": "استكشف بشكل جديد: مجلة حية تتحدّث وحدها",
+      "items": [
+        "أبرز ما يدور الآن في بطاقة رئيسية تتقلّب وحدها مع ملخّص ذكي، ويمكنك إيقافها مؤقتاً",
+        "«يصعد الآن»: الوسوم الأسرع صعوداً مع خط صغير يُظهر اتجاهها، وتظهر الوسوم الجديدة بشارة «جديد»",
+        "بحث فوري داخل الصفحة مع اقتراحات وعمليات بحثك الأخيرة على هذا الجهاز",
+        "تبويبات: لك · رائج · فيديو · مواضيع · مجتمعات — تابع موضوعاً أو انضم إلى مجتمع بلمسة واحدة",
+        "«لك» منشورات مختارة لك تستمر كلما مررت للأسفل",
+        "الصفحة تتحدّث كل 30 ثانية وهي ظاهرة، ومع «تقليل الحركة» تبقى ثابتة وكل شيء يعمل"
+      ]
+    },
+    "en": {
+      "title": "A new Explore: a live magazine that updates itself",
+      "items": [
+        "What's happening now in a hero card that rotates by itself with an AI summary — you can pause it",
+        "“Rising now”: the fastest-climbing hashtags with a small trend line; new ones get a “New” badge",
+        "Instant search on the page with suggestions and your recent searches on this device",
+        "Tabs: For you · Trending · Video · Topics · Communities — follow a topic or join a community in one tap",
+        "“For you” posts picked for you that keep coming as you scroll",
+        "The page refreshes every 30 seconds while you look at it; with Reduce motion it stays still and everything still works"
+      ]
+    }
+  },
+  {
+    "v": "2.169.0",
+    "date": "2026-12-01",
+    "ar": {
+      "title": "مظهر أنظف للرئيسية والملف الشخصي والمجتمع والرسائل",
+      "items": [
+        "الرئيسية: أقسام بمسافات متساوية وعناوين أوضح، وبطاقات الاختصارات والمنشورات بحدود وظلال موحّدة، وبحث بشكل كبسولة",
+        "ملفك الشخصي: اسم أكبر، وبطاقة أرقام واحدة واضحة، وتبويبات أطول يسهل لمسها، وشريط التقدّم ظاهر في الوضع الداكن",
+        "صفحة المجتمع وملفك: صف التبويبات والرقائق يتلاشى عند طرفه ليُظهر أن هناك المزيد",
+        "الرسائل: صور دائرية كبقية التطبيق، وزوايا موحّدة، وأوقات بأرقام متناسقة",
+        "لم تتغيّر أي ميزة أو رابط — تغيير في الشكل فقط"
+      ]
+    },
+    "en": {
+      "title": "A cleaner Home, Profile, Community and Messages",
+      "items": [
+        "Home: evenly spaced sections with clearer headings, shortcut and post cards with one border and shadow, a pill-shaped search",
+        "Your profile: a bigger name, one clear stats card, taller tabs that are easier to tap, and a progress bar you can see in dark mode",
+        "Community page and profile: the tab and chip rows fade at their edge to show there is more",
+        "Messages: round avatars like the rest of the app, consistent corners, and even-width times",
+        "No feature or link changed — a visual refresh only"
+      ]
+    }
+  },
+  {
+    "v": "2.168.0",
+    "date": "2026-12-01",
+    "ar": {
+      "title": "مراكز الميزات وترتيب «المزيد»",
+      "items": [
+        "المحفظة واستوديو المنشئ والعمل والتعلّم والأمان والمساعدة: كل مركز صار مكاناً واحداً بصف تبويبات تحت العنوان، تنتقل بين شاشاته دون الرجوع إلى «المزيد»",
+        "«المزيد» أخف: قسم الإبداع والنشر منفصل عن العمل والتعلّم، والبحث ما زال يجد كل شيء",
+        "ميزات Pi تُخفى ما دامت مدفوعات Pi غير مفعّلة، وتظهر تلقائياً عند تفعيلها",
+        "للمشرفين: أدوات الإدارة الموجودة (لوحة الإدارة، طابور الدعم، طابور السلامة، التحقيقات، الثقة والنمو، الامتثال، حالة النظام) عادت إلى قسم «الإدارة» في «المزيد»"
+      ]
+    },
+    "en": {
+      "title": "Feature hubs and a tidier «More»",
+      "items": [
+        "Wallet, creator studio, work, learning, safety and help: each hub is now one place with a row of tabs under its title, so you move between its screens without going back to «More»",
+        "«More» is lighter: create & publish is its own section, separate from work & learning, and search still finds everything",
+        "Pi features are hidden while Pi payments are off and come back by themselves when they are switched on",
+        "For staff: the existing admin tools (admin dashboard, support queue, safety queue, investigations, trust & growth, compliance, system status) are back in the «Admin» section of «More»"
+      ]
+    }
+  },
+  {
+    "v": "2.167.0",
+    "date": "2026-11-27",
+    "ar": {
+      "title": "التطبيق صار يشتغل تلقائياً بالكامل",
+      "items": [
+        "كل الميزات والخدمات تعمل للجميع بلا انتظار موافقة: الوظائف والتعاونات والأماكن والإعلانات وطلبات ملكية الأنشطة تُنشر تلقائياً بقواعد ثابتة",
+        "مكافآت مجتمع كوين والتحويلات المحجوزة للتحقق تُضاف تلقائياً بعد 72 ساعة إذا لم يُبلَّغ عن الحساب",
+        "«كيف أكسب» يعرض جدول الكسب الثابت والحدود اليومية والأسبوعية والشهرية",
+        "زر «تقدير» على المنشورات العامة: ادعم صاحب المنشور بـ 5 أو 10 أو 25 من مجتمع كوين",
+        "لم يُحذف أي رصيد أو اشتراك أو مشتريات أو بيانات لأي عضو"
+      ]
+    },
+    "en": {
+      "title": "The app now runs fully automatically",
+      "items": [
+        "Every feature and service works for everyone with no approval wait: jobs, collaborations, places, ads and business claims publish automatically under fixed rules",
+        "Mujtama Coin rewards and transfers held for checks are added automatically after 72 hours unless the account is reported",
+        "«How to earn» shows the fixed earn table and the daily, weekly and monthly limits",
+        "«Appreciate» button on public posts: support the author with 5, 10 or 25 Mujtama Coin",
+        "No member balance, membership, purchase or data was deleted"
+      ]
+    }
+  },
+  {
+    "v": "2.166.0",
+    "date": "2026-11-26",
+    "ar": {
+      "title": "السمعة 2 (للإدارة)",
+      "items": [
+        "صفحة جديدة للإدارة «السمعة 2»: سمعة موحّدة من رقم واحد بثمانية مستويات، وعقوبات من 10 إلى 200 تنتهي بعد 12 شهراً — متوقفة حتى تشغّلها الإدارة",
+        "لا تغيير للأعضاء الآن، ولا يتغيّر أي رصيد أو نقطة أو سمعة محفوظة"
+      ]
+    },
+    "en": {
+      "title": "Reputation 2 (admins)",
+      "items": [
+        "New admin page «Reputation 2»: one unified reputation number with eight levels, and penalties from 10 to 200 that expire after 12 months — off until an admin turns it on",
+        "Nothing changes for members yet, and no balance, point or stored reputation changes"
+      ]
+    }
+  },
+  {
+    "v": "2.165.0",
+    "date": "2026-11-26",
+    "ar": {
+      "title": "حماية مكافآت مجتمع كوين (للإدارة)",
+      "items": [
+        "صفحة جديدة للإدارة «حماية مكافآت مجتمع كوين»: ضوابط الهوية والحسابات المرتبطة، والسقوف الشاملة للكسب، ومصادر كسب جديدة — كلها متوقفة حتى تشغّلها الإدارة",
+        "صفحة «قائمة مراجعة مجتمع كوين» للموافقة على المكافآت والتحويلات المعلّقة أو رفضها",
+        "لا تغيير على الأعضاء: الكسب والتعدين ومكافأة الدخول والتحويل تعمل كما هي، ولم يتغيّر أي رصيد"
+      ]
+    },
+    "en": {
+      "title": "Mujtama Coin protection (admins)",
+      "items": [
+        "New admin page “Mujtama Coin protection”: identity and linked-account checks, overall earning caps and new earn sources — all off until an admin turns them on",
+        "New “Mujtama Coin review queue” page to approve or reject held rewards and transfers",
+        "No change for members: earning, mining, the sign-in reward and transfers work as before, and no balance changed"
+      ]
+    }
+  },
+  {
+    "v": "2.164.0",
+    "date": "2026-11-26",
+    "ar": {
+      "title": "مجتمع كوين في صفحة واحدة",
+      "items": [
+        "رصيدك وسجلّك والإرسال والمكافآت قيد المراجعة صارت كلها في صفحة «مجتمع كوين» وحدها؛ «محفظة المكافآت» تفتح نفس الصفحة",
+        "صفحة جديدة «كيف أكسب» تعرض كل طرق الكسب المفعّلة الآن بمبالغها وحدودها",
+        "صفحة جديدة «شروط مجتمع كوين»: رصيد مكافآت داخلي بلا قيمة نقدية، لا يُحوَّل إلى Pi أو مال، وليس توكن على أي بلوكشين",
+        "أزلنا زر «شراء بـ Pi» لأن مجتمع كوين لا يُشترى، وصحّحنا نصوص المساعدة لتطابق ما يعمل فعلاً"
+      ]
+    },
+    "en": {
+      "title": "Mujtama Coin on one page",
+      "items": [
+        "Your balance, history, sending and rewards under review now all live on the “Mujtama Coin” page; “Rewards wallet” opens the same page",
+        "New “How to earn” page listing every way to earn that is on right now, with its amounts and limits",
+        "New “Mujtama Coin terms” page: an internal rewards balance with no cash value, not convertible to Pi or money, and not a token on any blockchain",
+        "Removed the “Buy with Pi” button because Mujtama Coin can’t be bought, and fixed the help text to match what actually works"
+      ]
+    }
+  },
+  {
+    "v": "2.163.0",
+    "date": "2026-11-25",
+    "ar": {
+      "title": "مفاتيح المسارات القديمة لمجتمع كوين (للإدارة)",
+      "items": [
+        "تستطيع الإدارة إيقاف أي مسار قديم لمجتمع كوين مؤقتاً أو إعادة تشغيله من صفحة «اقتصاد مجتمع كوين»: التحويل، والإكراميات، والتعدين، ومكافأة الدخول اليومي، وتحويل النقاط، ورصيد تجربة المالك، ومكافآت المجتمعات",
+        "كل المسارات تعمل كما هي حتى توقفها الإدارة، وكل تغيير يُسجَّل مع السبب",
+        "الإيقاف لا يغيّر أي رصيد أو سجل: يوقف العمليات الجديدة فقط ويظهر للعضو «متوقف مؤقتاً»، ونقاط المساهمة تستمر"
+      ]
+    },
+    "en": {
+      "title": "Legacy Mujtama Coin switches (admins)",
+      "items": [
+        "Admins can pause or resume each legacy Mujtama Coin path from the “Mujtama Coin economy” page: transfers, tips, mining, the daily sign-in reward, points conversion, the owner test grant and community rewards",
+        "Every path keeps working as before until an admin pauses it, and each change is logged with a reason",
+        "Pausing never changes a balance or history: it only stops new actions and members see “temporarily paused”; contribution points keep working"
+      ]
+    }
+  },
+  {
+    "v": "2.162.0",
+    "date": "2026-11-25",
+    "ar": {
+      "title": "اقتصاد مجتمع كوين (للإدارة)",
+      "items": [
+        "صفحة جديدة للإدارة «اقتصاد مجتمع كوين»: الإصدار الجديد والقديم كلٌّ على حدة، والاستخدام في الخدمات، ومجموع الأرصدة، والمحافظ النشطة، عبر الزمن",
+        "تنبيهات وميزانيات اختيارية معطّلة افتراضياً — تنبّه فقط ولا تغيّر أي حد تلقائياً، مع محاكاة افتراضية لا تُحفظ",
+        "إصلاح: استرداد الخدمات لم يعد يُحتسب ضمن ما أصدرته الإدارة في صفحة المكافآت"
+      ]
+    },
+    "en": {
+      "title": "Mujtama Coin economy (admins)",
+      "items": [
+        "New admin page “Mujtama Coin economy”: new and legacy issuance kept apart, spending on services, total balances and active wallets, over time",
+        "Optional alerts and budgets, off by default — they only alert and never change a limit, plus a hypothetical simulation that is never saved",
+        "Fix: service refunds are no longer counted as admin-issued on the rewards page"
+      ]
+    }
+  },
+  {
+    "v": "2.161.1",
+    "date": "2026-11-24",
+    "ar": {
+      "title": "إصلاح الجولة الإرشادية",
+      "items": [
+        "إصلاح: الجولة الإرشادية كانت تعتّم الصفحة الرئيسية بلا شرح وتمنع الضغط، الآن تظهر في مكانها ويمكن تخطيها دائماً"
+      ]
+    },
+    "en": {
+      "title": "Guided tour fix",
+      "items": [
+        "Fix: the guided tour could dim Home with no card and block taps; it now always shows on screen and can be skipped"
+      ]
+    }
+  },
+  {
+    "v": "2.161.0",
+    "date": "2026-11-24",
+    "ar": {
+      "title": "خدمات MJT",
+      "items": [
+        "صفحة جديدة «خدمات MJT»: استخدم رصيد مكافآتك في خدمات حقيقية داخل التطبيق تختارها الإدارة",
+        "قبل التأكيد ترى اسم الخدمة وما ستحصل عليه وتكلفتها ورصيدك بعد العملية — ولا يُخصم شيء مقابل ما تملكه أو ما تشمله عضويتك",
+        "«خدماتي» يعرض ما حصلت عليه ومدة صلاحيته، وتظهر كل عملية في سجل محفظة المكافآت",
+        "مجتمع كوين رصيد مكافآت داخلي فقط: ليس له قيمة نقدية، ولا يُسحب ولا يُباع ولا يُحوَّل"
+      ]
+    },
+    "en": {
+      "title": "MJT Services",
+      "items": [
+        "New “MJT Services” page: use your rewards balance on real in-app services chosen by the admins",
+        "Before you confirm you see the service, what you get, its cost and your balance afterwards — nothing is deducted for what you already own or your membership includes",
+        "“My services” shows what you got and how long it lasts; every purchase also appears in your rewards wallet history",
+        "Mujtama Coin is an internal rewards balance only: no monetary value, no withdrawal, sale or transfer"
+      ]
+    }
+  },
+  {
+    "v": "2.160.0",
+    "date": "2026-11-24",
+    "ar": {
+      "title": "محفظة المكافآت",
+      "items": [
+        "صفحة جديدة «محفظة المكافآت»: رصيدك من مكافآت مجتمع كوين، ما كسبته وما استخدمته، وسجل كامل بالمصدر والحالة",
+        "مكافآت على إنجازات حقيقية تختارها الإدارة (مثل إكمال دورة) — كلها معطّلة حتى تُفعَّل",
+        "مجتمع كوين رصيد مكافآت داخلي فقط: ليس له قيمة نقدية، ولا يُسحب ولا يُباع ولا يُحوَّل"
+      ]
+    },
+    "en": {
+      "title": "Rewards wallet",
+      "items": [
+        "New “Rewards wallet” page: your Mujtama Coin rewards balance, what you earned and used, and a full history with source and status",
+        "Rewards for real achievements chosen by the admins (such as completing a course) — all off until enabled",
+        "Mujtama Coin is an internal rewards balance only: no monetary value, no withdrawal, sale or transfer"
+      ]
+    }
+  },
+  {
+    "v": "2.159.0",
+    "date": "2026-11-24",
+    "quiet": true,
+    "ar": {
+      "title": "تحسينات خلف الكواليس",
+      "items": [
+        "تسجيل موحّد للإنجازات (اجتياز اختبار، إكمال دورة، إنشاء فريق أو مجموعة أو بحث محفوظ) دون أي رصيد أو مكافأة",
+        "تنبيهات البحث المحفوظ: إعادة تفعيل التنبيه تحسب الجديد من الآن فقط",
+        "إصلاح ملاحظات الإصدار السابق في نافذة «يوجد تحديث»"
+      ]
+    },
+    "en": {
+      "title": "Behind-the-scenes improvements",
+      "items": [
+        "Unified achievement log (quiz passed, course completed, team, collection or saved search created) with no balance or reward",
+        "Saved-search alerts: turning an alert back on counts only new posts from now",
+        "Fixed the previous release notes in the update prompt"
+      ]
+    }
+  },
+  {
+    "v": "2.158.1",
+    "date": "2026-11-24",
+    "ar": {
+      "title": "تحديث أمني للخادم",
+      "items": [
+        "تحديث Node.js إلى 22.23.5 لسدّ ثغرات أمنية خطيرة في HTTPS صدرت في 11 نوفمبر 2026"
+      ]
+    },
+    "en": {
+      "title": "Server security update",
+      "items": [
+        "Node.js updated to 22.23.5, closing serious HTTPS security flaws published on 11 November 2026"
+      ]
+    }
+  },
+  {
+    "v": "2.158.0",
+    "date": "2026-11-23",
+    "ar": {
+      "title": "استخدامك لحدود Plus",
+      "items": [
+        "عرض استخدامك لحدود Free/Plus (كذا من كذا) مع ما يمكنك فعله",
+        "منع تجاوز الحدود مع الطلبات المتزامنة",
+        "حد شهري للمساعد الذكي يضبطه المسؤول"
+      ]
+    },
+    "en": {
+      "title": "Your Plus usage",
+      "items": [
+        "See your Free/Plus usage (X of Y) and what you can do",
+        "Limits hold under simultaneous requests",
+        "Admin-set monthly cap for the AI assistant"
+      ]
+    }
+  },
+  {
+    "v": "2.157.0",
+    "date": "2026-11-23",
+    "ar": {
+      "title": "مزايا أكثر مع Plus",
+      "items": [
+        "مع Plus ترتفع الحدود: 100 بحث محفوظ، 200 مجموعة، 30 محاولة اختبار للدرس، 20 فريق، و150 عضو في الفريق.",
+        "كل ما عندك الآن يبقى كما هو، والمظهر والألوان مجانية للجميع."
+      ]
+    },
+    "en": {
+      "title": "More room with Plus",
+      "items": [
+        "Plus raises your limits: 100 saved searches, 200 collections, 30 quiz attempts per lesson, 20 teams and 150 members per team.",
+        "Everything you already have stays, and appearance and colours stay free for everyone."
+      ]
+    }
+  },
+  {
+    "v": "2.156.1",
+    "date": "2026-11-23",
+    "quiet": true,
+    "ar": {
+      "title": "إصلاح المنشورات المدفوعة في الرئيسية",
+      "items": [
+        "المنشورات المدفوعة المقفلة ترجع تظهر في الرئيسية مع زر الفتح."
+      ]
+    },
+    "en": {
+      "title": "Paid posts on Home fixed",
+      "items": [
+        "Locked paid posts show on Home again, with their unlock button."
+      ]
+    }
+  },
+  {
+    "v": "2.156.0",
+    "date": "2026-11-23",
+    "ar": {
+      "title": "عضوية مجتمع بلس Plus",
+      "items": [
+        "صفحة جديدة للعضوية: قارن بين Free وPlus واشترك أو جدّد من مكان واحد.",
+        "«مجتمع+ ذكاء» صار اسمه «مجتمع بلس Plus»، والمشتركون الحاليون انتقلوا تلقائياً بنفس تاريخ الانتهاء.",
+        "إصلاح تعليق الدفع في Pi: إعادة محاولة تلقائية، وإلغاء الدفعة العالقة بدل ما تبقى معلّقة."
+      ]
+    },
+    "en": {
+      "title": "Mujtama Plus membership",
+      "items": [
+        "A new Membership page: compare Free and Plus, subscribe or renew in one place.",
+        "AI Plus is now Plus; current subscribers moved over with the same end date.",
+        "Pi payments no longer get stuck: automatic retry, and a stuck payment is cancelled instead of hanging."
+      ]
+    }
+  },
+  {
+    "v": "2.155.0",
+    "date": "2026-11-23",
+    "ar": {
+      "title": "رئيسية تخدمك",
+      "items": [
+        "أقسام جديدة فوق الخلاصة: بحث، اختصارات، ما يستحق اهتمامك، مجتمعات، وفرصتك القادمة",
+        "«تخصيص صفحتي الرئيسية»: إظهار وإخفاء وترتيب الأقسام",
+        "تخطي الاهتمامات في البداية صار ممكناً"
+      ]
+    },
+    "en": {
+      "title": "A Home that works for you",
+      "items": [
+        "New sections above the feed: search, shortcuts, worth your attention, communities and your next opportunity",
+        "«Customise my Home»: show, hide and reorder sections",
+        "You can skip interests during sign-up"
+      ]
+    }
+  },
+  {
+    "v": "2.154.1",
+    "date": "2026-11-23",
+    "ar": {
+      "title": "أمان قبل كل شيء",
+      "items": [
+        "حماية أقوى لملفات الخادم وكلمات المرور والرفع"
+      ]
+    },
+    "en": {
+      "title": "Security first",
+      "items": [
+        "Stronger protection for server files, passwords and uploads"
+      ]
+    }
+  },
+  {
+    "v": "2.154.0",
+    "date": "2026-11-22",
+    "ar": {
+      "title": "«المزيد» أبسط",
+      "items": [
+        "ستة أقسام بدل أحد عشر",
+        "كل قسم يعرض الأهم، والباقي تحت «أدوات أخرى»",
+        "لا شيء انحذف، والبحث يجد كل الميزات"
+      ]
+    },
+    "en": {
+      "title": "A simpler «More»",
+      "items": [
+        "Six sections instead of eleven",
+        "Each section shows what matters most; the rest sit under «More tools»",
+        "Nothing was removed, and search still finds every feature"
+      ]
+    }
+  },
+  {
+    "v": "2.153.0",
+    "date": "2026-11-21",
+    "ar": {
+      "title": "كل دفعة لها أثر",
+      "items": [
+        "«دعم المبدع» من المنشور أو الملف الشخصي يصل للمبدع فعلاً",
+        "استرداد ضمان مرحلة العقد يعود للعميل",
+        "استرداد تمييز الوظيفة يلغي التمييز",
+        "الإيصالات تعرض غرض كل دفعة بالعربية"
+      ]
+    },
+    "en": {
+      "title": "Every payment lands",
+      "items": [
+        "«Support creator» from a post or profile now reaches the creator",
+        "A refunded contract milestone goes back to the client",
+        "A refunded job boost ends the featured spot",
+        "Receipts name every payment purpose"
+      ]
+    }
+  },
+  {
+    "v": "2.152.0",
+    "date": "2026-11-21",
+    "ar": {
+      "title": "سياسات أوضح لـPi",
+      "items": [
+        "سياسة الخصوصية توضّح ما نأخذه من Pi: المعرّف واسم المستخدم فقط",
+        "شروط المدفوعات عبر Pi صارت أوضح",
+        "الشروط والخصوصية متاحة بالإنجليزية"
+      ]
+    },
+    "en": {
+      "title": "Clearer Pi policies",
+      "items": [
+        "The privacy policy explains what we get from Pi: only your ID and username",
+        "Clearer terms for Pi payments",
+        "Terms and privacy are now available in English"
+      ]
+    }
+  },
+  {
+    "v": "2.151.2",
+    "date": "2026-11-20",
+    "ar": {
+      "title": "لمسة أخيرة على الوظائف",
+      "items": [
+        "عنوان البطاقة ينتقل بخفة إلى صفحة الفرصة (ويتوقف مع تقليل الحركة)",
+        "شريط الأقسام يبقى أعلى الشاشة وأنت تتصفح",
+        "اضغط القسم الحالي لترجع لأول القائمة"
+      ]
+    },
+    "en": {
+      "title": "A finishing touch on Jobs",
+      "items": [
+        "The card title glides into the job page (off with reduced motion)",
+        "The section bar stays at the top while you scroll",
+        "Tap the current section to jump back to the top"
+      ]
+    }
+  },
+  {
+    "v": "2.151.1",
+    "date": "2026-11-20",
+    "ar": {
+      "title": "صفحة الوظائف لا تُهدم",
+      "items": [
+        "الفلاتر والبحث والأقسام تبدّل النتائج فقط، بلا صعود لأعلى",
+        "زر الرجوع يخرجك من الوظائف بضغطة واحدة مهما غيّرت الفلاتر",
+        "الفرصة تُجهَّز لحظة لمسها فتفتح كاملة"
+      ]
+    },
+    "en": {
+      "title": "Jobs stays put",
+      "items": [
+        "Filters, search and sections swap only the results, no jump to the top",
+        "Back leaves Jobs in one tap, however many filters you tried",
+        "A job gets ready the moment you touch it, so it opens complete"
+      ]
+    }
+  },
+  {
+    "v": "2.151.0",
+    "date": "2026-11-20",
+    "ar": {
+      "title": "تنقّل أسرع في الوظائف والعمل الحر",
+      "items": [
+        "الرجوع للقائمة فوري وبنفس مكانك",
+        "الفرصة تظهر لحظة الضغط بدون شاشة تحميل",
+        "التبديل بين «تصفّح الفرص» و«إعلاناتي وطلباتي» فوري"
+      ]
+    },
+    "en": {
+      "title": "Faster moves around Jobs & Freelance",
+      "items": [
+        "Going back lands instantly, right where you were",
+        "A job opens the moment you tap, no loading screen",
+        "Switching between Browse and My listings is instant"
+      ]
+    }
+  },
+  {
+    "v": "2.150.0",
+    "date": "2026-11-20",
+    "ar": {
+      "title": "تصميم جديد لصفحة الفرصة",
+      "items": [
+        "رأس الفرصة يعرض الأجر والمتقدّمين والمهلة بوضوح",
+        "تفاصيل النوع والمكان والموعد بأيقونات مرتبة",
+        "شريط ثابت للتقديم والحفظ، وقسم «إدارة الإعلان» لصاحب الفرصة"
+      ]
+    },
+    "en": {
+      "title": "A new look for job pages",
+      "items": [
+        "The job header shows pay, applicants and deadline at a glance",
+        "Type, place and deadline laid out with icons",
+        "A sticky apply and save bar, plus «Manage listing» for the poster"
+      ]
+    }
+  },
+  {
+    "v": "2.149.16",
+    "date": "2026-11-20",
+    "quiet": true,
+    "ar": {
+      "title": "الوظائف والعمل الحر أرتب",
+      "items": [
+        "لا نقاط زائدة بجانب إعلاناتك وطلباتك",
+        "أزرار أعلى الصفحة كلها ظاهرة على الجوال",
+        "الأجر يظهر بترتيبه الصحيح مثل 300–500 π"
+      ]
+    },
+    "en": {
+      "title": "Tidier Jobs & Freelance",
+      "items": [
+        "No stray bullets next to your postings and applications",
+        "All top buttons stay visible on phones",
+        "Pay ranges read in the right order, like 300–500 π"
+      ]
+    }
+  },
+  {
+    "v": "2.149.15",
+    "date": "2026-11-20",
+    "quiet": true,
+    "ar": {
+      "title": "أهلاً بحساب Pi",
+      "items": [
+        "أول دخول بحساب Pi يرحّب بك باسمك في Pi ويقترح خطوة واحدة: صورتك ثم أول منشور"
+      ]
+    },
+    "en": {
+      "title": "Welcome with Pi",
+      "items": [
+        "Your first Pi sign-in greets you by your Pi username and suggests one step: your photo, then your first post"
+      ]
+    }
+  },
+  {
+    "v": "2.149.14",
+    "date": "2026-11-19",
+    "quiet": true,
+    "ar": {
+      "title": "المالية بلا قفزة",
+      "items": [
+        "صفحة التقارير المالية في الإدارة لم تعد تقفز عند ظهور نتيجة المطابقة"
+      ]
+    },
+    "en": {
+      "title": "Steady finance page",
+      "items": [
+        "The admin finance reports page no longer jumps when the reconciliation result appears"
+      ]
+    }
+  },
+  {
+    "v": "2.149.13",
+    "date": "2026-11-19",
+    "quiet": true,
+    "ar": {
+      "title": "بوابة Pi",
+      "items": [
+        "شاشة دخول جديدة: تعرّف على مجتمع بلس في ثلاث شرائح، وادخل بحسابك في Pi بضغطة واحدة",
+        "خارج متصفح Pi: زر «افتح في متصفح Pi» مع نسخ الرابط ورمز QR على الشاشات الكبيرة"
+      ]
+    },
+    "en": {
+      "title": "Pi gate",
+      "items": [
+        "A new sign-in screen: get to know Mujtama Plus in three slides, then sign in with your Pi account in one tap",
+        "Outside the Pi Browser: an «Open in Pi Browser» button with copy link, and a QR code on large screens"
+      ]
+    }
+  },
+  {
+    "v": "2.149.12",
+    "date": "2026-11-18",
+    "quiet": true,
+    "ar": {
+      "title": "Pi Browser يتعرّف صح",
+      "items": [
+        "التطبيق يتعرّف على متصفح Pi بشكل صحيح، والدخول بحساب Pi يشتغل من رابط التطبيق الرسمي على شبكة Pi"
+      ]
+    },
+    "en": {
+      "title": "Pi Browser recognised correctly",
+      "items": [
+        "The app now recognises the Pi Browser correctly, and Pi sign-in works from the app's official Pi link"
+      ]
+    }
+  },
+  {
+    "v": "2.149.11",
+    "date": "2026-11-18",
+    "ar": {
+      "title": "دخول Pi سلس",
+      "items": [
+        "الدخول بحساب Pi صار بلمسة واحدة: لو ما عندك حساب في مجتمع بلس ينشأ لك ويدخلك مباشرة",
+        "يظهر لك وين وصل الدخول خطوة بخطوة، ولو ما اشتغل Pi تظهر لك نصيحة تفتح التطبيق من متصفح Pi"
+      ]
+    },
+    "en": {
+      "title": "Smooth Pi sign-in",
+      "items": [
+        "Pi sign-in now takes one tap: if you have no Mujtama+ account yet, one is created and you are signed in right away",
+        "You see each sign-in step, and if Pi cannot start you get a hint to open the app in the Pi Browser"
+      ]
+    }
+  },
+  {
+    "v": "2.149.10",
+    "date": "2026-11-18",
+    "ar": {
+      "title": "إصلاح الدخول بحساب Pi",
+      "items": [
+        "الدخول بحساب Pi ما يعلق بعد الآن في متصفح Pi، ولو تأخر تظهر رسالة واضحة"
+      ]
+    },
+    "en": {
+      "title": "Pi sign-in fix",
+      "items": [
+        "Pi sign-in no longer hangs in the Pi Browser, and a clear message shows if it takes too long"
+      ]
+    }
+  },
+  {
+    "v": "2.149.9",
+    "date": "2026-11-18",
+    "ar": {
+      "title": "تجهيز تجربة Pi",
+      "items": [
+        "تجهيز داخلي لتجربة الدخول بحساب Pi في بيئة الاختبار، ولا تغيير عليك"
+      ]
+    },
+    "en": {
+      "title": "Getting ready for Pi testing",
+      "items": [
+        "Behind-the-scenes prep for testing Pi sign-in on the test environment, nothing changes for you"
+      ]
+    }
+  },
+  {
+    "v": "2.149.8",
+    "date": "2026-11-17",
+    "ar": {
+      "title": "إعدادات المجتمع أسهل باللمس",
+      "items": [
+        "أزرار إعدادات المجتمع الصغيرة وشريط الأقسام صار لمسها أسهل على الجوال بنفس شكلها",
+        "زر «تجاهل» في شريط التغييرات غير المحفوظة يظهر «Discard» بالإنجليزي"
+      ]
+    },
+    "en": {
+      "title": "Community settings, easier to tap",
+      "items": [
+        "Small buttons and the section bar in community settings are easier to tap on phones, same look",
+        "The unsaved-changes bar now says «Discard» in English"
+      ]
+    }
+  },
+  {
+    "v": "2.149.7",
+    "date": "2026-11-16",
+    "ar": {
+      "title": "إعدادات المجتمع أدق",
+      "items": [
+        "مدة «يوم» تظهر «1 day» بالإنجليزي، ورسائل أزرار الذكاء في المجتمع مترجمة",
+        "زر «تثبيت» البوت يوضّح لك إذا كان حقل معرّف التطبيق فاضي",
+        "أزرار ترتيب القواعد تتعطّل عند أول وآخر قاعدة، وقسم القواعد يفتح عادي للمجتمع اللي ما فيه قواعد"
+      ]
+    },
+    "en": {
+      "title": "Sharper community settings",
+      "items": [
+        "«1 day» now reads in English, and the community AI buttons' messages are translated",
+        "The bot «Install» button tells you when the app ID field is empty",
+        "Rule move buttons are off at the first and last rule, and the rules section opens for a community with no rules"
+      ]
+    }
+  },
+  {
+    "v": "2.149.6",
+    "date": "2026-11-04",
+    "ar": {
+      "title": "المنشور يفتح مرة وحدة",
+      "items": [
+        "صفحة المنشور تفتح بأزرارها كاملة، بدون ما يتحرك اسم الكاتب أو زر «⋯»",
+        "قسم التعليقات ما يتغير شكله بعد ثانية من فتح المنشور",
+        "قسم «المساعدة» في الإعدادات يفتح بكل صفوفه بدون ما تنزل البطاقات تحته"
+      ]
+    },
+    "en": {
+      "title": "Posts open in one go",
+      "items": [
+        "A post page opens with all its buttons, without the author line or «⋯» moving",
+        "The comments section no longer changes look a second after a post opens",
+        "Settings «Help» opens with all its rows, without the cards below jumping down"
+      ]
+    }
+  },
+  {
+    "v": "2.149.5",
+    "date": "2026-11-04",
+    "ar": {
+      "title": "لوحة الإدارة ترسم مرة",
+      "items": [
+        "لوحة الإدارة تفتح كاملة مرة وحدة، وكل أدواتها داخل القائمة",
+        "«منشوراتي المدفوعة» ما تعرض ملفك الشخصي لحظة قبل ما تفتح",
+        "صفحتا الاسترداد والإكراميات في الإدارة تفتح مباشرة بدون صفحة ثانية قبلها"
+      ]
+    },
+    "en": {
+      "title": "The admin hub draws once",
+      "items": [
+        "The admin dashboard opens complete in one go, with every tool in its list",
+        "«My paid posts» no longer shows your profile for a moment first",
+        "The admin refunds and tips pages open directly, without another page first"
+      ]
+    }
+  },
+  {
+    "v": "2.149.4",
+    "date": "2026-11-04",
+    "ar": {
+      "title": "بالإنجليزي من أول لحظة",
+      "items": [
+        "الصفحات بالإنجليزي ما عاد تظهر لحظة بالعربي قبل الترجمة",
+        "صفحة «فاتك اليوم» ما تتحرك وهي تفتح",
+        "زر «i» ما يطلع ويختفي قبل ما تفتح الصفحة"
+      ]
+    },
+    "en": {
+      "title": "English from the first moment",
+      "items": [
+        "Pages in English no longer show Arabic for a moment before translating",
+        "The «You missed today» page stays still while it opens",
+        "The «i» button no longer pops in and out before a page opens"
+      ]
+    }
+  },
+  {
+    "v": "2.149.3",
+    "date": "2026-11-04",
+    "ar": {
+      "title": "ما يتحرك شيء تحت إصبعك",
+      "items": [
+        "عنوان صفحات الإعدادات ما عاد يرتجف بين العربي والإنجليزي",
+        "مركز الأمان وصفحات مشابهة تنرسم مرة وحدة بدل ما ترجع للتحميل",
+        "تبويبات اللقطات ثابتة من أول لحظة"
+      ]
+    },
+    "en": {
+      "title": "Nothing moves under your finger",
+      "items": [
+        "Settings page titles no longer flicker between Arabic and English",
+        "The security center and similar pages draw once instead of going back to loading",
+        "The shorts tabs stay put from the very first moment"
+      ]
+    }
+  },
+  {
+    "v": "2.149.2",
+    "date": "2026-11-03",
+    "ar": {
+      "title": "كل صفحة تفتح مرة وحدة بشكلها الصحيح",
+      "items": [
+        "الصفحات ما عاد تعرض شاشة الترحيب أو رسالة «غير موجود» لحظة قبل ما تظهر",
+        "الإعدادات وبقية الصفحات ما تنرسم من جديد بعد ثانية من فتحها",
+        "الواجهة الإنجليزية تفتح بالإنجليزي مباشرة بدل ثانية ونص بالعربي"
+      ]
+    },
+    "en": {
+      "title": "Every page opens once, looking right",
+      "items": [
+        "Pages no longer flash the welcome screen or «page not found» for a moment before showing",
+        "Settings and other pages are no longer redrawn a second after they open",
+        "The English interface opens in English right away instead of Arabic for a second and a half"
+      ]
+    }
+  },
+  {
+    "v": "2.149.1",
+    "date": "2026-11-03",
+    "ar": {
+      "title": "الملف الشخصي يفتح بتصميمه الجديد مباشرة",
+      "items": [
+        "فتح أي ملف شخصي يظهر التصميم الجديد من أول لحظة، بدون ومضة التصميم القديم"
+      ]
+    },
+    "en": {
+      "title": "Profiles open in the new design right away",
+      "items": [
+        "Opening any profile shows the new design from the first moment, without a flash of the old one"
+      ]
+    }
+  },
+  {
+    "v": "2.149.0",
+    "date": "2026-11-03",
+    "ar": {
+      "title": "فتح نظيف بدون التصميم القديم",
+      "items": [
+        "أول ما تفتح التطبيق يظهر التصميم الحالي مباشرة، بدون ومضة الأيقونات والتبويبات القديمة",
+        "الوضع الداكن واللغة الإنجليزية يظهران من أول لحظة بدل ما يبدأ فاتح وعربي"
+      ]
+    },
+    "en": {
+      "title": "A clean start, no old design",
+      "items": [
+        "Opening the app shows the current design right away, without a flash of the old icons and tabs",
+        "Dark mode and English show from the first moment instead of starting light and Arabic"
+      ]
+    }
+  },
+  {
+    "v": "2.148.2",
+    "date": "2026-11-03",
+    "ar": {
+      "title": "لمس أسهل في ملخّصك",
+      "items": [
+        "روابط المنشورات في «ملخّصك» صارت أسهل للضغط بدون ما يتغيّر شكلها"
+      ]
+    },
+    "en": {
+      "title": "Easier taps in your digest",
+      "items": [
+        "Post links in your digest are easier to tap, with no change to how they look"
+      ]
+    }
+  },
+  {
+    "v": "2.148.1",
+    "date": "2026-11-03",
+    "ar": {
+      "title": "صفحة رئيسية ثابتة",
+      "items": [
+        "الخلاصة ما تنطّ وأنت تمرّر أو يتحمّل المزيد",
+        "«فاتك اليوم» يظهر بمكانه بدون ما يدفع المنشورات"
+      ]
+    },
+    "en": {
+      "title": "A steadier Home",
+      "items": [
+        "The feed no longer jumps while you scroll or more posts load",
+        "«Missed today» appears in place without pushing posts down"
+      ]
+    }
+  },
+  {
+    "v": "2.148.0",
+    "date": "2026-11-03",
+    "ar": {
+      "title": "شريط علوي أنحف",
+      "items": [
+        "الشريط العلوي أنحف في كل الصفحات، فتظهر مساحة أكبر للمحتوى",
+        "«زمني» و«الأحدث» و«استكشف» صارت داخل «⋯» بجانب تبويبات الخلاصة"
+      ]
+    },
+    "en": {
+      "title": "A slimmer top bar",
+      "items": [
+        "The top bar is slimmer on every page, leaving more room for content",
+        "Chronological, Latest and Discover now sit in «⋯» next to the feed tabs"
+      ]
+    }
+  },
+  {
+    "v": "2.147.1",
+    "date": "2026-11-02",
+    "ar": {
+      "title": "تحسينات داخلية",
+      "items": [
+        "نشر أكثر ثباتاً للتحديثات واختبارات أدق للملف الشخصي"
+      ]
+    },
+    "en": {
+      "title": "Under-the-hood improvements",
+      "items": [
+        "Steadier release delivery and sharper profile tests"
+      ]
+    }
+  },
+  {
+    "v": "2.147.0",
+    "date": "2026-11-02",
+    "ar": {
+      "title": "ملف شخصي بتصميم جديد",
+      "items": [
+        "غلاف أقصر وصورة أوضح وزر متابعة بارز",
+        "الأرقام في بطاقة واحدة، وقسم «مميّز» للأعمال والمقالات",
+        "البحث في المنشورات على الغلاف، والاتصال داخل «⋯»"
+      ]
+    },
+    "en": {
+      "title": "A redesigned profile",
+      "items": [
+        "Shorter cover, clearer photo and a bold follow button",
+        "Stats in one card, plus a Featured row for works and articles",
+        "Search posts from the cover; Call now lives in «⋯»"
+      ]
+    }
+  },
+  {
+    "v": "2.146.1",
+    "date": "2026-11-02",
+    "quiet": true,
+    "ar": {
+      "title": "تحسينات الملف الشخصي",
+      "items": [
+        "المقال يظهر مرة واحدة في أقسام الملف",
+        "البطاقة الوحيدة في القسم تأخذ العرض كاملاً",
+        "زر المتابعة يبقى في سطر الصورة على الجوال، واختصارات الملف كلها ظاهرة على الكمبيوتر"
+      ]
+    },
+    "en": {
+      "title": "Profile polish",
+      "items": [
+        "An article now shows once in profile sections",
+        "A lone card in a section spans the full width",
+        "The follow button stays on the avatar row on phones, and every profile shortcut shows on desktop"
+      ]
+    }
+  },
+  {
+    "v": "2.146.0",
+    "date": "2026-11-02",
+    "ar": {
+      "title": "الواجهة الإنجليزية كاملة",
+      "items": [
+        "كل الشاشات بالإنجليزي: النصوص، وتلميحات الحقول، وأسماء الأزرار لقارئ الشاشة",
+        "التواريخ والأرقام تتبع لغة الواجهة، والتقويم الهجري بالإنجليزي",
+        "العربية كما هي بدون أي تغيير"
+      ]
+    },
+    "en": {
+      "title": "The English interface, complete",
+      "items": [
+        "Every screen in English: text, field hints and screen-reader button names",
+        "Dates and numbers follow the interface language, including the Hijri calendar",
+        "Arabic stays exactly as it was"
+      ]
+    }
+  },
+  {
+    "v": "2.145.7",
+    "date": "2026-11-02",
+    "quiet": true,
+    "ar": {
+      "title": "تحسينات صغيرة",
+      "items": [
+        "أسماء الأعضاء تبقى كما هي في الواجهة الإنجليزية",
+        "رابط الرجوع أسهل للمس على الجوال"
+      ]
+    },
+    "en": {
+      "title": "Small improvements",
+      "items": [
+        "Member names stay as written in the English interface",
+        "The back link is easier to tap on phones"
+      ]
+    }
+  },
+  {
+    "v": "2.145.6",
+    "date": "2026-11-02",
+    "quiet": true,
+    "ar": {
+      "title": "تحسينات صغيرة",
+      "items": [
+        "الإرشاد وبالقرب منك والتحليلات بدون قفزة عند التحميل"
+      ]
+    },
+    "en": {
+      "title": "Small improvements",
+      "items": [
+        "Mentoring, Nearby and Analytics no longer jump while loading"
+      ]
+    }
+  },
+  {
+    "v": "2.145.5",
+    "date": "2026-11-02",
+    "quiet": true,
+    "ar": {
+      "title": "تحسينات صغيرة",
+      "items": [
+        "الأزرار المختارة أوضح في الوضع الداكن",
+        "مركز المساعدة والاستوديو بدون قفزة عند التحميل"
+      ]
+    },
+    "en": {
+      "title": "Small improvements",
+      "items": [
+        "Selected buttons are easier to read in dark mode",
+        "Help centre and Studio no longer jump while loading"
+      ]
+    }
+  },
+  {
+    "v": "2.145.4",
+    "date": "2026-11-01",
+    "quiet": true,
+    "ar": {
+      "title": "تحسينات صغيرة",
+      "items": [
+        "الشريط العلوي ثابت من أول لحظة بدون قفزة في الأيقونات",
+        "تصحيح نص كان يظهر نصفه بالعربي في الواجهة الإنجليزية"
+      ]
+    },
+    "en": {
+      "title": "Small improvements",
+      "items": [
+        "The top bar stays still from the first moment, no icon jump",
+        "Fixed a label that showed half in Arabic in the English interface"
+      ]
+    }
+  },
+  {
+    "v": "2.145.3",
+    "date": "2026-11-01",
+    "quiet": true,
+    "ar": {
+      "title": "إصلاح حفظ الإعدادات",
+      "items": [
+        "الإعدادات اللي تغيّرها ما عادت تضيع إذا تزامن التطبيق في نفس اللحظة"
+      ]
+    },
+    "en": {
+      "title": "Settings save fix",
+      "items": [
+        "Settings you change are no longer lost when the app syncs at the same moment"
+      ]
+    }
+  },
+  {
+    "v": "2.145.2",
+    "date": "2026-11-01",
+    "quiet": true,
+    "ar": {
+      "title": "تحسينات في الثبات",
+      "items": [
+        "التنقل بين الصفحات أنعم بدون قفزة في الشاشة",
+        "شاشات الدعم والإرشاد والخصوصية ما عادت ترمش عند التحديث في الخلفية",
+        "زر «سأحضر» يتغير لونه ونصه معاً بوضوح"
+      ]
+    },
+    "en": {
+      "title": "Stability improvements",
+      "items": [
+        "Moving between pages is smoother with no screen jump",
+        "Help, mentoring and privacy screens no longer flicker on background refresh",
+        "The «Going» button changes colour and text together"
+      ]
+    }
+  },
+  {
+    "v": "2.145.1",
+    "date": "2026-10-31",
+    "quiet": true,
+    "ar": {
+      "title": "إصلاحات صغيرة",
+      "items": [
+        "بطاقات لوحة الإدارة صارت بترتيب ثابت في كل مرة",
+        "بطاقة «التشغيل والمراقبة» بالإنجليزي صحيحة وسهمها في الاتجاه الصحيح",
+        "صفحة التشغيل والمراقبة أوضح على شاشة الجوال",
+        "نهاية الخلاصة في الرئيسية ما عادت تُظهر مربع تحميل ثابتاً",
+        "تحسينات لقارئ الشاشة في شريط التنقل"
+      ]
+    },
+    "en": {
+      "title": "Small fixes",
+      "items": [
+        "Admin dashboard cards now always appear in the same order",
+        "The «Operations & Monitoring» card is in English with its arrow pointing the right way",
+        "The Operations & Monitoring page is easier to read on phones",
+        "The end of the Home feed no longer shows a stuck loading box",
+        "Screen-reader improvements in the navigation bar"
+      ]
+    }
+  },
+  {
+    "v": "2.145.0",
+    "date": "2026-10-31",
+    "quiet": true,
+    "ar": {
+      "title": "رئيسية أخف من أول نظرة",
+      "items": [
+        "الشريط العلوي في الرئيسية أنحف، ويختفي عند النزول ويرجع عند الصعود",
+        "أزرار النشر صارت صفاً واحداً من الأيقونات: صورة، فيديو، مقطع صوتي، استطلاع، سلسلة، مقال، و«ساعدني في الكتابة»",
+        "إذا ما فيه قصص من غيرك، تضيف قصتك من علامة + على صورتك في خانة النشر",
+        "تحديات أسبوعك الأول صارت شريطاً صغيراً تفتحه بلمسة"
+      ]
+    },
+    "en": {
+      "title": "A lighter Home at first glance",
+      "items": [
+        "The Home top bar is slimmer and slides away as you scroll down, back as you scroll up",
+        "Posting shortcuts are now one row of icons: photo, video, audio clip, poll, thread, article and «Help me write»",
+        "When nobody else has a story, add yours from the + on your picture in the composer",
+        "Your first-week challenges are now a small bar you open with one tap"
+      ]
+    }
+  },
+  {
+    "v": "2.144.0",
+    "date": "2026-10-31",
+    "quiet": true,
+    "ar": {
+      "title": "ترتيب داخلي أمتن",
+      "items": [
+        "توحيد الألوان والخطوط والظلال من الداخل بدون أي تغيير في الشكل",
+        "الصفحة الرئيسية والمنشورات صار لها ترتيب ثابت يمنع اختلاف الأقسام بين تحميل وآخر",
+        "كل تحديث صار يُقارَن بالصور مع النسخة السابقة قبل أن يصلك",
+        "إصلاح نص رصيد MJT بالإنجليزي كان يتغير بين نسختين",
+        "في الإنجليزي: عنوان أعلى الصفحة ما عاد يظهر بالعربي أحياناً"
+      ]
+    },
+    "en": {
+      "title": "Sturdier under the hood",
+      "items": [
+        "Colours, fonts and shadows unified internally with no change to how anything looks",
+        "The home page and posts now assemble in a fixed order, so sections no longer shift between loads",
+        "Every update is now compared screen by screen with the previous version before it reaches you",
+        "Fixed the English MJT balance note, which switched between two wordings",
+        "Page titles at the top no longer flash in Arabic when the app is in English"
+      ]
+    }
+  },
+  {
+    "v": "2.143.0",
+    "date": "2026-10-30",
+    "ar": {
+      "title": "أزرار تستجيب وتحديثات أأمن",
+      "items": [
+        "إصلاح زر «ما الذي يدور؟» وأزرار المصادر في بطاقة «الأكثر تداولاً» بصفحة استكشف: كانت دائرة الإضاءة تغطيها فلا تستجيب للمس",
+        "كل تحديث صار يمر بفحوص أمان ونسخة احتياطية قبل أن يصلك، ويرجع تلقائياً إذا ظهرت مشكلة",
+        "التحديثات الصغيرة صارت تُطبَّق بهدوء بلا نوافذ منبثقة"
+      ]
+    },
+    "en": {
+      "title": "Buttons that respond, safer updates",
+      "items": [
+        "Fixed «What's going on?» and the source buttons on Explore's trending card: a glow circle covered them so taps did nothing",
+        "Every update now passes safety checks and a backup before it reaches you, and rolls back automatically if something goes wrong",
+        "Small updates now apply quietly, without pop-ups"
+      ]
+    }
+  },
+  {
+    "v": "2.142.1",
+    "date": "2026-10-30",
+    "ar": {
+      "title": "حركة أهدأ",
+      "items": [
+        "إذا فعّلت «تقليل الحركة» في جهازك تظهر الصفحات فوراً بلا حركة دخول",
+        "إصلاح اختبار «استكشف» المتذبذب"
+      ]
+    },
+    "en": {
+      "title": "Calmer motion",
+      "items": [
+        "With Reduce Motion on, pages appear instantly without entrance animation",
+        "Fixed the flaky Explore test"
+      ]
+    }
+  },
+  {
+    "v": "2.142.0",
+    "date": "2026-10-30",
+    "ar": {
+      "title": "لمسات تصميم ٢",
+      "items": [
+        "زر تغيير الغلاف صار ظاهراً ويمكن الضغط عليه (كان مختبئاً خلف صورتك)",
+        "صفحة «المزيد» أخف وأوضح بنفس الأقسام كلها",
+        "ترجمة «متابِع» في الواجهة الإنجليزية صارت followers"
+      ]
+    },
+    "en": {
+      "title": "Design touches 2",
+      "items": [
+        "The change-cover button is visible and tappable (it was hidden behind your photo)",
+        "A lighter, clearer More page with every section kept",
+        "English label fix: followers"
+      ]
+    }
+  },
+  {
+    "v": "2.141.0",
+    "date": "2026-10-30",
+    "ar": {
+      "title": "لمسات تصميم",
+      "items": [
+        "اقتراحات البحث تظهر بشكل صحيح وتبقى أثناء الكتابة",
+        "أزرار الملف الشخصي تتسع في شاشة الجوال بدون خروج عن الحافة",
+        "لون موحّد لأيقونة الذكاء ✨ في كل الصفحات",
+        "ترجمة إنجليزية أوسع للبحث والاستكشاف والرسائل والمجتمعات"
+      ]
+    },
+    "en": {
+      "title": "Design touches",
+      "items": [
+        "Search suggestions show correctly and stay while you type",
+        "Profile buttons fit on phone screens without running off the edge",
+        "One colour for the AI ✨ icon on every page",
+        "Wider English coverage for search, explore, messages and communities"
+      ]
+    }
+  },
+  {
+    "v": "2.140.2",
+    "date": "2026-10-30",
+    "ar": {
+      "title": "إصلاحات وتحسينات الجودة",
+      "items": [
+        "نافذة تأكيد داخل التطبيق بدل نافذة المتصفح عند الحذف والإرسال، تعمل في كل المتصفحات",
+        "مساعد الذكاء في الرسائل يوضح التحميل ويعيد المحاولة عند الفشل",
+        "زر اللغة في الإعدادات يغيّر اللغة فعلاً، وترجمة إنجليزية أوسع",
+        "عدّاد الإشعارات صار مطابقاً لمركز الإشعارات",
+        "اللقطات: رسالة واضحة في نهاية الصفحة، وملفك يتحدّث بدون وميض",
+        "تقويم الاستوديو يفتح على الشهر الصحيح أول ساعات الشهر",
+        "«ليش رائج؟» أسرع ولا يستهلك رصيدك عند تكرار السؤال",
+        "تحسينات في إمكانية الوصول والتباين"
+      ]
+    },
+    "en": {
+      "title": "Fixes and quality",
+      "items": [
+        "In-app confirm sheet instead of the browser dialog for deletes and sends, works in every browser",
+        "Messages AI shows loading and offers retry on failure",
+        "The language switch in Settings now really changes the language, with wider English coverage",
+        "The notification badge matches the notification center",
+        "Clips: a clear end-of-feed card, and your profile refreshes without a flash",
+        "The Studio calendar opens on the right month in the first hours of a month",
+        "«Why trending?» is faster and repeat questions don't use your allowance",
+        "Accessibility and contrast improvements"
+      ]
+    }
+  },
+  {
+    "v": "2.140.1",
+    "date": "2026-10-29",
+    "ar": {
+      "title": "تحديث أمني للخادم",
+      "items": [
+        "تثبيت Node.js على 22.23.4 لسدّ ثغرة أمنية خطيرة صدرت في 20 أكتوبر 2026"
+      ]
+    },
+    "en": {
+      "title": "Server security update",
+      "items": [
+        "Node.js pinned to 22.23.4, closing a serious security flaw published on 20 October 2026"
+      ]
+    }
+  },
+  {
+    "v": "2.140.0",
+    "date": "2026-10-29",
+    "ar": {
+      "title": "اللغة للزوار وأمان أقوى",
+      "items": [
+        "تقدر تغيّر اللغة للإنجليزي من زر 🌐 قبل ما تسجّل، وفيه زر «English» في شاشة الترحيب",
+        "شاشة الدخول تبقى ظاهرة للزائر وما تتحول لشاشة الترحيب",
+        "تغيير مفاتيح التشفير وكلمة سر قاعدة البيانات احتياطاً بعد حادثة الاستضافة"
+      ]
+    },
+    "en": {
+      "title": "Language for visitors, stronger security",
+      "items": [
+        "Switch to English from the 🌐 button before signing in, plus an «العربية / English» button on the welcome screen",
+        "The sign-in screen stays put for visitors instead of jumping to the welcome screen",
+        "Encryption keys and the database password were rotated as a precaution after the hosting incident"
+      ]
+    }
+  },
+  {
+    "v": "2.139.0",
+    "date": "2026-10-29",
+    "ar": {
+      "title": "رئيسية أرتب",
+      "items": [
+        "انحذف زر النشر العائم المكرر، والنشر صار من شريط «بماذا تفكر؟» أعلى الصفحة",
+        "«أضف قصة» صارت سطر أنيق بدل مربع كبير لما ما فيه قصص",
+        "بطاقة «تحديات أسبوعك الأول» فيها عداد وتقدّم، وكل خطوة توديك لمكانها، وتقدر تطويها",
+        "إصلاح نصوص عربية كانت تظهر في الواجهة الإنجليزية"
+      ]
+    },
+    "en": {
+      "title": "A tidier home",
+      "items": [
+        "The duplicate floating post button is gone; post from the «What's on your mind?» bar at the top",
+        "«Add story» is now a neat row instead of a big tile when there are no stories",
+        "The first-week challenges card shows progress, every step takes you there, and it folds away",
+        "Fixed Arabic text that showed in the English interface"
+      ]
+    }
+  },
+  {
+    "v": "2.138.0",
+    "date": "2026-10-29",
+    "ar": {
+      "title": "رأس صفحة أنظف",
+      "items": [
+        "انشال الفراغ الغريب في الشريط العلوي",
+        "الشعار والاسم يمين، والعالم والبحث والرسائل وصورتك في مجموعة مرتبة يسار",
+        "صورتك صارت في الطرف بإطار خفيف وتبقى ظاهرة في الصفحات الداخلية",
+        "أزرار بنفس المقاس، وما يتحرك شي لما تتنقل بين الصفحات"
+      ]
+    },
+    "en": {
+      "title": "Cleaner top bar",
+      "items": [
+        "Removed the odd empty gap in the top bar",
+        "Logo and name on one side; language, search, messages and your avatar grouped on the other",
+        "Your avatar sits at the edge with a soft ring and stays on inner pages",
+        "Even button sizes and no shifting between pages"
+      ]
+    }
+  },
+  {
+    "v": "2.137.0",
+    "date": "2026-10-29",
+    "ar": {
+      "title": "أيقونة الشرح الجديدة",
+      "items": [
+        "علامة الشرح صارت أيقونة «i» صغيرة جنب عنوان الصفحة",
+        "تضغطها تطلع فقاعة صغيرة بسهم تحتها، وتقفل لما تضغط برا",
+        "تتبع الوضع الفاتح والداكن",
+        "انشالت من الصفحات الرئيسية (الرئيسية، استكشف، المجتمعات، الرسائل، الإشعارات، المزيد، حسابي، فيديوتك، الغرف الصوتية، فاتك اليوم) وبقيت في الصفحات الداخلية"
+      ]
+    },
+    "en": {
+      "title": "New help icon",
+      "items": [
+        "The help mark is now a small «i» next to the page title",
+        "Tap it for a small bubble with an arrow; tap outside to close",
+        "Follows light and dark mode",
+        "Removed from the main pages (Home, Explore, Communities, Messages, Notifications, More, my profile, Vidtik, voice rooms, digest); inner pages keep it"
+      ]
+    }
+  },
+  {
+    "v": "2.136.0",
+    "date": "2026-10-29",
+    "ar": {
+      "title": "الرسائل: ترتيب وإصلاحات",
+      "items": [
+        "قائمة المحادثات أنظف: اختفى الخط البنفسجي المزعج على طرف المحادثات غير المقروءة",
+        "خط «رسائل جديدة» يوديك لأول رسالة ما قريتها",
+        "زر ↓ صغير يرجعك لآخر رسالة لما تطلع فوق",
+        "زر ✨ صار أهدأ، واسم المحادثة ياخذ مساحة أكبر",
+        "«رسالة جديدة» تبحث عن أي شخص بالاسم أو المعرّف",
+        "إصلاح: خانة الكتابة في الكمبيوتر كانت تغطي آخر رسالة وما كانت على عرض المحادثة"
+      ]
+    },
+    "en": {
+      "title": "Messages: tidier, with fixes",
+      "items": [
+        "Cleaner chat list: the stray purple bar on unread chats is gone",
+        "A «New messages» line takes you to the first message you haven't read",
+        "A small ↓ button brings you back to the latest message",
+        "A calmer ✨ button, and more room for the chat name",
+        "«New message» now finds anyone by name or handle",
+        "Fix: on desktop the composer covered the last message and didn't match the chat width"
+      ]
+    }
+  },
+  {
+    "v": "2.135.0",
+    "date": "2026-10-29",
+    "ar": {
+      "title": "الذكاء في الرسائل: المرحلة الثانية",
+      "items": [
+        "زر «ترجمة» تحت الرسائل بلغة ثانية صار يشتغل مجاناً بالذكاء، وتقدر ترجع للأصل بضغطة",
+        "«مواعيد ومهام» من زر ✨: يطلع لك المواعيد والمطلوب منك من المحادثة، وتضيف الموعد لتقويمك بضغطة",
+        "تنبيه أحمر على الرسائل اللي شكلها احتيال (طلب رمز تحقق، بيانات بطاقة، روابط مختصرة) مع «ليش؟» يشرح السبب",
+        "ما يُضاف أو يُرسل شي إلا لما تضغط أنت، والمحادثات المشفّرة ما تصل للذكاء"
+      ]
+    },
+    "en": {
+      "title": "AI in messages: stage 2",
+      "items": [
+        "The «Translate» button under messages in another language now works free with AI, and one tap shows the original again",
+        "«Dates & tasks» from the ✨ button lists appointments and what's asked of you, and adds an appointment to your calendar with one tap",
+        "A red warning on messages that look like scams (asking for a verification code, card details, short links), with «Why?» explaining it",
+        "Nothing is added or sent unless you tap, and encrypted chats never reach the AI"
+      ]
+    }
+  },
+  {
+    "v": "2.134.0",
+    "date": "2026-10-29",
+    "ar": {
+      "title": "الذكاء في الرسائل",
+      "items": [
+        "زر ✨ في خانة الكتابة: ردود مقترحة، وتحسين رسالتك بنبرة تختارها (ألطف، أقصر، أرسمي، أو تصحيح إملائي فقط)",
+        "«لخّص لي اللي فاتني» يظهر لما يتراكم عندك 5 رسائل أو أكثر، وكل نقطة مربوطة برسالتها",
+        "لا شيء يُرسل تلقائياً: أنت تراجع وتعدّل وترسل بنفسك",
+        "المحادثات المشفّرة لا تصل للذكاء أبداً",
+        "مفتاح جديد في الإعدادات لإيقاف الذكاء في الرسائل"
+      ]
+    },
+    "en": {
+      "title": "AI in messages",
+      "items": [
+        "A ✨ button in the composer: suggested replies, and rewrite your message in the tone you pick (kinder, shorter, more formal, or spelling fix only)",
+        "«Catch me up» appears when 5+ messages pile up, every point linked to its message",
+        "Nothing is sent automatically: you review, edit and send yourself",
+        "Encrypted chats never reach the AI",
+        "A new Settings switch turns AI off in messages"
+      ]
+    }
+  },
+  {
+    "v": "2.133.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "بحث أنظف وأذكى",
+      "items": [
+        "البحث يخفي من حظرتهم ومن حظروك والمكتومين والكلمات المكتومة",
+        "المحتوى الحساس أو قيد مراجعة البلاغات ينزل لآخر النتائج",
+        "المنشورات المكررة (سبام) تظهر مرة واحدة، ولا يسيطر حساب واحد على أول النتائج",
+        "البحث يتعلّم من المنشورات التي يفتحها الناس من النتائج (أعداد فقط بلا هوية)",
+        "لوحة «جودة البحث» للإدارة: نسبة البحث بلا نتائج ونسبة النقر والزمن"
+      ]
+    },
+    "en": {
+      "title": "Cleaner, smarter search",
+      "items": [
+        "Search hides people you blocked, who blocked you, muted accounts and muted words",
+        "Sensitive or under-review posts sink to the end",
+        "Duplicate spam shows once, and no single account floods the top",
+        "Search learns from posts people open from results (counts only, no identities)",
+        "An admin «Search quality» panel: zero-result rate, click-through and latency"
+      ]
+    }
+  },
+  {
+    "v": "2.132.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "«اسأل الذكاء» صار يحاور",
+      "items": [
+        "اسأل سؤال متابعة داخل نفس البطاقة مثل «وللمبتدئين؟» ويفهمه من سياق المحادثة",
+        "الأسئلة المركّبة مثل المقارنات تُقسَّم لخطوات بحث وتشوف كل خطوة وعدد نتائجها",
+        "خطوة التخطيط لا تُحسب من رصيدك المجاني"
+      ]
+    },
+    "en": {
+      "title": "«Ask AI» now holds a conversation",
+      "items": [
+        "Ask a follow-up in the same card, like «and for beginners?» — it understands from the thread",
+        "Compound questions such as comparisons are split into search steps, each shown with its hit count",
+        "The planning step doesn't count against your free allowance"
+      ]
+    }
+  },
+  {
+    "v": "2.131.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "الرائج حسب منطقتك",
+      "items": [
+        "شاشة البحث تعرض الرائج في مدينتك ثم دولتك ثم العالم العربي (من موقع ملفك)",
+        "تقدر تبدّل المنطقة بضغطة",
+        "المواضيع مرتبة حسب نشاط هذا الأسبوع مع عدد المنشورات"
+      ]
+    },
+    "en": {
+      "title": "Trending in your region",
+      "items": [
+        "The search screen shows what's trending in your city, then country, then the Arab world (from your profile location)",
+        "Switch region with one tap",
+        "Topics ranked by this week's activity with post counts"
+      ]
+    }
+  },
+  {
+    "v": "2.130.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "ابحث داخل أي مكان",
+      "items": [
+        "زر بحث في ملف أي شخص يبحث في منشوراته فقط",
+        "زر بحث في المجتمع يبحث داخله فقط (الأمر in:)",
+        "مربع بحث في المحفوظات يبحث فيما حفظته أنت فقط (filter:saved)",
+        "البحث في الرسائل يجد الكلمات داخل محادثاتك، ولا يقرأ المحادثات المشفّرة أبداً"
+      ]
+    },
+    "en": {
+      "title": "Search inside anything",
+      "items": [
+        "A search button on any profile searches only their posts",
+        "A search button in a community searches only inside it (in:)",
+        "A search box in Saved searches only what you saved (filter:saved)",
+        "Message search finds words inside your chats — encrypted chats are never read"
+      ]
+    }
+  },
+  {
+    "v": "2.129.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "البحث المتقدم",
+      "items": [
+        "زر «بحث متقدم»: اكتب الكلمات والعبارة والحساب والتاريخ والنوع، ويكتب لك أوامر البحث تلقائياً",
+        "ترى قبل البحث بالضبط ما سيُبحث عنه",
+        "«أو» حقيقية: react OR vue تجيب منشورات أي منهما",
+        "الذكاء يقرأ كلماتك فقط وليس الأوامر"
+      ]
+    },
+    "en": {
+      "title": "Advanced search",
+      "items": [
+        "«Advanced search»: fill in words, phrase, account, dates and type — the operators are written for you",
+        "See exactly what will be searched before you search",
+        "Real OR: react OR vue finds posts about either",
+        "AI reads your words only, not the operators"
+      ]
+    }
+  },
+  {
+    "v": "2.128.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "أوامر البحث المتقدمة",
+      "items": [
+        "from:@اسم أو من:اسم لمنشورات شخص معيّن، و@اسم داخل البحث للمنشورات التي تذكره",
+        "\"عبارة دقيقة\" و-كلمة لاستبعاد كلمة، و#وسم مع كلماتك",
+        "since: و until: (أو منذ: وحتى:) للتاريخ، وmin_faves: وmin_replies: للتفاعل",
+        "filter:media / questions / links / polls / articles وغيرها، وlang: وnear:",
+        "الأوامر تظهر كشرائح فوق النتائج"
+      ]
+    },
+    "en": {
+      "title": "Advanced search operators",
+      "items": [
+        "from:@name for one person's posts, and @name in a search for posts that mention them",
+        "\"exact phrase\", -word to exclude, #tag together with your words",
+        "since: and until: for dates, min_faves: and min_replies: for engagement",
+        "filter:media / questions / links / polls / articles and more, plus lang: and near:",
+        "Your operators show as chips above the results"
+      ]
+    }
+  },
+  {
+    "v": "2.127.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "تبويبات البحث مثل X",
+      "items": [
+        "«الأبرز» لأفضل النتائج و«الأحدث» لنفس النتائج من الأجدد",
+        "تبويب «وسائط» للمنشورات التي فيها صور أو فيديو",
+        "التبويبات تنزلق أفقياً على الجوال"
+      ]
+    },
+    "en": {
+      "title": "X-style search tabs",
+      "items": [
+        "«Top» for the best results and «Latest» for the same results newest first",
+        "A «Media» tab for posts with photos or video",
+        "Tabs scroll sideways on phones"
+      ]
+    }
+  },
+  {
+    "v": "2.126.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "البحث يجيب من التعليقات",
+      "items": [
+        "تحت كل سؤال في نتائج البحث تظهر أفضل إجابة: المعتمدة ✓ أو الأكثر إعجاباً",
+        "تلقى السؤال حتى لو بحثت بكلمات من إجابته",
+        "الأسئلة المُجابة تظهر قبل غير المُجابة"
+      ]
+    },
+    "en": {
+      "title": "Search answers from comments",
+      "items": [
+        "Under each question in search results you see its best answer: accepted ✓ or most liked",
+        "Find a question even by words from its answer",
+        "Answered questions show before unanswered ones"
+      ]
+    }
+  },
+  {
+    "v": "2.125.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "البحث بالمعنى",
+      "items": [
+        "البحث يفهم معنى سؤالك: «رجيم وتخسيس» يلقى منشور «كيف أنزل وزني» حتى بدون كلمات مشتركة",
+        "يفهم العربي والإنجليزي معاً في نفس البحث",
+        "نموذج فهم محلي داخل التطبيق، بدون إرسال بحثك لأي خدمة خارجية",
+        "يعرض النتائج القريبة فعلاً فقط بدل نتائج عشوائية",
+        "يبقى سريعاً حتى مع ملايين المنشورات"
+      ]
+    },
+    "en": {
+      "title": "Search by meaning",
+      "items": [
+        "Search understands what you mean: «diet and weight loss» finds «how do I lose weight» with no shared words",
+        "Arabic and English understood together in one search",
+        "A local understanding model inside the app — your searches go to no outside service",
+        "Shows only genuinely close results instead of random ones",
+        "Stays fast even with millions of posts"
+      ]
+    }
+  },
+  {
+    "v": "2.124.3",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "تصحيح إملائي أذكى",
+      "items": [
+        "التصحيح الإملائي ما عاد يبدّل كلمتك بكلمة بعيدة عنها"
+      ]
+    },
+    "en": {
+      "title": "Smarter spelling fixes",
+      "items": [
+        "Spelling correction no longer swaps your word for an unrelated one"
+      ]
+    }
+  },
+  {
+    "v": "2.124.2",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "البحث يقرأ كلمتك صح",
+      "items": [
+        "لا يعرض «بحثنا عن…» بكلمة خاطئة عندما تكون كلمتك معرّبة مثل «لابتوب»"
+      ]
+    },
+    "en": {
+      "title": "Search reads your word right",
+      "items": [
+        "No wrong «searched for…» note when you type an Arabic-written loanword like «لابتوب»"
+      ]
+    }
+  },
+  {
+    "v": "2.124.1",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "تحسينات على البحث",
+      "items": [
+        "إخفاء اقتراحات «هل تقصد» الخاطئة عندما يجد البحث النتيجة",
+        "البحث الجديد يعمل حتى لو بقيت عناصر قديمة قيد التحديث"
+      ]
+    },
+    "en": {
+      "title": "Search refinements",
+      "items": [
+        "No misleading «did you mean» when search already found results",
+        "The new search engine stays on while old items are being refreshed"
+      ]
+    }
+  },
+  {
+    "v": "2.124.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "بحث يفهم المعنى لا الكلمة فقط",
+      "items": [
+        "محرك بحث جديد على فهرس حقيقي يتحمل ملايين المنشورات بسرعة",
+        "يربط أي كلمة معرّبة بأصلها الإنجليزي من نطقها (كوبرنيتس = Kubernetes) بدون قوائم",
+        "يفهم الأخطاء الإملائية وصيغ الأفعال مثل «اتعلم» و«يتعلم»",
+        "لو ما وجد شيئاً يستعين بالذكاء الاصطناعي ليفهم سؤالك ثم يبحث من جديد",
+        "تصحيح أرقام الإصدارات وملاحظات «الجديد في التحديث»"
+      ]
+    },
+    "en": {
+      "title": "Search that understands meaning, not just words",
+      "items": [
+        "New search engine on a real index built for millions of posts",
+        "Matches any Arabic-written loanword to its English original by sound (no word lists)",
+        "Understands typos and verb forms",
+        "When nothing matches, AI reads your question and searches again",
+        "Fixed version numbers and update notes"
+      ]
+    }
+  },
+  {
+    "v": "2.123.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "أساس البحث الجديد",
+      "items": [
+        "فهرس بحث مقلوب جديد مع محلل عربي للبادئات واللواحق والجمع",
+        "دعم «أو» في البحث ونتائج أدق للأسئلة الطبيعية"
+      ]
+    },
+    "en": {
+      "title": "New search foundation",
+      "items": [
+        "New inverted search index with an Arabic analyzer",
+        "OR in search and better natural-question results"
+      ]
+    }
+  },
+  {
+    "v": "2.122.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "كل المنشورات صارت قابلة للبحث",
+      "items": [
+        "إصلاح منشورات لم تكن تظهر في البحث",
+        "البحث داخل نص المقالات وخيارات التصويت"
+      ]
+    },
+    "en": {
+      "title": "Every post is now searchable",
+      "items": [
+        "Fixed posts that never appeared in search",
+        "Search inside article bodies and poll options"
+      ]
+    }
+  },
+  {
+    "v": "2.121.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "البحث الذكي «اسأل الذكاء»",
+      "items": [
+        "اسأل البحث بكلامك ويجيبك من منشورات حقيقية مع مصادرها",
+        "فهم اللهجات وكلمات السؤال والتعليقات"
+      ]
+    },
+    "en": {
+      "title": "Smart search «Ask AI»",
+      "items": [
+        "Ask in your own words; answers come from real posts with sources",
+        "Understands dialects, question words and comments"
+      ]
+    }
+  },
+  {
+    "v": "2.120.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "ذكاء اصطناعي في لوحة المجتمع",
+      "items": [
+        "تقرير أسبوعي عن صحة المجتمع مع منشورات مرجعية",
+        "رأي الذكاء في البلاغات والمحتوى المعلّق والقرار للمشرف",
+        "مسودات القواعد ورسالة الترحيب"
+      ]
+    },
+    "en": {
+      "title": "AI in the community dashboard",
+      "items": [
+        "Weekly community health report with cited posts",
+        "AI opinion on reports and pending items; moderators decide",
+        "Drafts for rules and welcome message"
+      ]
+    }
+  },
+  {
+    "v": "2.119.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "«فاتك اليوم»: الطول والنبرة والاستماع",
+      "items": [
+        "اختر طول النشرة ونبرتها",
+        "زر «استمع» يقرأ النشرة بصوت عالٍ"
+      ]
+    },
+    "en": {
+      "title": "Daily brief: length, tone and listen",
+      "items": [
+        "Choose brief length and tone",
+        "«Listen» reads the brief aloud"
+      ]
+    }
+  },
+  {
+    "v": "2.118.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "«اسأل عن يومك» و«ليش رائج؟»",
+      "items": [
+        "اسأل عن آخر 24 ساعة ويجيبك من المنشورات فقط",
+        "شرح سبب رواج أي وسم مع أمثلة"
+      ]
+    },
+    "en": {
+      "title": "Ask about your day and why it's trending",
+      "items": [
+        "Ask about the last 24 hours, answered from posts only",
+        "Why a hashtag is trending, with examples"
+      ]
+    }
+  },
+  {
+    "v": "2.117.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "«نشرتك الذكية» في فاتك اليوم",
+      "items": [
+        "نشرة مقسمة: الأبرز، من تتابعهم، مجتمعاتك",
+        "كل نقطة مرتبطة بمنشورها الأصلي"
+      ]
+    },
+    "en": {
+      "title": "Your smart daily brief",
+      "items": [
+        "Sectioned brief: top, people you follow, your communities",
+        "Every point links to its source post"
+      ]
+    }
+  },
+  {
+    "v": "2.116.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "استوديو المبدع: خطّط لأسبوعك",
+      "items": [
+        "أفكار أسبوعية من أفضل منشوراتك",
+        "أفضل وقت للنشر وجدولة بتأكيدك",
+        "تحويل المنشور إلى سلسلة أو قصة أو ملخص"
+      ]
+    },
+    "en": {
+      "title": "Creator Studio: plan your week",
+      "items": [
+        "Weekly ideas from your best posts",
+        "Best time to post, scheduled only when you confirm",
+        "Repurpose a post into a thread, story or summary"
+      ]
+    }
+  },
+  {
+    "v": "2.115.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "استوديو المبدع: بعد النشر",
+      "items": [
+        "«اشرح أرقامي» بلغة بسيطة",
+        "ملخص التعليقات وردود مقترحة تعدّلها وترسلها بنفسك"
+      ]
+    },
+    "en": {
+      "title": "Creator Studio: after publishing",
+      "items": [
+        "«Explain my numbers» in plain words",
+        "Comment summary and suggested replies you edit and send"
+      ]
+    }
+  },
+  {
+    "v": "2.114.0",
+    "date": "2026-10-28",
+    "ar": {
+      "title": "استوديو المبدع: مساعد الكتابة",
+      "items": [
+        "عناوين ووصف ووسوم بضغطة",
+        "فحص قبل النشر وترجمة عربي/إنجليزي"
+      ]
+    },
+    "en": {
+      "title": "Creator Studio: writing helper",
+      "items": [
+        "Titles, descriptions and hashtags in one tap",
+        "Pre-publish check and Arabic/English translation"
+      ]
+    }
+  },
+  {
+    "v": "2.113.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: بطل جديد بتصميمنا وحركات حقيقية",
+      "items": [
+        "شخصية جديدة كاملة بهيكل بشري احترافي بدل الجندي القديم",
+        "بدلة تقنية رمادية داكنة بخطوط سماوية مضيئة عند الياقة والمعصمين",
+        "مشي وهرولة وجري سريع تنتقل بينها بسلاسة حسب ضغطك على العصا",
+        "إيماءات عند المهام: يصلح وهو جاثٍ، يلتقط الطرد، يهز رأسه عند النجاح",
+        "وقفات حيّة عند الوقوف (يكتّف يديه، يمسك الجوال، يتّكئ) ويتكلم بيديه في الحوار"
+      ]
+    },
+    "en": {
+      "title": "Nabd: our own new hero with real animations",
+      "items": [
+        "A brand-new professionally rigged hero replaces the old soldier",
+        "Dark graphite tech suit with glowing cyan collar and cuffs",
+        "Smooth walk, jog and sprint blending with how far you push the stick",
+        "Gestures on tasks: kneels to repair, picks up parcels, nods on success",
+        "Idle life (folds arms, checks phone, leans) and talks with his hands in dialogue"
+      ]
+    }
+  },
+  {
+    "v": "2.112.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: برج النواة الجديد بالكامل",
+      "items": [
+        "برج أطول بثلاث مرات تقريباً حول عمود طاقة سماوي يتوهّج وينبض",
+        "ثماني حلقات ذهبية وسماوية مزدوجة تدور حول البرج وتتمايل",
+        "تاج بأبراج حادة ومنارات حمراء تومض فوق القمة",
+        "قاعدة صناعية ضخمة بوحدات ونوافذ مضيئة وأنابيب طاقة",
+        "أشعة نور تنطلق من القاعدة للسماء",
+        "أول مبنى تقدر تدخله: بوابة بباب منزلق يفتح لما تقرب، وردهة فيها استقبال وشاشات وزجاج يطل على العمود"
+      ]
+    },
+    "en": {
+      "title": "Nabd: the Core tower, rebuilt",
+      "items": [
+        "A much taller tower around a pulsing cyan energy column",
+        "Eight double gold/cyan halo rings",
+        "Spire crown with blinking beacons",
+        "Heavy industrial podium",
+        "Light beams fanning into the sky",
+        "First walkable interior: sliding doors and a lobby facing the core"
+      ]
+    }
+  },
+  {
+    "v": "2.111.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: حركة الشخصية والكاميرا من جديد",
+      "items": [
+        "مشي وجري ينسابان بسلاسة حسب ضغطك على العصا، وأقدام ثابتة بلا انزلاق",
+        "ضغطة خفيفة = مشي، ضغطة كاملة = جري، ونقرتين على العصا مع الإمساك = ركض سريع",
+        "الشخصية تميل في المنعطفات وللأمام مع الانطلاق، وتلتفت بسرعة من الوقوف",
+        "صوت خطوات حقيقي، ورشّة ماء لما الأرض مبلولة",
+        "الكاميرا تلحق خلفك تلقائياً بهدوء، بزاوية فوق الكتف",
+        "ما عاد تقفز الكاميرا عند الجدران: تقترب فوراً وترجع بنعومة",
+        "تكبير وتصغير بإصبعين، ودوران الكاميرا بانسياب مع السحب"
+      ]
+    },
+    "en": {
+      "title": "Nabd: character movement & camera rebuilt",
+      "items": [
+        "Smooth walk-to-run blending with planted feet",
+        "Light push walks, full push runs, double-tap-hold sprints",
+        "Body leans into turns",
+        "Footstep sounds with wet splashes",
+        "Gentle auto-follow over-the-shoulder camera",
+        "No more camera popping at walls",
+        "Pinch to zoom and smooth flick orbit"
+      ]
+    }
+  },
+  {
+    "v": "2.110.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: نظام جودة جديد وأرضية واقعية",
+      "items": [
+        "خيار «تلقائي» يقيس جهازك ويختار، واختيارك اليدوي يثبت ولا يتغير",
+        "«فائقة» تشغّل دقة شاشتك الكاملة مع ظلال بعيدة وكل أعمدة الإنارة حقيقية",
+        "فروق واضحة بين المستويات في الدقة والظلال والإضاءة والتفاصيل ومدى الرؤية",
+        "عرض الدقة الحالية وعدد الإطارات داخل الإعدادات",
+        "أرضية واقعية: تشققات وترقيع وبقع زيت وآثار عجلات وبرك ماء تعكس الأضواء",
+        "أغطية صرف حديدية مفصّلة وبخار أنعم يتمايل مع الهواء ومصارف أمطار"
+      ]
+    },
+    "en": {
+      "title": "Nabd: new quality system & realistic ground",
+      "items": [
+        "Auto mode benchmarks your device; manual choices now stick",
+        "Ultra renders at your screen's full resolution with long shadows and every street lamp lit",
+        "Clear differences between levels",
+        "Live resolution and FPS in settings",
+        "Realistic ground: cracks, patches, oil, tyre tracks and reflective puddles",
+        "Detailed cast-iron manholes, softer drifting steam and storm drains"
+      ]
+    }
+  },
+  {
+    "v": "2.109.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: إعدادات الجودة ومبانٍ أوقعية",
+      "items": [
+        "قائمة إعدادات جديدة: جودة منخفضة ومتوسطة وعالية وفائقة",
+        "تخفيض تلقائي للجودة إذا ثقلت اللعبة، وعدّاد الإطارات وحساسية الكاميرا",
+        "أبراج زجاجية ومبانٍ سكنية بنوافذ تنور بالليل",
+        "لوحات محلات مضيئة حقيقية ولوحات إعلانات فوق الأسطح",
+        "سيارات بطلاء لامع وأنوار أمامية، وحركة سير أكثر"
+      ]
+    },
+    "en": {
+      "title": "Nabd: quality settings & realistic buildings",
+      "items": [
+        "New settings menu: Low, Medium, High and Ultra quality",
+        "Auto quality, FPS counter and camera sensitivity",
+        "Glass office towers and apartment blocks with lit windows at night",
+        "Real backlit shop signs and rooftop billboards",
+        "Glossy cars with headlights and more traffic"
+      ]
+    }
+  },
+  {
+    "v": "2.108.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: العالم 2.0",
+      "items": [
+        "دورة نهار وليل حقيقية: شروق وظهر وغروب وليل",
+        "طقس متغير: صحو وغائم وممطر مع أرض مبلولة تعكس الأضواء",
+        "سماء جديدة بالشمس والقمر والنجوم والغيوم",
+        "شوارع أكثر واقعية: أرصفة وأشجار وأعمدة إنارة ومقاعد ومحلات مضيئة",
+        "مبانٍ بتفاصيل معمارية وانعكاسات حقيقية على الزجاج والمعدن"
+      ]
+    },
+    "en": {
+      "title": "Nabd: World 2.0",
+      "items": [
+        "Real day/night cycle",
+        "Changing weather: clear, cloudy and rain with wet reflective streets",
+        "New sky with sun, moon, stars and clouds",
+        "Realistic streets: kerbs, trees, street lamps, benches, lit shopfronts",
+        "Detailed buildings and real reflections"
+      ]
+    }
+  },
+  {
+    "v": "2.107.4",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: التحديثات توصل فوراً",
+      "items": [
+        "الجوال صار يحمّل آخر نسخة من اللعبة دائماً بدل نسخة مخزنة قديمة"
+      ]
+    },
+    "en": {
+      "title": "Nabd: updates arrive instantly",
+      "items": [
+        "Phones always load the latest game build instead of a stale cached one"
+      ]
+    }
+  },
+  {
+    "v": "2.107.3",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: اتجاه صحيح وواجهة أوضح",
+      "items": [
+        "الشخصية تواجه اتجاه المشي بدل ما تمشي للخلف",
+        "كل الأزرار والبطاقات في اليمين وداخل الشاشة، وزر «تفاعل» يظهر عند المهمة",
+        "نصوص وأيقونات أوضح بدقة أعلى وحواف مقروءة",
+        "ألوان العالم أغنى وتباين أعلى وضباب أقل"
+      ]
+    },
+    "en": {
+      "title": "Nabd: correct facing, clearer HUD",
+      "items": [
+        "Hero faces where it walks",
+        "All HUD on the right and on-screen; Interact button shows at missions",
+        "Sharper text and icons",
+        "Richer colours, more contrast, less haze"
+      ]
+    }
+  },
+  {
+    "v": "2.107.2",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: تحكّم أسهل بالإصبع",
+      "items": [
+        "عصا المشي أكبر وأسهل ولا تلفّ الكاميرا بالغلط",
+        "أزرار المهارات والخروج انتقلت لليمين وتستجيب لأول لمسة",
+        "المس بطاقة الهدف لتمشي الشخصية إليه تلقائياً"
+      ]
+    },
+    "en": {
+      "title": "Nabd: easier touch controls",
+      "items": [
+        "Bigger, easier walk stick that no longer spins the camera",
+        "Skills and Exit moved to the right and respond on first tap",
+        "Tap the objective card to auto-walk to it"
+      ]
+    }
+  },
+  {
+    "v": "2.107.1",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: شاشة التحميل ما تتوقف",
+      "items": [
+        "شريط التحميل صار يتقدّم بالوقت ويختفي فور جاهزية اللعبة حتى على الجوالات البطيئة"
+      ]
+    },
+    "en": {
+      "title": "Nabd: loading screen no longer stalls",
+      "items": [
+        "The loading bar is time-based and closes as soon as the game is ready, even on slow phones"
+      ]
+    }
+  },
+  {
+    "v": "2.107.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: شاشة تحميل جديدة وأداء أخف على الجوال",
+      "items": [
+        "شاشة تحميل سينمائية بخلفية حيّ النواة وشريط من 0 إلى 100٪ ونصائح تتبدّل",
+        "وضع أداء خاص للجوال يمنع تجمّد اللعبة ويحافظ على سلاسة الحركة"
+      ]
+    },
+    "en": {
+      "title": "Nabd: new loading screen, lighter on phones",
+      "items": [
+        "A cinematic loading screen with a 0–100% bar and rotating tips",
+        "A phone performance mode that stops the game from freezing"
+      ]
+    }
+  },
+  {
+    "v": "2.106.1",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "إصلاح حركة الشخصية في «نبض النواة»",
+      "items": [
+        "أي لمسة على الشاشة تكمّل الحوار، فتتحرك الشخصية مباشرة على الجوال",
+        "حماية تلقائية تمنع تجمّد الشخصية"
+      ]
+    },
+    "en": {
+      "title": "Nabd: hero movement fix",
+      "items": [
+        "Any tap now advances dialogue so the hero moves right away on phones",
+        "Auto-safety that keeps the hero from freezing"
+      ]
+    }
+  },
+  {
+    "v": "2.106.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "«نبض النواة»: شكل جديد وأداء أسرع",
+      "items": [
+        "شخصية واقعية بحركات مشي وجري بدل الشخصية المكعبة",
+        "عالم أجمل: واجهات مبانٍ ليلية حقيقية، أسفلت مبلل، سيارات تتحرك في الشوارع والسماء",
+        "إصلاح التعليق على الجوال: دمج مجسمات العالم وخفض الحمل تلقائياً إذا ثقل الجهاز"
+      ]
+    },
+    "en": {
+      "title": "«Nabd»: new look, smoother play",
+      "items": [
+        "A realistic animated hero with walk and run instead of the blocky one",
+        "A better-looking world: real night facades, wet asphalt, moving street and flying cars",
+        "Fixed stutter on phones: merged world geometry and automatic quality scaling"
+      ]
+    }
+  },
+  {
+    "v": "2.105.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "لعبة «نبض النواة»",
+      "items": [
+        "لعبة جديدة ثلاثية الأبعاد بمحرك Godot: حي مستقبلي سنة 2077 وأنت تنقذ نواة المدينة مع الروبوت بِت",
+        "الفصل الأول «الوردية الأولى»: إصلاح الأنابيب، توصيل الطرود، تشغيل الألواح الشمسية، مهارات ومستويات",
+        "افتحها من «المزيد» ← «نبض النواة»، تعمل بشاشة كاملة على الجوال والكمبيوتر"
+      ]
+    },
+    "en": {
+      "title": "«Nabd: The Core» game",
+      "items": [
+        "A new 3D Godot game: a 2077 floating district where you save the city's core with your robot Bit",
+        "Chapter 1 «First Shift»: fix pipes, deliver parcels, power solar panels, skills and levels",
+        "Open it from More → Nabd, full screen on phone and desktop"
+      ]
+    }
+  },
+  {
+    "v": "2.104.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "إزالة اللعبة مؤقتاً",
+      "items": [
+        "أزيلت لعبة المدينة الرقمية بالكامل تمهيداً لبناء لعبة جديدة احترافية بقصة جديدة",
+        "رصيد مجتمع كوين والتعدين والمحفظة تبقى كما هي في التطبيق"
+      ]
+    },
+    "en": {
+      "title": "Game removed for now",
+      "items": [
+        "The Digital City game was removed entirely, ahead of a brand-new professional game with a new story",
+        "Your Mujtama Coin balance, mining and wallet stay as they are in the app"
+      ]
+    }
+  },
+  {
+    "v": "2.103.0",
+    "date": "2026-10-27",
+    "ar": {
+      "title": "عالم بكسل 2D",
+      "items": [
+        "المدينة الرقمية صارت بكسل آرت بمنظور علوي: المقدمة والشقة والشارع",
+        "نفس القصة والحوارات والحفظ والمهام، والتحكم باللمس والعصا والكيبورد",
+        "المرحلة الخامسة: لوحة الصيانة وأدلة الطابق 40 ونافذة 60 ثانية",
+        "تقدر ترجع للعالم ثلاثي الأبعاد من الإعدادات متى شئت"
+      ]
+    },
+    "en": {
+      "title": "A 2D pixel world",
+      "items": [
+        "The Digital City is now top-down pixel art: the prologue, the apartment and the street",
+        "Same story, dialogue, saves and missions, with touch, stick and keyboard controls",
+        "Phase 5: the maintenance panel, the floor-40 evidence and a 60-second window",
+        "Switch back to the 3D world from Settings any time"
+      ]
+    }
+  },
+  {
+    "v": "2.102.0",
+    "date": "2026-10-26",
+    "ar": {
+      "title": "قصة اللعبة: المدخل المحظور",
+      "items": [
+        "مدخل خدمة مقيّد بجانب برج MJT تستخدم عنده سجل يوسف",
+        "سلمى تفتح لك من الداخل، واختر سؤالك لها",
+        "افحص سجل الإلغاء مع صدى واكتشف المرجع المخفي للطابق 40"
+      ]
+    },
+    "en": {
+      "title": "Game story: The Forbidden Entrance",
+      "items": [
+        "A restricted service entrance beside the MJT Tower where you use Yousuf's record",
+        "Salma opens it from inside — choose what to ask her",
+        "Examine the revocation record with Sada and find the hidden floor-40 reference"
+      ]
+    }
+  },
+  {
+    "v": "2.101.1",
+    "date": "2026-10-26",
+    "ar": {
+      "title": "طريق واضح للإشارة",
+      "items": [
+        "سهم اتجاه أسفل الشاشة يبيّن مكان المحطة القديمة ومسافتها",
+        "المس السهم أو الهدف ليمشي بك اللاعب إلى المحطة تلقائياً",
+        "عمود ضوء فوق المحطة وخط مضيء على الأرض يدلّانك عليها"
+      ]
+    },
+    "en": {
+      "title": "A clear way to the signal",
+      "items": [
+        "A direction arrow at the bottom shows where the old terminal is and how far",
+        "Tap the arrow or the goal to walk there automatically",
+        "A light beam over the terminal and a glowing trail lead you to it"
+      ]
+    }
+  },
+  {
+    "v": "2.101.0",
+    "date": "2026-10-26",
+    "ar": {
+      "title": "السوق السفلي",
+      "items": [
+        "صدى تكشف مصدراً قديماً غير مسجّل تحت الشارع",
+        "قابل أبو ناصر، تاجر القطع القديمة عند درج السوق السفلي",
+        "اختر: تُريه المفتاح أم تسأله عن الإشارة؟ لكل طريق حوار مختلف",
+        "سجل يوسف يقودك إلى مدخل الخدمة المقيّد في برج MJT"
+      ]
+    },
+    "en": {
+      "title": "The Underground Market",
+      "items": [
+        "Sada finds an old unregistered source beneath the street",
+        "Meet Abu Nasser, the old-parts dealer at the market stairs",
+        "Choose: show him the key or ask about the signal — each way plays differently",
+        "Yousuf's record points to the MJT Tower's restricted service entrance"
+      ]
+    }
+  },
+  {
+    "v": "2.100.0",
+    "date": "2026-10-26",
+    "ar": {
+      "title": "الإشارة الأولى",
+      "items": [
+        "بعد سلمى، تنبض الإشارة من محطة قديمة على رصيف الشارع",
+        "قرّب مفتاح 40 من الشاشة لتسمع جزءاً من تسجيل يوسف",
+        "تعرّف على صدى: ذكاء اصطناعي بذاكرة مقطّعة يسأل عن الطابق الأربعين",
+        "هدف جديد يعيدك إلى برج MJT، ومهمة جديدة بخبرة محفوظة على الخادم"
+      ]
+    },
+    "en": {
+      "title": "The First Signal",
+      "items": [
+        "After Salma, the signal pulses from an old terminal on the street",
+        "Hold key 40 to the screen to hear a fragment of Yousuf's recording",
+        "Meet Sada: an AI with fragmented memories asking about the fortieth floor",
+        "A new objective leads back to the MJT Tower, plus a new server-saved XP mission"
+      ]
+    }
+  },
+  {
+    "v": "2.99.0",
+    "date": "2026-10-26",
+    "ar": {
+      "title": "الموسم الأول: الإشارة",
+      "items": [
+        "مقدمة سينمائية حية: القرية، رسالة يوسف، مفتاح 40، القطار والمدينة",
+        "سلمى عند باب برج MJT تكشف سرّ يوسف والطابق الأربعين",
+        "مهام وخبرة ومستويات محفوظة على الخادم",
+        "حركة كاميرا أنعم حول البرج"
+      ]
+    },
+    "en": {
+      "title": "Season 1: The Signal",
+      "items": [
+        "A live cinematic prologue: the village, Yousuf's message, key 40, the train and the city",
+        "Salma at the MJT Tower door reveals Yousuf's secret and the 40th floor",
+        "Missions, XP and levels saved on the server",
+        "Smoother camera around the tower"
+      ]
+    }
+  },
+  {
+    "v": "2.98.0",
+    "date": "2026-10-25",
+    "ar": {
+      "title": "غرفة أجمل",
+      "items": [
+        "الغرفة بمحرك ثلاثي الأبعاد جديد بخامات واقعية وضوء القمر وظلال حقيقية",
+        "أرضية خشب لامعة، ستائر ومعادن أوضح، ومكتب حاسوب أجمل",
+        "كل شيء كما هو: النافذة، الحاسوب MJT OS، الباب والمهام"
+      ]
+    },
+    "en": {
+      "title": "A nicer room",
+      "items": [
+        "The room runs on a new 3D engine with realistic materials, moonlight and real shadows",
+        "Glossy oak floor, clearer curtains and metal, and a better computer desk",
+        "Everything else stays: the window, MJT OS computer, the door and quests"
+      ]
+    }
+  },
+  {
+    "v": "2.97.0",
+    "date": "2026-10-25",
+    "ar": {
+      "title": "شارع أجمل وبرج أوضح",
+      "items": [
+        "الشارع والبرج بمحرك ثلاثي الأبعاد جديد بإضاءة غروب وظلال وانعكاسات",
+        "سيارات بمقاس حقيقي بمصابيح أمامية وخلفية، ومبانٍ متنوعة ومحلات ومظلات",
+        "لافتة MJT واضحة بالعربي والإنجليزي، ومدخل برج بأبواب زجاجية وأعمدة ذهبية"
+      ]
+    },
+    "en": {
+      "title": "A better street and a clearer tower",
+      "items": [
+        "The street and tower run on a new 3D engine with sunset light, shadows and reflections",
+        "Real-size cars with head and tail lamps, varied buildings, shops and awnings",
+        "A clear MJT sign in Arabic and English, and a tower entrance with glass doors and gold columns"
+      ]
+    }
+  },
+  {
+    "v": "2.96.0",
+    "date": "2026-10-24",
+    "ar": {
+      "title": "برج مجتمع كوين بشاشة جديدة",
+      "items": [
+        "داخل البرج شاشة لعبة بنمط الحاسوب التقني بدل الصفحة القديمة",
+        "رصيدك يظهر أول ما تدخل مع عملة ذهبية وعدّاد وحد مكافآت اليوم",
+        "الرصيد والمحفظة والسجلات والتعدين في مكان واحد داخل البرج"
+      ]
+    },
+    "en": {
+      "title": "A new screen inside the MJT tower",
+      "items": [
+        "The tower opens a game screen in the MJT OS style instead of the old page",
+        "Your balance shows the moment you walk in, with a gold coin, a count-up and today's reward cap",
+        "Balance, wallet, records and mining in one place inside the tower"
+      ]
+    }
+  },
+  {
+    "v": "2.95.0",
+    "date": "2026-10-24",
+    "ar": {
+      "title": "شارع المدينة صار حيًّا",
+      "items": [
+        "عماير على جانبي الشارع: أبراج زجاجية، مبانٍ حجرية، وبيوت حجازية برواشين",
+        "محلات بلافتات عربية مضيئة: مقهى، مخبز، بقالة، صيدلية، عطور، مكتبة",
+        "نخيل وأشجار في أحواض مضاءة، وناس يمشون على الرصيف ويتوقفون لك"
+      ]
+    },
+    "en": {
+      "title": "The city street comes alive",
+      "items": [
+        "Buildings line the street: glass towers, stone blocks and Hijazi houses with rawashin",
+        "Shops with glowing Arabic signs: café, bakery, market, pharmacy, oud, books",
+        "Palms and trees in lit planters, and people walking the pavements who stop for you"
+      ]
+    }
+  },
+  {
+    "v": "2.94.0",
+    "date": "2026-10-24",
+    "ar": {
+      "title": "اخرج من غرفتك إلى المدينة",
+      "items": [
+        "بعد إكمال أهداف الغرفة يفتح الباب وينتقل بك إلى شارع المدينة",
+        "امشِ في الشارع حتى برج MJT وادخله، ثم ارجع لغرفتك",
+        "الغرفة والشارع صارا مشهدين منفصلين: انتقال أخف وبدون تعليق"
+      ]
+    },
+    "en": {
+      "title": "Step out of your room into the city",
+      "items": [
+        "Finish the room goals and the door opens onto the city street",
+        "Walk up the street to the MJT tower, go in, then head back home",
+        "Room and street are now separate scenes: lighter transitions, no stalls"
+      ]
+    }
+  },
+  {
+    "v": "2.89.0",
+    "date": "2026-10-24",
+    "ar": {
+      "title": "لعبة مدينة مجتمع",
+      "items": [
+        "المدينة صارت لعبة ثلاثية الأبعاد: شاشة بداية، اختيار شخصيتك واسمك، وغرفتك الخاصة",
+        "تحرّك بعصا التحكم أو لوحة المفاتيح، تحدّث، وتابع أهداف القصة",
+        "الحاسوب ومحطة التعدين والمحفظة تفتح من داخل اللعبة، ويُحفظ تقدمك"
+      ]
+    },
+    "en": {
+      "title": "The Mujtama city game",
+      "items": [
+        "The city is now a 3D game: title screen, pick your character and name, and your own room",
+        "Move with the joystick or keyboard, talk, and follow story objectives",
+        "The computer, mining station and wallet open inside the game, and your progress is saved"
+      ]
+    }
+  },
+  {
+    "v": "2.87.0",
+    "date": "2026-10-24",
+    "ar": {
+      "title": "التعدين اليومي في مجتمع كوين",
+      "items": [
+        "ابدأ دورة تعدين مدتها 24 ساعة واكسب 5 MJT، مع عدّاد حي يرتفع أمامك",
+        "مكافأة دخول يومية 1 MJT تُضاف تلقائياً، مع سلسلة الأيام المتتالية",
+        "محطات مجتمع كوين والمحفظة صارت صفحات كاملة تفتح فوراً بدون نوافذ منبثقة"
+      ]
+    },
+    "en": {
+      "title": "Daily mining in Mujtama Coin",
+      "items": [
+        "Start a 24-hour mining cycle and earn 5 MJT, with a live counter rising as you watch",
+        "A daily 1 MJT sign-in reward, added automatically, with your day streak",
+        "Mujtama Coin stations and the wallet are now full pages that open instantly, no pop-ups"
+      ]
+    }
+  },
+  {
+    "v": "2.86.1",
+    "date": "2026-10-23",
+    "ar": {
+      "title": "محفظة جديدة وتنقل أسلس في مجتمع كوين",
+      "items": [
+        "اختيار الشخصية يتبدل فوراً في المدينة",
+        "محطات مجتمع كوين تنفتح كلوحة فوق القاعة دون شاشة تحميل أو تغيير صفحة، وتبقى شخصيتك في مكانها",
+        "مشي أسرع بين المحطات",
+        "المحفظة من جديد: بطاقة رصيد، إرسال واستقبال، آخر من أرسلت إليهم، تحقق مباشر من المستلم، مبالغ سريعة و«الأقصى»، شريط حد اليوم، مراجعة قبل التأكيد وإيصال نجاح",
+        "استقبال برمز QR واسم المستخدم مع زر نسخ"
+      ]
+    },
+    "en": {
+      "title": "A new wallet and smoother MJT Coin hall",
+      "items": [
+        "Character choice now switches instantly in the city",
+        "MJT Coin stations open as a panel over the hall, with no loader or page change; your character stays put",
+        "Faster walking between stations",
+        "Rebuilt wallet: balance card, send and receive, recent people, live recipient check, quick amounts and Max, daily limit bar, review step and receipt",
+        "Receive with a QR code and your username, with a copy button"
+      ]
+    }
+  },
+  {
+    "v": "2.86.0",
+    "date": "2026-10-23",
+    "ar": {
+      "title": "المدينة تملأ الشاشة",
+      "items": [
+        "شخصيات عصرية جديدة: صاحب الهودي، الكاجوال، رجل الأعمال، الكاجوال النسائية، سيدة الأعمال",
+        "اختيارك القديم للشخصية ينتقل تلقائياً إلى أقرب شخصية عصرية",
+        "صوت المدينة: أجواء ليلية هادئة، خطوات أثناء المشي، ورنّة عند دخول المباني، مع زر كتم يتذكر اختيارك",
+        "زر ملء الشاشة لتجربة المدينة كاملة",
+        "الشريط السفلي يختفي داخل المدينة ويعود عند الخروج منها",
+        "أزرار المدينة أوضح وأنسب للجوال"
+      ]
+    },
+    "en": {
+      "title": "The city fills the screen",
+      "items": [
+        "New modern characters: Hoodie, Casual, Suit, Casual (F), Business (F)",
+        "Your old character pick moves to the closest modern look automatically",
+        "City sound: a calm night ambience, footsteps while walking and a chime at doors, with a mute button that remembers",
+        "A full-screen button for the whole city experience",
+        "The bottom bar hides inside the city and returns when you leave",
+        "Clearer, phone-friendly city buttons"
+      ]
+    }
+  },
+  {
+    "v": "2.85.0",
+    "date": "2026-10-23",
+    "ar": {
+      "title": "قاعات مدينة المجتمع الرقمية",
+      "items": [
+        "ست قاعات جديدة داخل المدينة: ساحة المجتمعات، استوديو فيديوتك، برج العمل الحر، أكاديمية المدينة، سوق المدينة، حي الأعمال المحلية",
+        "كل قاعة تعرض بياناتك الحقيقية بتصميم المدينة، والتفاصيل تفتح داخل المدينة نفسها",
+        "شريط رصيد MJT أعلى خريطة المدينة يفتح قاعة الرصيد مباشرة",
+        "دليل المدينة أسفل الخريطة يعرّفك بكل مبنى وقاعاته",
+        "مباني السجلات والتعدين والمحفظة صارت تفتح قاعات MJT الخاصة بها",
+        "بطاقات نيون جديدة بمؤشرات وأشرطة تقدم ولون خاص لكل مبنى، بالعربية والإنجليزية",
+        "صفحة «سجل الإصدارات» الثابتة: تجد فيها ما تغيّر في كل إصدار متى ما رجعت لها"
+      ]
+    },
+    "en": {
+      "title": "Digital City halls",
+      "items": [
+        "Six new halls inside the city: Communities Square, Vidtik Studio, Freelance Tower, City Academy, City Market, Local Business District",
+        "Each hall shows your real data in the city's design, and details open inside the city",
+        "An MJT balance bar on top of the city map opens the balance hall",
+        "A city guide under the map explains every building and its halls",
+        "The Records, Mining and Wallet buildings now open their MJT halls",
+        "New neon cards with stats, progress bars and a color per building, in Arabic and English",
+        "A permanent Release history page: see what changed in every version anytime"
+      ]
+    }
+  },
+  {
+    "v": "2.84.0",
+    "date": "2026-10-23",
+    "ar": {
+      "title": "مدينة المجتمع الرقمية",
+      "items": [
+        "مدينة المجتمع صارت صفحة مستقلة تدخلها من «المزيد»",
+        "قاعة MJT داخل المدينة: الرصيد، السجل، التحويل، الكسب، والإحصاءات ببياناتك الحقيقية",
+        "المباني التي لم تكتمل تظهر بعلامة «قيد البناء»"
+      ]
+    },
+    "en": {
+      "title": "Digital Community City",
+      "items": [
+        "The community city is now its own page, opened from More",
+        "MJT hall inside the city: balance, history, send, earn and stats with your real data",
+        "Buildings not ready yet show «Under construction»"
+      ]
+    }
+  },
+  {
+    "v": "2.83.0",
+    "date": "2026-10-23",
+    "ar": {
+      "title": "أساس المدينة الرقمية",
+      "items": [
+        "خريطة مدينة نيون بلافتات عربية حيّة وطريق مضيء",
+        "اختيار شخصيتك في المدينة وحفظها في حسابك",
+        "قاعة خزنة MJT ببوابة متحركة"
+      ]
+    },
+    "en": {
+      "title": "Digital city foundation",
+      "items": [
+        "A neon city map with live Arabic signs and a glowing route",
+        "Pick your city character, saved to your account",
+        "MJT vault hall with an animated portal door"
+      ]
+    }
+  },
+  {
+    "v": "2.82.0",
+    "date": "2026-10-23",
+    "ar": {
+      "title": "فيديوتك وتحسينات المقاطع",
+      "items": [
+        "قسم المقاطع صار اسمه «فيديوتك»",
+        "وضع توفير البيانات يشغّل المقاطع بجودة 360p ويوفّر أكثر",
+        "المقاطع التالية تتجهّز مسبقًا فتفتح أسرع",
+        "فصول داخل الفيديوهات الطويلة للتنقل السريع",
+        "إصلاح أزرار مركز الأمان: إضافة مفتاح الدخول وتسجيل الخروج من الجلسات"
+      ]
+    },
+    "en": {
+      "title": "Vidtik and clip improvements",
+      "items": [
+        "The clips section is now called Vidtik",
+        "Data saver plays clips at 360p to save more",
+        "Upcoming clips are prepared ahead so they open faster",
+        "Chapters in long videos for quick jumping",
+        "Security center buttons fixed: adding a passkey and signing out sessions"
+      ]
+    }
+  },
+  {
+    "v": "2.81.0",
+    "date": "2026-10-22",
+    "ar": {
+      "title": "تطبيق أخف وأسرع",
+      "items": [
+        "أول مقطع في فيديوتك يفتح مرة واحدة فقط بدل مرتين",
+        "التطبيق يفتح أسرع: أجزاء الإعدادات وشاشات إضافية تُحمّل عند الحاجة فقط",
+        "صور التطبيق أخف بأكثر من النصف بنفس الجودة",
+        "المقاطع لا تُخزّن على جوالك بعد مشاهدتها، فيبقى التخزين أخف"
+      ]
+    },
+    "en": {
+      "title": "Lighter and faster",
+      "items": [
+        "The first Vidtik clip opens once instead of twice",
+        "Faster start: settings and extra screens load only when needed",
+        "App images are less than half the size at the same quality",
+        "Clips are no longer kept in your phone's storage after watching"
+      ]
+    }
+  },
+  {
+    "v": "2.79.0",
+    "date": "2026-10-22",
+    "ar": {
+      "title": "حماية الحساب",
+      "items": [
+        "سجل نشاط الأمان في مركز الأمان: كل دخول من جهاز جديد وكل تغيير مهم في حسابك",
+        "تنبيه فوري إذا تكررت محاولات دخول فاشلة على حسابك",
+        "الدخول عبر Pi يُعدّ تحققاً قوياً",
+        "تنبيه عند قرب نفاد الرموز الاحتياطية"
+      ]
+    },
+    "en": {
+      "title": "Account protection",
+      "items": [
+        "Security activity in the Security center: every new-device sign-in and important account change",
+        "An instant alert when failed sign-in attempts repeat on your account",
+        "Signing in with Pi counts as strong verification",
+        "A reminder when your backup codes are running low"
+      ]
+    }
+  },
+  {
+    "v": "2.78.0",
+    "date": "2026-10-22",
+    "ar": {
+      "title": "تحدي الأسبوع في فيديوتك",
+      "items": [
+        "كل أسبوع تحدٍّ جديد بوسم واحد — انشر لقطة بالوسم فتدخل المنافسة تلقائياً",
+        "صفحة للتحدي فيها الفكرة والوقت المتبقي وترتيبك وأفضل اللقطات",
+        "زر «شارك بلقطة» يفتح المحرر والوسم مكتوب جاهز",
+        "الفائزون الثلاثة يظهرون على منصة التتويج ويصلهم إشعار"
+      ]
+    },
+    "en": {
+      "title": "Weekly challenge on Vidtik",
+      "items": [
+        "A new hashtag challenge every week — post a clip with the hashtag to enter",
+        "A challenge page with the idea, time left, your rank and the top clips",
+        "“Join with a clip” opens the editor with the hashtag ready",
+        "The top three get a podium and a notification"
+      ]
+    }
+  },
+  {
+    "v": "2.77.0",
+    "date": "2026-10-22",
+    "ar": {
+      "title": "مركز الذكاء: اربط حسابك في الذكاء الاصطناعي",
+      "items": [
+        "ربط OpenRouter بضغطة واحدة عبر تسجيل دخول رسمي آمن",
+        "ربط Gemini وGroq وOpenAI وClaude وDeepSeek وMistral وGrok بمفتاحك",
+        "مفاتيحك محفوظة مشفّرة ولا تُعرض مرة أخرى",
+        "اختر النموذج وحادث مباشرة دون حفظ نصوص محادثتك"
+      ]
+    },
+    "en": {
+      "title": "AI Hub: link your own AI account",
+      "items": [
+        "One-tap OpenRouter linking with secure official sign-in",
+        "Link Gemini, Groq, OpenAI, Claude, DeepSeek, Mistral and Grok with your key",
+        "Your keys are stored encrypted and never shown again",
+        "Pick a model and chat right away; your chat text isn't stored"
+      ]
+    }
+  },
+  {
+    "v": "2.76.0",
+    "date": "2026-10-22",
+    "ar": {
+      "title": "روابط فيديوتك: من الفيديو إلى الفعل مباشرة",
+      "items": [
+        "اربط فيديوك بمجتمع تديره أو فعالية قادمة أو دورة، إضافة إلى المنتج والوظيفة",
+        "«اسأل البائع» من فيديو المنتج: تُفتح المحادثة ومعها رسالة جاهزة",
+        "«قدّم الآن» من فيديو الوظيفة: تفتح صفحة التقديم مباشرة",
+        "«ذكّرني» على فيديو الفعالية: تذكير قبل موعدها بساعة",
+        "عدد نقرات المشاهدين على رابط فيديوك يظهر لك وحدك",
+        "«يظهر في فيديوتك» في صفحة المنتج والوظيفة: الفيديوهات التي تعرضها",
+        "ثبّت فيديو تعريفياً أعلى ملفك في فيديوتك"
+      ]
+    },
+    "en": {
+      "title": "Vidtik links: from video to action",
+      "items": [
+        "Link your video to a community you run, an upcoming event or a course, as well as a product or job",
+        "“Ask the seller” from a product video opens the chat with a ready message",
+        "“Apply now” from a job video opens the application straight away",
+        "“Remind me” on an event video: a reminder an hour before it starts",
+        "See how many viewers tapped your video's link (only you see it)",
+        "“Featured on Vidtik” on product and job pages shows the videos that feature them",
+        "Pin an intro video to the top of your Vidtik profile"
+      ]
+    }
+  },
+  {
+    "v": "2.75.0",
+    "date": "2026-10-21",
+    "ar": {
+      "title": "فيديوتك: محرر وملف صانع جديدان",
+      "items": [
+        "«لقطات» صار اسمها «فيديوتك»، ومقاطعك القديمة باقية كما هي",
+        "محرر فيديوتك بملء الشاشة: اختر من الجهاز أو صوّر، وصف ووسوم، غلاف تختاره، وربط منتج أو وظيفة",
+        "رفع يتحمّل انقطاع الشبكة ويُكمل من حيث توقف",
+        "ملف صانع فيديوتك: شبكة مقاطعه، المتابعة، والأرقام في صفحة واحدة",
+        "جودة أعلى من أول ظهور حسب سرعة اتصالك، وتجهيز المقطع التالي مسبقاً لتمرير أسلس",
+        "في محرر المنشورات: «انشر في فيديوتك» بدل «فيديو قصير»"
+      ]
+    },
+    "en": {
+      "title": "Vidtik: new editor and creator profile",
+      "items": [
+        "Clips is now Vidtik, and your existing videos stay as they are",
+        "Full-screen Vidtik editor: pick from your device or record, caption and hashtags, choose a cover, link a product or job",
+        "Uploads survive network drops and resume where they stopped",
+        "Vidtik creator profile: their video grid, Follow, and counts on one page",
+        "Sharper from the first frame based on your connection, with the next video prepared ahead for smoother scrolling",
+        "In the post composer: “Post to Vidtik” replaces “Short video”"
+      ]
+    }
+  },
+  {
+    "v": "2.74.0",
+    "date": "2026-10-21",
+    "ar": {
+      "title": "ادعم صانع اللقطة بمجتمع كوين",
+      "items": [
+        "أرسل إكرامية MJT من اللقطة نفسها دون مغادرتها: 5 أو 10 أو 25 أو 50 أو مبلغ تختاره",
+        "رسالة قصيرة اختيارية، وخيار الإرسال دون إظهار اسمك",
+        "مجموع إكراميات كل لقطة وأبرز داعميها",
+        "سجل المحفظة يُظهر الإكراميات المرسلة والمستلمة مع رابط اللقطة، والاستوديو يعرض إكراميات آخر ٣٠ يوماً"
+      ]
+    },
+    "en": {
+      "title": "Support clip creators with Mujtama Coin",
+      "items": [
+        "Send an MJT tip right from the clip: 5, 10, 25, 50 or your own amount",
+        "Optional short message, and an option to tip without showing your name",
+        "Each clip’s tip total and top supporters",
+        "Wallet history shows tips sent and received with a link to the clip; Studio shows the last 30 days of tips"
+      ]
+    }
+  },
+  {
+    "v": "2.73.0",
+    "date": "2026-10-21",
+    "ar": {
+      "title": "مشاهدة أريح في «لقطات»",
+      "items": [
+        "لمسة واحدة تخفي الواجهة ولمسة تُظهرها، وزر إيقاف صغير بجانب شريط التقدم",
+        "إخفاء تلقائي للواجهة بعد 3 أو 5 أو 10 ثوانٍ من الإعدادات",
+        "انتقال تلقائي للّقطة التالية (اختياري)",
+        "تذكير استراحة بعد 20 أو 40 أو 60 دقيقة مشاهدة (اختياري)"
+      ]
+    },
+    "en": {
+      "title": "More comfortable Clips viewing",
+      "items": [
+        "Tap once to hide the interface, tap again to show it; a small pause button sits by the progress bar",
+        "Auto-hide the interface after 3, 5 or 10 seconds (Settings)",
+        "Optional auto-advance to the next clip",
+        "Optional break reminder after 20, 40 or 60 minutes of watching"
+      ]
+    }
+  },
+  {
+    "v": "2.72.0",
+    "date": "2026-10-20",
+    "ar": {
+      "title": "«لقطات» بملء الشاشة",
+      "items": [
+        "إخفاء الشريط السفلي داخل اللقطات ورجوعه فور الخروج",
+        "مساحة أكبر للّقطة مع احترام حافة الشاشة في الجوال"
+      ]
+    },
+    "en": {
+      "title": "Full-screen Clips",
+      "items": [
+        "Bottom bar hides inside Clips and returns when you leave",
+        "More room for each clip, clear of the phone's home indicator"
+      ]
+    }
+  },
+  {
+    "v": "2.71.0",
+    "date": "2026-10-20",
+    "ar": {
+      "title": "«لقطات» بتصميم جديد",
+      "items": [
+        "تبويبا «لك» و«المتابَعون»",
+        "طبقة معلومات الناشر فوق اللقطة",
+        "شريط تقدم مع معاينة وسرعة تشغيل 2x",
+        "شريط تفاعل جانبي",
+        "لوحة تعليقات جديدة",
+        "تمرير لقطة لقطة أنعم",
+        "صف لقطات في صفحة «استكشف»",
+        "دعم صانع المحتوى بعملة Pi: غير مفعّل بعد"
+      ]
+    },
+    "en": {
+      "title": "Clips, redesigned",
+      "items": [
+        "“For you” and “Following” tabs",
+        "Creator info overlay on each clip",
+        "Progress bar with preview and 2x speed",
+        "Side action rail",
+        "New comments sheet",
+        "Smoother clip-by-clip swiping",
+        "Clips row in Explore",
+        "Pi creator tips: not active yet"
+      ]
+    }
+  },
+  {
+    "v": "2.70.0",
+    "date": "2026-10-20",
+    "ar": {
+      "title": "«لقطات»: الفيديو القصير بحلّة جديدة",
+      "items": [
+        "«لقطات»: الاسم الجديد للفيديو القصير",
+        "تشغيل متكيّف مع سرعة الإنترنت",
+        "بدء أسرع",
+        "تحميل بالدفعات وتنقّل أسلس",
+        "رفع قابل للاستئناف للفيديوهات الكبيرة",
+        "قياس جودة التشغيل للمشرفين"
+      ]
+    },
+    "en": {
+      "title": "Clips: short video, rebuilt",
+      "items": [
+        "“Clips”: the new name for short videos",
+        "Adaptive playback that matches your connection speed",
+        "Faster start",
+        "Paged loading and smoother swiping",
+        "Resumable uploads for large videos",
+        "Playback quality metrics for moderators"
+      ]
+    }
+  },
+  {
+    "v": "2.69.1",
+    "date": "2026-10-20",
+    "ar": {
+      "title": "وضوح النص في كل أوضاع العرض",
+      "items": [
+        "إصلاح النص الأبيض المختفي داخل البطاقات الملونة عند تفعيل وضع عسر القراءة",
+        "تحسين وضوح النص في وضع التباين العالي",
+        "فحص تلقائي لوضوح النص في كل الصفحات وكل أوضاع العرض"
+      ]
+    },
+    "en": {
+      "title": "Readable text in every display mode",
+      "items": [
+        "Fixed white text disappearing inside coloured cards with dyslexia mode on",
+        "Better text legibility in high-contrast mode",
+        "Automatic readability check across all pages and display modes"
+      ]
+    }
+  },
+  {
+    "v": "2.69.0",
+    "date": "2026-10-20",
+    "ar": {
+      "title": "واجهة إنجليزية كاملة",
+      "items": [
+        "ترجمة آلاف النصوص التي كانت تظهر بالعربي في الوضع الإنجليزي",
+        "فحص تلقائي يمنع ظهور نصوص بلا ترجمة مستقبلاً"
+      ]
+    },
+    "en": {
+      "title": "Full English interface",
+      "items": [
+        "Thousands of interface texts that still showed in Arabic are now in English",
+        "An automatic check keeps new texts from shipping untranslated"
+      ]
+    }
+  },
+  {
+    "v": "2.68.2",
+    "date": "2026-10-20",
+    "ar": {
+      "title": "حماية أقوى",
+      "items": [
+        "فصل مفتاح تشفير الإعدادات الحساسة عن قاعدة البيانات",
+        "إيقاف إعادة إنشاء بيانات التجربة تلقائياً في التطبيق الحقيقي"
+      ]
+    },
+    "en": {
+      "title": "Stronger protection",
+      "items": [
+        "Encryption key for sensitive settings now kept outside the database",
+        "Demo data is no longer re-created automatically in production"
+      ]
+    }
+  },
+  {
+    "v": "2.68.1",
+    "date": "2026-10-20",
+    "ar": {
+      "title": "نسخ احتياطي تلقائي",
+      "items": [
+        "نسخة احتياطية مشفّرة يومية لكل بيانات التطبيق خارج الخادم",
+        "فحص صحة تلقائي عند كل نشر مع إعادة تشغيل الخادم إن توقف"
+      ]
+    },
+    "en": {
+      "title": "Automatic backups",
+      "items": [
+        "Daily encrypted off-server backup of all app data",
+        "Automatic health check on every release, with restart if the server stops"
+      ]
+    }
+  },
+  {
+    "v": "2.68.0",
+    "date": "2026-10-20",
+    "ar": {
+      "title": "تحديث الثبات والأمان",
+      "items": [
+        "إصلاح ثغرتين كانتا قد توقفان الخادم بطلب تالف",
+        "حماية عامة تمنع توقف التطبيق عند أي خطأ مفاجئ",
+        "اتصال أمتن بقاعدة البيانات وإيقاف وتشغيل أنظف عند النشر",
+        "إصلاح وضع عدم الاتصال حتى لا تظهر صفحة خاطئة بدل التطبيق",
+        "تنبيه التحديثات الجديد: ترى رقم الإصدار وملخص الجديد قبل التحديث"
+      ]
+    },
+    "en": {
+      "title": "Stability and security update",
+      "items": [
+        "Fixed two flaws that could stop the server with a malformed request",
+        "A global safety net keeps the app running on unexpected errors",
+        "Sturdier database connections and cleaner restarts during releases",
+        "Offline mode no longer shows the wrong page instead of the app",
+        "New update notice: see the version number and what's new before updating"
+      ]
+    }
+  }
+]
