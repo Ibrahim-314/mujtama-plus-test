@@ -73,7 +73,7 @@ docker compose up -d --build
 ## الوثائق
 
 ابدأ من [فهرس الوثائق](docs/README.md)، ثم راجع:
-- [المعمارية](ARCHITECTURE.md)
+- [المعمارية](docs/architecture/OVERVIEW.md)
 - [الدليل الهندسي](docs/ENGINEERING.md)
 - [تدقيق الأمان وحدوده](docs/security/AUDIT.md)
 - [دليل التشغيل المحلي](ops/README.md)
