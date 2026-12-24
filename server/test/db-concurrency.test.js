@@ -51,3 +51,31 @@ test("SQLite routes closure-based db calls into the active transaction context",
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test("parallel sibling SQLite savepoints are serialized and roll back independently", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mujtama-db-parallel-sp-"));
+  const db = await connect("sqlite:" + path.join(dir, "test.sqlite"));
+  try {
+    await db.exec("CREATE TABLE tx_probe (id TEXT PRIMARY KEY)");
+    await db.tx(async () => {
+      const outcomes = await Promise.allSettled([
+        db.tx(async () => {
+          await db.run("INSERT INTO tx_probe(id) VALUES($1)", ["parallel-rollback"]);
+          await Promise.resolve();
+          throw new Error("nested rollback");
+        }),
+        db.tx(async () => {
+          await db.run("INSERT INTO tx_probe(id) VALUES($1)", ["parallel-commit"]);
+        })
+      ]);
+      assert.equal(outcomes[0].status, "rejected");
+      assert.equal(outcomes[1].status, "fulfilled");
+    });
+    assert.equal(await db.get("SELECT id FROM tx_probe WHERE id='parallel-rollback'"), undefined);
+    assert.ok(await db.get("SELECT id FROM tx_probe WHERE id='parallel-commit'"));
+  } finally {
+    await db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

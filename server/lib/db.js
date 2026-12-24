@@ -131,13 +131,19 @@ async function connect(url = process.env.DATABASE_URL) {
     exec: sql => enqueue(t => t.exec(sql)),
     tx(fn) {
       const current = txContext.getStore();
-      if (current && current.active) {
-        // Nested transactions use savepoints on the same connection, not the outer queue.
-        const name = "mujtama_sp_" + (++savepointId);
-        return (async () => {
+      if (current && current.transaction.active) {
+        // Sibling nested transactions are serialized per async scope. Each nested callback
+        // receives a child scope, so deeper awaited nesting can still use its own savepoint queue.
+        const parentScope = current.scope;
+        const run = parentScope.chain.then(async () => {
+          const name = "mujtama_sp_" + (++savepointId);
+          const childScope = { chain: Promise.resolve() };
           db.exec("SAVEPOINT " + name);
           try {
-            const result = await fn(current.api);
+            const result = await txContext.run(
+              { transaction: current.transaction, scope: childScope },
+              () => fn(current.transaction.api)
+            );
             db.exec("RELEASE SAVEPOINT " + name);
             return result;
           } catch (e) {
@@ -145,14 +151,19 @@ async function connect(url = process.env.DATABASE_URL) {
             db.exec("RELEASE SAVEPOINT " + name);
             throw e;
           }
-        })();
+        });
+        parentScope.chain = run.catch(() => {});
+        return run;
       }
       const run = chain.then(async () => {
         db.exec("BEGIN");
-        const transaction = { active: true, api: null };
+        const transaction = { active: true, api: null, scope: { chain: Promise.resolve() } };
         transaction.api = { all: direct.all, get: direct.get, run: direct.run, exec: direct.exec };
         try {
-          const result = await txContext.run(transaction, () => fn(transaction.api));
+          const result = await txContext.run(
+            { transaction, scope: transaction.scope },
+            () => fn(transaction.api)
+          );
           db.exec("COMMIT");
           return result;
         } catch (e) {

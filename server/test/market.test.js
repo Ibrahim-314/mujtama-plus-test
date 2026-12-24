@@ -442,8 +442,9 @@ test("compliance: data map, export carries market rows, erasure scrubs listings/
 
 
 test("reconciliation restores market escrow after a completed Pi event is lost and blocks unpaid cancellation", async () => {
-  const img = await upload(sara);
-  const listing = await sara.req("POST", "/api/market/listings", base([img.id], { quantity: 3, price: 5 }));
+  const replaySeller = await mk("replay_seller");
+  const img = await upload(replaySeller);
+  const listing = await replaySeller.req("POST", "/api/market/listings", base([img.id], { quantity: 3, price: 5 }));
   assert.equal(listing.status, 200, listing.error);
   const placed = await order(bob, listing.listing.id, 1);
   assert.equal(placed.status, 200, placed.error);
