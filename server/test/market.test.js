@@ -439,3 +439,28 @@ test("compliance: data map, export carries market rows, erasure scrubs listings/
   assert.ok(!(await db().get("SELECT 1 x FROM search_docs WHERE kind='listing' AND ref_id=$1", [L.phone])));
   await check();
 });
+
+
+test("reconciliation restores market escrow after a completed Pi event is lost and blocks unpaid cancellation", async () => {
+  const replaySeller = await mk("replay_seller");
+  const img = await upload(replaySeller);
+  const listing = await replaySeller.req("POST", "/api/market/listings", base([img.id], { quantity: 3, price: 5 }));
+  assert.equal(listing.status, 200, listing.error);
+  const placed = await order(bob, listing.listing.id, 1);
+  assert.equal(placed.status, 200, placed.error);
+  const bus = H.app.ctx.bus, emit = bus.emit.bind(bus);
+  bus.emit = (event, payload) => event === "PI_PAYMENT_COMPLETED" && payload?.purpose === "market" ? undefined : emit(event, payload);
+  try { await payIntent(bob, placed.intent); }
+  finally { bus.emit = emit; }
+  assert.equal((await db().get("SELECT status FROM market_orders WHERE id=$1", [placed.order.id])).status, "pending_payment");
+  const cancelled = await bob.req("POST", `/api/market/orders/${placed.order.id}/cancel`, {});
+  assert.equal(cancelled.status, 409, "a locally completed Pi payment cannot be cancelled as unpaid");
+  const tx = await db().get("SELECT created_at FROM pi_transactions WHERE id=$1", [placed.intent.id]);
+  const result = await H.app.ctx.services.pi.reconcile(tx.created_at.slice(0, 10));
+  await market().settle();
+  assert.ok(result.fixed >= 1, JSON.stringify(result));
+  assert.equal((await db().get("SELECT status FROM market_orders WHERE id=$1", [placed.order.id])).status, "paid_held");
+  assert.equal(Number((await db().get("SELECT COUNT(*) n FROM market_escrow WHERE order_id=$1", [placed.order.id])).n), 1);
+  assert.equal(Number((await db().get("SELECT COUNT(*) n FROM ledger_journals WHERE ikey=$1", ["market:" + placed.order.id + ":hold"])).n), 1);
+  await check();
+});

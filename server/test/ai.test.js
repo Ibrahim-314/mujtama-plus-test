@@ -249,3 +249,30 @@ test("staff grants/revoke, refund cuts the period, maintenance (reminder once, e
   assert.equal(L.DATA_MAP.find((m) => m.t === "ai_usage_legacy").erase, "delete");
   assert.equal(L.DATA_MAP.find((m) => m.t === "ai_credentials").export, false, "encrypted keys are never exported");
 });
+
+
+test("reconciliation replays a completed Pi payment whose Plus activation event was lost", async () => {
+  const replayMember = await mk("replay_ai");
+  await linkPi(replayMember);
+  const intent = await replayMember.req("POST", "/api/ai/subscribe", {});
+  assert.equal(intent.status, 200, intent.error);
+  const bus = H.app.ctx.bus, emit = bus.emit.bind(bus);
+  bus.emit = (event, payload) => event === "PI_PAYMENT_COMPLETED" && payload?.purpose === "ai" ? undefined : emit(event, payload);
+  try { await payIntent(replayMember, intent.intent); }
+  finally { bus.emit = emit; }
+  const pending = await db().get("SELECT status FROM ai_payments WHERE intent_id=$1", [intent.intent.id]);
+  assert.equal(pending.status, "pending");
+  assert.equal((await replayMember.req("GET", "/api/ai/me")).subscription, null);
+  const tx = await db().get("SELECT created_at FROM pi_transactions WHERE id=$1", [intent.intent.id]);
+  const result = await H.app.ctx.services.pi.reconcile(tx.created_at.slice(0, 10));
+  await ai().settle();
+  assert.ok(result.fixed >= 1, JSON.stringify(result));
+  assert.equal((await db().get("SELECT status FROM ai_payments WHERE intent_id=$1", [intent.intent.id])).status, "completed");
+  assert.equal((await replayMember.req("GET", "/api/ai/me")).subscription.state, "active");
+  const payment = await db().get("SELECT id FROM ai_payments WHERE intent_id=$1", [intent.intent.id]);
+  assert.equal(Number((await db().get("SELECT COUNT(*) n FROM ledger_journals WHERE ikey=$1", ["ai:pay:" + payment.id])).n), 1);
+  const compliance = H.app.ctx.services.compliance ||= require("../services/compliance")(H.app.ctx);
+  await compliance.eraseUser(replayMember.id);
+  assert.equal((await db().get("SELECT state FROM ai_subscriptions WHERE user_id=$1", [replayMember.id])).state, "revoked",
+    "Plus is revoked synchronously even if USER_ANONYMISED consumers are unavailable");
+});

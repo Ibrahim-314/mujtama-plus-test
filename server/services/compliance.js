@@ -362,6 +362,8 @@ module.exports = (ctx) => {
       await run(m.t, `DELETE FROM ${m.t} WHERE ${m.user}`);
     }
     for (const extra of ["sessions", "push_subscriptions", "email_tokens", "webauthn_challenges"]) if (T.has(extra) && steps[extra] === undefined) await run(extra, `DELETE FROM ${extra} WHERE user_id=$1`);
+    // Revoke Plus synchronously as part of erasure; USER_ANONYMISED remains a notification for other consumers.
+    if (T.has("ai_subscriptions")) await run("ai_subscriptions", "UPDATE ai_subscriptions SET state='revoked', grant_note=NULL, updated_at=$2 WHERE user_id=$1 AND state<>'revoked'", [uid, t]);
     await alive();
     // 4) the account itself
     const uc = await columns("users"), /** @type {Array<[string, any]>} */ set = [["name", L.DELETED_NAME], ["handle", L.anonHandle(id("x").slice(2))], ["status", "deleted"], ["bio", ""], ["prefs", "{}"]];

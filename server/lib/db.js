@@ -1,6 +1,7 @@
 /* Database adapter: PostgreSQL in production (DATABASE_URL), node:sqlite for dev/tests.
  * One SQL dialect in services: $1 placeholders, ON CONFLICT, RETURNING, LOWER(..) LIKE.
  * Rows are normalized: timestamps -> ISO strings, JSON columns -> objects. */
+const { AsyncLocalStorage } = require("node:async_hooks");
 const JSON_COLS = new Set(["allowed_types", "view_roles", "post_roles", "data", "prefs", "rules", "settings", "variants", "props", "backup_codes", "allow", "links", "expertise", "pinned_posts", "sections", "privacy", "celebrated", "docs", "avatar", "cover", "breakdown", "payload", "answers", "meta", "winners", "tabs", "filters", "brief", "points", "diff", "perms"]);
 function norm(row) {
   if (!row) return row;
@@ -96,39 +97,89 @@ async function connect(url = process.env.DATABASE_URL) {
     }
     return s;
   };
+  // A single SQLite connection cannot isolate a transaction from unrelated statements.
+  // AsyncLocalStorage routes db.* calls made inside a transaction callback through that
+  // transaction's scoped API; all other statements share the same FIFO queue as tx().
+  const txContext = new AsyncLocalStorage();
   let chain = Promise.resolve();
-  const api = {
-    dialect: "sqlite",
-    all: async (sql, p = []) =>
-      st(sql)
-        .all(...enc(p))
-        .map(r => norm({ ...r })),
+  let savepointId = 0;
+  const direct = {
+    all: async (sql, p = []) => st(sql).all(...enc(p)).map(r => norm({ ...r })),
     get: async (sql, p = []) => {
       const r = st(sql).get(...enc(p));
       return r ? norm({ ...r }) : undefined;
     },
-    run: async (sql, p = []) => {
-      const r = st(sql).run(...enc(p));
-      return { changes: Number(r.changes) };
-    },
-    exec: async sql => db.exec(sql),
+    run: async (sql, p = []) => ({ changes: Number(st(sql).run(...enc(p)).changes) }),
+    exec: async sql => db.exec(sql)
+  };
+  const scoped = () => {
+    const current = txContext.getStore();
+    return current && current.transaction && current.transaction.active ? current.transaction.api : null;
+  };
+  const enqueue = (work) => {
+    const current = scoped();
+    if (current) return Promise.resolve().then(() => work(current));
+    const run = chain.then(() => work(direct));
+    chain = run.catch(() => {});
+    return run;
+  };
+  const api = {
+    dialect: "sqlite",
+    all: (sql, p = []) => enqueue(t => t.all(sql, p)),
+    get: (sql, p = []) => enqueue(t => t.get(sql, p)),
+    run: (sql, p = []) => enqueue(t => t.run(sql, p)),
+    exec: sql => enqueue(t => t.exec(sql)),
     tx(fn) {
-      // serialize transactions on the single connection
+      const current = txContext.getStore();
+      if (current && current.transaction.active) {
+        // Sibling nested transactions are serialized per async scope. Each nested callback
+        // receives a child scope, so deeper awaited nesting can still use its own savepoint queue.
+        const parentScope = current.scope;
+        const run = parentScope.chain.then(async () => {
+          const name = "mujtama_sp_" + (++savepointId);
+          const childScope = { chain: Promise.resolve() };
+          db.exec("SAVEPOINT " + name);
+          try {
+            const result = await txContext.run(
+              { transaction: current.transaction, scope: childScope },
+              () => fn(current.transaction.api)
+            );
+            db.exec("RELEASE SAVEPOINT " + name);
+            return result;
+          } catch (e) {
+            db.exec("ROLLBACK TO SAVEPOINT " + name);
+            db.exec("RELEASE SAVEPOINT " + name);
+            throw e;
+          }
+        });
+        parentScope.chain = run.catch(() => {});
+        return run;
+      }
       const run = chain.then(async () => {
         db.exec("BEGIN");
+        const transaction = { active: true, api: null, scope: { chain: Promise.resolve() } };
+        transaction.api = { all: direct.all, get: direct.get, run: direct.run, exec: direct.exec };
         try {
-          const r = await fn(api);
+          const result = await txContext.run(
+            { transaction, scope: transaction.scope },
+            () => fn(transaction.api)
+          );
           db.exec("COMMIT");
-          return r;
+          return result;
         } catch (e) {
           db.exec("ROLLBACK");
           throw e;
+        } finally {
+          transaction.active = false;
         }
       });
       chain = run.catch(() => {});
       return run;
     },
-    close: () => db.close()
+    close: async () => {
+      await chain;
+      db.close();
+    }
   };
   api.read = { all: api.all, get: api.get };
   api.hasReplica = false;
