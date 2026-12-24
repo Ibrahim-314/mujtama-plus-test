@@ -268,7 +268,7 @@ test("reconciliation replays a completed Pi payment whose Plus activation event 
   await ai().settle();
   assert.ok(result.fixed >= 1, JSON.stringify(result));
   assert.equal((await db().get("SELECT status FROM ai_payments WHERE intent_id=$1", [intent.intent.id])).status, "completed");
-  assert.equal((await lina.req("GET", "/api/ai/me")).subscription.state, "active");
+  assert.equal((await replayMember.req("GET", "/api/ai/me")).subscription.state, "active");
   const payment = await db().get("SELECT id FROM ai_payments WHERE intent_id=$1", [intent.intent.id]);
   assert.equal(Number((await db().get("SELECT COUNT(*) n FROM ledger_journals WHERE ikey=$1", ["ai:pay:" + payment.id])).n), 1);
   const compliance = H.app.ctx.services.compliance ||= require("../services/compliance")(H.app.ctx);
