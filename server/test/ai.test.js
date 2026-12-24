@@ -273,6 +273,6 @@ test("reconciliation replays a completed Pi payment whose Plus activation event 
   assert.equal(Number((await db().get("SELECT COUNT(*) n FROM ledger_journals WHERE ikey=$1", ["ai:pay:" + payment.id])).n), 1);
   const compliance = H.app.ctx.services.compliance ||= require("../services/compliance")(H.app.ctx);
   await compliance.eraseUser(replayMember.id);
-  assert.equal((await db().get("SELECT state FROM ai_subscriptions WHERE user_id=$1", [lina.id])).state, "revoked",
+  assert.equal((await db().get("SELECT state FROM ai_subscriptions WHERE user_id=$1", [replayMember.id])).state, "revoked",
     "Plus is revoked synchronously even if USER_ANONYMISED consumers are unavailable");
 });
