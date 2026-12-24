@@ -114,7 +114,7 @@ async function connect(url = process.env.DATABASE_URL) {
   };
   const scoped = () => {
     const current = txContext.getStore();
-    return current && current.active ? current.api : null;
+    return current && current.transaction && current.transaction.active ? current.transaction.api : null;
   };
   const enqueue = (work) => {
     const current = scoped();
