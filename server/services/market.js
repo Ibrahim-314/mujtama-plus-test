@@ -635,7 +635,9 @@ module.exports = (ctx, opts = {}) => {
   }
   async function cancelPending(o, by, reason) {
     const n = await stockTx(async (t) => {
-      const x = await transition(t, o, "cancelled", ["pending_payment"], { cancelled_at: nowIso(), cancel_reason: reason, cancelled_by: by });
+      // A locally completed Pi payment must be reconciled into escrow, never cancelled as unpaid.
+      const x = await transition(t, o, "cancelled", ["pending_payment"], { cancelled_at: nowIso(), cancel_reason: reason, cancelled_by: by },
+        "NOT EXISTS (SELECT 1 FROM pi_transactions p WHERE p.id=market_orders.intent_id AND p.status='completed')");
       if (x) await restoreQty(t, o, { kind: "release", reason, actor: by && by !== "system" ? by : null });
       if (x) await ev(t, o, { kind: by === "system" && reason === "payment_expired" ? "expired" : "cancelled", from: "pending_payment", to: "cancelled", actor: by, reason, ikey: `order:${o.id}:cancelled` });
       return x;

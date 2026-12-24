@@ -528,7 +528,7 @@ module.exports = (ctx, opts = {}) => {
       const runId = id("pirc"), started = now();
       await db.run("INSERT INTO pi_reconciliation(id,date,kind,by_user,status,started_at) VALUES($1,$2,$3,$4,'running',$5)", [runId, date, trigger, by, started]);
       const [from, to] = dayRange(date);
-      const rows = await db.all("SELECT * FROM pi_transactions WHERE payment_id IS NOT NULL AND direction='out' AND ((created_at >= $1 AND created_at < $2) OR (status IN ('created','approved') AND created_at < $2)) ORDER BY created_at", [from, to]);
+      const rows = await db.all("SELECT * FROM pi_transactions WHERE payment_id IS NOT NULL AND direction='out' AND ((created_at >= $1 AND created_at < $2) OR (status IN ('created','approved') AND created_at < $2) OR (status='completed' AND purpose IN ('ai','market') AND created_at < $2)) ORDER BY created_at", [from, to]);
       let checked = 0, matched = 0, fixed = 0; const mismatched = [];
       const note = (t, issue, remote, didFix) => { mismatched.push({ id: t.id, paymentId: t.payment_id, local: t.status, remote, issue, fixed: didFix }); if (didFix) fixed++; };
       for (const t of rows) {
@@ -545,7 +545,11 @@ module.exports = (ctx, opts = {}) => {
             if (remote === "cancelled") note(t, "cancelled_on_pi", remote, false);
             else if (v && t.txid && v !== t.txid) note(t, "txid", remote, false);
             else if (!v) note(t, "not_verified_on_pi", remote, false);
-            else matched++;
+            else if (t.status === "completed") {
+              const replayed = await replayMissingCompletion(t);
+              if (replayed === null) matched++;
+              else note(t, "completed_effect_replayed", remote, replayed);
+            } else matched++;
           } else if (t.status === "cancelled") {
             if (v && p.status?.developer_completed) {
               const repaired = await finish(t, p, v, "reconcile");
@@ -580,6 +584,30 @@ module.exports = (ctx, opts = {}) => {
     if (!row) return { date, checked: 0, matched: 0, mismatched: [], fixed: 0, expired: 0, ran: false, runs: Number(runs) };
     return { date, checked: row.checked, matched: row.matched, mismatched: row.payload?.mismatched || [], fixed: row.fixed, expired: row.expired, ran: true, runs: Number(runs), runId: row.id, trigger: row.kind, at: row.started_at, finishedAt: row.finished_at };
   }
+  // Re-deliver only completed payments whose feature-owned effect is still pending.
+  // Feature consumers are conditional/idempotent; wait for their settle hooks before reporting repair.
+  async function replayMissingCompletion(t) {
+    let pending = false;
+    if (t.purpose === "ai") {
+      pending = !!(await db.get("SELECT id FROM ai_payments WHERE intent_id=$1 AND status='pending'", [t.id]));
+    } else if (t.purpose === "market") {
+      pending = !!(await db.get("SELECT o.id FROM market_orders o LEFT JOIN market_escrow e ON e.order_id=o.id WHERE o.intent_id=$1 AND o.status IN ('pending_payment','cancelled') AND e.order_id IS NULL", [t.id]));
+    }
+    if (!pending) return null;
+    bus.emit("PI_PAYMENT_COMPLETED", {
+      user: t.user_id, tx: t.id, paymentId: t.payment_id, txid: t.txid || null,
+      amount: t.amount, purpose: t.purpose, refId: t.ref_id, network: t.network,
+      direction: t.direction, piUid: t.pi_uid || null, actor: t.user_id
+    });
+    try {
+      if (t.purpose === "ai") await ctx.services.ai?.settle?.();
+      if (t.purpose === "market") await ctx.services.market?.settle?.();
+    } catch (e) { logger.warn?.("pi completion replay settle failed", { tx: t.id, purpose: t.purpose, err: e.message }); }
+    if (t.purpose === "ai") return !!(await db.get("SELECT id FROM ai_payments WHERE intent_id=$1 AND status='completed'", [t.id]));
+    if (t.purpose === "market") return !!(await db.get("SELECT e.order_id FROM market_escrow e JOIN market_orders o ON o.id=e.order_id WHERE o.intent_id=$1", [t.id]));
+    return false;
+  }
+
   /** daily job body: reconcile yesterday (UTC) once; the leased scheduler calls it hourly so a missed day is caught up */
   async function dailyJob() {
     if (!enabled || !apiKey) return { skipped: true };
