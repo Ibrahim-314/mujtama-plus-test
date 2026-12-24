@@ -528,7 +528,7 @@ module.exports = (ctx, opts = {}) => {
       const runId = id("pirc"), started = now();
       await db.run("INSERT INTO pi_reconciliation(id,date,kind,by_user,status,started_at) VALUES($1,$2,$3,$4,'running',$5)", [runId, date, trigger, by, started]);
       const [from, to] = dayRange(date);
-      const rows = await db.all("SELECT * FROM pi_transactions WHERE payment_id IS NOT NULL AND direction='out' AND ((created_at >= $1 AND created_at < $2) OR (status IN ('created','approved') AND created_at < $2) OR (status='completed' AND purpose IN ('ai','market') AND created_at < $2)) ORDER BY created_at", [from, to]);
+      const rows = await db.all("SELECT * FROM pi_transactions WHERE payment_id IS NOT NULL AND direction='out' AND ((created_at >= $1 AND created_at < $2) OR (status IN ('created','approved') AND created_at < $2) OR (status='completed' AND purpose='ai' AND created_at < $2 AND EXISTS (SELECT 1 FROM ai_payments a WHERE a.intent_id=pi_transactions.id AND a.status='pending')) OR (status='completed' AND purpose='market' AND created_at < $2 AND EXISTS (SELECT 1 FROM market_orders o LEFT JOIN market_escrow e ON e.order_id=o.id WHERE o.intent_id=pi_transactions.id AND o.status IN ('pending_payment','cancelled') AND e.order_id IS NULL))) ORDER BY created_at", [from, to]);
       let checked = 0, matched = 0, fixed = 0; const mismatched = [];
       const note = (t, issue, remote, didFix) => { mismatched.push({ id: t.id, paymentId: t.payment_id, local: t.status, remote, issue, fixed: didFix }); if (didFix) fixed++; };
       for (const t of rows) {
