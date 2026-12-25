@@ -143,13 +143,19 @@ for (const mode of ["light", "dark"]) {
           tabInk: window.__hx(getComputedStyle(tab).color),
           bg: window.__hx(bg),
           stats: [...pg.querySelectorAll(".mk0-stats li span")].map(x => x.textContent.trim()),
-          sales: /عملية بيع|عمليات البيع/.test(pg.querySelector(".st-hero").textContent)
+          dir: document.documentElement.dir,
+          statColumns: getComputedStyle(pg.querySelector(".mk0-stats")).gridTemplateColumns.split(" ").length,
+          sales: /طلبات مكتملة|عملية بيع|عمليات البيع/.test(pg.querySelector(".st-hero").textContent)
         };
       });
       assert.ok(r.cls.includes("th-" + th) && r.cls.includes("a-x"), JSON.stringify(r.cls));
       assert.equal(r.acc, "#0f8b6d");
-      assert.equal(r.sales, false, "no sales count in the trust strip (M5-6)");
-      assert.equal(r.stats.length, 3);
+      assert.equal(r.sales, true, "completed sales count is visible in the storefront stats");
+      assert.match(r.stats[1], /طلبات مكتملة|Completed orders/, "completed sales label is localized");
+      assert.equal(r.stats.length, 4);
+      assert.equal(r.stats[3], r.dir === "ltr" ? "Products" : "منتج", "the fourth storefront stat shows product count, never shipping duration");
+      assert.ok(!/shipping time|مدة الشحن/i.test(r.stats.join(" ")), "shipping duration is not shown in storefront stats");
+      assert.equal(r.statColumns, 2, "four storefront stats form a balanced two-column grid");
       const ratio = await P.evaluate(([a, b]) => window.MPAcc.ratio(a, b), [r.tabInk, r.bg]);
       assert.ok(ratio >= 4.5, `${th}/${mode}: active tab ink ${r.tabInk} on ${r.bg} = ${ratio.toFixed(2)}`);
       assert.ok(await noHScroll(), `${th}/${mode}: horizontal scroll`);
@@ -191,10 +197,10 @@ for (const mode of ["light", "dark"]) {
     await go("#/market/item/" + ITEM, () => !!document.querySelector("#mk0-buy, .mk2-buy"));
     const buy = await P.evaluate(() => {
       const b = document.querySelector("#mk0-buy, .mk2-buy");
-      return { bg: window.__hx(getComputedStyle(b).backgroundColor), sales: /عمليات البيع/.test(document.querySelector(".mk0-sel")?.textContent || "") };
+      return { bg: window.__hx(getComputedStyle(b).backgroundColor), sales: /طلبات مكتملة|عملية بيع|عمليات البيع/.test(document.querySelector(".mk0-sel")?.textContent || "") };
     });
     assert.ok(!store.includes(buy.bg), "buy button keeps Mujtama+: " + buy.bg);
-    assert.equal(buy.sales, false);
+    assert.equal(buy.sales, true, "completed sales count is visible on the product seller card");
     assert.ok(await noHScroll());
   });
 }
@@ -382,6 +388,9 @@ test("English (LTR): store, states, escrow card and picker are translated; no ho
     );
     assert.ok(await noHScroll());
     await shot(`m51-store-en-${mode}`);
+    await go("#/market/item/" + ITEM, () => !!document.querySelector(".mk2-facts"));
+    const productSalesLabel = await P.evaluate(() => [...document.querySelectorAll(".mk2-facts dt")].find(x => /Completed orders|طلبات مكتملة/.test(x.textContent))?.textContent.trim());
+    assert.equal(productSalesLabel, "Completed orders", "product seller card localizes completed sales in English");
     await go("#/market/seller/nobody_here_m51", () => !!document.querySelector(".m5-state"));
     await P.waitForTimeout(400);
     assert.equal(await P.evaluate(() => document.querySelector(".m5-state h3").textContent.trim()), "Store unavailable");

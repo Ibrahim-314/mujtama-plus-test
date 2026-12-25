@@ -100,12 +100,22 @@ test("design: save, strict validation, own listings / images only, accent + tagl
 });
 
 test("public storefront payload + visits counted (not the owner's)", async () => {
+  const at = new Date().toISOString(), conv = "cv_ms_sales";
+  await db().run("INSERT INTO conversations(id,created_at,updated_at,kind,title,owner) VALUES($1,$2,$2,'group','طلب اختبار',NULL)", [conv, at]);
+  for (const uid of [omar.id, sara.id]) await db().run("INSERT INTO conversation_members(conv,user_id,state,role,joined_at,last_read_at) VALUES($1,$2,'accepted','member',$3,$3)", [conv, uid, at]);
+  const rows = [["ms_sales_completed", "completed", at], ["ms_sales_pending", "pending_payment", null], ["ms_sales_cancelled", "cancelled", null], ["ms_sales_refunded", "refunded", null]];
+  for (const [id, status, completedAt] of rows) {
+    await db().run("INSERT INTO market_orders(id,listing_id,buyer_id,seller_id,title,qty,unit_price,total,fee,status,conversation_id,created_at,updated_at,paid_at,completed_at) VALUES($1,$2,$3,$4,'طلب اختبار',1,125000000,125000000,0,$5,$6,$7,$7,$7,$8)", [id, L.a, omar.id, sara.id, status, conv, at, completedAt]);
+  }
   const anon = new H.Client();
   const f = ok(await anon.req("GET", "/api/market/store/front/ms_sara"));
   const s = f.store;
   assert.equal(s.theme, "classic"); assert.equal(s.accent, "teal"); assert.equal(s.seller.handle, "ms_sara"); assert.equal(s.mine, false);
   assert.equal(f.listings.length, 2); assert.deepEqual(s.featured, [L.a]); assert.equal(s.collections[0].ids.length, 2);
   assert.equal(s.coupons[0].code, "WELCOME10"); assert.equal(s.vacation.on, false); assert.ok(Array.isArray(s.badges)); assert.ok(s.rating);
+  assert.equal(s.sales, 1, "only completed orders count as storefront sales");
+  const product = ok(await anon.req("GET", "/api/market/listings/" + L.a));
+  assert.equal(product.listing.seller.sales, 1, "product seller card uses the same completed-order count");
   assert.ok(s.categories.length >= 2); assert.ok(s.link.includes("/#/market/seller/ms_sara"));
   ok(await omar.req("GET", "/api/market/store/front/ms_sara"));
   assert.equal(ok(await sara.req("GET", "/api/market/store/front/ms_sara")).store.mine, true);
