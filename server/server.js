@@ -317,7 +317,7 @@ async function createApp(overrides = {}) {
   cleanup.push(() => jobs.forEach(clearInterval));
   if (!overrides.worker && process.env.MEDIA_WORKER !== "external") ctx.queue.start(overrides.queuePollMs || 1000);
   const server = http.createServer(handle);
-  cleanup.unshift(() => new Promise((resolve, reject) => {
+  cleanup.splice(2, 0, () => new Promise((resolve, reject) => {
     if (!server.listening) return resolve();
     server.close(err => err ? reject(err) : resolve());
   }));
