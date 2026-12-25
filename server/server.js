@@ -69,10 +69,13 @@ async function createApp(overrides = {}) {
   ctx.storage = require("./lib/storage").createStorage(config.storageDir, { db, log, driver: config.storageDriver }); // STORAGE_DRIVER=db keeps media in the database
   ctx.erasureGuard = require("./lib/erasure-guard")(db, { log }); // v2.212.1: no upload can outlive an account erasure
   ctx.queue = require("./lib/queue").createQueue(db, { log });
-  cleanup.push(() => ctx.queue.stop());
+  const queueCleanup = () => ctx.queue.stop();
+  cleanup.push(queueCleanup);
   ctx.analytics = require("./lib/analytics").createAnalytics({ log });
   ctx.scheduler = require("./lib/scheduler").createScheduler(db, { log });
-  cleanup.push(() => ctx.scheduler.stop());
+  const schedulerCleanup = () => ctx.scheduler.stop();
+  cleanup.pop();
+  cleanup.push(schedulerCleanup, queueCleanup);
   Scale.applyRole(ctx); Scale.applySessions(ctx);                        // Phase 48: ROLE job split + optional Redis session cache
   ctx.llm = require("./lib/llm").createLLM(db, { log, secret });          // swappable LLM providers + cost limits (Phase 25)
   ctx.mailer = require("./lib/providers").switchableMailer(require("./lib/mailer").createMailer(secret("SMTP_URL"))); // SMTP_URL, or admin-saved SMTP (phase 52, services/activation.js swaps it in)
@@ -314,7 +317,7 @@ async function createApp(overrides = {}) {
   cleanup.push(() => jobs.forEach(clearInterval));
   if (!overrides.worker && process.env.MEDIA_WORKER !== "external") ctx.queue.start(overrides.queuePollMs || 1000);
   const server = http.createServer(handle);
-  cleanup.push(() => new Promise((resolve, reject) => {
+  cleanup.unshift(() => new Promise((resolve, reject) => {
     if (!server.listening) return resolve();
     server.close(err => err ? reject(err) : resolve());
   }));
