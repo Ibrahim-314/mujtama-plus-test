@@ -63,7 +63,7 @@ html:root[data-theme="dark"] .a-x {
   color: var(--st-ink);
 }
 .m0.m0-st.mk-page.m5-st .mk0-stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 html[dir="ltr"] .m5-st .mkk-tabs [role="tab"] small {
   direction: ltr;
