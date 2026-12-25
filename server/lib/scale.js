@@ -380,44 +380,51 @@ async function createScale({ env = process.env, log = console, overrides = {} } 
     closers: []
   };
   /** @type {any} */ let bus = new EventBus();
-  if (natsUrl) {
-    const { createNats } = require("./nats-lite");
-    const nats = createNats(natsUrl, { log, name: `mujtama-${role}` });
-    if (await nats.waitReady(timeout)) {
-      bus = new NatsEventBus(nats, { nodeId, log, queue: env.NATS_QUEUE || "mujtama", subjectPrefix: env.NATS_SUBJECT_PREFIX || "mujtama.evt." });
-      bus.listen();
-      await nats.flush(timeout);
-      scale.nats = nats;
-      scale.adapters.bus = "nats";
+  try {
+    if (natsUrl) {
+      const { createNats } = require("./nats-lite");
+      const nats = createNats(natsUrl, { log, name: `mujtama-${role}` });
       scale.closers.push(() => nats.close());
-    } else {
-      log.warn?.("NATS_URL set but unreachable — using the in-process event bus", { url: nats.url });
-      nats.close();
-    }
-  }
-  /** @type {any} */ let cache = new Cache();
-  /** @type {any} */ let rl = new RateLimiter(bus);
-  if (redisUrl) {
-    const { createRedis } = require("./redis-lite");
-    const redis = createRedis(redisUrl, { log, timeoutMs: +(env.REDIS_TIMEOUT_MS || 1000) });
-    if (await redis.waitReady(timeout)) {
-      const prefix = env.REDIS_PREFIX || "mp:";
-      scale.redis = redis;
-      scale.closers.push(() => redis.close());
-      cache = new SharedCache(redis, { prefix: prefix + "c:", nodeId, channel: prefix + "inv" });
-      await cache.listen();
-      scale.adapters.cache = "redis";
-      if (env.REDIS_RATE_LIMIT !== "0") {
-        rl = new DistributedRateLimiter(bus, redis, { prefix: prefix + "rl:" });
-        scale.adapters.rateLimit = "redis";
+      if (await nats.waitReady(timeout)) {
+        bus = new NatsEventBus(nats, { nodeId, log, queue: env.NATS_QUEUE || "mujtama", subjectPrefix: env.NATS_SUBJECT_PREFIX || "mujtama.evt." });
+        bus.listen();
+        await nats.flush(timeout);
+        scale.nats = nats;
+        scale.adapters.bus = "nats";
+      } else {
+        log.warn?.("NATS_URL set but unreachable — using the in-process event bus", { url: nats.url });
+        await nats.close();
+        scale.closers.pop();
       }
-      scale.prefix = prefix;
-    } else {
-      log.warn?.("REDIS_URL set but unreachable — using in-memory cache and rate limits", { url: redis.url });
-      redis.close();
     }
+    /** @type {any} */ let cache = new Cache();
+    /** @type {any} */ let rl = new RateLimiter(bus);
+    if (redisUrl) {
+      const { createRedis } = require("./redis-lite");
+      const redis = createRedis(redisUrl, { log, timeoutMs: +(env.REDIS_TIMEOUT_MS || 1000) });
+      scale.closers.push(() => redis.close());
+      if (await redis.waitReady(timeout)) {
+        const prefix = env.REDIS_PREFIX || "mp:";
+        scale.redis = redis;
+        cache = new SharedCache(redis, { prefix: prefix + "c:", nodeId, channel: prefix + "inv" });
+        await cache.listen();
+        scale.adapters.cache = "redis";
+        if (env.REDIS_RATE_LIMIT !== "0") {
+          rl = new DistributedRateLimiter(bus, redis, { prefix: prefix + "rl:" });
+          scale.adapters.rateLimit = "redis";
+        }
+        scale.prefix = prefix;
+      } else {
+        log.warn?.("REDIS_URL set but unreachable — using in-memory cache and rate limits", { url: redis.url });
+        await redis.close();
+        scale.closers.pop();
+      }
+    }
+    return { bus, cache, rl, scale };
+  } catch (err) {
+    await closeScale(scale);
+    throw err;
   }
-  return { bus, cache, rl, scale };
 }
 
 /** Second step, after ctx exists: role gating of queue/scheduler (call before services register). */
