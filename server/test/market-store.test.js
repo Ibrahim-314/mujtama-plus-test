@@ -112,7 +112,7 @@ test("public storefront payload + visits counted (not the owner's)", async () =>
   assert.equal(f.listings.length, 2); assert.deepEqual(s.featured, [L.a]); assert.equal(s.collections[0].ids.length, 2);
   assert.equal(s.coupons[0].code, "WELCOME10"); assert.equal(s.vacation.on, false); assert.ok(Array.isArray(s.badges)); assert.ok(s.rating);
   assert.equal(s.sales, 1, "only completed orders count as storefront sales");
-  const product = ok(await anon.req("GET", "/api/market/store/listing/" + L.a));
+  const product = ok(await anon.req("GET", "/api/market/listings/" + L.a));
   assert.equal(product.listing.seller.sales, 1, "product seller card uses the same completed-order count");
   assert.ok(s.categories.length >= 2); assert.ok(s.link.includes("/#/market/seller/ms_sara"));
   ok(await omar.req("GET", "/api/market/store/front/ms_sara"));
