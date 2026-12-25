@@ -302,7 +302,7 @@
     const nm = $(idb, "h2"); if (nm && (S.badges || []).length) nm.insertAdjacentHTML("beforeend", `<span class="mk0-vf" role="img" aria-label="متجر موثّق">${icon("verified")}</span>`);
     // 4-stat row
     const fc = $(trust, ".st-fc"); fc?.classList.remove("st-fc");
-    const stats = el(`<ul class="mk0-stats" aria-label="أرقام المتجر"><li><b>${r.count ? `${icon("star")}${h(arN(Math.round(r.avg * 10) / 10))}` : "جديد"}</b><span>${cnt(r.count)} تقييم</span></li><li><b>${cnt(Math.max(0, Number(S.sales) || 0))}</b><span>طلبات مكتملة</span></li><li><b class="st-fc">${cnt(S.followers)}</b><span>متابع</span></li>${S.shipDays ? `<li><b>${S.shipDays === 1 ? "يوم واحد" : S.shipDays === 2 ? "يومين" : `${cnt(S.shipDays)} أيام`}</b><span>مدة الشحن</span></li>` : `<li><b>${cnt(L.length)}</b><span>منتج</span></li>`}</ul>`);
+    const stats = el(`<ul class="mk0-stats" aria-label="أرقام المتجر"><li><b>${r.count ? `${icon("star")}${h(arN(Math.round(r.avg * 10) / 10))}` : "جديد"}</b><span>${cnt(r.count)} تقييم</span></li><li><b>${cnt(Math.max(0, Number(S.sales) || 0))}</b><span>${document.documentElement.dir === "ltr" ? "Completed orders" : "طلبات مكتملة"}</span></li><li><b class="st-fc">${cnt(S.followers)}</b><span>متابع</span></li>${S.shipDays ? `<li><b>${S.shipDays === 1 ? "يوم واحد" : S.shipDays === 2 ? "يومين" : `${cnt(S.shipDays)} أيام`}</b><span>مدة الشحن</span></li>` : `<li><b>${cnt(L.length)}</b><span>منتج</span></li>`}</ul>`);
     if (trust) { trust.after(stats); trust.hidden = true; } else idb?.after(stats);
     $(pg, ".st-badges")?.setAttribute("hidden", "");
     // actions: متابعة · مشاركة · ⋯ (everything else lives in ⋯)
