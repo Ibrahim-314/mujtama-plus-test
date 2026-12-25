@@ -149,6 +149,7 @@ for (const mode of ["light", "dark"]) {
       assert.ok(r.cls.includes("th-" + th) && r.cls.includes("a-x"), JSON.stringify(r.cls));
       assert.equal(r.acc, "#0f8b6d");
       assert.equal(r.sales, true, "completed sales count is visible in the storefront stats");
+      assert.match(r.stats[1], /طلبات مكتملة|Completed orders/, "completed sales label is localized");
       assert.equal(r.stats.length, 4);
       const ratio = await P.evaluate(([a, b]) => window.MPAcc.ratio(a, b), [r.tabInk, r.bg]);
       assert.ok(ratio >= 4.5, `${th}/${mode}: active tab ink ${r.tabInk} on ${r.bg} = ${ratio.toFixed(2)}`);
