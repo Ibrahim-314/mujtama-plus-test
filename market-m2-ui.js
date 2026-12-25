@@ -203,7 +203,7 @@
       card._m2 = 1; card.classList.add("mk2-sc");
       const r = L.seller?.rating || {};
       const sales = Math.max(0, Number(L.seller?.sales) || 0);
-      const f = el(`<dl class="mk2-facts"><div><dt>التقييم</dt><dd>${r.count ? h(arN(Math.round(r.avg * 10) / 10)) : "—"}</dd></div><div><dt>التقييمات</dt><dd>${cnt(Number(r.count) || 0)}</dd></div><div><dt>طلبات مكتملة</dt><dd>${cnt(sales)}</dd></div></dl>`);
+      const f = el(`<dl class="mk2-facts"><div><dt>التقييم</dt><dd>${r.count ? h(arN(Math.round(r.avg * 10) / 10)) : "—"}</dd></div><div><dt>التقييمات</dt><dd>${cnt(Number(r.count) || 0)}</dd></div><div><dt>${document.documentElement.dir === "ltr" ? "Completed orders" : "طلبات مكتملة"}</dt><dd>${cnt(sales)}</dd></div></dl>`);
       card.append(f, el(`<div class="mk2-sa"></div>`));
     }
     const sa = $(card, ".mk2-sa"), go = $(card, ":scope > a.btn, .mk2-sa a.btn"), fw = $(pg, "#mp-follow");
