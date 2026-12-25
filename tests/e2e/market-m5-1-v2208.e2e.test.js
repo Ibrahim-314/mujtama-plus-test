@@ -143,6 +143,7 @@ for (const mode of ["light", "dark"]) {
           tabInk: window.__hx(getComputedStyle(tab).color),
           bg: window.__hx(bg),
           stats: [...pg.querySelectorAll(".mk0-stats li span")].map(x => x.textContent.trim()),
+          dir: document.documentElement.dir,
           statColumns: getComputedStyle(pg.querySelector(".mk0-stats")).gridTemplateColumns.split(" ").length,
           sales: /طلبات مكتملة|عملية بيع|عمليات البيع/.test(pg.querySelector(".st-hero").textContent)
         };
@@ -152,6 +153,8 @@ for (const mode of ["light", "dark"]) {
       assert.equal(r.sales, true, "completed sales count is visible in the storefront stats");
       assert.match(r.stats[1], /طلبات مكتملة|Completed orders/, "completed sales label is localized");
       assert.equal(r.stats.length, 4);
+      assert.equal(r.stats[3], r.dir === "ltr" ? "Products" : "منتج", "the fourth storefront stat shows product count, never shipping duration");
+      assert.ok(!/shipping time|مدة الشحن/i.test(r.stats.join(" ")), "shipping duration is not shown in storefront stats");
       assert.equal(r.statColumns, 2, "four storefront stats form a balanced two-column grid");
       const ratio = await P.evaluate(([a, b]) => window.MPAcc.ratio(a, b), [r.tabInk, r.bg]);
       assert.ok(ratio >= 4.5, `${th}/${mode}: active tab ink ${r.tabInk} on ${r.bg} = ${ratio.toFixed(2)}`);
