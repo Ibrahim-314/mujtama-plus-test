@@ -19,7 +19,7 @@ function createScheduler(db, { log = console } = {}) {
   }
   return {
     holder, state,
-    every(name, ms, fn) { const lm = Math.max(ms * 2, 30e3); timers.push(setInterval(() => runOnce(name, fn, lm), ms)); return this; },
+    every(name, ms, fn, { unref = false } = {}) { const lm = Math.max(ms * 2, 30e3); const timer = setInterval(() => runOnce(name, fn, lm), ms); if (unref) timer.unref?.(); timers.push(timer); return this; },
     runOnce: (name, fn, leaseMs = 60e3) => runOnce(name, fn, leaseMs),
     stop() { timers.forEach(clearInterval); }
   };
