@@ -53,15 +53,17 @@ test("scheduler.stop clears all service-owned intervals", () => {
   const originalClearInterval = global.clearInterval;
   const created = [];
   const cleared = [];
+  const unrefed = [];
   try {
-    global.setInterval = (fn, ms) => { const timer = { fn, ms, unref() {} }; created.push(timer); return timer; };
+    global.setInterval = (fn, ms) => { const timer = { fn, ms, unref() { unrefed.push(this); } }; created.push(timer); return timer; };
     global.clearInterval = (timer) => { cleared.push(timer); };
     const scheduler = createScheduler({ run: async () => ({ changes: 0 }) }, { log: quiet });
-    scheduler.every("media.upload-sweep", 30 * 60e3, async () => {});
-    scheduler.every("contracts.sweep", 3600e3, async () => {});
-    scheduler.every("proreviews.sweep", 3600e3, async () => {});
-    scheduler.every("pricing.sync", 60e3, async () => {});
+    scheduler.every("media.upload-sweep", 30 * 60e3, async () => {}, { unref: true });
+    scheduler.every("contracts.sweep", 3600e3, async () => {}, { unref: true });
+    scheduler.every("proreviews.sweep", 3600e3, async () => {}, { unref: true });
+    scheduler.every("pricing.sync", 60e3, async () => {}, { unref: true });
     assert.equal(created.length, 4);
+    assert.deepEqual(unrefed, created);
     scheduler.stop();
     assert.deepEqual(cleared, created);
   } finally {
