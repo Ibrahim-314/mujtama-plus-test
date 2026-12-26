@@ -130,12 +130,14 @@ test("two instances on one database: local jobs run on both, leased sweeps on on
     }
   } finally {
     A.stop(); A.stop(); B.stop(); B.stop();
-    const after = JSON.stringify(runs);
-    await new Promise(r => setTimeout(r, 120));
-    assert.equal(JSON.stringify(runs), after, "no job runs after stop()");
-    await Promise.all([h.app.close(), h.app.close()]);
-    await h.app.close();
   }
+  await new Promise(r => setTimeout(r, 300)); // a tick already in flight at stop() may still finish (lease query pending)
+  const settled = JSON.stringify(runs);
+  await new Promise(r => setTimeout(r, 200));
+  const later = JSON.stringify(runs);
+  await Promise.all([h.app.close(), h.app.close()]);
+  await h.app.close();
+  assert.equal(later, settled, "no new ticks after stop()");
 });
 
 test("two apps sharing one SQLite file: pricing.sync and media sweep run on both; no timers left after close", async () => {
