@@ -438,8 +438,9 @@ function applyRole(ctx) {
   q.on = (kind, fn) => {
     if (runsKind(role, kind)) qOn(kind, fn);
   };
-  s.every = function (name, ms, fn) {
-    if (runsJob(role, name)) sEvery(name, ms, fn);
+  // opts pass through (unref/local); jobs registered with local or anyRole were never role-gated, so they stay on every role
+  s.every = function (name, ms, fn, opts) {
+    if (opts?.local || opts?.anyRole || runsJob(role, name)) sEvery(name, ms, fn, opts);
     return this;
   };
 }

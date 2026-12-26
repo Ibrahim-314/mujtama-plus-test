@@ -552,7 +552,7 @@ module.exports = (ctx) => {
     return m;
   }
   sweepUploads().catch(() => { });
-  ctx.scheduler?.every("media.upload-sweep", 30 * 60e3, sweepUploads, { unref: true });
+  ctx.scheduler?.every("media.upload-sweep", 30 * 60e3, () => sweepUploads().catch(() => { }), { unref: true, local: true }); // this node's temp dir: every instance
   const MIME_KIND = Object.fromEntries(SIG.map(s => [s.mime, s.kind])); MIME_KIND["audio/webm"] = "audio"; MIME_KIND["image/jpg"] = "image";
   const completing = new Set();
   async function chunkInit(user, b) {

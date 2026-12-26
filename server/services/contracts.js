@@ -410,7 +410,7 @@ module.exports = (ctx, opts = {}) => {
     }
     return n;
   }
-  if (opts.jobs !== false && !process.env.NODE_TEST_CONTEXT) ctx.scheduler?.every("contracts.sweep", 3600e3, sweep, { unref: true });
+  if (opts.jobs !== false && !process.env.NODE_TEST_CONTEXT) ctx.scheduler?.every("contracts.sweep", 3600e3, sweep, { unref: true, anyRole: true });
 
   /* ---------- prefill from a job application ---------- */
   async function draft(user, q) {
