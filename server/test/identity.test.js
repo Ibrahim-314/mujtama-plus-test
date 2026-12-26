@@ -101,6 +101,64 @@ test("organisations: create, invite, roles, act-as posting, editor limits, team 
   assert.equal((await B.req("DELETE", `/api/orgs/${org}/members/${await uid(A)}`)).status, 403);
 });
 
+test("REPO-P0 org editor scope: explicit allow-list for reads and writes; owner and admin keep full delegation", async () => {
+  const org = (await A.req("POST", "/api/orgs", { name: "مؤسسة النطاق", handle: "scope_co" })).org.id;
+  for (const [h, role] of [["salma", "editor"], ["khaled", "admin"]]) {
+    assert.equal((await A.req("POST", `/api/orgs/${org}/invites`, { handle: h, role })).status, 200);
+  }
+  for (const c of [B, C]) { const inv = (await c.req("GET", "/api/org-invites")).invites.find(i => i.org === org); assert.equal((await c.req("POST", `/api/org-invites/${inv.id}/accept`)).status, 200); }
+  const AS = { "X-Act-As": org };
+  // private org data: a follower notification and a DM addressed to the organisation
+  const X = new H.Client(); await X.req("POST", "/api/auth/register", { name: "زائر", handle: "visitor_x", password: "secret123" });
+  await X.req("PUT", "/api/follows/" + org);
+  const conv = await X.req("POST", "/api/conversations", { user: org }); await X.req("POST", "/api/messages", { conv: conv.conversation.id, text: "سؤال خاص للمؤسسة" });
+  await wait(60);
+  const ownerBoot = await A.req("GET", "/api/bootstrap", null, AS); assert.equal(ownerBoot.me, org); assert.ok(ownerBoot.notifications.length > 0, "owner sees the org's notifications");
+  assert.ok(ownerBoot.messages.length > 0, "owner sees the org's DMs");
+
+  // editor: the content snapshot only
+  const eb = await B.req("GET", "/api/bootstrap", null, AS); assert.equal(eb.status, 200); assert.equal(eb.me, org);
+  for (const k of ["conversations", "messages", "notifications", "decisions", "appeals", "reports"]) assert.deepEqual(eb[k], [], "editor bootstrap: no " + k);
+  assert.ok(Array.isArray(eb.posts) && Array.isArray(eb.users));
+
+  // editor: allowed reads and writes for the role
+  const post = await B.req("POST", "/api/posts", { text: "منشور المحرر باسم المؤسسة" }, AS); assert.equal(post.status, 200); assert.equal(post.post.author, org);
+  for (const path of ["/api/me", "/api/feed?mode=latest", "/api/feed/prefs", `/api/posts/${post.post.id}`, `/api/posts/${post.post.id}/comments`, "/api/profiles/scope_co", "/api/profiles/scope_co/card",
+    "/api/search?q=" + encodeURIComponent("المؤسسة"), "/api/search/suggest?q=sc", "/api/trends", "/api/drafts", "/api/media/limits", "/api/flags", "/api/health", "/api/orgs", `/api/orgs/${org}`])
+    assert.equal((await B.req("GET", path, null, AS)).status, 200, "editor may read " + path);
+  assert.equal((await B.req("GET", "/api/me", null, AS)).user.id, org);
+  assert.equal((await B.req("PUT", "/api/reactions/" + post.post.id, { type: "like" }, AS)).status, 200);
+  const cm = await B.req("POST", "/api/comments", { post: post.post.id, text: "رد باسم المؤسسة" }, AS); assert.equal(cm.status, 200); assert.equal(cm.comment.author, org);
+  assert.equal((await B.req("PATCH", "/api/posts/" + post.post.id, { text: "منشور معدّل" }, AS)).status, 200);
+
+  // editor: refused reads — finance, statements, wallets, earnings, private files, teams, analytics, moderation, exports, DMs, notifications
+  const DENY_GET = ["/api/finance/statement", "/api/finance/statement.csv", "/api/finance/invoices", "/api/finance/annual", "/api/me/earnings", "/api/me/earnings.csv", "/api/me/ledger",
+    "/api/me/purchases", "/api/me/digital/files", "/api/me/digital/sales", "/api/me/subscribers", "/api/mjt/wallet", "/api/mjt/wallet/history", "/api/mjt/me", "/api/points/me", "/api/transfers/balance", "/api/transfers",
+    "/api/notifications", "/api/notify/settings", "/api/chat/conversations", "/api/conversations/requests", "/api/teams", "/api/teams/t_x", "/api/creator/analytics/overview", "/api/creator/analytics/export.csv",
+    "/api/studio/overview", "/api/search/history", "/api/search/saved", "/api/market/seller/orders", "/api/me/market/orders", "/api/contracts", "/api/jobs/me", "/api/me/account-log",
+    "/api/communities/c_x/modlog", "/api/communities/c_x/export", "/api/communities/c_x/insights/export", "/api/posts/" + post.post.id + "/tips", "/api/posts/" + post.post.id + "/safety", "/api/ads/campaigns"];
+  for (const path of [...DENY_GET, "/api/stream"]) assert.equal((await B.req("GET", path, null, AS)).status, 403, "editor may not read " + path); // (the SSE stream is long-lived: probed for the editor only)
+  // editor: refused writes outside the role (including ones the old prefix list let through)
+  for (const [m, path, body] of [["PUT", "/api/feed/prefs", { chrono: true }], ["POST", "/api/search/saved", { q: "x" }], ["DELETE", "/api/search/history"], ["POST", "/api/notifications/read"],
+    ["PATCH", "/api/me", { name: "اسم جديد" }], ["POST", "/api/transfers/intent", { to: "x", amount: 1 }], ["POST", "/api/mjt/transfers", { to: "x", amount: 1 }], ["POST", `/api/posts/${post.post.id}/undisclosed-report`, {}], ["POST", "/api/feed/feedback", { post: post.post.id, signal: "less" }]])
+    assert.equal((await B.req(m, path, body, AS)).status, 403, `editor may not ${m} ${path}`);
+  assert.equal((await B.req("POST", `/api/orgs/${org}/invites`, { handle: "visitor_x" }, AS)).status, 403, "editors still cannot invite");
+
+  // owner and admin: unchanged — nothing in the editor deny list is refused by the act-as gate
+  for (const c of [A, C]) {
+    assert.equal((await c.req("GET", "/api/notifications", null, AS)).status, 200);
+    assert.equal((await c.req("GET", "/api/me/ledger", null, AS)).status === 403, false);
+    for (const path of DENY_GET) { const r = await c.req("GET", path, null, AS); assert.notEqual(r.error, "صلاحية المحرر لا تسمح بهذا الإجراء", path); }
+    assert.equal((await c.req("PUT", "/api/feed/prefs", { chrono: false }, AS)).status, 200);
+  }
+  const adminBoot = await C.req("GET", "/api/bootstrap", null, AS); assert.ok(adminBoot.notifications.length > 0, "admin keeps the org's notifications");
+  // the person outside any org context is untouched
+  assert.equal((await B.req("GET", "/api/notifications")).status, 200); assert.equal((await B.req("GET", "/api/me")).user.handle, "salma");
+  await wait(30);
+  const log = (await A.req("GET", "/api/orgs/" + org)).activity; assert.ok(log.some(a => a.action.startsWith("POST /api/posts") && a.handle === "salma"));
+  H.app.ctx.rl.w.clear(); // the extra sign-up above must not eat the next tests' rate budget
+});
+
 test("verification: request with document → admin approves → verified badge", async () => {
   const png = execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=white:s=200x120", "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"]);
   const doc = (await raw(B, "/api/media", png)).media; assert.ok(doc.id);
