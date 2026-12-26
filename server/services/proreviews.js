@@ -339,7 +339,7 @@ module.exports = (ctx, opts = {}) => {
     }
     return { prompted, revealed: revealedN };
   }
-  if (opts.jobs !== false && !process.env.NODE_TEST_CONTEXT) { const tm = setInterval(() => sweep().catch(() => {}), 3600e3); tm.unref?.(); }
+  if (opts.jobs !== false && !process.env.NODE_TEST_CONTEXT) ctx.scheduler?.every("proreviews.sweep", 3600e3, sweep, { unref: true, anyRole: true });
 
   /* ---------- routes ---------- */
   R.get("/api/proreviews", A(async (req) => hub(req.user)));

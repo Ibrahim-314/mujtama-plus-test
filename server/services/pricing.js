@@ -342,7 +342,7 @@ module.exports = (ctx, opts = {}) => {
   const jobsOn = opts.jobs !== undefined ? opts.jobs : env.PRICING_JOBS !== "0";
   if (jobsOn) {
     if (ctx.scheduler) ctx.scheduler.every("pricing.apply", +(env.PRICING_APPLY_INTERVAL_MS || 60e3), applyDue);
-    const t = setInterval(() => sync().catch((e) => logger.warn?.("pricing sync failed", { err: e.message })), +(env.PRICING_SYNC_INTERVAL_MS || 60e3)); t.unref?.();
+    ctx.scheduler?.every("pricing.sync", +(env.PRICING_SYNC_INTERVAL_MS || 60e3), () => sync().catch((e) => logger.warn?.("pricing sync failed", { err: e.message })), { unref: true, local: true }); // in-memory prices: every instance
   }
   const ready = sync().catch((e) => logger.warn?.("pricing initial sync failed", { err: e.message }));
   const admin = (fn) => A(async (req, res) => { if (req.user.role !== "admin") throw E.forbid("للإدارة فقط"); return fn(req, res); });
