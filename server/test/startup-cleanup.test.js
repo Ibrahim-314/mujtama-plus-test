@@ -46,3 +46,26 @@ test("app close is safe when called concurrently and again after completion", as
   await Promise.all([h.app.close(), h.app.close()]);
   await h.app.close();
 });
+
+test("scheduler.stop clears all service-owned intervals", () => {
+  const { createScheduler } = require("../lib/scheduler");
+  const originalSetInterval = global.setInterval;
+  const originalClearInterval = global.clearInterval;
+  const created = [];
+  const cleared = [];
+  try {
+    global.setInterval = (fn, ms) => { const timer = { fn, ms, unref() {} }; created.push(timer); return timer; };
+    global.clearInterval = (timer) => { cleared.push(timer); };
+    const scheduler = createScheduler({ run: async () => ({ changes: 0 }) }, { log: quiet });
+    scheduler.every("media.upload-sweep", 30 * 60e3, async () => {});
+    scheduler.every("contracts.sweep", 3600e3, async () => {});
+    scheduler.every("proreviews.sweep", 3600e3, async () => {});
+    scheduler.every("pricing.sync", 60e3, async () => {});
+    assert.equal(created.length, 4);
+    scheduler.stop();
+    assert.deepEqual(cleared, created);
+  } finally {
+    global.setInterval = originalSetInterval;
+    global.clearInterval = originalClearInterval;
+  }
+});
