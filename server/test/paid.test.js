@@ -273,6 +273,31 @@ test("PPV purchase: errors, intent through the pi service, unlock on completion 
   await check();
 });
 
+test("REPO-P0 media access under X-Act-As: org media for its editor, others' private media refused, paid media needs the viewer's own entitlement", async () => {
+  // fred bought P.ppv in the previous test (valid entitlement); he becomes an editor of a new organisation
+  const owner = await mk("pd_org_owner");
+  const org = (await owner.req("POST", "/api/orgs", { name: "مؤسسة الوسائط", handle: "pd_media_org" })).org.id;
+  assert.equal((await owner.req("POST", `/api/orgs/${org}/invites`, { handle: fred.handle, role: "editor" })).status, 200);
+  const inv = (await fred.req("GET", "/api/org-invites")).invites.find(i => i.org === org); assert.equal((await fred.req("POST", `/api/org-invites/${inv.id}/accept`)).status, 200);
+  const AS = { "X-Act-As": org };
+
+  // 1. media the organisation owns (uploaded by the editor acting as the org): readable by the editor as the org
+  H.app.ctx.rl.w.clear();
+  const up = await fetch(H.base + "/api/media", { method: "POST", headers: { "X-Requested-With": "mujtama", "Content-Type": "image/png", Cookie: fred.cookie, ...AS }, body: PNG });
+  const om = (await up.json()).media; assert.equal(up.status, 200);
+  assert.equal((await db().get("SELECT owner FROM media WHERE id=$1", [om.id])).owner, org, "owned by the organisation");
+  const r1 = await fred.req("GET", "/api/media/" + om.id, null, AS); assert.equal(r1.status, 200); assert.equal(r1.media.id, om.id);
+  assert.equal((await owner.req("GET", "/api/media/" + om.id, null, AS)).status, 200, "owner too");
+
+  // 3. paid media: the org has no entitlement → refused, even though fred personally has one
+  assert.equal((await fred.req("GET", "/api/media/" + P.img.id)).status, 200, "fred's own entitlement");
+  const asOrg = await fred.req("GET", "/api/media/" + P.img.id, null, AS); assert.equal(asOrg.status, 403); assert.equal(asOrg.code, "paid_locked");
+  assert.equal((await raw(fred, "/media/" + P.img.url.slice(7), AS)).status, 200, "the file route resolves the cookie's person (no act-as there)");
+  assert.equal((await otto.req("GET", "/api/media/" + P.img.id)).status, 403, "no entitlement → refused");
+  assert.equal((await owner.req("GET", "/api/media/" + P.img.id, null, AS)).status, 403, "owner acting as the org has no entitlement either");
+  assert.equal((await cara.req("GET", "/api/media/" + P.img.id)).status, 200, "the author");
+});
+
 test("supporters-only posts: tier minimum, active / due / cancelled-in-period / lapsed, purchase-free", async () => {
   const support = async (c, tierId) => { const r = await c.req("POST", "/api/support/intent", { toHandle: "pd_cara", tierId }); assert.equal(r.status, 200, r.error); await payIntent(c, r.intent); return r.supportId; };
   gina.sup = await support(gina, cara.bronze);
