@@ -279,7 +279,7 @@ test("REPO-P0 media access under X-Act-As: org media for its editor, others' pri
   const org = (await owner.req("POST", "/api/orgs", { name: "مؤسسة الوسائط", handle: "pd_media_org" })).org.id;
   assert.equal((await owner.req("POST", `/api/orgs/${org}/invites`, { handle: fred.handle, role: "editor" })).status, 200);
   const inv = (await fred.req("GET", "/api/org-invites")).invites.find(i => i.org === org); assert.equal((await fred.req("POST", `/api/org-invites/${inv.id}/accept`)).status, 200);
-  const AS = { "X-Act-As": org };
+  const AS = { "X-Act-As": org }; P.mediaOrg = { org, owner };
 
   // 1. media the organisation owns (uploaded by the editor acting as the org): readable by the editor as the org
   H.app.ctx.rl.w.clear();
@@ -296,6 +296,45 @@ test("REPO-P0 media access under X-Act-As: org media for its editor, others' pri
   assert.equal((await otto.req("GET", "/api/media/" + P.img.id)).status, 403, "no entitlement → refused");
   assert.equal((await owner.req("GET", "/api/media/" + P.img.id, null, AS)).status, 403, "owner acting as the org has no entitlement either");
   assert.equal((await cara.req("GET", "/api/media/" + P.img.id)).status, 200, "the author");
+});
+
+test("REPO-P0 GET /api/media/:id applies the private-community rule of /media/<file>: 404 for outsiders, members / owners / org in its role allowed", async () => {
+  const { org, owner } = P.mediaOrg, AS = { "X-Act-As": org };
+  // otto runs a private community; hana is an approved member; the organisation joins too (owner acting as the org), fred stays its editor
+  H.app.ctx.rl.w.clear();
+  const pc = (await otto.req("POST", "/api/communities", { name: "نادي الوسائط الخاص", type: "private" })).community.id;
+  for (const [c, h] of [[hana, {}], [owner, AS]]) await c.req("PUT", `/api/communities/${pc}/membership`, null, h);
+  assert.equal((await otto.req("POST", `/api/communities/${pc}/requests/decide`, { users: [hana.id, org], action: "approve" })).status, 200);
+  const priv = await upload(gina);
+  // gina is not a member: her picture goes into a private community she joins first
+  await gina.req("PUT", `/api/communities/${pc}/membership`); await otto.req("POST", `/api/communities/${pc}/requests/decide`, { users: [gina.id], action: "approve" });
+  const gp = await post(gina, { text: "صورة داخل مجتمع خاص", images: [priv.url], community: pc }); assert.equal(gp.status, 200, gp.error);
+
+  const st = async (c, h = {}) => (await c.req("GET", "/api/media/" + priv.id, null, h));
+  // outsiders: 404 and nothing about the item in the body (as the file route)
+  for (const [c, h, who] of [[ivan, {}, "non-member"], [cara, {}, "non-member creator"]]) {
+    const r = await st(c, h); assert.equal(r.status, 404, who); assert.equal(r.media, undefined); assert.ok(!JSON.stringify(r.body).includes(priv.id), who + ": no media data");
+    assert.equal((await raw(c, priv.url)).status, 404, who + " file route agrees");
+  }
+  // allowed: the uploader, a member, the community owner, an admin
+  for (const [c, who] of [[gina, "owner of the media"], [hana, "member"], [otto, "community owner"], [admin, "admin"]]) {
+    const r = await st(c); assert.equal(r.status, 200, who); assert.equal(r.media.id, priv.id);
+  }
+  // the organisation is a member: its owner and its editor (role-scoped read) see it as the org; fred personally is not a member → 404
+  assert.equal((await st(owner, AS)).status, 200, "org owner as the org");
+  assert.equal((await st(fred, AS)).status, 200, "editor as the org (member org)");
+  assert.equal((await st(fred)).status, 404, "fred personally is not a member: the org's membership does not pass to him");
+  assert.equal((await st(owner)).status, 404, "nor to the org owner personally");
+  // an org that is NOT a member: its editor gets 404 like any outsider
+  const org2 = (await owner.req("POST", "/api/orgs", { name: "مؤسسة ثانية", handle: "pd_media_org2" })).org.id;
+  assert.equal((await owner.req("POST", `/api/orgs/${org2}/invites`, { handle: fred.handle, role: "editor" })).status, 200);
+  const inv = (await fred.req("GET", "/api/org-invites")).invites.find(i => i.org === org2); await fred.req("POST", `/api/org-invites/${inv.id}/accept`);
+  assert.equal((await st(fred, { "X-Act-As": org2 })).status, 404, "editor of a non-member org");
+  // the paid check is unchanged and still runs: fred's personal purchase does not pass to either organisation
+  assert.equal((await fred.req("GET", "/api/media/" + P.img.id)).status, 200);
+  for (const o of [org, org2]) assert.equal((await fred.req("GET", "/api/media/" + P.img.id, null, { "X-Act-As": o })).status, 403);
+  // ordinary public media stays readable by anyone signed in
+  const pub = await upload(ivan); assert.equal((await fred.req("GET", "/api/media/" + pub.id, null, AS)).status, 200);
 });
 
 test("supporters-only posts: tier minimum, active / due / cancelled-in-period / lapsed, purchase-free", async () => {
