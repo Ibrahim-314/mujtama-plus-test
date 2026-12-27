@@ -6,8 +6,42 @@
 const { E, str, id, now } = require("../lib/core");
 const ROLES = ["owner", "admin", "editor"], RANK = { owner: 3, admin: 2, editor: 1 };
 const HANDLE = /^[a-zA-Z0-9_]{3,24}$/;
-const EDITOR_PATHS = [/^\/api\/posts/, /^\/api\/comments/, /^\/api\/reactions/, /^\/api\/media/, /^\/api\/polls/, /^\/api\/bootstrap/, /^\/api\/feed/, /^\/api\/profiles/, /^\/api\/notifications/, /^\/api\/search/, /^\/api\/trends/, /^\/api\/flags/, /^\/api\/orgs/];
-const NEVER_AS_ORG = [/^\/api\/security/, /^\/api\/auth/, /^\/api\/me\/export/, /^\/api\/privacy/, /^\/api\/admin/, /^\/api\/verification/];
+/* REPO-P0 (editor scope): an editor acts as the organisation ONLY on these method + exact-path rules. Everything else
+ * (finance, statements, earnings, wallets, private files, teams, moderation logs, exports, analytics, notifications,
+ * DMs, saved searches, …) is refused for an editor — reads included. Owner and admin are unchanged (full delegation).
+ * Each entry is anchored; ":id" is one path segment. Keep this list short and justified by the editor role:
+ * publish, comment, react, upload and manage the organisation's own content. */
+const SEG = "[^/]+";
+const rule = (path) => new RegExp("^" + path.replace(/:id/g, SEG) + "/?$");
+const EDITOR_ALLOW = {
+  GET: [
+    // app shell: the org's own public record and a viewer-scoped snapshot (private sections stripped for editors in platform.js)
+    "/api/bootstrap", "/api/me", "/api/health", "/api/status/public", "/api/flags",
+    // reading what is published, to post and reply in context
+    "/api/feed", "/api/feed/prefs", "/api/posts/:id", "/api/posts/:id/comments", "/api/posts/:id/paragraphs",
+    "/api/posts/:id/reply-settings", "/api/posts/:id/hidden-replies", "/api/profiles/:id", "/api/profiles/:id/card", "/api/users/:id",
+    "/api/trends", "/api/search", "/api/search/full", "/api/search/suggest", "/api/search/trending",
+    // the organisation's own drafts and the upload flow
+    "/api/drafts", "/api/media/limits", "/api/media/uploads/:id", "/api/media/:id",
+    // the team screen (the orgs service checks the human's own team role itself)
+    "/api/orgs", "/api/orgs/:id", "/api/org-invites",
+  ],
+  POST: [
+    "/api/posts", "/api/posts/:id/view", "/api/posts/:id/vote", "/api/posts/:id/stance", "/api/posts/:id/accept",
+    "/api/comments", "/api/feed/seen", "/api/feed/signal",
+    "/api/media", "/api/media/uploads", "/api/media/uploads/:id/complete", "/api/media/:id/trim", "/api/media/:id/retry", "/api/media/:id/captions",
+    "/api/orgs", "/api/orgs/:id/invites"
+  ],
+  PUT: ["/api/reactions/:id", "/api/posts/:id/reply-settings", "/api/posts/:id/labels", "/api/posts/:id/partnership", "/api/comments/:id/hidden", "/api/media/uploads/:id/chunk", "/api/orgs/:id/members/:id"],
+  PATCH: ["/api/posts/:id"],
+  DELETE: ["/api/posts/:id", "/api/reactions/:id", "/api/comments/:id/hidden", "/api/posts/:id/partnership", "/api/orgs/:id/members/:id"],
+};
+const EDITOR_RULES = Object.fromEntries(Object.entries(EDITOR_ALLOW).map(([m, list]) => [m, list.map(rule)]));
+const editorMay = (method, path) => (EDITOR_RULES[method === "HEAD" ? "GET" : method] || []).some(r => r.test(path));
+/* Routes that ALWAYS run as the signed-in person, even with X-Act-As: account security, sessions, privacy, exports,
+ * admin, verification, and every personal Pi route (sign-in, link/unlink, wallet, payments, receipts) — a Pi identity
+ * and its payments belong to a human, never to an organisation. */
+const NEVER_AS_ORG = [/^\/api\/security/, /^\/api\/auth/, /^\/api\/me\/export/, /^\/api\/privacy/, /^\/api\/admin/, /^\/api\/verification/, /^\/api\/pi(\/|$)/];
 
 module.exports = (ctx) => {
   const { db, router: R, rl } = ctx; const A = ctx.requireUser; const users = () => ctx.services.users;
@@ -20,9 +54,11 @@ module.exports = (ctx) => {
   async function applyActAs(req) {
     const orgId = req.headers["x-act-as"]; if (!orgId || !req.user) return;
     const path = req.url.split("?")[0];
+    // a Pi sign-in (not link) while acting as an organisation would swap the session under the org context: refuse it
+    if (path === "/api/pi/auth" && !req.body?.link) throw E.conflict("ارجع إلى حسابك الشخصي قبل الدخول بحساب Pi");
     if (NEVER_AS_ORG.some(r => r.test(path))) return; // these always run as the person
     const role = await roleIn(orgId, req.user.id); if (!role) throw E.forbid("لست عضواً في فريق هذه المؤسسة");
-    if (role === "editor" && req.method !== "GET" && !EDITOR_PATHS.some(r => r.test(path))) throw E.forbid("صلاحية المحرر لا تسمح بهذا الإجراء");
+    if (role === "editor" && !editorMay(req.method, path)) throw E.forbid("صلاحية المحرر لا تسمح بهذا الإجراء");
     const org = await db.get("SELECT * FROM users WHERE id=$1 AND account_type='org' AND status='active'", [orgId]); if (!org) throw E.nf();
     req.actor = req.user; req.actorRole = role; req.user = org;
   }
@@ -93,5 +129,5 @@ module.exports = (ctx) => {
     await db.run("DELETE FROM org_members WHERE org=$1 AND user_id=$2", [req.params.id, req.params.uid]);
     await log(req.params.id, me(req).id, self ? "left_team" : "member_removed", req.params.uid); return { ok: true };
   }));
-  return { applyActAs, afterAction, roleIn };
+  return { applyActAs, afterAction, roleIn, editorMay };
 };

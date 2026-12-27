@@ -504,10 +504,15 @@ module.exports = (ctx) => {
   }
   async function communityGate(req, name) {
     const mm = MID.exec(String(name || "")); if (!mm) return "public";
-    if (await mediaRecordGone(mm[1])) return "deny";
-    const ref = await privateRefs(mm[1]); if (!ref || ref.gone) return "deny"; // the row vanished since goneGate read it
+    return communityAccess(mm[1], () => req.user || ctx.services.users.resolve(req).catch(() => null));
+  }
+  /** REPO-P0: the same private-community rule by media id — shared by /media/<file> (communityGate) and GET /api/media/:id.
+   * `who` resolves the viewer lazily (only when the media sits in a private community). */
+  async function communityAccess(mid, who) {
+    if (await mediaRecordGone(mid)) return "deny";
+    const ref = await privateRefs(mid); if (!ref || ref.gone) return "deny"; // the row vanished since goneGate read it
     if (!ref.cids.length) return "public";
-    const user = req.user || (await ctx.services.users.resolve(req).catch(() => null));
+    const user = await who();
     if (!user) return "deny";
     if (user.role === "admin" || user.id === ref.owner) return "private";
     const ph = ref.cids.map((_, i) => "$" + (i + 2)).join(",");
@@ -607,7 +612,8 @@ module.exports = (ctx) => {
   ctx.router.post("/api/media/uploads/:id/complete", ctx.requireUser(async (req) => ({ media: await chunkComplete(req.user, req.params.id) })));
   ctx.router.post("/api/media", ctx.requireUser(async (req) => ({ media: await upload(req.user, req) })), { raw: true });
   ctx.router.get("/api/media/limits", ctx.requireUser(async () => ({ limits: limits() })));
-  ctx.router.get("/api/media/:id", ctx.requireUser(async (req) => { const m = await db.get("SELECT id, kind, status, variants FROM media WHERE id=$1", [req.params.id]); if (!m) throw E.nf(); await ctx.services.paid?.assertMedia(req.user, m.id); return { media: m }; }));
+  // same order as /media/<file>: paid check (unchanged) → private-community check (404, nothing about the item revealed)
+  ctx.router.get("/api/media/:id", ctx.requireUser(async (req) => { const m = await db.get("SELECT id, kind, status, variants FROM media WHERE id=$1", [req.params.id]); if (!m) throw E.nf(); await ctx.services.paid?.assertMedia(req.user, m.id); if ((await communityAccess(m.id, () => req.user)) === "deny") throw E.nf(); return { media: m }; }));
   ctx.router.post("/api/media/:id/trim", ctx.requireUser(async (req) => ({ media: await setTrim(req.user, req.params.id, req.body || {}) })));
   ctx.router.post("/api/media/:id/retry", ctx.requireUser(async (req) => ({ media: await retry(req.user, req.params.id) })));
   ctx.router.post("/api/media/:id/captions", ctx.requireUser(async (req) => ({ captions: await addCaptions(req.user, req.params.id, req.query.lang, req.rawBody) })), { raw: true });

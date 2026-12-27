@@ -65,11 +65,13 @@ module.exports = (ctx) => {
   }
 
   /* ---- Bootstrap: viewer-scoped snapshot in the web app's store shape ---- */
-  async function bootstrap(user) {
+  /* REPO-P0: { teamEditor } — an organisation editor (X-Act-As) gets the content snapshot only: no DMs, notifications,
+   * moderation decisions/appeals/reports, and no moderator view of the communities the organisation runs. */
+  async function bootstrap(user, { teamEditor = false } = {}) {
     const prefs = user.prefs || {};
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
     const rows = await db.all(`SELECT * FROM posts WHERE type<>'story' AND ((status IN ('published') AND created_at > $1) OR author=$2 OR status='published' AND id IN (SELECT pinned FROM users WHERE pinned IS NOT NULL)) ORDER BY created_at DESC LIMIT 400`, [since, user.id]);
-    const modComms = (await db.all("SELECT community FROM memberships WHERE user_id=$1 AND role IN ('owner','admin','moderator')", [user.id])).map(r => r.community);
+    const modComms = teamEditor ? [] : (await db.all("SELECT community FROM memberships WHERE user_id=$1 AND role IN ('owner','admin','moderator')", [user.id])).map(r => r.community);
     if (modComms.length) rows.push(...await db.all(`SELECT * FROM posts WHERE status='pending' AND community IN (${modComms.map((_, i) => "$" + (i + 1)).join(",")})`, modComms));
     const visible = []; const seen = new Set();
     const uniqRows = [...new Map(rows.map(r => [r.id, r])).values()];
@@ -98,7 +100,7 @@ module.exports = (ctx) => {
     const commRows = await comms().listFor(user.id);
     const communities = commRows.map(comms().toClient);
     const ctype = new Map(commRows.map(c => [c.id, c.type]));
-    const mine = new Map((await db.all("SELECT community, role FROM memberships WHERE user_id=$1", [user.id])).map(m => [m.community, m.role]));
+    const mine = new Map((await db.all("SELECT community, role FROM memberships WHERE user_id=$1", [user.id])).map(m => [m.community, teamEditor && ["owner", "admin", "moderator"].includes(m.role) ? "member" : m.role]));
     const STAFF = ["owner", "admin", "moderator"], ACT = (r) => r && !["pending", "banned"].includes(r);
     const cids = commRows.map(c => c.id);
     const rawMem = []; for (let i = 0; i < cids.length; i += 200) { const ch = cids.slice(i, i + 200); rawMem.push(...await db.all(`SELECT community, user_id AS "user", role, prev_role, joined_at AS "joinedAt" FROM memberships WHERE community IN (${ch.map((_, j) => "$" + (j + 1)).join(",")})`, ch)); }
@@ -111,7 +113,7 @@ module.exports = (ctx) => {
       if (["pending", "banned"].includes(m.role)) return false;
       return ctype.get(m.community) === "public" || ACT(mine.get(m.community));
     }).map(m => ({ community: m.community, user: m.user, role: m.role === "muted" && m.user !== user.id && !STAFF.includes(mine.get(m.community)) ? (m.prev_role || "member") : m.role, joinedAt: m.joinedAt }));
-    const convs = await db.all("SELECT c.id, c.updated_at AS \"updatedAt\", m.state FROM conversations c JOIN conversation_members m ON m.conv=c.id AND m.user_id=$1 ORDER BY c.updated_at DESC LIMIT 50", [user.id]);
+    const convs = teamEditor ? [] : await db.all("SELECT c.id, c.updated_at AS \"updatedAt\", m.state FROM conversations c JOIN conversation_members m ON m.conv=c.id AND m.user_id=$1 ORDER BY c.updated_at DESC LIMIT 50", [user.id]);
     for (const c of convs) c.members = (await db.all("SELECT user_id FROM conversation_members WHERE conv=$1", [c.id])).map(r => r.user_id);
     const messages = convs.length ? await db.all(`SELECT id, conv, sender AS "from", text, created_at AS at, CASE WHEN read_at IS NULL AND sender<>$1 THEN 0 ELSE 1 END AS read FROM messages WHERE conv IN (${convs.map((_, i) => "$" + (i + 2)).join(",")}) ORDER BY created_at`, [user.id, ...convs.map(c => c.id)]) : [];
     const userIds = new Set([user.id, ...posts.map(p => p.author), ...comments.map(c => c.author), ...memberships.map(m => m.user), ...convs.flatMap(c => c.members), ...reactions.map(r => r.user)]);
@@ -119,12 +121,12 @@ module.exports = (ctx) => {
     suggested.forEach(u => userIds.add(u.id));
     const uids = [...userIds]; const usersRows = []; for (let i = 0; i < uids.length; i += 500) { const ch = uids.slice(i, i + 500); usersRows.push(...await db.all(`SELECT * FROM users WHERE id IN (${ch.map((_, j) => "$" + (j + 1)).join(",")})`, ch)); }
     const follows = []; for (let i = 0; i < uids.length; i += 400) { const ch = uids.slice(i, i + 400), p2 = ch.map((_, j) => "$" + (j + 1)).join(","); follows.push(...await db.all(`SELECT src AS "from", dst AS "to", at FROM follows WHERE src IN (${p2}) OR dst IN (${p2})`, ch)); }
-    const notifications = await db.all("SELECT id, user_id AS \"user\", kind, actor, post, ref, read, created_at AS at FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100", [user.id]);
+    const notifications = teamEditor ? [] : await db.all("SELECT id, user_id AS \"user\", kind, actor, post, ref, read, created_at AS at FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100", [user.id]);
     const events = await comms().evClients(await comms().visibleEvents(await db.all("SELECT * FROM events WHERE status='upcoming' ORDER BY starts_at LIMIT 100"), user.id));
     const isAdmin = user.role === "admin";
-    const decisions = (await db.all("SELECT id, target, user_id AS \"user\", action, reason, by_user AS \"by\", restored, created_at AS at FROM decisions WHERE user_id=$1" + (isAdmin ? " OR 1=1" : "") + " ORDER BY created_at DESC LIMIT 100", [user.id])).map(d => ({ ...d, restored: !!d.restored }));
-    const appeals = await db.all("SELECT a.id, a.decision_id AS \"decisionId\", d.reason AS decision, a.text, a.by_user AS \"by\", a.status, a.created_at AS at FROM appeals a JOIN decisions d ON d.id=a.decision_id WHERE a.by_user=$1" + (isAdmin ? " OR 1=1" : ""), [user.id]);
-    const reports = isAdmin ? await db.all("SELECT id, target, kind, reason, by_user AS \"by\", status, created_at AS at FROM reports ORDER BY created_at DESC LIMIT 200") : await db.all("SELECT id, target, kind, reason, by_user AS \"by\", status, created_at AS at FROM reports WHERE by_user=$1", [user.id]);
+    const decisions = teamEditor ? [] : (await db.all("SELECT id, target, user_id AS \"user\", action, reason, by_user AS \"by\", restored, created_at AS at FROM decisions WHERE user_id=$1" + (isAdmin ? " OR 1=1" : "") + " ORDER BY created_at DESC LIMIT 100", [user.id])).map(d => ({ ...d, restored: !!d.restored }));
+    const appeals = teamEditor ? [] : await db.all("SELECT a.id, a.decision_id AS \"decisionId\", d.reason AS decision, a.text, a.by_user AS \"by\", a.status, a.created_at AS at FROM appeals a JOIN decisions d ON d.id=a.decision_id WHERE a.by_user=$1" + (isAdmin ? " OR 1=1" : ""), [user.id]);
+    const reports = teamEditor ? [] : isAdmin ? await db.all("SELECT id, target, kind, reason, by_user AS \"by\", status, created_at AS at FROM reports ORDER BY created_at DESC LIMIT 200") : await db.all("SELECT id, target, kind, reason, by_user AS \"by\", status, created_at AS at FROM reports WHERE by_user=$1", [user.id]);
     const audit = isAdmin ? (await db.all("SELECT action, target, reason, by_user AS \"by\", at FROM audit_log ORDER BY id DESC LIMIT 100")).reverse() : [];
     return {
       version: config.version, me: user.id, isAdmin, serverTime: now(), topics: TOPICS,
@@ -136,7 +138,7 @@ module.exports = (ctx) => {
 
   const r = ctx.router, A = ctx.requireUser;
   r.get("/api/health", async () => ({ ok: true, version: config.version, db: ctx.db.dialect, time: now(), pi: config.piEnabled, ...(config.demoLogin ? { demo: true } : {}), translate: !!ctx.services.translate?.status().available }));
-  r.get("/api/bootstrap", A(async (req) => bootstrap(req.user)));
+  r.get("/api/bootstrap", A(async (req) => bootstrap(req.user, { teamEditor: !!req.actor && req.actorRole === "editor" })));
   r.post("/api/analytics", A(async (req) => (await ingest(req.user, req.body.events), { ok: true })));
   r.get("/api/creator/analytics", A(async (req) => creator(req.user)));
   r.post("/api/translate", A(async (req) => translate(req.user, req.body)));

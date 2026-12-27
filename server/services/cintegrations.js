@@ -20,6 +20,7 @@ const L = require("../lib/devapi-lib");
 const NG = require("../lib/net-guard"), WS = require("../lib/webhook-secrets"), { HttpError } = require("../lib/core");
 const CS = require("../lib/community-settings");
 const M = require("../lib/mjt-ledger");
+const ACT = require("../lib/actor");
 const DAY = 864e5;
 const HOOK_EVENTS = { "member.joined": "انضمام عضو", "post.created": "منشور جديد", "report.created": "بلاغ جديد" };
 const PI_FEATURES = [
@@ -232,7 +233,7 @@ module.exports = (ctx, opts = {}) => {
       if (w.get(payer).status !== "active") return skip("skipped", "payer_frozen");
       if (!w.get(acc).receive) return skip("skipped", "receiving_off");
       if (w.get(payer).balance < amount) return skip("unfunded", "owner_balance");
-      const r = await led.post(t, { ikey: "crw:" + rid, kind: "community_reward", actorId: "system", userId: uid, otherId: c.owner, refType: "community", refId: cid, memo: `${kind}:${ref}`, lines: [{ account: payer, amount: -amount }, { account: acc, amount }] });
+      const r = await led.post(t, { ikey: "crw:" + rid, kind: "community_reward", actor: ACT.system(M.MJT_SYSTEM.communityReward, c.owner, { via: "bus" }), userId: uid, otherId: c.owner, refType: "community", refId: cid, memo: `${kind}:${ref}`, lines: [{ account: payer, amount: -amount }, { account: acc, amount }] });
       await t.run("UPDATE community_mjt_rewards SET status='paid', amount=$1, tx_id=$2 WHERE id=$3", [amount, r.tx.id, rid]);
       return { paid: true, amount, capped: amount < want, txId: r.tx.id };
     });
@@ -248,7 +249,7 @@ module.exports = (ctx, opts = {}) => {
       const w = await led.lock(t, [payer, acc]);
       const r = await t.get("SELECT * FROM community_mjt_rewards WHERE id=$1 AND status='paid'", [rowId]); if (!r) return { reversed: 0 };
       const want = Number(r.amount), back = Math.min(want, w.get(acc).balance), at = now(); let txId = null;
-      if (back > 0) txId = (await led.post(t, { ikey: "crwrev:" + r.id, kind: "community_reward_reversal", actorId: "system", userId: r.user_id, otherId: r.payer_id, refType: "community", refId: r.community, reverses: r.tx_id, allowFrozen: true, memo: reason, lines: [{ account: acc, amount: -back }, { account: payer, amount: back }] })).tx.id;
+      if (back > 0) txId = (await led.post(t, { ikey: "crwrev:" + r.id, kind: "community_reward_reversal", actor: ACT.system(M.MJT_SYSTEM.communityReversal, r.payer_id, { via: "bus" }), userId: r.user_id, otherId: r.payer_id, refType: "community", refId: r.community, reverses: r.tx_id, allowFrozen: true, memo: reason, lines: [{ account: acc, amount: -back }, { account: payer, amount: back }] })).tx.id;
       await t.run("UPDATE community_mjt_rewards SET status=$1, reversed=$2, reversal_tx_id=$3, reversed_at=$4, reason=$5 WHERE id=$6", [back === want ? "reversed" : "partially_reversed", back, txId, at, back === want ? reason : `${reason}; shortfall ${M.format(want - back)} MJT`, r.id]);
       return { reversed: back, shortfall: want - back };
     });
