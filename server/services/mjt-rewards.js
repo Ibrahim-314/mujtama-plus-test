@@ -28,7 +28,8 @@
 const crypto = require("node:crypto");
 const { E, HttpError, str } = require("../lib/core");
 const L = require("../lib/mjt-ledger");
-const { UNIT, SYS, userAcc, format } = L;
+const { UNIT, SYS, userAcc, format, MJT_SYSTEM: SN } = L;
+const ACT = require("../lib/actor");
 const DEF = require("../config/app-defaults");
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
@@ -100,6 +101,9 @@ module.exports = (ctx, opts = {}) => {
   async function markSince(key, at, by) { const m = { ...(await sinceMap()), [key]: at }; await db.run("INSERT INTO mjt_settings(key,value,updated_by,updated_at) VALUES('reward_since',$1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=$1, updated_by=$2, updated_at=$3", [JSON.stringify(m), by, at]); }
 
   /* ---------- engine ---------- */
+  /** REPO-P1.2 replay compatibility: entries written before Actor Context store NULL for automated work, new ones "system" —
+   *  the two are the same actor. Every other actor id must match exactly. */
+  const sameActor = (a, b) => { const n = (x) => (x === null || x === undefined || x === ACT.SYSTEM_ID ? null : x); return n(a) === n(b); };
   const insertEntry = (t, e) => t.run("INSERT INTO mjt_reward_entries(id,user_id,kind,amount,balance_after,source,ref,reason,status,idempotency_key,actor_id,tx_id,decides,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
     [e.id, e.user_id, e.kind, e.amount, e.balance_after ?? null, e.source || null, e.ref || null, e.reason || null, e.status, e.idempotency_key, e.actor_id || null, e.tx_id || null, e.decides || null, e.created_at]);
   /** o = { amount (minor units, integer > 0), kind, ikey, source?, ref?, reason?, actorId?, decides?, pending?: reason,
@@ -111,6 +115,14 @@ module.exports = (ctx, opts = {}) => {
     if (!Number.isSafeInteger(o.amount) || o.amount <= 0 || o.amount > L.MAX_LINE) throw fail(400, "bad_amount", "مبلغ غير صالح");
     if (typeof o.ikey !== "string" || !o.ikey || o.ikey.length > 180) throw new Error("MJT rewards: idempotency key required");
     if (typeof uid !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(uid)) throw new Error("MJT rewards: bad user");
+    // REPO-P1.2: an Actor Context (validated, for this wallet) decides actor_id; without one the legacy o.actorId stays
+    if (o.actor !== undefined && o.actor !== null) {
+      ACT.assertActor(o.actor);
+      if (o.actor.actingAccountId !== uid) throw new Error("MJT rewards: actor context is for another account");
+      const aid = ACT.actorIdForStorage(o.actor);
+      if (o.actorId !== undefined && o.actorId !== null && o.actorId !== aid) throw new Error("MJT rewards: actorId disagrees with actor");
+      o = { ...o, actorId: aid };
+    }
     const acc = userAcc(uid), adjust = o.kind.startsWith("adjust_");
     return db.tx(async (t) => {
       const w = (await led().lock(t, [acc])).get(acc); // creates the wallet lazily, row-locked on PostgreSQL
@@ -122,7 +134,7 @@ module.exports = (ctx, opts = {}) => {
         const same = prev.user_id === uid && prev.kind === o.kind &&
           (prev.source || null) === (o.source || null) &&
           (prev.ref || null) === (o.ref ? String(o.ref).slice(0, 120) : null) &&
-          (prev.actor_id || null) === (o.actorId || null) &&
+          sameActor(prev.actor_id, o.actorId) &&
           (prev.decides || null) === (o.decides || null) &&
           (o.guard || Number(prev.amount) === o.amount);
         if (!same) throw fail(409, "idempotency_conflict", "مفتاح العملية مستخدم لطلب مختلف");
@@ -144,7 +156,7 @@ module.exports = (ctx, opts = {}) => {
       }
       const a = o.amount;
       const lines = dir > 0 ? [{ account: SYS.mint, amount: -a }, { account: acc, amount: a }] : [{ account: acc, amount: -a }, { account: o.kind === "spend" && !DEF.mjt.burnSpends ? SYS.treasury : SYS.burn, amount: a }];
-      const r = await led().post(t, { ikey: "rw:" + o.ikey, kind: o.txKind || TX_KIND[o.kind], actorId: o.actorId || null, userId: uid, refType: o.source ? "reward:" + o.source : "rewards", refId: base.ref, memo: base.reason, allowFrozen: adjust, lines });
+      const r = await led().post(t, { ikey: "rw:" + o.ikey, kind: o.txKind || TX_KIND[o.kind], ...(o.actor ? { actor: o.actor } : { actorId: o.actorId || null }), userId: uid, refType: o.source ? "reward:" + o.source : "rewards", refId: base.ref, memo: base.reason, allowFrozen: adjust, lines });
       if (r.replayed) return { entry: null, replayed: true, txId: r.tx.id };
       const bal = Number((await t.get("SELECT balance FROM mjt_accounts WHERE id=$1", [acc])).balance);
       const e = { ...base, status: "posted", tx_id: r.tx.id, balance_after: bal };
@@ -215,7 +227,7 @@ module.exports = (ctx, opts = {}) => {
       if (Number(src.requires_approval)) return { ...out, pending: "requires_approval" };
       return out;
     };
-    const r = await credit(e.user, { amount, source: e.type, ref, reason: src.label, ikey: `ach:${e.user}:${e.type}:${ref}`, guard });
+    const r = await credit(e.user, { amount, source: e.type, ref, reason: src.label, ikey: `ach:${e.user}:${e.type}:${ref}`, guard, actor: ACT.system(SN.achievementReward, e.user, { via: "bus" }) });
     const paid = !!(r.entry && r.entry.status === "posted" && !r.replayed);
     if (paid && !BONUS.includes(e.type)) await bonuses(e.user).catch((err) => logger.warn?.("mjt bonus failed", { err: err?.message }));
     return { paid: !!(r.entry && r.entry.status === "posted"), pending: !!r.pending, reason: r.skipped || (r.replayed ? "duplicate" : null), entry: r.entry };
@@ -271,7 +283,9 @@ module.exports = (ctx, opts = {}) => {
     if (await db.get("SELECT id FROM mjt_reward_entries WHERE decides=$1", [p.id])) throw fail(409, "decided", "سبق البت في هذه الحركة");
     const reason = approve ? str(b.reason, 300) : str(b.reason, 300, { required: true, min: 5 });
     if (approve) {
-      const r = await credit(p.user_id, { amount: Number(p.amount), source: p.source, ref: p.ref, reason: reason || "موافقة الإدارة", ikey: "decide:" + p.id, actorId: user.id, decides: p.id });
+      // REPO-P1.2: the automatic 72 h release (auto-rules, user id "system") is system work; an administrator is staff
+      const actor = user.id === ACT.SYSTEM_ID ? ACT.system(SN.rewardRelease, p.user_id) : user.role === "admin" ? ACT.staff(user, p.user_id) : undefined;
+      const r = await credit(p.user_id, { amount: Number(p.amount), source: p.source, ref: p.ref, reason: reason || "موافقة الإدارة", ikey: "decide:" + p.id, ...(actor ? { actor } : { actorId: user.id }), decides: p.id });
       if (r.entry) await audit(db, "reward_approved", user.id, p.user_id, r.entry.tx_id, { entry: p.id, reason: reason || null });
       ctx.audit?.("mjt_reward_approved", p.user_id, p.id, user.id);
       return { entry: entryClient(r.entry || (await db.get("SELECT * FROM mjt_reward_entries WHERE decides=$1", [p.id]))), replayed: !!r.replayed };

@@ -16,6 +16,7 @@
  *     (everything destroyed), sys:treasury (MJT the platform received, e.g. from purchases). Total supply in circulation =
  *     −balance(sys:mint) − balance(sys:burn) = Σ user balances + treasury. Σ of ALL balances is always 0. */
 const { HttpError, id, sha } = require("./core");
+const ACTOR = require("./actor");
 
 const UNIT = 10_000_000; // minor units per 1 MJT
 const DECIMALS = 7;
@@ -23,6 +24,23 @@ const MAX_LINE = 100_000_000 * UNIT; // 1e15 < Number.MAX_SAFE_INTEGER (9.007e15
 const MAX_SUPPLY = 100_000_000 * UNIT; // total issued (−sys:mint) can never exceed 100M MJT
 const SYS = { mint: "sys:mint", burn: "sys:burn", treasury: "sys:treasury" };
 const SYS_NEG = new Set([SYS.mint]);
+/** REPO-P1.2: the fixed systemName of every automated MJT operation (Actor Context, server/lib/actor.js). One name per
+ *  operation; never invent one at a call site. */
+const MJT_SYSTEM = Object.freeze({
+  pointsReward: "mjt.reward.points", //            services/mjt.js onAward — contribution points → MJT
+  pointsClawback: "mjt.reward.points.clawback", // services/mjt.js onAwardReversed — the award was reversed
+  achievementReward: "mjt.reward.achievement", //  services/mjt-rewards.js — achievement events (bus ACHIEVEMENT_RECORDED / ANSWER_ACCEPTED)
+  rewardRelease: "mjt.reward.release", //          services/mjt-rewards.js decide() by the automatic 72 h release (auto-rules)
+  conversion: "mjt.conversion", //                 services/mjt.js convert("system")
+  conversionRollback: "mjt.conversion.rollback", // services/mjt.js rollback(…, "system")
+  miningClaim: "mjt.mining.claim", //              services/mining.js — a finished daily mining session
+  checkin: "mjt.checkin", //                       services/mining.js — the daily sign-in reward
+  communityReward: "mjt.community.reward", //      services/cintegrations.js — a community pays a member
+  communityReversal: "mjt.community.reward.reversal", // services/cintegrations.js — content gone / answer unaccepted
+  ownerGrant: "mjt.owner_grant", //                services/mjt.js MJT_OWNER_GRANT boot grant
+  ownerGrantUndo: "mjt.owner_grant.undo", //       services/mjt.js MJT_OWNER_GRANT_UNDO
+  spendRefund: "mjt.spend.refund" //               services/mjt.js refund() of an internal spend
+});
 const userAcc = (uid) => "user:" + uid;
 const isUserAcc = (a) => typeof a === "string" && /^user:[A-Za-z0-9_-]{1,64}$/.test(a);
 const isSysAcc = (a) => Object.values(SYS).includes(a);
@@ -75,8 +93,20 @@ function createMjtLedger(db, { now }) {
     }
     return out;
   }
+  /** REPO-P1.2: who did it. `j.actor` (server/lib/actor.js, validated here — an invalid context never reaches the tables) →
+   *  mjt_tx.actor_id / mjt_audit.actor_id = actorIdForStorage (the human, or "system") and a structured block in mjt_audit.detail.
+   *  Without `j.actor` the legacy `j.actorId` is stored exactly as before. The actor is NOT part of reqHash: a replay of the
+   *  same money request by another actor returns the original transaction (it never becomes an idempotency conflict). */
+  function actorOf(j) {
+    if (j.actor === undefined || j.actor === null) return { actorId: j.actorId || null, detail: null };
+    try { ACTOR.assertActor(j.actor); } catch (e) { throw new Error("MJT: bad actor — " + e.message); }
+    const actorId = ACTOR.actorIdForStorage(j.actor);
+    if (j.actorId !== undefined && j.actorId !== null && j.actorId !== actorId) throw new Error("MJT: actorId disagrees with actor");
+    const a = j.actor;
+    return { actorId, detail: { actingAccountId: a.actingAccountId, actorRole: a.actorRole, actorType: a.actorType, via: a.via, ...(a.systemName ? { systemName: a.systemName } : {}) } };
+  }
   /** Post one balanced transaction inside DB transaction t.
-   *  j = { ikey, kind, lines: [{ account, amount }] (signed), actorId?, userId?, otherId?, refType?, refId?, batchId?, reverses?,
+   *  j = { ikey, kind, lines: [{ account, amount }] (signed), actor? (Actor Context) | actorId? (legacy), userId?, otherId?, refType?, refId?, batchId?, reverses?,
    *        memo?, allowFrozen? }
    *  → { tx, replayed } ; throws 409 insufficient_balance / account_frozen / supply_cap / idempotency_conflict, 400 on a bad journal. */
   async function post(t, j) {
@@ -93,9 +123,10 @@ function createMjtLedger(db, { now }) {
       sum += l.amount; if (l.amount > 0) gross += l.amount;
     }
     if (sum !== 0) throw new Error("MJT: unbalanced transaction " + j.ikey);
+    const who = actorOf(j);
     const hash = reqHash(j), at = now(), txId = id("mt");
     const ins = await t.run("INSERT INTO mjt_tx(id,ikey,kind,amount,actor_id,user_id,other_id,ref_type,ref_id,batch_id,reverses,memo,req_hash,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT DO NOTHING",
-      [txId, j.ikey, j.kind, gross, j.actorId || null, j.userId || null, j.otherId || null, j.refType || null, j.refId || null, j.batchId || null, j.reverses || null, j.memo ? String(j.memo).slice(0, 300) : null, hash, at]);
+      [txId, j.ikey, j.kind, gross, who.actorId, j.userId || null, j.otherId || null, j.refType || null, j.refId || null, j.batchId || null, j.reverses || null, j.memo ? String(j.memo).slice(0, 300) : null, hash, at]);
     if (!ins.changes) {
       const prev = await t.get("SELECT * FROM mjt_tx WHERE ikey=$1", [j.ikey]);
       if (!prev) throw fail(409, "idempotency_conflict", "تعذّر إتمام العملية، أعد المحاولة");
@@ -117,7 +148,7 @@ function createMjtLedger(db, { now }) {
       if (l.account === SYS.mint && -bal > MAX_SUPPLY) throw fail(409, "supply_cap", "تجاوز الحد الأعلى للإصدار");
       await t.run("INSERT INTO mjt_entries(tx_id,account_id,user_id,amount,balance_after,created_at) VALUES($1,$2,$3,$4,$5,$6)", [txId, l.account, isUserAcc(l.account) ? l.account.slice(5) : null, l.amount, bal, at]);
     }
-    await t.run("INSERT INTO mjt_audit(action,actor_id,target,tx_id,detail,created_at) VALUES($1,$2,$3,$4,$5,$6)", ["tx:" + j.kind, j.actorId || null, j.userId || null, txId, JSON.stringify({ ikey: j.ikey, gross: format(gross), ref: j.refId || null }), at]);
+    await t.run("INSERT INTO mjt_audit(action,actor_id,target,tx_id,detail,created_at) VALUES($1,$2,$3,$4,$5,$6)", ["tx:" + j.kind, who.actorId, j.userId || null, txId, JSON.stringify({ ikey: j.ikey, gross: format(gross), ref: j.refId || null, ...(who.detail ? { actor: who.detail } : {}) }), at]);
     return { tx: await t.get("SELECT * FROM mjt_tx WHERE id=$1", [txId]), replayed: false };
   }
   /** a transaction's lines, swapped → reversal lines */
@@ -151,4 +182,4 @@ function createMjtLedger(db, { now }) {
   return { post, lock, ensureAccount, ensureSystem, reversalLines, balanceOf, derivedOf, supply, verify };
 }
 
-module.exports = { UNIT, DECIMALS, MAX_LINE, MAX_SUPPLY, SYS, userAcc, isUserAcc, isSysAcc, parseAmount, format, reqHash, lockOrder, createMjtLedger };
+module.exports = { UNIT, DECIMALS, MAX_LINE, MAX_SUPPLY, SYS, MJT_SYSTEM, userAcc, isUserAcc, isSysAcc, parseAmount, format, reqHash, lockOrder, createMjtLedger };
