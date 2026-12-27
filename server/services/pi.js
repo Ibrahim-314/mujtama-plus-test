@@ -17,6 +17,15 @@
  * Secrets: the Server API Key and user access tokens are only ever put in Authorization headers. They are never
  * logged, stored, echoed in errors or returned by any route. */
 const { E, HttpError, str, id, now } = require("../lib/core");
+const ACT = require("../lib/actor");
+const { actorFromRequest } = require("../lib/actor-http");
+/** REPO-P1.3: the fixed systemName of every automated Pi operation (Actor Context, server/lib/actor.js) */
+const PI_SYSTEM = Object.freeze({
+  reconcile: "pi.reconcile", //               reconcile() run by the daily job
+  completionReplay: "pi.completion.replay", // replayMissingCompletion() re-emitting a lost PI_PAYMENT_COMPLETED
+  refundAuto: "pi.refund.auto", //            refund() called by the automatic rules (user id "system")
+  backfill: "pi.backfill" //                  reserved for the legacy backfill; it copies old rows and writes no actor (no backfill of history)
+});
 
 const STATUSES = ["created", "approved", "completed", "cancelled", "refunded", "failed"];
 const DEFAULT_PURPOSES = ["tip", "donation", "subscription", "boost", "purchase", "event_ticket", "ppv", "market", "ads", "ai", "transfer", "mentor", "fund", "charity", "jobs", "contract", "test"]; // fund: phase 65 creator support fund donations · charity: phase 70 charity campaign donations · transfer: phase 56 user-to-user transfers · ai: phase 41 AI subscriptions · ppv: phase 38 paid posts · market: phase 39 marketplace orders · ads: phase 40 ad budgets · mentor: phase 74 paid mentorship sessions
@@ -284,7 +293,20 @@ module.exports = (ctx, opts = {}) => {
   const event = (txId, from, to, source, detail) => db.run("INSERT INTO pi_tx_events(tx_id,from_status,to_status,source,detail,at) VALUES($1,$2,$3,$4,$5,$6)", [txId, from || null, to, source, detail ? String(detail).slice(0, 300) : null, now()]);
   const STAMP = { approved: "approved_at", completed: "completed_at", cancelled: "cancelled_at", refunded: "refunded_at" };
   /** conditional transition: only moves from one of `from`; returns true when this call made the change */
-  async function move(tx, to, from, source, { txid, error, detail, paymentId, piUid } = /** @type {any} */ ({})) {
+  /** REPO-P1.3: who moves a payment. An explicit context (validated, for this payment's account) wins; otherwise the source
+   *  decides: client / incomplete → the payer, reconcile → the job. No context is ever guessed for any other source. */
+  function moverOf(tx, source, actor) {
+    if (actor !== undefined && actor !== null) {
+      ACT.assertActor(actor);
+      if (actor.actingAccountId !== tx.user_id) throw new Error("pi: actor context is for another account");
+      return actor;
+    }
+    if (source === "client" || source === "incomplete") return ACT.personal(tx.user_id, { via: "http" });
+    if (source === "reconcile") return ACT.system(PI_SYSTEM.reconcile, tx.user_id, { via: "job" });
+    return null;
+  }
+  async function move(tx, to, from, source, { txid, error, detail, paymentId, piUid, actor } = /** @type {any} */ ({})) {
+    const mover = moverOf(tx, source, actor), ctxKey = mover ? { actorCtx: mover } : {}; // `user` / `actor` keep their meaning
     const t = now(), sets = ["status=$1", "updated_at=$2"], args = [to, t];
     const add = (col, v) => { args.push(v); sets.push(`${col}=$${args.length}`); };
     if (STAMP[to]) add(STAMP[to], t);
@@ -297,8 +319,8 @@ module.exports = (ctx, opts = {}) => {
     const r = await db.run(`UPDATE pi_transactions SET ${sets.join(", ")} WHERE id=$${idIdx} AND status IN (${ph})`, args);
     if (r.changes) {
       await event(tx.id, tx.status, to, source, detail);
-      if (to === "completed") bus.emit("PI_PAYMENT_COMPLETED", { user: tx.user_id, tx: tx.id, paymentId: paymentId || tx.payment_id, txid: txid || tx.txid || null, amount: tx.amount, purpose: tx.purpose, refId: tx.ref_id, network: tx.network, direction: tx.direction, piUid: piUid || tx.pi_uid || null, actor: tx.user_id });
-      if (to === "cancelled" || to === "refunded" || to === "failed") bus.emit("PI_PAYMENT_" + to.toUpperCase(), { user: tx.user_id, tx: tx.id, purpose: tx.purpose, refId: tx.ref_id, actor: tx.user_id });
+      if (to === "completed") bus.emit("PI_PAYMENT_COMPLETED", { user: tx.user_id, tx: tx.id, paymentId: paymentId || tx.payment_id, txid: txid || tx.txid || null, amount: tx.amount, purpose: tx.purpose, refId: tx.ref_id, network: tx.network, direction: tx.direction, piUid: piUid || tx.pi_uid || null, actor: tx.user_id, ...ctxKey });
+      if (to === "cancelled" || to === "refunded" || to === "failed") bus.emit("PI_PAYMENT_" + to.toUpperCase(), { user: tx.user_id, tx: tx.id, purpose: tx.purpose, refId: tx.ref_id, actor: tx.user_id, ...ctxKey });
     }
     return !!r.changes;
   }
@@ -319,10 +341,13 @@ module.exports = (ctx, opts = {}) => {
   const MISMATCH_MSG = { owner: "الدفعة لا تخص حساب Pi المرتبط بك", direction: "اتجاه الدفعة غير مدعوم", network: "الدفعة على شبكة Pi مختلفة عن إعداد الخادم", amount: "مبلغ الدفعة لا يطابق الطلب" };
 
   /* ======================= 5. payments ======================= */
-  async function createIntent(user, b) {
+  async function createIntent(user, b, { actor } = /** @type {any} */ ({})) {
     requirePayments();
     if (!rl.hit("pi_intent", user.id)) throw E.rate();
     const l = await requireLink(user);
+    // REPO-P1.3: who created the intent (feature services pass none → the person; a context for another account is refused)
+    let who = ACT.personal(user, { via: "http" });
+    if (actor !== undefined && actor !== null) { ACT.assertActor(actor); if (actor.actingAccountId !== user.id) throw new Error("pi: actor context is for another account"); who = actor; }
     const amount = Number(b.amount);
     if (!Number.isFinite(amount) || amount <= 0) throw E.bad("مبلغ غير صالح");
     if (amount > maxAmount) throw E.bad("المبلغ أكبر من الحد المسموح");
@@ -333,7 +358,7 @@ module.exports = (ctx, opts = {}) => {
     const refId = b.refId === undefined || b.refId === null || b.refId === "" ? null : str(String(b.refId), 100);
     const txId = id("pit");
     await db.run("INSERT INTO pi_transactions(id,user_id,pi_uid,amount,memo,purpose,ref_id,direction,network,status,meta,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,'out',$8,'created',$9,$10,$10)",
-      [txId, user.id, l.pi_uid, amt, memo, purpose, refId, network, { intentId: txId }, now()]);
+      [txId, user.id, l.pi_uid, amt, memo, purpose, refId, network, { intentId: txId, actor: who }, now()]);
     await event(txId, null, "created", "client");
     return { id: txId, amount: amt, memo, metadata: { intentId: txId } };
   }
@@ -386,14 +411,14 @@ module.exports = (ctx, opts = {}) => {
   }
 
   /** shared by complete / incomplete / reconcile: finish a payment Pi has a verified txid for */
-  async function finish(tx, p, txid, source) {
+  async function finish(tx, p, txid, source, actor) {
     if (!p.status?.developer_completed) await postPayment(p.identifier, "complete", { txid });
     // A verified Pi completion is authoritative even if a racing cancel request won the local CAS.
     // Re-read after the remote call and allow this verified completion to repair a stale local cancelled state.
     const current = await txById(tx.id);
     if (!current) throw E.nf("سجل الدفعة غير موجود");
     if (current.status === "completed") return current;
-    const changed = await move(current, "completed", ["created", "approved", "cancelled"], source, { txid, error: null });
+    const changed = await move(current, "completed", ["created", "approved", "cancelled"], source, { txid, error: null, actor });
     const latest = changed ? await txById(tx.id) : await txById(tx.id);
     if (!latest || latest.status !== "completed") throw E.conflict("تعذر تثبيت اكتمال الدفعة؛ ستعاد محاولة التسوية");
     return latest;
@@ -509,10 +534,12 @@ module.exports = (ctx, opts = {}) => {
     if (t.status === "refunded") return { ok: true, id: t.id, status: "refunded" };
     if (t.status !== "completed" || t.direction !== "out") throw E.conflict("الاسترداد متاح للدفعات المكتملة فقط");
     const note = str(b.note, 300) || null, rtxid = b.txid ? str(b.txid, 200) : null;
-    if (!(await move(t, "refunded", ["completed"], "admin", { detail: note }))) throw E.conflict("تغيّرت حالة الدفعة، حدّث الصفحة");
+    // REPO-P1.3: an administrator is staff; the automatic rules (user id "system") are system work; anything else gets no context
+    const who = by?.id === ACT.SYSTEM_ID ? ACT.system(PI_SYSTEM.refundAuto, t.user_id) : by?.role === "admin" ? ACT.staff(by, t.user_id) : null;
+    if (!(await move(t, "refunded", ["completed"], "admin", { detail: note, actor: who }))) throw E.conflict("تغيّرت حالة الدفعة، حدّث الصفحة");
     const rid = id("pir");
     await db.run("INSERT INTO pi_transactions(id,user_id,pi_uid,amount,memo,purpose,ref_id,direction,network,status,txid,meta,refund_of,created_at,updated_at,completed_at) VALUES($1,$2,$3,$4,$5,'refund',$6,'in',$7,'completed',$8,$9,$10,$11,$11,$11)",
-      [rid, t.user_id, t.pi_uid, t.amount, "استرداد: " + (t.memo || ""), t.ref_id, t.network, rtxid, { note, by: by.id }, t.id, now()]);
+      [rid, t.user_id, t.pi_uid, t.amount, "استرداد: " + (t.memo || ""), t.ref_id, t.network, rtxid, { note, by: by.id, ...(who ? { actor: who } : {}) }, t.id, now()]);
     await event(rid, null, "completed", "admin", "refund of " + t.id);
     ctx.audit?.("pi_refund", t.id, note, by.id);
     return { ok: true, id: t.id, status: "refunded", refundId: rid };
@@ -521,7 +548,7 @@ module.exports = (ctx, opts = {}) => {
   /* ======================= 7. reconciliation ======================= */
   const dayRange = (date) => { const s = new Date(date + "T00:00:00.000Z"); return [s.toISOString(), new Date(s.getTime() + 864e5).toISOString()]; };
   let running = null;
-  async function reconcile(date, { trigger = "admin", by = null } = {}) {
+  async function reconcile(date, { trigger = "admin", by = null, staffBy = null } = /** @type {any} */ ({})) {
     requirePayments();
     if (running) return running; // one run at a time per instance (the scheduler lease covers multi-instance)
     running = (async () => {
@@ -530,6 +557,8 @@ module.exports = (ctx, opts = {}) => {
       const [from, to] = dayRange(date);
       const rows = await db.all("SELECT * FROM pi_transactions WHERE payment_id IS NOT NULL AND direction='out' AND ((created_at >= $1 AND created_at < $2) OR (status IN ('created','approved') AND created_at < $2) OR (status='completed' AND purpose='ai' AND created_at < $2 AND EXISTS (SELECT 1 FROM ai_payments a WHERE a.intent_id=pi_transactions.id AND a.status='pending')) OR (status='completed' AND purpose='market' AND created_at < $2 AND EXISTS (SELECT 1 FROM market_orders o LEFT JOIN market_escrow e ON e.order_id=o.id WHERE o.intent_id=pi_transactions.id AND o.status IN ('pending_payment','cancelled') AND e.order_id IS NULL))) ORDER BY created_at", [from, to]);
       let checked = 0, matched = 0, fixed = 0; const mismatched = [];
+      // REPO-P1.3: an administrator's run is staff on each payment's account; the job's run is system "pi.reconcile"
+      const runBy = (t) => (staffBy ? ACT.staff(staffBy, t.user_id) : ACT.system(PI_SYSTEM.reconcile, t.user_id, { via: "job" }));
       const note = (t, issue, remote, didFix) => { mismatched.push({ id: t.id, paymentId: t.payment_id, local: t.status, remote, issue, fixed: didFix }); if (didFix) fixed++; };
       for (const t of rows) {
         checked++;
@@ -552,25 +581,25 @@ module.exports = (ctx, opts = {}) => {
             } else matched++;
           } else if (t.status === "cancelled") {
             if (v && p.status?.developer_completed) {
-              const repaired = await finish(t, p, v, "reconcile");
+              const repaired = await finish(t, p, v, "reconcile", runBy(t));
               note(t, "verified_but_cancelled_locally", remote, repaired.status === "completed");
             } else if (v) note(t, "verified_but_cancelled_locally", remote, false); else matched++;
           } else if (t.status === "failed") {
             matched++;
           } else if (remote === "cancelled") {
-            note(t, "cancelled_on_pi", remote, await move(t, "cancelled", ["created", "approved"], "reconcile"));
+            note(t, "cancelled_on_pi", remote, await move(t, "cancelled", ["created", "approved"], "reconcile", { actor: runBy(t) }));
           } else if (v) {
-            const done = await finish(t, p, v, "reconcile");
+            const done = await finish(t, p, v, "reconcile", runBy(t));
             note(t, "verified_not_completed", remote, done.status === "completed");
           } else if (t.status === "created" && p.status?.developer_approved) {
-            note(t, "approved_on_pi", remote, await move(t, "approved", ["created"], "reconcile"));
+            note(t, "approved_on_pi", remote, await move(t, "approved", ["created"], "reconcile", { actor: runBy(t) }));
           } else matched++;
         } catch (e) { note(t, "fix_failed", remote, false); }
         await db.run("UPDATE pi_transactions SET reconciled_at=$1 WHERE id=$2", [now(), t.id]);
       }
       // intents never handed to Pi expire after PI_INTENT_TTL_HOURS
       const stale = await db.all("SELECT * FROM pi_transactions WHERE status='created' AND payment_id IS NULL AND created_at < $1", [new Date(clock().getTime() - intentTtlMs).toISOString()]);
-      let expired = 0; for (const t of stale) if (await move(t, "cancelled", ["created"], "reconcile", { detail: "intent expired" })) expired++;
+      let expired = 0; for (const t of stale) if (await move(t, "cancelled", ["created"], "reconcile", { detail: "intent expired", actor: runBy(t) })) expired++;
       await db.run("UPDATE pi_reconciliation SET status='done', checked=$1, matched=$2, fixed=$3, expired=$4, payload=$5, finished_at=$6 WHERE id=$7", [checked, matched, fixed, expired, { mismatched }, now(), runId]);
       if (mismatched.some(m => !m.fixed)) logger.warn?.("pi reconciliation found unresolved mismatches", { date, count: mismatched.filter(m => !m.fixed).length });
       return { date, checked, matched, mismatched, fixed, expired, runId, at: started };
@@ -597,7 +626,8 @@ module.exports = (ctx, opts = {}) => {
     bus.emit("PI_PAYMENT_COMPLETED", {
       user: t.user_id, tx: t.id, paymentId: t.payment_id, txid: t.txid || null,
       amount: t.amount, purpose: t.purpose, refId: t.ref_id, network: t.network,
-      direction: t.direction, piUid: t.pi_uid || null, actor: t.user_id
+      direction: t.direction, piUid: t.pi_uid || null, actor: t.user_id,
+      actorCtx: ACT.system(PI_SYSTEM.completionReplay, t.user_id) // REPO-P1.3: automated re-emission, never the payer
     });
     try {
       if (t.purpose === "ai") await ctx.services.ai?.settle?.();
@@ -641,7 +671,7 @@ module.exports = (ctx, opts = {}) => {
   R.post("/api/pi/payments", A(async (req) => {
     requirePayments(); // off → 501 first, as before
     if (FEATURE_PURPOSES.has(String(req.body?.purpose || ""))) throw new HttpError(400, "ابدأ هذا الدفع من صفحة الميزة نفسها", "feature_purpose");
-    return createIntent(req.user, req.body);
+    return createIntent(req.user, req.body, { actor: actorFromRequest(req) });
   }));
   // approve/complete are also routed here from the legacy handlers in platform.js (registered earlier, first match wins)
   R.post("/api/pi/payments/approve", A(async (req) => approve(req.user, str(req.body.paymentId, 200, { required: true }))));
@@ -650,7 +680,7 @@ module.exports = (ctx, opts = {}) => {
   R.post("/api/pi/payments/incomplete", A(async (req) => incomplete(req.user, req.body)));
   R.get("/api/pi/receipts/:id", A(whenReady(async (req) => receipt(req.user, req.params.id))));
   R.get("/api/admin/pi/reconciliation", admin(async (req) => reconciliationReport(dateQ(req.query.date))));
-  R.post("/api/admin/pi/reconcile", admin(whenReady(async (req) => reconcile(dateQ(req.body.date), { trigger: "admin", by: req.user.id }))));
+  R.post("/api/admin/pi/reconcile", admin(whenReady(async (req) => reconcile(dateQ(req.body.date), { trigger: "admin", by: req.user.id, staffBy: req.user }))));
   R.post("/api/admin/pi/payments/:id/refund", admin(async (req) => refund(req.user, req.params.id, req.body)));
 
   /* phase 51: activation diagnostics (never returns the key itself) + a harmless key probe */
