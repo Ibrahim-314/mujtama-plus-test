@@ -24,6 +24,7 @@ const PI_SYSTEM = Object.freeze({
   reconcile: "pi.reconcile", //               reconcile() run by the daily job
   completionReplay: "pi.completion.replay", // replayMissingCompletion() re-emitting a lost PI_PAYMENT_COMPLETED
   refundAuto: "pi.refund.auto", //            refund() called by the automatic rules (user id "system")
+  refundRecord: "pi.refund.record", //        refund() recorded for a feature service (e.g. a market seller's cancel) that passed no actor
   backfill: "pi.backfill" //                  reserved for the legacy backfill; it copies old rows and writes no actor (no backfill of history)
 });
 
@@ -528,18 +529,26 @@ module.exports = (ctx, opts = {}) => {
     if (!t || (t.user_id !== user.id && user.role !== "admin")) throw E.nf();
     return receiptOf(t);
   }
-  async function refund(by, txId, b) {
+  async function refund(by, txId, b, { actor } = /** @type {any} */ ({})) {
     requireOn();
     const t = (await txById(txId)) || (await txByPayment(txId)); if (!t) throw E.nf();
     if (t.status === "refunded") return { ok: true, id: t.id, status: "refunded" };
     if (t.status !== "completed" || t.direction !== "out") throw E.conflict("الاسترداد متاح للدفعات المكتملة فقط");
     const note = str(b.note, 300) || null, rtxid = b.txid ? str(b.txid, 200) : null;
-    // REPO-P1.3: an administrator is staff; the automatic rules (user id "system") are system work; anything else gets no context
-    const who = by?.id === ACT.SYSTEM_ID ? ACT.system(PI_SYSTEM.refundAuto, t.user_id) : by?.role === "admin" ? ACT.staff(by, t.user_id) : null;
+    // REPO-P1.3: an explicit context (validated, for the payer's account) wins; then an administrator is staff and the automatic
+    // rules (user id "system") are system work; any other caller is recorded as system "pi.refund.record", never as a person.
+    let who;
+    if (actor !== undefined && actor !== null) {
+      ACT.assertActor(actor);
+      if (actor.actingAccountId !== t.user_id) throw new HttpError(403, "سياق المنفّذ لا يخص صاحب الدفعة", "actor_mismatch");
+      who = actor;
+    } else who = by?.id === ACT.SYSTEM_ID ? ACT.system(PI_SYSTEM.refundAuto, t.user_id)
+      : by?.role === "admin" ? ACT.staff(by, t.user_id)
+      : ACT.system(PI_SYSTEM.refundRecord, t.user_id, { via: "http" });
     if (!(await move(t, "refunded", ["completed"], "admin", { detail: note, actor: who }))) throw E.conflict("تغيّرت حالة الدفعة، حدّث الصفحة");
     const rid = id("pir");
     await db.run("INSERT INTO pi_transactions(id,user_id,pi_uid,amount,memo,purpose,ref_id,direction,network,status,txid,meta,refund_of,created_at,updated_at,completed_at) VALUES($1,$2,$3,$4,$5,'refund',$6,'in',$7,'completed',$8,$9,$10,$11,$11,$11)",
-      [rid, t.user_id, t.pi_uid, t.amount, "استرداد: " + (t.memo || ""), t.ref_id, t.network, rtxid, { note, by: by.id, ...(who ? { actor: who } : {}) }, t.id, now()]);
+      [rid, t.user_id, t.pi_uid, t.amount, "استرداد: " + (t.memo || ""), t.ref_id, t.network, rtxid, { note, by: by.id, actor: who }, t.id, now()]);
     await event(rid, null, "completed", "admin", "refund of " + t.id);
     ctx.audit?.("pi_refund", t.id, note, by.id);
     return { ok: true, id: t.id, status: "refunded", refundId: rid };

@@ -177,3 +177,29 @@ test("legacy rows (meta without actor) complete and refund normally and are neve
   const r = await admin.req("POST", `/api/admin/pi/payments/${it.id}/refund`, { note: "قديم" }); assert.equal(r.status, 200, r.error);
   assert.deepEqual(await metaOf(it.id), { intentId: it.id }, "still untouched after the refund");
 });
+
+test("refund from a feature service with no actor (the market seller's cancel path): recorded as system pi.refund.record, never as a person; the payment is refunded", async () => {
+  const { it, p } = await startPayment(bob, 1); await approveAndComplete(bob, p, "tx_p13_rec");
+  const seller = { id: alice.id, role: "user" }; // market.act passes the seller's user row
+  const r = await PI().refund(seller, it.id, { note: "إلغاء طلب من السوق بواسطة البائع" });
+  assert.equal(r.status, "refunded");
+  assert.equal((await db().get("SELECT status FROM pi_transactions WHERE id=$1", [it.id])).status, "refunded", "no longer completed");
+  const [ev] = await evOf("PI_PAYMENT_REFUNDED", it.id); assert.ok(ev);
+  assert.equal(ev.user, bob.id); assert.equal(ev.actor, bob.id); // old keys unchanged
+  const c = wire(ev.actorCtx);
+  assert.equal(c.actorType, "system"); assert.equal(c.systemName, "pi.refund.record"); assert.equal(c.actingAccountId, bob.id);
+  assert.equal(c.actorUserId, null, "neither the seller nor the buyer");
+  const m = await metaOf(r.refundId); assert.equal(m.by, alice.id, "`by` kept"); assert.deepEqual(m.actor, c);
+});
+test("refund with an explicit actor: that context is recorded; one for another account or an invalid one is refused before anything changes", async () => {
+  const { it, p } = await startPayment(alice, 1); await approveAndComplete(alice, p, "tx_p13_exp");
+  const bad = [ACT.staff({ id: admin.id, role: "admin" }, bob.id), { actorType: "user" }];
+  for (const a of bad) await assert.rejects(() => PI().refund({ id: bob.id, role: "user" }, it.id, { note: "x" }, { actor: a }));
+  assert.equal((await db().get("SELECT status FROM pi_transactions WHERE id=$1", [it.id])).status, "completed", "nothing moved");
+  assert.equal((await evOf("PI_PAYMENT_REFUNDED", it.id)).length, 0, "no event");
+  const explicit = ACT.staff({ id: admin.id, role: "admin" }, alice.id);
+  const r = await PI().refund({ id: bob.id, role: "user" }, it.id, { note: "صريح" }, { actor: explicit });
+  const [ev] = await evOf("PI_PAYMENT_REFUNDED", it.id);
+  assert.deepEqual(wire(ev.actorCtx), JSON.parse(JSON.stringify(explicit))); assert.equal(ev.user, alice.id); assert.equal(ev.actor, alice.id);
+  assert.deepEqual((await metaOf(r.refundId)).actor, JSON.parse(JSON.stringify(explicit)));
+});
