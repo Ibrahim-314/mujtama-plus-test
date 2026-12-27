@@ -101,9 +101,10 @@ module.exports = (ctx, opts = {}) => {
   async function markSince(key, at, by) { const m = { ...(await sinceMap()), [key]: at }; await db.run("INSERT INTO mjt_settings(key,value,updated_by,updated_at) VALUES('reward_since',$1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=$1, updated_by=$2, updated_at=$3", [JSON.stringify(m), by, at]); }
 
   /* ---------- engine ---------- */
-  /** REPO-P1.2 replay compatibility: entries written before Actor Context store NULL for automated work, new ones "system" —
-   *  the two are the same actor. Every other actor id must match exactly. */
-  const sameActor = (a, b) => { const n = (x) => (x === null || x === undefined || x === ACT.SYSTEM_ID ? null : x); return n(a) === n(b); };
+  /** REPO-P1.2 replay compatibility, ONE-WAY only: an entry written before Actor Context stores NULL for automated work, so the
+   *  same operation replayed as "system" matches it. A stored "system" entry never matches a legacy caller that passes no actor
+   *  (NULL) — that is a different caller and must conflict. Every other actor id compares exactly. */
+  const sameActor = (stored, incoming) => { const s = stored ?? null, i = incoming ?? null; return s === i || (s === null && i === ACT.SYSTEM_ID); };
   const insertEntry = (t, e) => t.run("INSERT INTO mjt_reward_entries(id,user_id,kind,amount,balance_after,source,ref,reason,status,idempotency_key,actor_id,tx_id,decides,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
     [e.id, e.user_id, e.kind, e.amount, e.balance_after ?? null, e.source || null, e.ref || null, e.reason || null, e.status, e.idempotency_key, e.actor_id || null, e.tx_id || null, e.decides || null, e.created_at]);
   /** o = { amount (minor units, integer > 0), kind, ikey, source?, ref?, reason?, actorId?, decides?, pending?: reason,

@@ -24,6 +24,7 @@ const bal = (uid) => M().ledger.balanceOf(db(), L.userAcc(uid));
 /** legacy caller (no actor): a plain staff-style mint, exactly as before P1.2 */
 const fund = (uid, mjt, k = key()) => db().tx(async (t) => { await M().ledger.lock(t, [L.userAcc(uid)]); return M().ledger.post(t, { ikey: "fund:" + k, kind: "adjustment", actorId: "fixture", userId: uid, refType: "staff", allowFrozen: true, lines: [{ account: L.SYS.mint, amount: -mjt * U }, { account: L.userAcc(uid), amount: mjt * U }] }); });
 const txOf = (ikey) => db().get("SELECT * FROM mjt_tx WHERE ikey=$1", [ikey]);
+const nEntries = async () => Number((await db().get("SELECT COUNT(*) n FROM mjt_reward_entries")).n);
 const auditOf = async (txId) => { const a = await db().get("SELECT * FROM mjt_audit WHERE tx_id=$1 AND action LIKE 'tx:%'", [txId]); return { ...a, detail: JSON.parse(a.detail) }; };
 const AS = () => ({ "X-Act-As": org });
 
@@ -185,9 +186,42 @@ test("legacy reward rows (actor_id NULL) replay without 409; other fields still 
   const old = await RW().credit(p.id, { amount: U, source: "checkin", ref: k, reason: "قديم", ikey: k, pending: "legacy" });
   assert.equal(old.entry.actor_id ?? null, null);
   const rp = await RW().credit(p.id, { amount: U, source: "checkin", ref: k, reason: "قديم", ikey: k, pending: "legacy", actor: ACT.system(L.MJT_SYSTEM.checkin, p.id) });
-  assert.equal(rp.replayed, true, "NULL ≡ system");
+  assert.equal(rp.replayed, true, "a legacy NULL row is replayed by the same automated work as system");
   await assert.rejects(() => RW().credit(p.id, { amount: U, source: "checkin", ref: k, reason: "قديم", ikey: k, pending: "legacy", actor: ACT.staff({ id: staff.id, role: "admin" }, p.id) }), (e) => e.code === "idempotency_conflict", "a human actor is not the legacy system row");
   await assert.rejects(() => RW().credit(p.id, { amount: U, source: "mining", ref: k, reason: "قديم", ikey: k, pending: "legacy", actor: ACT.system(L.MJT_SYSTEM.checkin, p.id) }), (e) => e.code === "idempotency_conflict", "the rest of the operation is still compared");
+});
+
+test("legacy NULL entry replayed by the same automated work as system: replayed, no second payment, no new row", async () => {
+  const k = "p12_null_" + key(), n0 = await nEntries(), b0 = await bal(p.id);
+  const a = await RW().credit(p.id, { amount: U, source: "checkin", ref: k, reason: "قديم", ikey: k });
+  assert.equal(a.replayed, false); assert.equal(a.entry.actor_id ?? null, null);
+  const b1 = await bal(p.id), n1 = await nEntries();
+  assert.equal(b1 - b0, U); assert.equal(n1, n0 + 1);
+  const rp = await RW().credit(p.id, { amount: U, source: "checkin", ref: k, reason: "قديم", ikey: k, actor: ACT.system(L.MJT_SYSTEM.checkin, p.id) });
+  assert.equal(rp.replayed, true); assert.equal(rp.entry.id, a.entry.id);
+  assert.equal(rp.entry.actor_id ?? null, null, "the stored row keeps its legacy NULL actor");
+  assert.equal(await bal(p.id), b1, "the reward is not paid twice");
+  assert.equal(await nEntries(), n1, "no second journal row");
+  assert.equal((await db().get("SELECT COUNT(*) n FROM mjt_tx WHERE ikey=$1", ["rw:" + k])).n, 1);
+  // a different amount or a different source is still a conflict
+  await assert.rejects(() => RW().credit(p.id, { amount: 2 * U, source: "checkin", ref: k, reason: "قديم", ikey: k, actor: ACT.system(L.MJT_SYSTEM.checkin, p.id) }), (e) => e.status === 409 && e.code === "idempotency_conflict");
+  await assert.rejects(() => RW().credit(p.id, { amount: U, source: "mining", ref: k, reason: "قديم", ikey: k, actor: ACT.system(L.MJT_SYSTEM.checkin, p.id) }), (e) => e.status === 409 && e.code === "idempotency_conflict");
+  assert.equal(await bal(p.id), b1); assert.equal(await nEntries(), n1);
+});
+
+test("a system entry is not matched by a legacy caller that passes no actor: 409, row and balances unchanged", async () => {
+  const k = "p12_sys_" + key(), n0 = await nEntries(), b0 = await bal(p.id);
+  const a = await RW().credit(p.id, { amount: U, source: "checkin", ref: k, reason: "جديد", ikey: k, actor: ACT.system(L.MJT_SYSTEM.checkin, p.id) });
+  assert.equal(a.replayed, false); assert.equal(a.entry.actor_id, "system");
+  const b1 = await bal(p.id), n1 = await nEntries();
+  assert.equal(b1 - b0, U); assert.equal(n1, n0 + 1);
+  const row = await db().get("SELECT * FROM mjt_reward_entries WHERE idempotency_key=$1", [k]);
+  // the compatibility is one-way: NULL ≡ system is not symmetric
+  await assert.rejects(() => RW().credit(p.id, { amount: U, source: "checkin", ref: k, reason: "جديد", ikey: k }), (e) => e.status === 409 && e.code === "idempotency_conflict");
+  assert.equal(await bal(p.id), b1, "no balance moves");
+  assert.equal(await nEntries(), n1, "no second journal row");
+  assert.deepEqual(await db().get("SELECT * FROM mjt_reward_entries WHERE idempotency_key=$1", [k]), row, "the original row and its actor never change");
+  assert.equal((await db().get("SELECT COUNT(*) n FROM mjt_tx WHERE ikey=$1", ["rw:" + k])).n, 1, "the reward is never paid again");
 });
 
 test("reversal: refund of a spend keeps `reverses`, names its own actor, leaves the original untouched", async () => {
