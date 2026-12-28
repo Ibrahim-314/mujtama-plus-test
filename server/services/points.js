@@ -90,7 +90,7 @@ module.exports = (ctx, opts = {}) => {
       }
     }
     await db.run("INSERT INTO points_settings(key,value,updated_by,updated_at) VALUES('rules',$1,$2,$3) ON CONFLICT (key) DO UPDATE SET value=$1, updated_by=$2, updated_at=$3", [JSON.stringify(next), user.id, nowIso()]);
-    cfgCache = null; ctx.audit?.("points_settings_saved", user.id, null, "rules");
+    cfgCache = null; ctx.audit?.("points_settings_saved", "rules", null, user.id);
     return { settings: await settings() };
   }
 
@@ -316,7 +316,7 @@ module.exports = (ctx, opts = {}) => {
     const v = [name, str(b.description, 500) ?? prev?.description ?? null, JSON.stringify(kinds), multiplier, bonus, starts.toISOString(), ends.toISOString(), status];
     if (prev) await db.run("UPDATE points_campaigns SET name=$1, description=$2, kinds=$3, multiplier=$4, bonus=$5, starts_at=$6, ends_at=$7, status=$8 WHERE id=$9", [...v, prev.id]);
     else { cid = id("pc"); await db.run("INSERT INTO points_campaigns(id,name,description,kinds,multiplier,bonus,starts_at,ends_at,status,created_by,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [cid, ...v, user.id, nowIso()]); }
-    ctx.audit?.("points_campaign_saved", user.id, null, cid);
+    ctx.audit?.("points_campaign_saved", cid, null, user.id);
     return { campaign: campClient(await db.get("SELECT * FROM points_campaigns WHERE id=$1", [cid])) };
   }
 
@@ -366,7 +366,7 @@ module.exports = (ctx, opts = {}) => {
       await postJournal(tx, { ikey: "redeem:" + rid, kind: "rewards_redeem", source: "rewards", refId: rid, creatorId: user.id, memo: `${points} نقطة`, lines: REWARDS.reserve(lockedAmount, user.id) });
       await recomputeLocked(user.id, tx);
     });
-    ctx.audit?.("points_redeem_requested", user.id, String(points), rid);
+    ctx.audit?.("points_redeem_requested", rid, String(points), user.id);
     return { redemption: redClient(await db.get("SELECT * FROM points_redemptions WHERE id=$1", [rid])), note: "سيُرسل الفريق المكافأة إلى محفظة Pi المرتبطة بحسابك ويسجّل رقم المعاملة." };
   }
   async function fundPool(user, b = {}) {
@@ -377,7 +377,7 @@ module.exports = (ctx, opts = {}) => {
     const fid = id("pf");
     const intent = await ctx.services.pi.createIntent(user, { amount: pi(amount), memo: "تمويل صندوق مكافآت مجتمع بلس", purpose: "fund", refId: fid });
     await db.run("INSERT INTO points_pool_fundings(id,user_id,pi_uid,intent_id,amount,status,created_at) VALUES($1,$2,$3,$4,$5,'pending',$6)", [fid, user.id, link.pi_uid, intent.id, amount, nowIso()]);
-    ctx.audit?.("points_pool_funding_started", user.id, String(pi(amount)), fid);
+    ctx.audit?.("points_pool_funding_started", fid, String(pi(amount)), user.id);
     return { ok: true, id: fid, intent };
   }
   async function decide(user, rid, action, b = {}) {
@@ -419,7 +419,7 @@ module.exports = (ctx, opts = {}) => {
         await recomputeLocked(r.user_id, tx);
       });
     }
-    ctx.audit?.("points_redeem_" + action, user.id, b.txid || b.note || null, r.id);
+    ctx.audit?.("points_redeem_" + action, r.id, b.txid || b.note || null, user.id);
     await notify(r.user_id, "points_redemption", { ref: r.id });
     return { redemption: redClient(await db.get("SELECT * FROM points_redemptions WHERE id=$1", [r.id])), pool: await pool() };
   }
@@ -432,7 +432,7 @@ module.exports = (ctx, opts = {}) => {
       await tx.run("INSERT INTO points_awards(id,user_id,kind,source_id,points,redeemable,status,day,reason,created_at) VALUES($1,$2,'adjustment',$3,$4,0,'active',$5,$6,$7)", [id("pa"), u.id, id("adj"), points, dayOf(nowIso()), reason, nowIso()]);
       return recomputeLocked(u.id, tx);
     });
-    ctx.audit?.("points_adjusted", user.id, `${points}: ${reason}`, u.id);
+    ctx.audit?.("points_adjusted", u.id, `${points}: ${reason}`, user.id);
     return { balance };
   }
   async function reverseAward(user, awardId, reason) {
@@ -447,7 +447,7 @@ module.exports = (ctx, opts = {}) => {
       return { award: a, cancelled, balance };
     });
     try { await ctx.services.mjt?.onAwardReversed?.(result.award.id); } catch { /* reconcile retries */ }
-    ctx.audit?.("points_award_reversed", user.id, null, result.award.id);
+    ctx.audit?.("points_award_reversed", result.award.id, null, user.id);
     return { balance: result.balance, cancelledRedemptions: result.cancelled.length };
   }
 

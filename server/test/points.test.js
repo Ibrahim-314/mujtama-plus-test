@@ -178,3 +178,20 @@ test("redemption: pool funding settles through verified Pi U2A; payouts require 
     assert.equal((await admin.req("POST", "/api/admin/points/pool/fund", { amount: 1 })).code, "not_configured");
   } finally { piSvc.diag = orig; piSvc.verifyExternalPayment = verifyExternal; piSvc.createIntent = createIntent; }
 });
+
+test("P1.4 M1: points audit rows record the object as target and the executor as by_user", async () => {
+  const award = await db().get("SELECT id FROM points_awards WHERE user_id=$1 AND kind='adjustment' AND status='active' ORDER BY created_at DESC LIMIT 1", [ans.id]); assert.ok(award);
+  assert.equal((await admin.req("POST", `/api/admin/points/awards/${award.id}/reverse`, { reason: "تصحيح" })).status, 200);
+  const rows = async (action) => { for (let i = 0; i < 40; i++) { const r = await db().all("SELECT target, by_user FROM audit_log WHERE action=$1 ORDER BY id", [action]); if (r.length) return r; await new Promise((ok) => setTimeout(ok, 25)); } return []; };
+  const ids = async (sql, p = []) => new Set((await db().all(sql, p)).map((r) => r.id));
+  const check = async (action, by, targets) => { const r = await rows(action); assert.ok(r.length, action + " has audit rows"); for (const x of r) { assert.equal(x.by_user, by, action + " by_user"); assert.ok(targets.has(x.target), `${action} target ${x.target}`); } };
+  await check("points_settings_saved", admin.id, new Set(["rules"]));
+  await check("points_campaign_saved", admin.id, await ids("SELECT id FROM points_campaigns"));
+  await check("points_redeem_requested", ans.id, await ids("SELECT id FROM points_redemptions WHERE user_id=$1", [ans.id]));
+  await check("points_pool_funding_started", admin.id, await ids("SELECT id FROM points_pool_fundings WHERE user_id=$1", [admin.id]));
+  await check("points_redeem_pay", admin.id, await ids("SELECT id FROM points_redemptions WHERE status='paid'"));
+  await check("points_redeem_reject", admin.id, await ids("SELECT id FROM points_redemptions WHERE status='rejected'"));
+  await check("points_adjusted", admin.id, new Set([ans.id]));
+  await check("points_award_reversed", admin.id, new Set([award.id]));
+  assert.equal((await H.app.ctx.verifyAudit()).ok, true);
+});
