@@ -178,3 +178,64 @@ test("redemption: pool funding settles through verified Pi U2A; payouts require 
     assert.equal((await admin.req("POST", "/api/admin/points/pool/fund", { amount: 1 })).code, "not_configured");
   } finally { piSvc.diag = orig; piSvc.verifyExternalPayment = verifyExternal; piSvc.createIntent = createIntent; }
 });
+
+test("P1.4 M1: each points audit row records its own object as target and the executor as by_user", async () => {
+  // Self-contained: own users, settings, campaign, funding, redemptions and adjustment, so it passes alone (--test-name-pattern) and in the full file.
+  // Each operation is bracketed by MAX(audit_log.id): the points_* rows written after it must equal exactly the expected list (count, action, target, by_user).
+  const m1Admin = await Us.mk("pt_m1_admin"), m1Mem = await Us.mk("pt_m1_mem"), m1Asker = await Us.mk("pt_m1_asker");
+  await db().run("UPDATE users SET role='admin' WHERE id=$1", [m1Admin.id]);
+  const startId = Number((await db().get("SELECT COALESCE(MAX(id),0) AS m FROM audit_log")).m), all = [];
+  const pointsRows = async (after) => (await db().all("SELECT id, action, target, by_user FROM audit_log WHERE id > $1 ORDER BY id", [after])).filter((r) => String(r.action).startsWith("points_")).map((r) => ({ action: r.action, target: r.target, by_user: r.by_user }));
+  const audited = async (label, run, expect) => {
+    const before = Number((await db().get("SELECT COALESCE(MAX(id),0) AS m FROM audit_log")).m);
+    const out = await run(), want = expect(out).map(([action, target, by]) => ({ action, target: String(target), by_user: String(by) }));
+    let got = [];
+    for (let i = 0; i < 80; i++) { got = await pointsRows(before); if (got.length >= want.length) break; await new Promise((ok) => setTimeout(ok, 25)); }
+    assert.deepEqual(got, want, label + ": audit rows written by this operation");
+    all.push(...want); return out;
+  };
+  const piSvc = H.app.ctx.services.pi, verifyExternal = piSvc.verifyExternalPayment, createIntent = piSvc.createIntent;
+  piSvc.verifyExternalPayment = async (paymentId, expected) => ({ ...expected, paymentId, txid: "verified_" + paymentId, network: "Pi Testnet", fromAddress: "G_FROM_TEST", toAddress: "G_TO_TEST" });
+  piSvc.createIntent = async (user, data) => ({ id: "intent_m1_fund", amount: data.amount, memo: data.memo, metadata: { purpose: data.purpose, refId: data.refId } });
+  try {
+    // 1. settings
+    await audited("settings", async () => { const r = await m1Admin.req("PUT", "/api/admin/points/settings", { cooldownSec: 0, minTrust: 35, dailyCap: 150, kinds: { answer_accepted: { points: 15, dailyCap: 5 } }, redemption: { enabled: true, rate: 100, monthlyCap: 100, minPoints: 10, perUserMonthly: 5 } }); assert.equal(r.status, 200, r.error); return r; },
+      () => [["points_settings_saved", "rules", m1Admin.id]]);
+    // redeemable points for the member (awards write no points_* audit rows; the next bracket would catch one)
+    for (const src of ["c_m1_a", "c_m1_b"]) assert.equal((await P().award(m1Mem.id, "answer_accepted", src, { counterpart: m1Asker.id })).awarded, true);
+    // 2. campaign
+    const camp = await audited("campaign", async () => { const r = await m1Admin.req("POST", "/api/admin/points/campaigns", { name: "حملة M1", kinds: ["wiki_edit"], multiplier: 2, bonus: 0, startsAt: new Date(Date.now() - 3600e3).toISOString(), endsAt: new Date(Date.now() + DAY).toISOString() }); assert.equal(r.status, 200, r.error); return r.campaign; },
+      (c) => [["points_campaign_saved", c.id, m1Admin.id]]);
+    assert.ok(await db().get("SELECT 1 x FROM points_campaigns WHERE id=$1", [camp.id]));
+    // 3. pool funding
+    const fund = await audited("pool funding", async () => { const r = await m1Admin.req("POST", "/api/admin/points/pool/fund", { amount: 1 }); assert.equal(r.status, 200, r.error); return r; },
+      (f) => [["points_pool_funding_started", f.id, m1Admin.id]]);
+    const link = await db().get("SELECT pi_uid FROM pi_links WHERE user_id=$1", [m1Admin.id]);
+    H.app.ctx.bus.emit("PI_PAYMENT_COMPLETED", { user: m1Admin.id, tx: fund.intent.id, paymentId: "payment_m1_fund", txid: "chain_m1_fund", amount: 1, purpose: "fund", refId: fund.id, network: "testnet", direction: "out", piUid: link.pi_uid });
+    let fundRow; for (let i = 0; i < 40; i++) { fundRow = await db().get("SELECT status FROM points_pool_fundings WHERE id=$1", [fund.id]); if (fundRow?.status === "completed") break; await new Promise((ok) => setTimeout(ok, 25)); }
+    assert.equal(fundRow?.status, "completed");
+    // 4 + 5. two different redemptions, each with its own row
+    const r1 = await audited("redemption 1", async () => { const r = await m1Mem.req("POST", "/api/points/redeem", { points: 20 }); assert.equal(r.status, 200, r.error); return r.redemption; },
+      (x) => [["points_redeem_requested", x.id, m1Mem.id]]);
+    H.app.ctx.rl.w.clear();
+    const r2 = await audited("redemption 2", async () => { const r = await m1Mem.req("POST", "/api/points/redeem", { points: 10 }); assert.equal(r.status, 200, r.error); return r.redemption; },
+      (x) => [["points_redeem_requested", x.id, m1Mem.id]]);
+    assert.notEqual(r1.id, r2.id);
+    // 6. pay r1, 7. reject r2
+    await audited("pay", async () => { const r = await m1Admin.req("POST", `/api/admin/points/redemptions/${r1.id}/pay`, { paymentId: "payment_m1_reward" }); assert.equal(r.status, 200, r.error); assert.equal(r.redemption.status, "paid"); return r; },
+      () => [["points_redeem_pay", r1.id, m1Admin.id]]);
+    await audited("reject", async () => { const r = await m1Admin.req("POST", `/api/admin/points/redemptions/${r2.id}/reject`, { note: "رفض اختبار M1" }); assert.equal(r.status, 200, r.error); assert.equal(r.redemption.status, "rejected"); return r; },
+      () => [["points_redeem_reject", r2.id, m1Admin.id]]);
+    // 8. adjustment, 9. reversal of that adjustment's award
+    await audited("adjust", async () => { const r = await m1Admin.req("POST", "/api/admin/points/adjust", { handle: "pt_m1_mem", points: 7, reason: "تعديل اختبار M1" }); assert.equal(r.status, 200, r.error); return r; },
+      () => [["points_adjusted", m1Mem.id, m1Admin.id]]);
+    const award = await db().get("SELECT id FROM points_awards WHERE user_id=$1 AND kind='adjustment' AND status='active'", [m1Mem.id]); assert.ok(award);
+    await audited("reverse", async () => { const r = await m1Admin.req("POST", `/api/admin/points/awards/${award.id}/reverse`, { reason: "عكس اختبار M1" }); assert.equal(r.status, 200, r.error); return r; },
+      () => [["points_award_reversed", award.id, m1Admin.id]]);
+    assert.equal((await db().get("SELECT status FROM points_awards WHERE id=$1", [award.id])).status, "reversed");
+  } finally { piSvc.verifyExternalPayment = verifyExternal; piSvc.createIntent = createIntent; }
+  // nothing late, missing or duplicated across the whole test, and the hash chain still verifies
+  await new Promise((ok) => setTimeout(ok, 150));
+  assert.deepEqual(await pointsRows(startId), all, "all points_* audit rows written during this test");
+  assert.equal((await H.app.ctx.verifyAudit()).ok, true);
+});
