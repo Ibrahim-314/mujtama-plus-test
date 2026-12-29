@@ -600,3 +600,51 @@ test("external Pi payment verification checks completed DTO, direction, UID, amo
   onChain(pending, "chain_not_completed", true);
   await assert.rejects(() => piSvc.verifyExternalPayment(pending.identifier, { amount: 1, direction: "app_to_user", uid: alice.uid }), (e) => e.code === "pi_payment_mismatch");
 });
+
+test("REPO-P0 X-Act-As never reaches Pi: link:true links the person, link:false cannot swap the session, unlink/wallet/payments stay personal", async () => {
+  const owner = await mk("pi_org_owner"), ed = await mk("pi_org_editor");
+  const org = (await owner.req("POST", "/api/orgs", { name: "مؤسسة Pi", handle: "pi_org_co" })).org.id;
+  assert.equal((await owner.req("POST", `/api/orgs/${org}/invites`, { handle: ed.handle, role: "editor" })).status, 200);
+  const inv = (await ed.req("GET", "/api/org-invites")).invites.find(i => i.org === org); assert.equal((await ed.req("POST", `/api/org-invites/${inv.id}/accept`)).status, 200);
+  const AS = { "X-Act-As": org };
+  const orgLinks = async () => (await db().all("SELECT * FROM pi_links WHERE user_id=$1", [org])).length + ((await db().get("SELECT pi_uid FROM users WHERE id=$1", [org])).pi_uid ? 1 : 0);
+
+  // link:true with X-Act-As (editor and owner alike): the Pi identity goes to the human, never to the organisation
+  for (const [c, uid] of [[ed, "orged1"], [owner, "orgown1"]]) {
+    const r = await c.req("POST", "/api/pi/auth", { accessToken: TOKEN(uid, c.handle), link: true }, AS);
+    assert.equal(r.status, 200, r.error); assert.equal(r.user.id, c.id, "linked to the person"); c.uid = "uid_" + uid;
+    assert.equal((await db().get("SELECT user_id FROM pi_links WHERE pi_uid=$1", [c.uid])).user_id, c.id);
+  }
+  assert.equal(await orgLinks(), 0, "the organisation has no Pi link");
+  // link state / wallet as seen under X-Act-As are the person's
+  const st = await ed.req("GET", "/api/pi/link", null, AS); assert.equal(st.status, 200); assert.equal(st.linked, true); assert.equal(st.piUsername, ed.handle);
+  assert.equal((await ed.req("GET", "/api/pi/wallet", null, AS)).status, 200);
+
+  // link:false (Pi sign-in) under X-Act-As with a live session: refused, the session cookie is not replaced
+  const cookie0 = ed.cookie;
+  for (const tok of [TOKEN("orged1", ed.handle), TOKEN("orgown1", owner.handle), TOKEN("orgnew9", "brand_new_pi")]) {
+    const r = await ed.req("POST", "/api/pi/auth", { accessToken: tok }, AS); assert.equal(r.status, 409, "sign-in while acting as an org");
+    assert.equal(r.headers.get("set-cookie"), null, "no new session"); assert.equal(ed.cookie, cookie0);
+  }
+  assert.ok(!(await db().get("SELECT 1 x FROM pi_links WHERE pi_uid='uid_orgnew9'")), "no account created for an unknown Pi uid");
+  assert.equal((await ed.req("GET", "/api/me")).user.id, ed.id, "still the same person");
+
+  // a payment intent started under X-Act-As belongs to the person (requireLink of the human), not the organisation
+  const it = await ed.req("POST", "/api/pi/payments", { amount: 1, memo: "دعم", purpose: "donation", refId: "post_org" }, AS);
+  assert.equal(it.status, 200, it.error);
+  assert.ok(it.id); assert.equal((await db().get("SELECT user_id FROM pi_transactions WHERE id=$1", [it.id])).user_id, ed.id, "the intent belongs to the person");
+  assert.equal((await db().get("SELECT COUNT(*) n FROM pi_transactions WHERE user_id=$1", [org])).n, 0, "no Pi transaction owned by the organisation");
+
+  // unlink under X-Act-As unlinks the person only (password account → allowed), never the organisation
+  const u = await ed.req("DELETE", "/api/pi/link", null, AS); assert.equal(u.status, 200); assert.equal(u.linked, false);
+  assert.ok(!(await db().get("SELECT 1 x FROM pi_links WHERE user_id=$1", [ed.id])));
+  assert.equal(await orgLinks(), 0);
+
+  // outside any org context the personal Pi routes behave as before
+  const back = await ed.req("POST", "/api/pi/auth", { accessToken: TOKEN("orged1", ed.handle), link: true }); assert.equal(back.status, 200); assert.equal(back.user.id, ed.id);
+  const fresh = new H.Client(); const si = await fresh.req("POST", "/api/pi/auth", { accessToken: TOKEN("orged1", ed.handle) });
+  assert.equal(si.status, 200); assert.equal(si.user.id, ed.id); assert.ok(fresh.cookie.startsWith("mp_session="), "plain Pi sign-in still works");
+  // a stale X-Act-As header on an anonymous sign-in is ignored (no session to swap)
+  const anon = new H.Client(); const s2 = await anon.req("POST", "/api/pi/auth", { accessToken: TOKEN("orgown1", owner.handle) }, AS);
+  assert.equal(s2.status, 200); assert.equal(s2.user.id, owner.id);
+});

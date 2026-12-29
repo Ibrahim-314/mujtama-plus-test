@@ -34,7 +34,16 @@ const { failClosed } = require("../lib/fail-closed");
  *    re-wire; spend()/refund() are the tested internal primitives a later stage will use (user → sys:treasury and back). */
 const { E, HttpError, str, id } = require("../lib/core");
 const L = require("../lib/mjt-ledger");
-const { UNIT, SYS, userAcc, parseAmount, format } = L;
+const { UNIT, SYS, userAcc, parseAmount, format, MJT_SYSTEM: SN } = L;
+const ACT = require("../lib/actor");
+const { actorFromRequest } = require("../lib/actor-http");
+/** REPO-P1.2: an Actor Context passed by a caller must be for the account the operation is written on (never trusted blindly) */
+function forAccount(actor, accountId) {
+  if (actor === undefined || actor === null) return null; // legacy caller: the old actorId path, unchanged
+  ACT.assertActor(actor);
+  if (actor.actingAccountId !== accountId) throw new Error("MJT: actor context is for another account");
+  return actor;
+}
 const DEF = require("../config/app-defaults");
 
 const DAY = 864e5, HOUR = 3600e3;
@@ -130,7 +139,7 @@ module.exports = (ctx, opts = {}) => {
       const room = Math.max(0, S.rewards.dailyCap - (await earnedToday(uid, t)));
       const amount = Math.min(Number(a.points) * RATE, room);
       if (amount <= 0) { await t.run("UPDATE mjt_point_links SET status='capped', updated_at=$1 WHERE id=$2", [at, lid]); return { minted: false, reason: "daily_cap" }; }
-      const r = await led.post(t, { ikey: "reward:" + a.id, kind: "reward", userId: uid, refType: "points_award", refId: a.id, memo: a.kind, lines: [{ account: SYS.mint, amount: -amount }, { account: acc, amount }] });
+      const r = await led.post(t, { ikey: "reward:" + a.id, kind: "reward", actor: ACT.system(SN.pointsReward, uid), userId: uid, refType: "points_award", refId: a.id, memo: a.kind, lines: [{ account: SYS.mint, amount: -amount }, { account: acc, amount }] });
       await t.run("UPDATE mjt_point_links SET status='active', amount=$1, tx_id=$2, updated_at=$3 WHERE id=$4", [amount, r.tx.id, at, lid]);
       return { minted: true, amount, capped: amount < Number(a.points) * RATE, txId: r.tx.id };
     }).then((r) => { if (r.minted) ctx.realtime?.send?.(uid, "mjt", { kind: "reward", amount: format(r.amount) }); return r; });
@@ -146,7 +155,7 @@ module.exports = (ctx, opts = {}) => {
       const l = await t.get("SELECT * FROM mjt_point_links WHERE id=$1 AND status='active'", [l0.id]); if (!l) return { clawed: 0 };
       const want = Number(l.amount), burn = Math.min(want, w.balance), at = nowIso();
       let txId = null;
-      if (burn > 0) txId = (await led.post(t, { ikey: "claw:" + l.id, kind: "clawback", userId: l.user_id, refType: "points_award", refId: l.award_id, allowFrozen: true, memo: "content_removed", lines: [{ account: acc, amount: -burn }, { account: SYS.burn, amount: burn }] })).tx.id;
+      if (burn > 0) txId = (await led.post(t, { ikey: "claw:" + l.id, kind: "clawback", actor: ACT.system(SN.pointsClawback, l.user_id), userId: l.user_id, refType: "points_award", refId: l.award_id, allowFrozen: true, memo: "content_removed", lines: [{ account: acc, amount: -burn }, { account: SYS.burn, amount: burn }] })).tx.id;
       await t.run("UPDATE mjt_point_links SET status='clawed', clawed=$1, updated_at=$2 WHERE id=$3", [burn, at, l.id]);
       if (burn < want) await t.run("INSERT INTO mjt_audit(action,actor_id,target,tx_id,detail,created_at) VALUES('clawback_shortfall','system',$1,$2,$3,$4)", [l.user_id, txId, JSON.stringify({ award: l.award_id, wanted: format(want), clawed: format(burn) }), at]);
       return { clawed: burn, shortfall: want - burn };
@@ -218,7 +227,7 @@ module.exports = (ctx, opts = {}) => {
           }
           const upts = Math.max(0, sum - u.redeemed), uamt = upts * RATE;
           let txId = null;
-          if (uamt > 0) txId = (await led.post(t, { ikey: `convert:${bid}:${u.userId}`, kind: "conversion", actorId, userId: u.userId, refType: "conversion", refId: cid, batchId: bid, allowFrozen: true, memo: `${upts} نقطة`, lines: [{ account: SYS.mint, amount: -uamt }, { account: userAcc(u.userId), amount: uamt }] })).tx.id;
+          if (uamt > 0) txId = (await led.post(t, { ikey: `convert:${bid}:${u.userId}`, kind: "conversion", ...(actorId === "system" ? { actor: ACT.system(SN.conversion, u.userId) } : { actorId }), userId: u.userId, refType: "conversion", refId: cid, batchId: bid, allowFrozen: true, memo: `${upts} نقطة`, lines: [{ account: SYS.mint, amount: -uamt }, { account: userAcc(u.userId), amount: uamt }] })).tx.id;
           await t.run("UPDATE mjt_conversions SET pts=$1, amount=$2, tx_id=$3 WHERE id=$4", [upts, uamt, txId, cid]);
           users++; pts += upts; amount += uamt;
         }
@@ -254,7 +263,7 @@ module.exports = (ctx, opts = {}) => {
       const at = nowIso();
       for (const x of lines) {
         let rtx = null;
-        if (x.back > 0) rtx = (await led.post(t, { ikey: "unconvert:" + x.c.id, kind: "conversion_reversal", actorId, userId: x.c.user_id, refType: "conversion", refId: x.c.id, batchId: b.id, reverses: x.c.tx_id, allowFrozen: true, lines: [{ account: userAcc(x.c.user_id), amount: -x.back }, { account: SYS.mint, amount: x.back }] })).tx.id;
+        if (x.back > 0) rtx = (await led.post(t, { ikey: "unconvert:" + x.c.id, kind: "conversion_reversal", ...(actorId === "system" ? { actor: ACT.system(SN.conversionRollback, x.c.user_id) } : { actorId }), userId: x.c.user_id, refType: "conversion", refId: x.c.id, batchId: b.id, reverses: x.c.tx_id, allowFrozen: true, lines: [{ account: userAcc(x.c.user_id), amount: -x.back }, { account: SYS.mint, amount: x.back }] })).tx.id;
         await t.run("UPDATE mjt_conversions SET status='rolled_back', reversal_tx_id=$1, rolled_back_at=$2 WHERE id=$3", [rtx, at, x.c.id]);
       }
       await t.run("UPDATE mjt_point_links SET status='rolled_back', updated_at=$1 WHERE batch_id=$2 AND status IN ('active','clawed')", [at, b.id]);
@@ -294,7 +303,8 @@ module.exports = (ctx, opts = {}) => {
     if (await flagged(user.id)) return { code: "integrity_limited", msg: "التحويل موقوف على هذا الحساب لمراجعة أمان" };
     return null;
   }
-  async function transfer(user, b = {}) {
+  async function transfer(user, b = {}, actor) {
+    const who = forAccount(actor, user.id), by = who ? { actor: who } : { actorId: user.id }; // REPO-P1.2: the human behind an org transfer
     const ikeyIn = String(b.ikey || ""); if (!IKEY_RE.test(ikeyIn)) throw fail(400, "ikey_required", "مفتاح العملية مطلوب");
     const ikey = `xfer:${user.id}:${ikeyIn}`;
     const amount = parseAmount(b.amount);
@@ -333,14 +343,14 @@ module.exports = (ctx, opts = {}) => {
       const w = await led.lock(t, [from, to]);
       // a concurrent request with the same key committed while we waited for the lock → answer as its replay
       const dup = await t.get("SELECT id FROM mjt_tx WHERE ikey=$1", [ikey]);
-      if (dup) return led.post(t, { ikey, kind: "transfer", actorId: user.id, userId: user.id, otherId: other.id, refType: "transfer", memo: note, lines: [{ account: from, amount: -amount }, { account: to, amount }] });
+      if (dup) return led.post(t, { ikey, kind: "transfer", ...by, userId: user.id, otherId: other.id, refType: "transfer", memo: note, lines: [{ account: from, amount: -amount }, { account: to, amount }] });
       if (!w.get(to).receive) throw fail(409, "recipient_off", "هذا العضو أوقف استقبال التحويلات");
       if (w.get(from).balance < amount) throw fail(409, "insufficient_balance", "رصيدك من مجتمع كوين لا يكفي");
       const at = Date.parse(nowIso());
       const d = await sentSince(user.id, dayStart(), t), h = await sentSince(user.id, new Date(at - HOUR).toISOString(), t);
       if (d.sum + amount > S.transfers.maxDaily) throw fail(429, "daily_limit", `تجاوزت حد التحويل اليومي (${format(S.transfers.maxDaily)} MJT)`);
       if (h.n >= S.transfers.maxPerHour) throw fail(429, "hourly_limit", "تحويلات كثيرة خلال ساعة، حاول لاحقاً");
-      return led.post(t, { ikey, kind: "transfer", actorId: user.id, userId: user.id, otherId: other.id, refType: "transfer", memo: note, lines: [{ account: from, amount: -amount }, { account: to, amount }] });
+      return led.post(t, { ikey, kind: "transfer", ...by, userId: user.id, otherId: other.id, refType: "transfer", memo: note, lines: [{ account: from, amount: -amount }, { account: to, amount }] });
     });
     if (!r.replayed) {
       ctx.audit?.("mjt_transfer", other.id, format(amount), user.id);
@@ -374,11 +384,12 @@ module.exports = (ctx, opts = {}) => {
    * Idempotent per (tipper, ikey): a replay answers the first result; the same key for another post/amount → 409. */
   const TIP_PRESETS = [5, 10, 25, 50];
   const tipKey = (uid, k) => `tip:${uid}:${k}`;
-  async function tipPost(user, pid, b = {}) { return tipTarget(user, "post", pid, b); }
+  async function tipPost(user, pid, b = {}, actor) { return tipTarget(user, "post", pid, b, actor); }
   /* v2.75 live-room tips: the same guarded ledger tip to the HOST of a room that is live right now (ref_type 'room').
    * The mjt_tips row reuses post_id for the room id (ids are prefixed: rm_… vs posts), so summaries work unchanged. */
-  async function tipRoom(user, rid, b = {}) { return tipTarget(user, "room", rid, b); }
-  async function tipTarget(user, kind, pid, b = {}) {
+  async function tipRoom(user, rid, b = {}, actor) { return tipTarget(user, "room", rid, b, actor); }
+  async function tipTarget(user, kind, pid, b = {}, actor) {
+    const who = forAccount(actor, user.id);
     const ikeyIn = String(b.ikey || ""); if (!IKEY_RE.test(ikeyIn)) throw fail(400, "ikey_required", "مفتاح العملية مطلوب");
     pid = str(pid, 80, { required: true });
     const ikey = tipKey(user.id, ikeyIn), amount = parseAmount(b.amount), anon = b.anon === true ? 1 : 0;
@@ -412,7 +423,7 @@ module.exports = (ctx, opts = {}) => {
     if (amount > S.transfers.maxSingle) throw fail(400, "transfer_max", `أعلى مبلغ للإكرامية الواحدة ${format(S.transfers.maxSingle)} MJT`);
     const note = str(b.note, 140) || null;
     const from = userAcc(user.id), to = userAcc(other.id);
-    const j = { ikey, kind: "tip", actorId: user.id, userId: user.id, otherId: other.id, refType: kind, refId: pid, memo: note, lines: [{ account: from, amount: -amount }, { account: to, amount }] };
+    const j = { ikey, kind: "tip", ...(who ? { actor: who } : { actorId: user.id }), userId: user.id, otherId: other.id, refType: kind, refId: pid, memo: note, lines: [{ account: from, amount: -amount }, { account: to, amount }] };
     const r = await db.tx(async (t) => {
       const w = await led.lock(t, [from, to]);
       const dup = await t.get("SELECT id FROM mjt_tx WHERE ikey=$1", [ikey]);
@@ -459,17 +470,18 @@ module.exports = (ctx, opts = {}) => {
   }
 
   /* ---------- internal spend / refund (store integration point for a later stage) ---------- */
-  async function spend(uid, units, { ikey, refType = "purchase", refId = null, memo = null, to = SYS.treasury } = {}) {
+  async function spend(uid, units, { ikey, refType = "purchase", refId = null, memo = null, to = SYS.treasury, actor } = {}) {
     if (!ikey) throw new Error("MJT spend: ikey required");
-    const acc = userAcc(uid);
-    return db.tx(async (t) => { await led.lock(t, [acc]); return led.post(t, { ikey: "spend:" + ikey, kind: "spend", userId: uid, refType, refId, memo, lines: [{ account: acc, amount: -units }, { account: to, amount: units }] }); });
+    const acc = userAcc(uid), who = forAccount(actor, uid);
+    return db.tx(async (t) => { await led.lock(t, [acc]); return led.post(t, { ikey: "spend:" + ikey, kind: "spend", ...(who ? { actor: who } : {}), userId: uid, refType, refId, memo, lines: [{ account: acc, amount: -units }, { account: to, amount: units }] }); });
   }
-  async function refund(spendTxId, { ikey } = {}) {
+  async function refund(spendTxId, { ikey, actor } = {}) {
     const s = await db.get("SELECT * FROM mjt_tx WHERE id=$1 AND kind='spend'", [spendTxId]); if (!s) throw E.nf();
+    const who = forAccount(actor, s.user_id) || ACT.system(SN.spendRefund, s.user_id);
     return db.tx(async (t) => {
       await led.lock(t, [userAcc(s.user_id)]);
       if (await t.get("SELECT 1 x FROM mjt_tx WHERE reverses=$1 AND kind='refund'", [s.id])) { const p = await t.get("SELECT * FROM mjt_tx WHERE reverses=$1 AND kind='refund'", [s.id]); return { tx: p, replayed: true }; }
-      return led.post(t, { ikey: "refund:" + (ikey || s.id), kind: "refund", userId: s.user_id, refType: s.ref_type, refId: s.ref_id, reverses: s.id, allowFrozen: true, lines: await led.reversalLines(t, s.id) });
+      return led.post(t, { ikey: "refund:" + (ikey || s.id), kind: "refund", actor: who, userId: s.user_id, refType: s.ref_type, refId: s.ref_id, reverses: s.id, allowFrozen: true, lines: await led.reversalLines(t, s.id) });
     });
   }
 
@@ -483,7 +495,9 @@ module.exports = (ctx, opts = {}) => {
     const acc = userAcc(u.id);
     const r = await db.tx(async (t) => {
       await led.lock(t, [acc]);
-      return led.post(t, { ikey: `adj:${user.id}:${ikeyIn}`, kind: "adjustment", actorId: user.id, userId: u.id, refType: "staff", memo: reason, allowFrozen: true,
+      // REPO-P1.2: a platform administrator acting on someone's wallet is staff (actor_id stays the admin's id)
+      const by = user?.role === "admin" && user.id !== ACT.SYSTEM_ID ? { actor: ACT.staff(user, u.id) } : { actorId: user.id };
+      return led.post(t, { ikey: `adj:${user.id}:${ikeyIn}`, kind: "adjustment", ...by, userId: u.id, refType: "staff", memo: reason, allowFrozen: true,
         lines: amount > 0 ? [{ account: SYS.mint, amount: -amount }, { account: acc, amount }] : [{ account: acc, amount }, { account: SYS.burn, amount: -amount }] });
     });
     if (!r.replayed) { ctx.audit?.("mjt_adjusted", u.id, `${format(amount)} MJT: ${reason}`, user.id); await notify(u.id, "mjt_adjusted", { ref: r.tx.id }); }
@@ -572,10 +586,10 @@ module.exports = (ctx, opts = {}) => {
   R.get("/api/mjt/supply", async () => publicSupply());
   R.get("/api/mjt/me", A(async (req) => me(req.user)));
   R.get("/api/mjt/history", A(async (req) => history(req.user, req.query)));
-  R.post("/api/mjt/transfers", A(async (req) => transfer(req.user, req.body)));
-  R.post("/api/mjt/posts/:id/tips", A(async (req) => tipPost(req.user, req.params.id, req.body || {})));
+  R.post("/api/mjt/transfers", A(async (req) => transfer(req.user, req.body, actorFromRequest(req))));
+  R.post("/api/mjt/posts/:id/tips", A(async (req) => tipPost(req.user, req.params.id, req.body || {}, actorFromRequest(req))));
   R.get("/api/mjt/posts/:id/tips", A(async (req) => tipSummary(req.user, req.params.id)));
-  R.post("/api/mjt/rooms/:id/tips", A(async (req) => tipRoom(req.user, req.params.id, req.body || {})));
+  R.post("/api/mjt/rooms/:id/tips", A(async (req) => tipRoom(req.user, req.params.id, req.body || {}, actorFromRequest(req))));
   R.get("/api/mjt/rooms/:id/tips", A(async (req) => tipSummary(req.user, req.params.id)));
   R.get("/api/mjt/tips/received", A(async (req) => tipsReceived(req.user)));
   R.put("/api/mjt/receive", A(async (req) => setReceive(req.user, req.body?.receive !== false)));
@@ -602,7 +616,7 @@ module.exports = (ctx, opts = {}) => {
     const owner = m[3] ? await db.get("SELECT id, handle FROM users WHERE LOWER(handle)=LOWER($1) AND status='active'", [m[3]])
       : await db.get("SELECT id, handle FROM users WHERE role='admin' AND status='active' ORDER BY created_at, id LIMIT 1"); if (!owner) return null;
     const acc = userAcc(owner.id);
-    const r = await db.tx(async (t) => { await led.lock(t, [acc]); return led.post(t, { ikey: `owner-grant:${m[2]}`, kind: "adjustment", actorId: "system", userId: owner.id, refType: "staff", memo: "رصيد تجربة للمالك (بطلبه)", allowFrozen: true, lines: [{ account: SYS.mint, amount: -amount }, { account: acc, amount }] }); });
+    const r = await db.tx(async (t) => { await led.lock(t, [acc]); return led.post(t, { ikey: `owner-grant:${m[2]}`, kind: "adjustment", actor: ACT.system(SN.ownerGrant, owner.id), userId: owner.id, refType: "staff", memo: "رصيد تجربة للمالك (بطلبه)", allowFrozen: true, lines: [{ account: SYS.mint, amount: -amount }, { account: acc, amount }] }); });
     if (!r.replayed) { ctx.audit?.("mjt_adjusted", owner.id, `${format(amount)} MJT: owner test grant`, "system"); logger.info?.("mjt owner grant applied", { amount: format(amount) }); }
     return { replayed: r.replayed, handle: owner.handle, amount: format(amount) };
   }
@@ -610,7 +624,7 @@ module.exports = (ctx, opts = {}) => {
   async function ownerGrantUndo(key) {
     if (!/^[A-Za-z0-9_-]{3,40}$/.test(String(key || ""))) return null;
     const g = await db.get("SELECT * FROM mjt_tx WHERE ikey=$1", [`owner-grant:${key}`]); if (!g) return null;
-    const r = await db.tx(async (t) => { await led.lock(t, [userAcc(g.user_id)]); return led.post(t, { ikey: `owner-grant-undo:${key}`, kind: "adjustment", actorId: "system", userId: g.user_id, refType: "staff", reverses: g.id, memo: "إلغاء رصيد تجربة أُضيف لحساب خاطئ", allowFrozen: true, lines: await led.reversalLines(t, g.id) }); });
+    const r = await db.tx(async (t) => { await led.lock(t, [userAcc(g.user_id)]); return led.post(t, { ikey: `owner-grant-undo:${key}`, kind: "adjustment", actor: ACT.system(SN.ownerGrantUndo, g.user_id), userId: g.user_id, refType: "staff", reverses: g.id, memo: "إلغاء رصيد تجربة أُضيف لحساب خاطئ", allowFrozen: true, lines: await led.reversalLines(t, g.id) }); });
     if (!r.replayed) logger.info?.("mjt owner grant undone", { key });
     return { replayed: r.replayed };
   }

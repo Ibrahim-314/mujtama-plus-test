@@ -19,7 +19,8 @@
  *   reported or banned. Not a blockchain, not Pi mining. */
 const { HttpError, id } = require("../lib/core");
 const L = require("../lib/mjt-ledger");
-const { UNIT, SYS, userAcc, format } = L;
+const { UNIT, SYS, userAcc, format, MJT_SYSTEM: SN } = L;
+const ACT = require("../lib/actor");
 const DEF = require("../config/app-defaults");
 
 const HOUR = 3600e3, SESSION = 24 * HOUR;
@@ -63,7 +64,7 @@ module.exports = (ctx, opts = {}) => {
     await led().lock(t, [acc]);
     const w = await t.get("SELECT status FROM mjt_accounts WHERE id=$1", [acc]);
     if (w && w.status !== "active") throw fail(409, "account_frozen", "المحفظة موقوفة مؤقتاً — يبقى تعدينك محفوظاً حتى تُفعَّل");
-    const r = await led().post(t, { ikey: "mine:" + s.id, kind: "mining", userId: s.user_id, refType: "mining", refId: s.id, memo: "daily_mining",
+    const r = await led().post(t, { ikey: "mine:" + s.id, kind: "mining", actor: ACT.system(SN.miningClaim, s.user_id), userId: s.user_id, refType: "mining", refId: s.id, memo: "daily_mining",
       lines: [{ account: SYS.mint, amount: -Number(s.amount) }, { account: acc, amount: Number(s.amount) }] });
     const at = nowIso();
     const up = await t.run("UPDATE mjt_mining SET status='claimed', claimed_at=$1, tx_id=$2 WHERE id=$3 AND status='active'", [at, r.tx.id, s.id]);
@@ -74,7 +75,7 @@ module.exports = (ctx, opts = {}) => {
   async function settle(s) {
     const why = await heldFor(s.user_id);
     if (why.length && RW()) {
-      await RW().credit(s.user_id, { amount: Number(s.amount), source: "mining", ref: s.id, reason: "التعدين اليومي", ikey: "mine:" + s.id, pending: why.join(" · ") });
+      await RW().credit(s.user_id, { amount: Number(s.amount), source: "mining", ref: s.id, reason: "التعدين اليومي", ikey: "mine:" + s.id, pending: why.join(" · "), actor: ACT.system(SN.miningClaim, s.user_id) });
       await db.run("UPDATE mjt_mining SET status='claimed', claimed_at=$1 WHERE id=$2 AND status='active'", [nowIso(), s.id]);
       return { paid: false, held: true, amount: Number(s.amount) };
     }
@@ -121,14 +122,14 @@ module.exports = (ctx, opts = {}) => {
     if (why.length && RW()) {
       const ins = await db.run("INSERT INTO mjt_checkins(user_id,day,amount,tx_id,created_at) VALUES($1,$2,$3,NULL,$4) ON CONFLICT DO NOTHING", [user.id, d, amount, nowIso()]);
       if (!ins.changes) return { credited: false, reason: "done", amount: format(S.checkin), state: await checkinState(user.id) };
-      await RW().credit(user.id, { amount, source: "checkin", ref: d, reason: "مكافأة الدخول اليومي", ikey: `checkin:${user.id}:${d}`, pending: why.join(" · ") });
+      await RW().credit(user.id, { amount, source: "checkin", ref: d, reason: "مكافأة الدخول اليومي", ikey: `checkin:${user.id}:${d}`, pending: why.join(" · "), actor: ACT.system(SN.checkin, user.id, { via: "http" }) });
       return { credited: false, held: true, reason: "held", note: "المكافأة قيد التحقق التلقائي وتُضاف لرصيدك خلال 72 ساعة", amount: format(amount), state: await checkinState(user.id) };
     }
     const r = await db.tx(async (t) => {
       const ins = await t.run("INSERT INTO mjt_checkins(user_id,day,amount,tx_id,created_at) VALUES($1,$2,$3,NULL,$4) ON CONFLICT DO NOTHING", [user.id, d, amount, nowIso()]);
       if (!ins.changes) return { credited: false, reason: "done" };
       await led().lock(t, [acc]);
-      const p = await led().post(t, { ikey: `checkin:${user.id}:${d}`, kind: "checkin", userId: user.id, refType: "checkin", refId: d, memo: "daily_signin",
+      const p = await led().post(t, { ikey: `checkin:${user.id}:${d}`, kind: "checkin", actor: ACT.system(SN.checkin, user.id, { via: "http" }), userId: user.id, refType: "checkin", refId: d, memo: "daily_signin",
         lines: [{ account: SYS.mint, amount: -amount }, { account: acc, amount }] });
       await t.run("UPDATE mjt_checkins SET tx_id=$1 WHERE user_id=$2 AND day=$3", [p.tx.id, user.id, d]);
       return { credited: true };
