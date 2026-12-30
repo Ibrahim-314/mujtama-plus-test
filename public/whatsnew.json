@@ -1,5 +1,23 @@
 [
   {
+    "v": "2.232.1",
+    "date": "2026-12-30",
+    "ar": {
+      "title": "تشغيل أكثر استقراراً للخادم",
+      "items": [
+        "إذا تعثّر تشغيل الخادم يُغلق كل ما فتحه بشكل سليم: قاعدة البيانات، المهام المجدولة، واتصالات الرسائل والذاكرة المؤقتة",
+        "إعادة التشغيل بعد التعثّر تبدأ نظيفة دون بقايا من المحاولة السابقة، فيعود التطبيق للعمل بثبات أكبر"
+      ]
+    },
+    "en": {
+      "title": "A more stable server start",
+      "items": [
+        "If the server fails while starting, it now cleanly closes everything it opened: the database, scheduled jobs, and messaging and cache connections",
+        "A restart after a failed start begins clean, with nothing left over from the earlier attempt, so the app comes back more reliably"
+      ]
+    }
+  },
+  {
     "v": "2.232.0",
     "date": "2026-12-23",
     "ar": {
