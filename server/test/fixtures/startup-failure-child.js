@@ -92,5 +92,9 @@ function snapshot() {
     R.afterRetry = snapshot();
   }
   const { sockets: _sockets, intervals: _intervals, ...out } = R;
-  process.stdout.write("RESULT " + JSON.stringify(out) + "\n");
+  if (process.send) {
+    // under the test: report over IPC, wait for the parent to read its server-side counts, then release the channel
+    process.once("message", () => process.disconnect());
+    process.send({ type: "result", result: out });
+  } else process.stdout.write("RESULT " + JSON.stringify(out) + "\n");
 })();

@@ -220,22 +220,24 @@ async function runStartupChild(scenario) {
   if (process.env.TEST_DATABASE_URL) env.DBURL = process.env.TEST_DATABASE_URL;
   try {
     return await new Promise((resolve, reject) => {
-      const ch = spawn(process.execPath, [path.join(__dirname, "fixtures", "startup-failure-child.js"), scenario, String(natsPort), String(redisPort)], { env, stdio: ["ignore", "pipe", "pipe"] });
-      let out = "", err = "", result = null, killedAfterReport = false;
+      // the child reports over IPC and waits for our reply before letting go of the channel, so the server-side counts
+      // below are read while it is certainly still running, whatever order stdout and the exit event arrive in
+      const ch = spawn(process.execPath, [path.join(__dirname, "fixtures", "startup-failure-child.js"), scenario, String(natsPort), String(redisPort)], { env, stdio: ["ignore", "pipe", "pipe", "ipc"] });
+      let err = "", result = null, killedAfterReport = false, killTimer = null;
       const overall = setTimeout(() => ch.kill("SIGKILL"), 60e3);
-      ch.stdout.on("data", (d) => {
-        out += d;
-        const line = !result && out.split("\n").find((l) => l.startsWith("RESULT "));
-        if (line) {
-          result = JSON.parse(line.slice(7));
-          // connections the fake servers still hold once the child has reported, read while the child is still alive
-          result.serverSide = { natsOpen: nats.open.size, redisOpen: redis.open.size, childAlive: ch.exitCode === null && ch.signalCode === null };
-          setTimeout(() => { killedAfterReport = true; ch.kill("SIGKILL"); }, 5000);
-        }
+      ch.on("message", (m) => {
+        if (result || !m || m.type !== "result") return;
+        result = m.result;
+        // connections the fake servers still hold after the child reported, while it waits on this reply
+        result.serverSide = { natsOpen: nats.open.size, redisOpen: redis.open.size, childAlive: ch.exitCode === null && ch.signalCode === null };
+        ch.send({ type: "ack" });
+        // after the ack the child must drain and exit by itself; this only guards against a hang
+        killTimer = setTimeout(() => { killedAfterReport = true; ch.kill("SIGKILL"); }, 5000);
       });
+      ch.stdout.resume();
       ch.stderr.on("data", (d) => (err += d));
-      ch.on("exit", (code, signal) => {
-        clearTimeout(overall);
+      ch.on("close", (code, signal) => {
+        clearTimeout(overall); clearTimeout(killTimer);
         if (!result) return reject(new Error(`child gave no result (code ${code}, signal ${signal}): ${err.slice(-600)}`));
         result.exit = { code, signal, byItself: !signal && !killedAfterReport };
         resolve(result);
