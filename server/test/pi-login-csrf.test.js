@@ -54,7 +54,7 @@ const FORM_TEXT = (token) => `{"accessToken":"${token}","x":"="}`; // <form enct
 const ATTACKS = [
   ["fetch text/plain from another site", (t) => ({ body: JSON.stringify({ accessToken: t }), headers: { Origin: EVIL, "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors", "Content-Type": "text/plain;charset=UTF-8" } })],
   ["HTML form enctype=text/plain", (t) => ({ body: FORM_TEXT(t), headers: { Origin: EVIL, "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", "Content-Type": "text/plain" } })],
-  ["HTML form application/x-www-form-urlencoded", (t) => ({ body: JSON.stringify({ accessToken: t }), headers: { Origin: EVIL, "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Content-Type": "application/x-www-form-urlencoded" } })],
+  ["HTML form application/x-www-form-urlencoded", (t) => ({ body: new URLSearchParams({ accessToken: t }).toString(), headers: { Origin: EVIL, "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Content-Type": "application/x-www-form-urlencoded" } })],
   ["JSON with a foreign Origin, no custom header", (t) => ({ body: JSON.stringify({ accessToken: t }), headers: { Origin: EVIL, "Content-Type": "application/json" } })],
   ["no Origin and no custom header", (t) => ({ body: JSON.stringify({ accessToken: t }), headers: { "Content-Type": "application/json" } })],
   ["Sec-Fetch-Site: cross-site, no custom header", (t) => ({ body: JSON.stringify({ accessToken: t }), headers: { "Sec-Fetch-Site": "cross-site", "Content-Type": "text/plain" } })]
