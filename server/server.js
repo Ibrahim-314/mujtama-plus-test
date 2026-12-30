@@ -47,19 +47,35 @@ function clientIp(req, trusted) {
 }
 
 async function createApp(overrides = {}) {
+  const cleanup = [];
+  let closing;
+  const runCleanup = async () => {
+    for (const dispose of cleanup.slice().reverse()) {
+      try { await dispose(); } catch (e) { try { log.warn("startup cleanup failed", { err: e }); } catch { } }
+    }
+  };
+  try {
   Object.assign(config, overrides);
   const db = await connect(overrides.databaseUrl || secret("DATABASE_URL") || undefined);
+  cleanup.push(() => db.close());
   await migrate(db, { log: (m) => log.info(m) });
   { const g = require("./lib/prod-guard").testSwitches(); if (g.blocked.length) log.warn("prod-guard: test-only switches refused on the production host", { blocked: g.blocked }); }
-  const { bus, cache, rl, scale } = await Scale.createScale({ log, overrides }), realtime = new Realtime(), router = new Router();
+  const { bus, cache, rl, scale } = await Scale.createScale({ log, overrides });
+  cleanup.push(() => Scale.closeScale(scale));
+  const realtime = new Realtime(), router = new Router();
   const STREAM = Symbol("stream");
   const ctx = { db, bus, cache, rl, realtime, router, config, services: {}, STREAM, scale };
   ctx.policy = require("./lib/policy").createPolicy(db);
   ctx.storage = require("./lib/storage").createStorage(config.storageDir, { db, log, driver: config.storageDriver }); // STORAGE_DRIVER=db keeps media in the database
   ctx.erasureGuard = require("./lib/erasure-guard")(db, { log }); // v2.212.1: no upload can outlive an account erasure
   ctx.queue = require("./lib/queue").createQueue(db, { log });
+  const queueCleanup = () => ctx.queue.stop();
+  cleanup.push(queueCleanup);
   ctx.analytics = require("./lib/analytics").createAnalytics({ log });
   ctx.scheduler = require("./lib/scheduler").createScheduler(db, { log });
+  const schedulerCleanup = () => ctx.scheduler.stop();
+  cleanup.pop();
+  cleanup.push(schedulerCleanup, queueCleanup);
   Scale.applyRole(ctx); Scale.applySessions(ctx);                        // Phase 48: ROLE job split + optional Redis session cache
   ctx.llm = require("./lib/llm").createLLM(db, { log, secret });          // swappable LLM providers + cost limits (Phase 25)
   ctx.mailer = require("./lib/providers").switchableMailer(require("./lib/mailer").createMailer(secret("SMTP_URL"))); // SMTP_URL, or admin-saved SMTP (phase 52, services/activation.js swaps it in)
@@ -117,6 +133,7 @@ async function createApp(overrides = {}) {
   ctx.services.summaries = require("./services/summaries")(ctx);
   ctx.services.messaging = require("./services/messaging")(ctx);
   ctx.ws = require("./lib/ws").createHub(ctx);                     // WebSocket hub (Phase 26): ctx.ws.send/on; SSE stays the fallback
+  cleanup.push(() => ctx.ws.closeAll());
   ctx.services.chat = require("./services/chat")(ctx);
   ctx.services.e2ee = require("./services/e2ee")(ctx);
   ctx.services.notify = require("./services/notify")(ctx);       // Phase 28: channels, push, quiet hours, grouping, ranking
@@ -297,13 +314,22 @@ async function createApp(overrides = {}) {
     // v2.212.1: finish deletions whose final tombstone-row delete failed (result in ctx.jobsState.storageTombstones)
     job("storageTombstones", 3600e3, async () => { const r = await ctx.storage.purgeTombstones?.(); if (r?.failed) throw new Error(`${r.failed} tombstone(s) not purged`); })
   ];
+  cleanup.push(() => jobs.forEach(clearInterval));
   if (!overrides.worker && process.env.MEDIA_WORKER !== "external") ctx.queue.start(overrides.queuePollMs || 1000);
   const server = http.createServer(handle);
+  cleanup.splice(2, 0, () => new Promise((resolve, reject) => {
+    if (!server.listening) return resolve();
+    server.close(err => err ? reject(err) : resolve());
+  }));
   ctx.services.observability.attach(server); // Phase 49: request metrics + trace context (first 'request' listener)
   server.on("upgrade", (req, socket, head) => (Scale.isWorker(scale.role) ? socket.destroy() : ctx.ws.upgrade(req, socket, head)));
   server.keepAliveTimeout = 65e3;
-  const close = async () => { jobs.forEach(clearInterval); ctx.ws.closeAll(); ctx.queue.stop(); ctx.scheduler.stop(); await new Promise(r => server.close(r)); await Scale.closeScale(scale); await db.close(); };
+  const close = () => closing || (closing = runCleanup());
   return { server, ctx, close };
+  } catch (err) {
+    await runCleanup();
+    throw err;
+  }
 }
 
 if (require.main === module) {

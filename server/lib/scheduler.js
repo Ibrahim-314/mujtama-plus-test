@@ -11,6 +11,12 @@ function createScheduler(db, { log = console } = {}) {
     const ins = await db.run("INSERT INTO job_leases(name,holder,until) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", [name, holder, until]);
     return !!ins.changes;
   }
+  /* local jobs keep per-process state (in-memory caches, this node's temp files): every instance runs them, no lease */
+  async function runLocal(name, fn) {
+    const t = Date.now();
+    try { const out = await fn(); state[name] = { ok: true, lastRun: new Date().toISOString(), ms: Date.now() - t, local: true }; return { ok: true, out }; }
+    catch (e) { state[name] = { ok: false, lastRun: new Date().toISOString(), error: e.message, local: true }; log.error?.("scheduled job failed", { job: name, err: e.message }); return { ok: false }; }
+  }
   async function runOnce(name, fn, leaseMs) {
     if (!(await lease(name, leaseMs).catch(() => false))) return { skipped: true };
     const t = Date.now();
@@ -19,7 +25,8 @@ function createScheduler(db, { log = console } = {}) {
   }
   return {
     holder, state,
-    every(name, ms, fn) { const lm = Math.max(ms * 2, 30e3); timers.push(setInterval(() => runOnce(name, fn, lm), ms)); return this; },
+    // opts.unref: never keeps the process alive; opts.local: runs on every instance (no job_leases lease); both stay stoppable via stop()
+    every(name, ms, fn, { unref = false, local = false } = {}) { const lm = Math.max(ms * 2, 30e3); const timer = setInterval(() => (local ? runLocal(name, fn) : runOnce(name, fn, lm)), ms); if (unref) timer.unref?.(); timers.push(timer); return this; },
     runOnce: (name, fn, leaseMs = 60e3) => runOnce(name, fn, leaseMs),
     stop() { timers.forEach(clearInterval); }
   };
