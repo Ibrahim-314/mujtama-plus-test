@@ -172,3 +172,129 @@ test("two apps sharing one SQLite file: pricing.sync and media sweep run on both
   }
   assert.equal(live.size, 0, `intervals left after close: ${live.size}`);
 });
+
+/* REPO-012 round 4: createApp fails after the database, the scheduler and the service timers exist. Each scenario runs in
+ * its own process against local fake NATS/Redis servers. Proof of cleanup: the child's own counts (db.close, cleared
+ * intervals, destroyed sockets), the servers' count of connections still open, and the child exiting by itself. */
+function fakeNatsServer() {
+  const open = new Set();
+  const srv = require("node:net").createServer((c) => {
+    open.add(c); c.on("close", () => open.delete(c)); c.on("error", () => {});
+    c.write('INFO {"server_id":"fake","version":"2.10.0","max_payload":1048576}\r\n');
+    let buf = "";
+    c.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\r\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 2); if (l === "PING") c.write("PONG\r\n"); } });
+  });
+  return { srv, open };
+}
+function fakeRedisServer() {
+  const open = new Set();
+  const srv = require("node:net").createServer((c) => {
+    open.add(c); c.on("close", () => open.delete(c)); c.on("error", () => {});
+    let buf = Buffer.alloc(0);
+    c.on("data", (d) => {
+      buf = Buffer.concat([buf, d]);
+      for (;;) {
+        const s = buf.toString("latin1"); if (s[0] !== "*") { buf = Buffer.alloc(0); return; }
+        const n = +s.slice(1, s.indexOf("\r\n")); let p = s.indexOf("\r\n") + 2; const args = []; let ok = true;
+        for (let k = 0; k < n; k++) { const e = s.indexOf("\r\n", p); if (e < 0) { ok = false; break; } const len = +s.slice(p + 1, e); if (s.length < e + 2 + len + 2) { ok = false; break; } args.push(s.slice(e + 2, e + 2 + len)); p = e + 2 + len + 2; }
+        if (!ok) return; buf = buf.subarray(p);
+        const cmd = String(args[0]).toUpperCase();
+        if (cmd === "SUBSCRIBE") for (const ch of args.slice(1)) c.write(`*3\r\n$9\r\nsubscribe\r\n$${Buffer.byteLength(ch)}\r\n${ch}\r\n:1\r\n`);
+        else if (cmd === "GET") c.write("$-1\r\n");
+        else if (["PUBLISH", "DEL", "INCR", "PEXPIRE"].includes(cmd)) c.write(":1\r\n");
+        else if (cmd === "EVAL" || cmd === "EVALSHA") c.write("*2\r\n:1\r\n:1000\r\n");
+        else c.write("+OK\r\n");
+      }
+    });
+  });
+  return { srv, open };
+}
+const listen = (srv) => new Promise((r) => srv.listen(0, "127.0.0.1", () => r(srv.address().port)));
+
+async function runStartupChild(scenario) {
+  const nats = fakeNatsServer(), redis = fakeRedisServer();
+  const natsPort = await listen(nats.srv), redisPort = await listen(redis.srv);
+  const path = require("node:path"), { spawn } = require("node:child_process");
+  const env = { ...process.env, LOG_LEVEL: "silent" };
+  delete env.NODE_TEST_CONTEXT; // let contracts/proreviews register their sweeps, as in production
+  if (process.env.TEST_DATABASE_URL) env.DBURL = process.env.TEST_DATABASE_URL;
+  try {
+    return await new Promise((resolve, reject) => {
+      const ch = spawn(process.execPath, [path.join(__dirname, "fixtures", "startup-failure-child.js"), scenario, String(natsPort), String(redisPort)], { env, stdio: ["ignore", "pipe", "pipe"] });
+      let out = "", err = "", result = null, killedAfterReport = false;
+      const overall = setTimeout(() => ch.kill("SIGKILL"), 60e3);
+      ch.stdout.on("data", (d) => {
+        out += d;
+        const line = !result && out.split("\n").find((l) => l.startsWith("RESULT "));
+        if (line) {
+          result = JSON.parse(line.slice(7));
+          // connections the fake servers still hold once the child has reported, read while the child is still alive
+          result.serverSide = { natsOpen: nats.open.size, redisOpen: redis.open.size, childAlive: ch.exitCode === null && ch.signalCode === null };
+          setTimeout(() => { killedAfterReport = true; ch.kill("SIGKILL"); }, 5000);
+        }
+      });
+      ch.stderr.on("data", (d) => (err += d));
+      ch.on("exit", (code, signal) => {
+        clearTimeout(overall);
+        if (!result) return reject(new Error(`child gave no result (code ${code}, signal ${signal}): ${err.slice(-600)}`));
+        result.exit = { code, signal, byItself: !signal && !killedAfterReport };
+        resolve(result);
+      });
+    });
+  } finally {
+    for (const s of [...nats.open, ...redis.open]) s.destroy();
+    nats.srv.close(); redis.srv.close();
+  }
+}
+
+function assertNothingLeft(snap, label) {
+  assert.equal(snap.db.closed, snap.db.opened, `${label}: every database connection closed ${JSON.stringify(snap.db)}`);
+  assert.equal(snap.intervals.live, 0, `${label}: every interval cleared (ref and unref) ${JSON.stringify(snap.intervals)}`);
+  assert.equal(snap.nats.open, 0, `${label}: NATS sockets closed ${JSON.stringify(snap.nats)}`);
+  assert.equal(snap.redis.open, 0, `${label}: Redis sockets closed ${JSON.stringify(snap.redis)}`);
+  assert.equal(snap.other.open, 0, `${label}: no other sockets left`);
+  assert.deepEqual(snap.activeResources.filter((k) => /TCP|Timeout|Immediate/.test(k)), [], `${label}: no live handles ${JSON.stringify(snap.activeResources)}`);
+}
+function assertExitedByItself(r) {
+  assert.deepEqual(r.exit, { code: 0, signal: null, byItself: true }, "child process exited by itself (nothing kept it alive)");
+  assert.deepEqual(r.serverSide, { natsOpen: 0, redisOpen: 0, childAlive: true }, "fake servers hold no connection from the child while it is still running");
+}
+
+test("createApp fails after db, scheduler and service timers exist: db, timers, NATS and Redis are closed and the process exits", async () => {
+  const r = await runStartupChild("fail");
+  assert.deepEqual(r.first, { rejected: true, sameError: true, message: "INJECTED: startup failure after the service timers were registered" });
+  const s = r.afterFailure;
+  assert.equal(s.db.opened, 1);
+  assert.ok(s.intervals.schedulerCreated >= 4, `scheduler timers were registered before the failure: ${JSON.stringify(s.intervals)}`);
+  assert.ok(s.intervals.schedulerUnrefCreated >= 4, `service sweeps (media, contracts, proreviews, pricing.sync) were registered: ${JSON.stringify(s.intervals)}`);
+  assert.equal(s.nats.created >= 1 && s.redis.created >= 1, true, `NATS and Redis connections were made: ${JSON.stringify([s.nats, s.redis])}`);
+  assertNothingLeft(s, "after failure");
+  assertExitedByItself(r);
+});
+
+test("a cleanup step that throws does not replace the original startup error; the other resources still close", async () => {
+  const r = await runStartupChild("fail-cleanup-throws");
+  assert.deepEqual(r.first, { rejected: true, sameError: true, message: "INJECTED: startup failure after the service timers were registered" });
+  assertNothingLeft(r.afterFailure, "after failure with a throwing db.close");
+  assertExitedByItself(r);
+});
+
+test("createApp retried in the same process after a failed start: second start works and nothing leaks from either", async () => {
+  const r = await runStartupChild("fail-then-retry");
+  assert.equal(r.first.rejected, true); assert.equal(r.first.sameError, true);
+  assertNothingLeft(r.afterFailure, "after the failed first attempt");
+  assert.deepEqual(r.retry, { started: true, dbOpenWhileRunning: 1, closed: true }, "retry starts with only its own database open, then closes");
+  assert.equal(r.afterRetry.db.opened, 2);
+  assert.ok(r.afterRetry.nats.created > r.afterFailure.nats.created && r.afterRetry.redis.created > r.afterFailure.redis.created, "retry made its own NATS and Redis connections");
+  assertNothingLeft(r.afterRetry, "after retry and close");
+  assertExitedByItself(r);
+});
+
+test("NATS ready, then the Redis subscription fails during createApp: both connections and the database are closed", async () => {
+  const r = await runStartupChild("nats-ok-redis-fails");
+  assert.deepEqual(r.first, { rejected: true, sameError: true, message: "INJECTED: startup failure after the service timers were registered" });
+  const s = r.afterFailure;
+  assert.ok(s.nats.created >= 1 && s.redis.created >= 1, `both clients connected: ${JSON.stringify([s.nats, s.redis])}`);
+  assertNothingLeft(s, "after Redis failure");
+  assertExitedByItself(r);
+});
