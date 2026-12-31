@@ -31,6 +31,15 @@ function toGemini(messages) {
   return { ...(sys.length ? { systemInstruction: { parts: [{ text: sys.join("\n\n") }] } } : {}), contents };
 }
 
+/* v2.233 «خلفية من وصفك» — native image generation through generateContent (verified 2026-12-31):
+ *   https://ai.google.dev/gemini-api/docs/generate-content/image-generation (generateContent page: «Recommended for all new projects to
+ *   use Nano Banana 2.1») and https://aistudio.google.com/api-reference/generate-content/generate-content (GenerationConfig):
+ *   POST /models/gemini-nano-banana-2.1:generateContent { contents, generationConfig: { responseModalities: ["IMAGE"],
+ *   imageConfig: { aspectRatio: "9:16" | "1:1", imageSize: "1K" } } } → candidates[0].content.parts[].inlineData { mimeType, data }.
+ *   `thought: true` parts are interim «thought images» (not the result) and are skipped. No maxOutputTokens (the guide says image models
+ *   do not support it). A prompt blocked for safety → `blocked`. */
+const IMAGE_MODEL = "gemini-nano-banana-2.1";
+const IMAGE_MIME = /^image\/(png|jpeg|webp)$/;
 /** @param {{ provider: any, key: string, model?: string, fetchImpl?: typeof fetch, timeoutMs?: number }} o */
 function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000 }) {
   const base = String(p.base || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
@@ -52,8 +61,20 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000 
     }
     return out.filter((m) => m.chat).slice(0, 400);
   }
+  /** v2.233: one image from a prompt → { mime, data (base64), model }. The prompt and the image are never logged. */
+  async function image({ prompt, size = "portrait" } = {}) {
+    const text = String(prompt || "").trim(); if (!text) throw new ProviderError("bad_request", 400);
+    const j = await request(fetchImpl, `${base}/models/${IMAGE_MODEL}:generateContent`, { method: "POST", headers,
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: size === "square" ? "1:1" : "9:16", imageSize: "1K" } } }) }, Math.max(timeoutMs, 120000));
+    if (j?.promptFeedback?.blockReason) throw new ProviderError("blocked", 200);
+    const c = j?.candidates?.[0];
+    if (!c && j?.promptFeedback) throw new ProviderError("blocked", 200);
+    const img = (c?.content?.parts || []).filter((x) => x?.inlineData && !x.thought && IMAGE_MIME.test(String(x.inlineData.mimeType || "")) && typeof x.inlineData.data === "string" && x.inlineData.data).pop();
+    if (!img) throw new ProviderError(/SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION|IMAGE_SAFETY|NO_IMAGE/.test(String(c?.finishReason || "")) ? "blocked" : "provider_error", 200);
+    return { mime: img.inlineData.mimeType, data: img.inlineData.data.replace(/\s+/g, ""), model: typeof j?.modelVersion === "string" ? j.modelVersion.slice(0, 200) : IMAGE_MODEL };
+  }
   return {
-    name: p.id, model: model || p.defaultModel, models,
+    name: p.id, model: model || p.defaultModel, models, image, imageModel: IMAGE_MODEL,
     async verify() { await get("/models?pageSize=1"); return {}; },
     async chat(messages, { maxTokens = 800, json = false, model: m } = {}) {
       const id = String(m || model || p.defaultModel || "").replace(/^models\//, "");
@@ -97,4 +118,4 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000 
     }
   };
 }
-module.exports = { create, toGemini };
+module.exports = { create, toGemini, IMAGE_MODEL };

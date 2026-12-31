@@ -92,6 +92,9 @@ module.exports = function routes(ctx, core) {
     const caps = row?.capabilities || (cur ? { in: cur.in, out: cur.out, features: cur.features } : null);
     return { connection: c.id, provider: c.provider_id, model, labels: CAP.LABEL, statuses: CAP.STATUS, ...CAP.combine(c.provider_id, caps, row?.capsSource || (cur ? "curated" : null)) };
   }));
+  // v2.233 «خلفية من وصفك»: state (limit, used today, recent images, which providers generate images) + one generation
+  R.get("/api/ai/background", A(async (req) => core.background.state(req.user)));
+  R.post("/api/ai/background", A(async (req) => { hit("ai_background", req.user.id); return core.background.generate(req.user, body(req)); }));
   R.get("/api/ai-core/usage", A(async (req) => usage.summary(req.user.id, 30)));
   R.get("/api/ai-core/audit", A(async (req) => ({ items: await audit.forUser(req.user.id, 50) })));
   R.get("/api/ai-core/consumers", A(async () => ({ consumers: core.consumers.list() })));

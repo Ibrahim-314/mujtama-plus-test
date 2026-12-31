@@ -140,3 +140,20 @@ https://docs.x.ai/docs/guides/streaming-response · https://openrouter.ai/docs/a
 https://docs.claude.com/en/docs/build-with-claude/streaming · https://aistudio.google.com/api-reference/generate-content/stream-generate-content
 
 ملاحظة: الإيقاف يقطع الاتصال فوراً، لكن بعض المزوّدين قد يحتسبون ما وُلِّد قبل القطع؛ لا نعد بأن الإيقاف يلغي التكلفة. لم يُختبر أي مزوّد بمفتاح حقيقي بعد (`realTested: false`).
+
+## 10. توليد الصور — «خلفية من وصفك» (v2.233، تحقق 2026-12-31 من التوثيق الرسمي — محاكاة فقط، لا مفتاح حقيقي)
+ميزة واحدة تستخدمه: المظهر ← الخلفيات ← تبويب «بالذكاء» (`POST /api/ai/background`، `server/ai-core/background.js`). يُرسم دائماً على اتصال العضو نفسه (BYOK) وبنموذج الصور الموثّق لدى المزوّد، لا نموذج المحادثة.
+
+| المزوّد | الطلب | النموذج | المعاملات | الرد | المصدر |
+|---|---|---|---|---|---|
+| OpenAI | `POST https://api.openai.com/v1/images/generations` (Bearer) | `gpt-image-2.6-flare` | `size: "1024x1536"`، `quality: "medium"`، `output_format: "webp"`، `n: 1` (بدون `response_format` — غير مدعوم لنماذج GPT image) | `data[0].b64_json` | https://developers.openai.com/api/reference/resources/images/methods/generate |
+| Gemini | `POST /v1beta/models/gemini-nano-banana-2.1:generateContent` (`x-goog-api-key`) | `gemini-nano-banana-2.1` | `generationConfig.responseModalities: ["IMAGE"]`، `imageConfig: { aspectRatio: "9:16", imageSize: "1K" }`، بدون `maxOutputTokens` | `candidates[0].content.parts[].inlineData` (أجزاء `thought` تُتجاهل) | https://ai.google.dev/gemini-api/docs/generate-content/image-generation · https://aistudio.google.com/api-reference/generate-content/generate-content |
+| xAI (Grok) | `POST https://api.x.ai/v1/images/generations` (Bearer) | `grok-imagine-image-2.0` | `aspect_ratio: "9:16"`، `resolution: "1k"`، `response_format: "b64_json"`، `n: 1` | `data[0].b64_json` + `mime_type` | https://docs.grok.com/developers/rest-api-reference/inference/images · https://docs.grok.com/developers/model-capabilities/images/generation |
+| OpenRouter | `POST https://openrouter.ai/api/v1/images` (Image API المخصص، بديله `/api/v1/images/generations`؛ لا `chat/completions`) (Bearer + `HTTP-Referer` / `X-Title`) | `openai/gpt-image-2` (نموذج المثال في التوثيق؛ الاكتشاف `GET /api/v1/images/models`) | `aspect_ratio: "9:16"`، `quality: "medium"`، `output_format: "webp"`، `n: 1`، بدون `response_format` (الافتراضي base64 داخلي) | `data[0].b64_json` (أو رابط `data:`) + `media_type`؛ رابط `url` موقّع لا يُجلب أبداً | https://openrouter.ai/docs/features/multimodal/image-generation |
+
+- أخطاء الفوترة في OpenRouter: `402` بـ `limit_source: openrouter_credits` و`403` بـ `openrouter_key_limit` ← `quota`؛ `402` بـ `openrouter_in_flight_budget` (مؤقت، `Retry-After`) ← `rate`. الفوترة كل شيء أو لا شيء (الفشل `502` بلا رسوم).
+- غير مُنفّذ: DeepSeek وMistral وGroq وClaude (لم نتحقق من نقطة توليد صور لهذا الموصل) → `409 image_unsupported` مع أسماء المزوّدين المدعومين.
+- الحدود: 10 خلفيات ناجحة لكل عضو يومياً (`DAILY_LIMIT` في `background.js`، تُعدّ من `ai_usage_records` بالميزة `background`)، توليد واحد في الوقت نفسه، و`ai_background` (6 محاولات / 10 دقائق).
+- الملف: يعاد ترميزه بـ ffmpeg (`lib/images.js wallpaper`) إلى WebP عمودي 720×1280 ≤ 350 KB بلا بيانات وصفية، ويُحفظ `pf-<uid>-aibg-<hex>.webp` (يشمله حذف الحساب وبوابة الوسائط كصور الملف الشخصي). آخر 6 صور في `user_prefs` (المجموعة `aibg`، محجوزة للخادم)، والأقدم يُحذف ما لم يكن خلفية مستخدمة.
+- التفضيلات: `ui.bg` / `ui.chatBg` = `custom` و`ui.bgCustom` / `ui.chatBgCustom` = رابط صورة العضو نفسه فقط (يُرفض أي رابط خارجي أو صورة عضو آخر أو ملف غير موجود).
+- لا يُسجّل الوصف ولا الصورة ولا المفتاح في أي سجل.

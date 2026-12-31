@@ -9,6 +9,7 @@
  *   streams.js       (v2.190) streamed chat turns: SSE, stop, reconnect without a second request, usage logged once per send id
  *   capabilities.js  (v2.190) connector capability (what Mujtama+ implements) ≠ model capability (what a model advertises)
  *   files.js · attachments.js (v2.191) image / document input: real-type checks, limits, text extraction, per-connector wire format
+ *   background.js    (v2.233) «خلفية من وصفك»: an AI wallpaper from the member's description (image generation, BYOK)
  *   legacy-import.js re-encrypts the archived v2.77 links into the vault (idempotent)
  *   routes.js        /api/ai-core/* and /api/admin/ai-core
  * Every member uses their OWN provider account; the app pays nothing, buys no credits and keeps no app AI key. */
@@ -41,7 +42,9 @@ module.exports = function createAICore(ctx, opts = {}) {
   // v2.190 (phase 3): streamed chat turns (one provider request per send id, cancellable, logged once) + the capability layer
   const streams = require("./streams")({ db, router, perms, conversations, connections, now, newId, logger, attachments });
   const capabilities = require("./capabilities")({ registry });
-  const core = { vault, registry, perms, connections, router, usage, conversations, audit, consumers, streams, capabilities, attachments, now };
+  // v2.233 «خلفية من وصفك»: one wallpaper from the member's description on their own image-capable connection, stored under the member
+  const background = require("./background")({ db, registry, connections, perms, router, usage, storage: ctx.storage, guard: ctx.erasureGuard, now, logger, fetchImpl, referer: env.PUBLIC_ORIGIN });
+  const core = { vault, registry, perms, connections, router, usage, conversations, audit, consumers, streams, capabilities, attachments, background, now };
 
   /** member-facing state: what works right now for this member (no secrets) */
   core.state = async (user) => {

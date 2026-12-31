@@ -70,11 +70,12 @@
   /* v2.229 darkness levels: «navy» is theme.css's own dark; «grey» a neutral, softer dark */
   const GREY = { bg: "#16181d", "bg-2": "#1c1f25", card: "#22252c", elev: "#2a2e36", line: "#32363f", "line-2": "#3e434d", glass: "rgba(28,31,37,.86)" };
   /* v2.230: the background catalogue (prefs-bgs.js, same chunk) */
-  const BG = window.PrefsBG || { ids: ["plain", "pattern", "dots", "gradient"], groups: [], list: [], has: () => false, group: () => "basic", look: () => null };
+  const BG = window.PrefsBG || { ids: ["plain", "pattern", "dots", "gradient"], groups: [], list: [], has: () => false, group: () => "basic", look: () => null, veil: () => "none" };
   const BGIDS = BG.ids;
   const DEF = { theme: "system", palette: "violet", oled: false, density: "comfortable", nav: NAV, icon: "classic",
     accentHex: "", secondary: "", gradStyle: "theme", season: "", seasonAuto: false, shapes: {}, cardStyle: "shadow", fontScale: 100, font: "default", weight: "normal", leading: "comfortable",
-    darkAt: "", darkLevel: "navy", warm: 0, iconStyle: "outline", iconStroke: "normal", iconColor: "theme", iconSize: "m", navStyle: "float", heroStyle: "auto", bg: "plain", chatBg: "plain", bubble: "round", bubbleHex: "", bgLevel: "mid", bgMotion: false, bgSeasonAuto: true, bgWestern: false };
+    darkAt: "", darkLevel: "navy", warm: 0, iconStyle: "outline", iconStroke: "normal", iconColor: "theme", iconSize: "m", navStyle: "float", heroStyle: "auto", bg: "plain", chatBg: "plain", bubble: "round", bubbleHex: "", bgLevel: "mid", bgMotion: false, bgSeasonAuto: true, bgWestern: false,
+    /* v2.233 «خلفية من وصفك»: the member's own AI image for bg / chatBg = "custom" (server: own stored file only) */ bgCustom: "", chatBgCustom: "" };
   const ENUM = { darkLevel: ["navy", "grey"], iconStyle: ["outline", "duo", "filled"], iconStroke: ["thin", "normal", "bold"], iconColor: ["theme", "neutral", "colorful"], iconSize: ["s", "m", "l"],
     navStyle: ["float", "attached", "icons"], heroStyle: ["auto", "minimal"], bg: BGIDS, chatBg: BGIDS, bgLevel: ["soft", "mid", "strong"], bubble: ["round", "rounded", "sharp"], gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"] };
   const KEYS = Object.keys(DEF);
@@ -92,7 +93,10 @@
   const persist = () => ls.set("mp.prefs", JSON.stringify({ v: st, dirty: [...dirty], rev, sync, user: saved.user || null }));
   const okShapes = (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.entries(v).every(([k, x]) => SHAPE_V[k] && (x in SHAPE_V[k] || ((k === "avatar" || k === "icon") && /^r(?:[0-9]|[1-4][0-9]|50)$/.test(x))));
   const T = "(?:[01][0-9]|2[0-3]):[0-5][0-9]", DARK_AT = new RegExp(`^${T}-${T}$`);
-  const valid = (k, v) => ENUM[k] ? ENUM[k].includes(v) : k === "darkAt" ? v === "" || DARK_AT.test(v) : k === "warm" ? Number.isInteger(v) && v >= 0 && v <= 40 && v % 5 === 0 : k === "accentHex" || k === "secondary" || k === "bubbleHex" ? v === "" || /^#[0-9a-f]{6}$/i.test(v) : k === "season" ? v === "" || !!SEASON[v] : k === "seasonAuto" || k === "bgMotion" || k === "bgSeasonAuto" || k === "bgWestern" ? typeof v === "boolean" : k === "shapes" ? okShapes(v) : k === "fontScale" ? Number.isInteger(v) && v >= 90 && v <= 125 && v % 5 === 0 :
+  /* v2.233: an AI background url (mirror of server/lib/prefs-lib.js AIBG_URL) — nothing else ever reaches a CSS url() */
+  const AIBG = /^(?:\/media\/|https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/[A-Za-z0-9._~-]+)*\/)pf-u_[a-z0-9_]{1,40}-aibg-[0-9a-f]{12}\.webp$/;
+  const CUSTOM = { bg: "bgCustom", chatBg: "chatBgCustom" };
+  const valid = (k, v) => ENUM[k] ? ENUM[k].includes(v) : k === "darkAt" ? v === "" || DARK_AT.test(v) : k === "warm" ? Number.isInteger(v) && v >= 0 && v <= 40 && v % 5 === 0 : k === "accentHex" || k === "secondary" || k === "bubbleHex" ? v === "" || /^#[0-9a-f]{6}$/i.test(v) : k === "season" ? v === "" || !!SEASON[v] : k === "seasonAuto" || k === "bgMotion" || k === "bgSeasonAuto" || k === "bgWestern" ? typeof v === "boolean" : k === "shapes" ? okShapes(v) : k === "bgCustom" || k === "chatBgCustom" ? v === "" || (typeof v === "string" && v.length <= 300 && AIBG.test(v)) : k === "fontScale" ? Number.isInteger(v) && v >= 90 && v <= 125 && v % 5 === 0 :
     k === "theme" ? ["system", "light", "dark"].includes(v) : k === "palette" ? v === "custom" || !!PAL[v] : k === "oled" ? typeof v === "boolean" : k === "density" ? ["comfortable", "compact"].includes(v) : k === "icon" ? !!ICONS[v] || /^c[0-9a-f]{6}$/.test(v) : k === "nav" ? Array.isArray(v) && v.length === NAV.length && NAV.every((x) => v.includes(x)) : false;
   st.nav = fixNav(st.nav); if (!valid("nav", st.nav)) st.nav = NAV;
   /* the background drift rests on low battery (where the browser tells us) */
@@ -173,7 +177,16 @@
     return "";
   }
   const effBg = (s) => (s.bgSeasonAuto && BG.has(bgSeasonAt(new Date(), s.bgWestern)) && bgSeasonAt(new Date(), s.bgWestern)) || s.bg;
-  function bgRule(s, id, sel, page) {
+  /* v2.233: the member's AI image under a veil of the page colour (stronger veil = softer background), cover, centred, light and dark */
+  function customRule(s, url, sel, page) {
+    if (!url || !AIBG.test(url)) return "";
+    const [ol, od] = BGO[s.bgLevel] || BGO.mid;
+    const one = (o) => `background-image:${BG.veil(o)},url("${url}");background-size:cover;background-position:center;background-repeat:no-repeat${page ? ";background-attachment:fixed" : ""}`;
+    const L = one(ol), D = one(od);
+    return `html:root:root ${sel}{${L}}html:root:root[data-theme=dark] ${sel}{${D}}@media (prefers-color-scheme:dark){html:root:root:not([data-theme=light]) ${sel}{${D}}}`;
+  }
+  function bgRule(s, id, sel, page, url) {
+    if (id === "custom") return customRule(s, url, sel, page);
     if (!id || id === "plain" || !BG.has(id)) return "";
     const P = effPal(s), [ol, od] = BGO[s.bgLevel] || BGO.mid, basic = BG.group(id) === "basic";
     const one = (a, o) => { const v = BG.look(id, { a: basic ? "var(--accent)" : a, g: "#e0a800", o }); return v && `background-image:${v.img};background-size:${v.size};background-position:${v.pos || "0 0"};background-repeat:${v.rep || "repeat"}${page ? ";background-attachment:fixed" : ""}`; };
@@ -198,8 +211,8 @@
     if (s.navStyle === "attached") out += "@media (max-width:759px){html:root:root .bottomnav{inset-inline:0;bottom:0;max-width:none;border-radius:0;border-width:1px 0 0;height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);box-shadow:none}}";
     else if (s.navStyle === "icons") out += "@media (max-width:759px){html:root:root .bottomnav a small{display:none}}";
     if (s.heroStyle === "minimal") out += "html:root:root body.on-home .hb-hero{background:var(--card)!important;color:var(--text)!important;box-shadow:0 0 0 1px var(--line)!important}html:root:root body.on-home .hb-hero :is(h1,h2,b,p,span,small,a,button){color:var(--text)!important}html:root:root body.on-home .hb-hero :is(a,button){background:var(--accent2)!important;border-color:transparent!important;color:var(--accent-ink)!important}html:root:root .pf-hero{background:var(--pv-card)!important;color:var(--pv-text)!important;border:1px solid var(--pv-line)}";
-    out += bgRule(s, effBg(s), "body", true);
-    out += bgRule(s, s.chatBg, ":is(.cm-thread,#msgs,.pf-chat)", false);
+    out += bgRule(s, effBg(s), "body", true, s.bgCustom);
+    out += bgRule(s, s.chatBg, ":is(.cm-thread,#msgs,.pf-chat)", false, s.chatBgCustom);
     if (s.bubble !== "round") out += `html:root:root :is(.cm-b,.bubble,.pf-chat span){border-radius:${s.bubble === "rounded" ? 12 : 4}px!important}`;
     if (s.bubbleHex) { const a = derive(s.bubbleHex)[2][0]; out += `html:root:root :is(.cm-m.me .cm-b,.bubble.me,.pf-chat .me){background:${a}!important;color:#fff!important}`; }
     return out;
@@ -299,7 +312,12 @@
     if (!on() || !sync || !dirty.size) return;
     const keys = [...dirty], values = Object.fromEntries(keys.map((k) => [k, st[k]]));
     try { const r = await api("PUT", "/api/prefs", { ns: "ui", values }); keys.forEach((k) => { if (JSON.stringify(st[k]) === JSON.stringify(values[k])) dirty.delete(k); }); adopt(r); }
-    catch { persist(); /* stays dirty, retried on the next sync */ }
+    catch (e) {
+      // v2.233: an AI background the server no longer accepts as the member's own (file gone) is cleared instead of blocking every later sync
+      const ai = keys.filter((k) => k === "bgCustom" || k === "chatBgCustom");
+      if (e?.status === 400 && e?.code === "bad_pref" && ai.length && ai.some((k) => st[k])) { for (const k of ai) st[k] = ""; persist(); apply(); clearTimeout(pushT); pushT = setTimeout(push, 400); return; }
+      persist(); /* stays dirty, retried on the next sync */
+    }
   }
   function pull(force) {
     if (!on() || !sync) return Promise.resolve();
@@ -369,18 +387,93 @@
     const cur = st[key], groups = (BG.groups.length ? BG.groups : [["basic", "الأساسية"]]).filter(([g]) => g !== "western" || st.bgWestern || BG.group(cur) === "western");
     const tab = groups.some(([g]) => g === bgTab[key]) ? bgTab[key] : cur === "plain" ? "basic" : BG.group(cur);
     const ids = tab === "basic" ? ["plain", ...BG.list.filter((x) => x[1] === "basic").map((x) => x[0])] : BG.list.filter((x) => x[1] === tab).map((x) => x[0]);
-    return `<div class="pf-bgtabs" role="group" aria-label="${esc(label)}: المجموعات">${groups.map(([g, l]) => `<button type="button" data-pfbgt="${key}:${g}" aria-pressed="${g === tab}">${esc(l)}</button>`).join("")}</div>
+    const tabs = `<div class="pf-bgtabs" role="group" aria-label="${esc(label)}: المجموعات">${groups.map(([g, l]) => `<button type="button" data-pfbgt="${key}:${g}" aria-pressed="${g === tab}">${g === "ai" ? '<svg class="ei pf-ai-ic" aria-hidden="true"><use href="#i-sparkle"/></svg>' : ""}${esc(l)}</button>`).join("")}</div>`;
+    if (tab === "ai") return tabs + aiPanel(key);
+    return `${tabs}
       <div class="pf-opts pf-bgs" role="group" aria-label="${esc(label)}">${ids.map((id) => `<button type="button" class="pf-o" ${attr}="${id}" aria-pressed="${cur === id}"><i class="pf-bgt" data-pfbgv="${id}" aria-hidden="true"><b></b><b></b></i><span>${esc(id === "plain" ? "سادة" : BG.name(id))}</span></button>`).join("")}</div>`;
   }
+  /* v2.233 «خلفية من وصفك»: tab «بالذكاء» — the member describes a background, their OWN AI connection draws it (server: POST
+   * /api/ai/background, image providers only, daily limit), a preview, «طبّقها» / «جرّب ثانية», and the last few images to reapply. */
+  const AI_SUG = ["جبال عسير وقت الغروب", "مجرة بنفسجية وذهبية", "صحراء ونجوم", "تجريدي ناعم بألوان Pi"];
+  const ai = { draft: { bg: "", chatBg: "" }, busy: "", res: { bg: "", chatBg: "" }, err: { bg: null, chatBg: null }, info: null, loading: false, focus: "" };
+  const aiNames = () => (ai.info?.providers?.length ? ai.info.providers.map((p) => p.name) : ["OpenAI API", "Gemini", "Grok", "OpenRouter"]).join(" · ");
+  const aLink = (href, t) => `<a href="${esc(href)}">${esc(t)}</a>`;
+  /** one plain-Arabic line (+ link) per refusal; separate text nodes so the English UI translates each part */
+  function aiErr(e) {
+    const c = e?.code || "";
+    if (c === "no_ai_connection") return `<span>ما عندك اتصال ذكاء بعد.</span> ${aLink("#/aihub", "اربط حسابك من مركز الذكاء")} <span>ثم ارجع وولّد خلفيتك.</span>`;
+    if (c === "image_unsupported") return `<span>اتصالك الحالي ما يولّد صور.</span> <span>تشتغل مع: ${esc(aiNames())}.</span> ${aLink("#/aihub", "غيّر اتصالك من مركز الذكاء")}`;
+    if (c === "choose_default") return `<span>عندك أكثر من اتصال.</span> ${aLink("#/aihub/defaults", "اختر اتصالك الافتراضي")}`;
+    if (c === "plus_required") return `<span>الخلفيات بالذكاء من مركز الذكاء لأعضاء Plus.</span> ${aLink("#/membership", "تفاصيل Plus")}`;
+    if (c === "image_limit") { const count = ai.info?.limit || 10; return `<span>وصلت حد اليوم (${count} خلفيات). جرّب بكرة.</span>`; }
+    if (c === "quota") return `<span>رصيدك لدى المزوّد ما يكفي. اشحنه هناك وجرّب ثانية.</span>`;
+    if (c === "bad_key" || c === "needs_relink") return `<span>مفتاحك لدى المزوّد ما عاد يشتغل.</span> ${aLink("#/aihub", "أعد الربط من مركز الذكاء")}`;
+    if (c === "blocked") return `<span>المزوّد رفض هذا الوصف حسب سياسته. غيّر الصياغة وجرّب.</span>`;
+    if (c === "rate_limited" || c === "rate" || c === "image_busy") return `<span>شوي شوي، انتظر لحظات وجرّب.</span>`;
+    if (c === "offline") return `<span>ما فيه اتصال بالإنترنت. تأكد من الشبكة وجرّب.</span>`;
+    if (c === "bad_prompt" || c === "vault_not_configured" || c === "provider_disabled") return `<span>${esc(e.message || "")}</span>`;
+    return `<span>ما قدرنا نولّد الخلفية الحين. جرّب بعد شوي.</span>`;
+  }
+  function aiLoad() {
+    if (ai.info || ai.loading || !on()) return;
+    ai.loading = true;
+    api("GET", "/api/ai/background").then((r) => { ai.info = r; }).catch(() => { ai.info = { limit: 10, used: 0, recent: [], providers: [], connection: null }; })
+      .finally(() => { ai.loading = false; if (document.getElementById("mp-ap") && Object.values(bgTab).includes("ai")) render(); });
+  }
+  function aiPanel(key) {
+    aiLoad();
+    const ck = CUSTOM[key], cur = st[ck], applied = st[key] === "custom" && !!cur, i = ai.info, res = ai.res[key], err = ai.err[key], busy = ai.busy === key;
+    const conn = i?.connection, leftCount = i ? Math.max(0, i.limit - i.used) : null;
+    let msg;
+    if (busy) msg = "<span>نرسم خلفيتك… قد يأخذ هذا حتى دقيقة.</span>";
+    else if (err) msg = aiErr(err);
+    else if (!on()) msg = "<span>سجّل دخولك أولاً لتولّد خلفيتك.</span>";
+    else if (conn && !conn.images) msg = aiErr({ code: "image_unsupported" });
+    else if (i && !conn) msg = aiErr({ code: "no_ai_connection" });
+    else {
+      const name = conn ? esc(conn.name) : "", count = i ? i.limit : 0;
+      msg = conn ? `<span>تُرسم باتصالك أنت (${name}) وتُحتسب على حسابك لدى المزوّد.</span>` : "<span>تُرسم باتصالك أنت في مركز الذكاء وتُحتسب على حسابك لدى المزوّد.</span>";
+      if (leftCount != null) msg += ` <span>باقي لك ${leftCount} من ${count} اليوم.</span>`;
+    }
+    const recent = (i?.recent || []).filter((r) => AIBG.test(r.url));
+    return `<div class="pf-ai" data-pfai="${key}">
+        <label class="pf-ai-l" for="pf-ai-${key}">صف خلفيتك</label>
+        <textarea id="pf-ai-${key}" data-pfaip="${key}" rows="3" maxlength="300" dir="auto" placeholder="مثال: بحر هادئ وقت الفجر بألوان زرقاء ناعمة" aria-describedby="pf-ai-h-${key}">${esc(ai.draft[key])}</textarea>
+        <div class="pf-ai-chips" role="group" aria-label="اقتراحات">${AI_SUG.map((t, n) => `<button type="button" class="pf-ai-chip" data-pfaichip="${key}:${n}">${esc(t)}</button>`).join("")}</div>
+        <button type="button" class="btn pf-ai-go" data-pfaigen="${key}" ${busy || ai.busy || !on() ? "disabled" : ""} aria-busy="${busy}">${busy ? '<i class="pf-ai-spin" aria-hidden="true"></i><span>جاري التوليد…</span>' : '<svg class="ei" aria-hidden="true"><use href="#i-sparkle"/></svg><span>ولّد خلفية</span>'}</button>
+        <p class="pf-note pf-ai-msg${err ? " bad" : ""}" id="pf-ai-h-${key}" role="status" aria-live="polite">${msg}</p>
+        ${res && AIBG.test(res) ? `<figure class="pf-ai-pv"><img src="${esc(res)}" alt="معاينة خلفيتك الجديدة" width="144" height="256"><figcaption class="pf-ai-acts">
+          <button type="button" class="btn" data-pfaiapply="${key}" ${applied && cur === res ? "disabled" : ""}>${applied && cur === res ? "مطبّقة ✓" : "طبّقها"}</button>
+          <button type="button" class="btn ghost" data-pfaiagain="${key}" ${ai.busy ? "disabled" : ""}>جرّب ثانية</button></figcaption></figure>` : ""}
+        ${recent.length ? `<h5 class="pf-ai-h">آخر خلفياتك</h5><div class="pf-ai-recent" role="group" aria-label="آخر خلفياتك">${recent.map((r, n) => `<button type="button" class="pf-ai-r" data-pfaiuse="${key}:${n}" aria-pressed="${applied && cur === r.url}" aria-label="تطبيق خلفية سابقة ${n + 1}"><img src="${esc(r.url)}" alt="" width="60" height="107" loading="lazy"></button>`).join("")}</div>` : ""}
+        ${applied ? `<button type="button" class="btn ghost pf-ai-off" data-pfaioff="${key}">إزالة خلفيتي بالذكاء</button>` : ""}
+      </div>`;
+  }
+  async function aiGen(key) {
+    const t = String(ai.draft[key] || "").replace(/\s+/g, " ").trim();
+    if ([...t].length < 3) { ai.err[key] = { code: "bad_prompt", message: "اكتب وصفاً أطول قليلاً." }; ai.focus = `#pf-ai-${key}`; render(); return; }
+    if (ai.busy) return;
+    ai.busy = key; ai.err[key] = null; ai.focus = `[data-pfaigen="${key}"]`; render();
+    try {
+      const r = await api("POST", "/api/ai/background", { prompt: t });
+      ai.res[key] = r.url; ai.info = { ...(ai.info || {}), used: r.used, limit: r.limit, recent: r.recent };
+      ai.focus = `[data-pfaiapply="${key}"]`;
+    } catch (e) {
+      ai.err[key] = { code: e?.code || "", message: e?.message || "", status: e?.status };
+      if (e?.code === "image_limit" && ai.info) ai.info.used = ai.info.limit;
+      ai.focus = `#pf-ai-h-${key}`;
+    } finally { ai.busy = ""; render(); }
+  }
+  function aiApply(key, url) { if (!AIBG.test(url || "")) return; if (set(CUSTOM[key], url)) set(key, "custom"); }
   function paintTiles(box) {
     const P = effPal(st), dark = document.documentElement.dataset.theme === "dark", o = (BGO[st.bgLevel] || BGO.mid)[dark ? 1 : 0];
     box.querySelectorAll("[data-pfbgv]").forEach((e) => {
       const id = e.dataset.pfbgv, v = BG.look(id, { a: BG.group(id) === "basic" ? "var(--accent)" : dark ? P[3][2] : P[2][0], g: "#e0a800", o });
-      if (!v) return; e.style.backgroundImage = v.img; e.style.backgroundSize = v.size.replace(/(\d+)px/g, (_, n) => Math.round(n * 0.6) + "px"); e.style.backgroundPosition = v.pos || "0 0"; e.style.backgroundRepeat = v.rep || "repeat";
+      if (!v) return; e.style.backgroundImage = v.thumb || v.img; e.style.backgroundSize = v.size.replace(/(\d+)px/g, (_, n) => Math.round(n * 0.6) + "px"); e.style.backgroundPosition = v.pos || "0 0"; e.style.backgroundRepeat = v.rep || "repeat";
     });
   }
   /* «مشاركة مظهري»: every look option in one pasteable code (not the nav order, the app icon or sync) */
-  const SHARE = () => KEYS.filter((k) => k !== "nav" && k !== "icon");
+  const SHARE = () => KEYS.filter((k) => k !== "nav" && k !== "icon" && k !== "bgCustom" && k !== "chatBgCustom"); // an AI image is the member's own file
   const b64u = (t) => btoa(unescape(encodeURIComponent(t))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const unb64u = (t) => decodeURIComponent(escape(atob(t.replace(/-/g, "+").replace(/_/g, "/"))));
   const shareCode = () => "MJT1-" + b64u(JSON.stringify(Object.fromEntries(SHARE().filter((k) => JSON.stringify(st[k]) !== JSON.stringify(DEF[k])).map((k) => [k, st[k]]))));
@@ -496,6 +589,15 @@
     one("data-pfist", "iconStyle"); one("data-pfisw", "iconStroke"); one("data-pficol", "iconColor"); one("data-pfisz", "iconSize");
     one("data-pfnav", "navStyle"); one("data-pfhero", "heroStyle"); one("data-pfbg", "bg"); one("data-pfcbg", "chatBg"); one("data-pfbgl", "bgLevel");
     on2("[data-pfbgt]", "click", (b) => { const [k, g] = b.dataset.pfbgt.split(":"); bgTab[k] = g; re(); keepFocus(`[data-pfbgt="${k}:${g}"]`); });
+    /* v2.233 «بالذكاء» */
+    on2("[data-pfaip]", "input", (b) => { ai.draft[b.dataset.pfaip] = b.value; });
+    on2("[data-pfaichip]", "click", (b) => { const [k, n] = b.dataset.pfaichip.split(":"); ai.draft[k] = AI_SUG[+n] || ""; ai.err[k] = null; re(); keepFocus(`#pf-ai-${k}`); });
+    on2("[data-pfaigen]", "click", (b) => aiGen(b.dataset.pfaigen));
+    on2("[data-pfaiagain]", "click", (b) => aiGen(b.dataset.pfaiagain));
+    on2("[data-pfaiapply]", "click", (b) => { const k = b.dataset.pfaiapply; aiApply(k, ai.res[k]); re(); keepFocus(`[data-pfaiagain="${k}"]`); });
+    on2("[data-pfaiuse]", "click", (b) => { const [k, n] = b.dataset.pfaiuse.split(":"), r = (ai.info?.recent || []).filter((x) => AIBG.test(x.url))[+n]; if (r) aiApply(k, r.url); re(); keepFocus(`[data-pfaiuse="${k}:${n}"]`); });
+    on2("[data-pfaioff]", "click", (b) => { const k = b.dataset.pfaioff; set(k, "plain"); re(); keepFocus(`#pf-ai-${k}`); });
+    if (ai.focus) { keepFocus(ai.focus); ai.focus = ""; }
     box.querySelector("#pf-bgm").addEventListener("change", (e) => { set("bgMotion", e.target.checked); re(); });
     box.querySelector("#pf-bgsea").addEventListener("change", (e) => { set("bgSeasonAuto", e.target.checked); re(); });
     box.querySelector("#pf-bgwest").addEventListener("change", (e) => { set("bgWestern", e.target.checked); re(); });
@@ -602,7 +704,18 @@
 .pf-dk{display:block;width:100%;height:24px;border-radius:8px;box-shadow:0 0 0 1px var(--line)}.pf-dk-grey{background:#22252c}.pf-dk-navy{background:#18283b}.pf-dk-black{background:#000}
 #pf-s-u .pf-chat{margin:0 0 10px;background:var(--bg-2)}#pf-s-u .pf-chat .me{background:var(--accent)}#pf-s-u .pf-chat .them{background:var(--card)}.pf-gap{margin-top:10px}
 .pf-code{display:flex;gap:8px;margin-top:8px}.pf-code input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg-2);color:var(--text);font:inherit;font-size:var(--fs-sm)}
-.pf-note{font-size:var(--fs-xs);margin:6px 0 0}#mp-ap h3{margin:0 0 8px;font-size:var(--fs-lg)}`;
+.pf-note{font-size:var(--fs-xs);margin:6px 0 0}#mp-ap h3{margin:0 0 8px;font-size:var(--fs-lg)}
+.pf-ai{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--bg-2)}.pf-ai-l{font-weight:700;font-size:var(--fs-sm)}
+.pf-ai textarea{width:100%;min-height:76px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-sm);line-height:1.6;resize:vertical;box-sizing:border-box}.pf-ai textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.pf-ai-chips{display:flex;flex-wrap:wrap;gap:6px}.pf-ai-chip{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-xs);cursor:pointer}.pf-ai-chip:focus-visible,.pf-ai-r:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pf-ai-go{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px}.pf-ai-go[disabled]{opacity:.75;cursor:progress}
+.pf-ai-spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:pf-ai-rot .8s linear infinite}@keyframes pf-ai-rot{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.pf-ai-spin{animation-duration:2.4s}}
+.pf-ai-msg{margin:0;color:var(--muted)}.pf-ai-msg.bad{color:var(--danger-ink,var(--text))}.pf-ai-msg a{color:var(--accent-ink,var(--accent));font-weight:700}
+.pf-ai-pv{display:flex;gap:12px;align-items:flex-end;margin:4px 0 0}.pf-ai-pv img{flex:none;width:144px;height:256px;object-fit:cover;border-radius:16px;box-shadow:0 0 0 1px var(--line),0 10px 26px -16px rgba(0,0,0,.45);background:var(--card)}
+.pf-ai-acts{display:flex;flex-direction:column;gap:8px;flex:1}.pf-ai-acts .btn{min-height:44px}
+.pf-ai-h{margin:6px 0 0;font-size:var(--fs-sm)}.pf-ai-recent{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
+.pf-ai-r{flex:none;padding:0;border:2px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;overflow:hidden;line-height:0}.pf-ai-r[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent2)}.pf-ai-r img{width:60px;height:107px;object-fit:cover}
+.pf-ai-off{min-height:40px;align-self:flex-start}.pf-ai-ic{width:1em;height:1em;margin-inline-end:4px;vertical-align:-2px}`;
   document.head.appendChild(sty);
 
   window.MPPrefs = { get: () => ({ ...st, nav: [...st.nav], sync }), set, pull, apply, css: (s) => css({ ...DEF, ...s }), bgSeasonAt, shapes: SHAPE_V, palettes: Object.keys(PAL), icons: Object.keys(ICONS) };

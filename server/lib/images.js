@@ -58,5 +58,25 @@ const hamming = (a, b) => {
   }
   return n;
 };
+/** v2.233 «خلفية من وصفك»: a generated image → one portrait phone wallpaper (w×h, centre crop of a cover scale), metadata stripped,
+ * WebP at the highest quality that fits `maxBytes` (null when even the lowest step does not fit). Same ffmpeg pipeline as above. */
+async function wallpaper(buf, { w = 720, h = 1280, maxBytes = 350 * 1024 } = {}) {
+  const type = sniff(buf);
+  if (!type) throw new Error("unsupported image");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wp-")),
+    src = path.join(dir, "src." + type);
+  fs.writeFileSync(src, buf);
+  try {
+    for (const q of [82, 74, 66, 58, 50, 40]) {
+      const dst = path.join(dir, `q${q}.webp`);
+      await run(["-y", "-i", src, "-frames:v", "1", "-vf", `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`, "-map_metadata", "-1", "-c:v", "libwebp", "-quality", String(q), dst]);
+      const out = fs.readFileSync(dst);
+      if (out.length <= maxBytes) return out;
+    }
+    return null;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 const key = (owner, kind, w) => `pf-${owner}-${kind}-${crypto.randomBytes(5).toString("hex")}-${w}.webp`; // flat keys: served by /media/
-module.exports = { process, sniff, hamming, key, SIZES };
+module.exports = { process, wallpaper, sniff, hamming, key, SIZES };
