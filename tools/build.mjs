@@ -103,6 +103,9 @@ fs.cpSync(path.join(ROOT, "vendor"), path.join(DIST, "vendor"), { recursive: tru
 }
 /* v2.171 «استكشف — ألبوم مشرق»: the album's static photos (webp) and fonts (woff2), fetched only by the explore chunk */
 if (fs.existsSync(path.join(ROOT, "assets", "explore"))) fs.cpSync(path.join(ROOT, "assets", "explore"), path.join(DIST, "assets", "explore"), { recursive: true });
+/* v2.233.1: the «صور» photo backgrounds (assets/bg/*.webp, thumbnails in assets/bg/t/, CREDITS.md) fetched by prefs-bgs.js.
+ * Missing in 2.233.0, so /assets/bg/* fell through to the SPA index.html. */
+if (fs.existsSync(path.join(ROOT, "assets", "bg"))) fs.cpSync(path.join(ROOT, "assets", "bg"), path.join(DIST, "assets", "bg"), { recursive: true });
 /* public/: plain static files copied verbatim to the dist root (e.g. /pi-app-validation.txt for Pi App Studio).
  * Not compressed, not hashed, not rewritten; served as ordinary static files before the SPA fallback. */
 const PUBLIC = path.join(ROOT, "public");

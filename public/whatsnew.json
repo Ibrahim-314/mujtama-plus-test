@@ -1,5 +1,21 @@
 [
   {
+    "v": "2.233.1",
+    "date": "2026-12-31",
+    "ar": {
+      "title": "إصلاح خلفيات «صور»",
+      "items": [
+        "خلفيات «صور» في المظهر ← الخلفيات صارت تظهر صح، الصور ومصغّراتها"
+      ]
+    },
+    "en": {
+      "title": "Photo backgrounds fixed",
+      "items": [
+        "The «Photos» backgrounds in Appearance → Backgrounds now show correctly, both the images and their thumbnails"
+      ]
+    }
+  },
+  {
     "v": "2.233.0",
     "date": "2026-12-31",
     "ar": {
