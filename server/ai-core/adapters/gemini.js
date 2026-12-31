@@ -31,14 +31,21 @@ function toGemini(messages) {
   return { ...(sys.length ? { systemInstruction: { parts: [{ text: sys.join("\n\n") }] } } : {}), contents };
 }
 
-/* v2.233 «خلفية من وصفك» — native image generation through generateContent (verified 2026-12-31):
- *   https://ai.google.dev/gemini-api/docs/generate-content/image-generation (generateContent page: «Recommended for all new projects to
- *   use Nano Banana 2.1») and https://aistudio.google.com/api-reference/generate-content/generate-content (GenerationConfig):
- *   POST /models/gemini-nano-banana-2.1:generateContent { contents, generationConfig: { responseModalities: ["IMAGE"],
+/* v2.233 «خلفية من وصفك» — native image generation through generateContent. v2.233.2: model gemini-nano-banana-3 (Nano Banana 3, GA
+ * December 2026, verified 2026-12-31): https://aistudio.google.com/docs/models/gemini-nano-banana-3 (model code; «supports … the
+ * generateContent API»; Paid Tier only — the free tier is «Not available») and
+ * https://docs.cloud.google.com/gemini/platform/models/guides/gemini-nano-banana-3 («Migrate to Nano Banana 3»: «pass an explicit
+ * aspectRatio whenever your application requires a fixed frame»; omitted imageSize defaults to 1K; remove temperature/topP/topK/seed):
+ *   POST /models/gemini-nano-banana-3:generateContent { contents, generationConfig: { responseModalities: ["IMAGE"],
  *   imageConfig: { aspectRatio: "9:16" | "1:1", imageSize: "1K" } } } → candidates[0].content.parts[].inlineData { mimeType, data }.
- *   `thought: true` parts are interim «thought images» (not the result) and are skipped. No maxOutputTokens (the guide says image models
- *   do not support it). A prompt blocked for safety → `blocked`. */
-const IMAGE_MODEL = "gemini-nano-banana-2.1";
+ *   The request body is unchanged from 2.1: aspectRatio stays set (the «leave aspectRatio and imageSize unset» advice in
+ *   https://docs.cloud.google.com/gemini/platform/models/capabilities/gemini-image-generation-best-practices is for small multi-turn
+ *   in-place edits, not a fresh portrait frame). Nano Banana 3 answers image/jpeg when no output mime is asked (accepted below).
+ *   `thought: true` parts are interim «thought images» (not the result) and are skipped. No maxOutputTokens (image models do not
+ *   support it). A prompt blocked for safety → `blocked`. A key on the free tier gets 429 RESOURCE_EXHAUSTED «exceeded your current
+ *   quota … billing» (free-tier limit 0) or 403 PERMISSION_DENIED (billing / tier) → `quota` (errors.js); background.js then tells the
+ *   member that Nano Banana 3 needs a paid Gemini key. */
+const IMAGE_MODEL = "gemini-nano-banana-3";
 const IMAGE_MIME = /^image\/(png|jpeg|webp)$/;
 /** @param {{ provider: any, key: string, model?: string, fetchImpl?: typeof fetch, timeoutMs?: number }} o */
 function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000 }) {

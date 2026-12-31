@@ -30,7 +30,12 @@ async function fakeFetch(url, o = {}) {
     if (mode === "badkey") return new Response(JSON.stringify({ error: { message: "Incorrect API key provided" } }), { status: 401 });
     if (mode === "quota") return new Response(JSON.stringify({ error: { message: "You exceeded your current quota", code: "insufficient_quota" } }), { status: 429 });
     if (mode === "junk") return okJson({ data: [{ b64_json: Buffer.from("not an image at all").toString("base64") }] });
-    if (u.includes("googleapis.com")) return okJson({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: PNG64 } }] }, finishReason: "STOP" }], modelVersion: "gemini-nano-banana-2.1" });
+    if (u.includes("googleapis.com")) {
+      // v2.233.2: Nano Banana 3 — a free-tier key gets 429 RESOURCE_EXHAUSTED with a free-tier limit of 0 (the model is Paid Tier only)
+      if (mode === "freetier") return new Response(JSON.stringify({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "You exceeded your current quota, please check your plan and billing details. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-nano-banana-3" } }), { status: 429 });
+      if (mode === "gem403") return new Response(JSON.stringify({ error: { code: 403, status: "PERMISSION_DENIED", message: "Your project is not eligible for the free tier. Check your billing and tier status." } }), { status: 403 });
+      return okJson({ candidates: [{ content: { role: "model", parts: [{ inlineData: { mimeType: "image/png", data: PNG64 }, thoughtSignature: "sig" }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 1120 }, modelVersion: "gemini-nano-banana-3" });
+    }
     if (u.includes("openrouter.ai")) return okJson({ created: 1, data: [{ b64_json: PNG64, media_type: "image/png" }], usage: { cost: 0.04 } });
     if (u.includes("x.ai")) return okJson({ data: [{ b64_json: PNG64, mime_type: "image/png" }] });
     return okJson({ created: 1, data: [{ b64_json: PNG64 }], output_format: "png", model: "gpt-image-2.6-flare" });
@@ -85,14 +90,36 @@ test("A2 · xAI: grok-imagine-image-2.0, aspect_ratio 9:16, resolution 1k, respo
   assert.deepEqual(r.seen[0].body, { model: "grok-imagine-image-2.0", prompt: "desert stars", aspect_ratio: "9:16", resolution: "1k", response_format: "b64_json", n: 1 });
   assert.deepEqual(out, { mime: "image/jpeg", data: "WFla", model: "grok-imagine-image-2.0" });
 });
-test("A3 · Gemini: generateContent on gemini-nano-banana-2.1, responseModalities IMAGE, imageConfig 9:16 / 1K, no maxOutputTokens; thought images skipped", async () => {
-  const r = rec(() => okJson({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: "VEhPVUdIVA==" }, thought: true }, { text: "here" }, { inlineData: { mimeType: "image/png", data: "RklOQUw=" }, thoughtSignature: "s" }] }, finishReason: "STOP" }], modelVersion: "gemini-nano-banana-2.1" }));
+test("A3 · Gemini: generateContent on gemini-nano-banana-3 (v2.233.2), responseModalities IMAGE, imageConfig 9:16 / 1K, no maxOutputTokens; thought images skipped", async () => {
+  const r = rec(() => okJson({ candidates: [{ content: { role: "model", parts: [{ inlineData: { mimeType: "image/png", data: "VEhPVUdIVA==" }, thought: true }, { text: "here" }, { inlineData: { mimeType: "image/png", data: "RklOQUw=" }, thoughtSignature: "s" }] }, finishReason: "STOP" }], modelVersion: "gemini-nano-banana-3" }));
   const a = GEM.create({ provider: { id: "gemini", base: "https://generativelanguage.googleapis.com/v1beta" }, key: K.gemini, fetchImpl: r.fetchImpl });
   const out = await a.image({ prompt: "Asir mountains" });
-  assert.equal(r.seen[0].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-2.1:generateContent");
+  assert.equal(r.seen[0].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent");
   assert.equal(r.seen[0].headers["x-goog-api-key"], K.gemini); assert.ok(!r.seen[0].url.includes(K.gemini), "never ?key=");
   assert.deepEqual(r.seen[0].body, { contents: [{ role: "user", parts: [{ text: "Asir mountains" }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "9:16", imageSize: "1K" } } });
-  assert.deepEqual(out, { mime: "image/png", data: "RklOQUw=", model: "gemini-nano-banana-2.1" });
+  assert.deepEqual(out, { mime: "image/png", data: "RklOQUw=", model: "gemini-nano-banana-3" });
+});
+test("A3b · Gemini Nano Banana 3 (v2.233.2): model ID gemini-nano-banana-3 everywhere (adapter, capabilities), no 2.1 left; exact body; no unsupported params; JPEG default answer accepted; square → 1:1", async () => {
+  assert.equal(GEM.IMAGE_MODEL, "gemini-nano-banana-3");
+  const fs = require("node:fs"), path = require("node:path");
+  for (const f of ["../ai-core/capabilities.js", "../ai-core/adapters/gemini.js"]) {
+    const src = fs.readFileSync(path.join(__dirname, f), "utf8").split("\n").filter((l) => !/^\s*(\/\*|\*)/.test(l)).join("\n"); // code only, not the history comment
+    assert.match(src, /gemini-nano-banana-3/, f); assert.doesNotMatch(src, /nano-banana-2\.1/, f);
+  }
+  const r = rec(() => okJson({ candidates: [{ content: { role: "model", parts: [{ inlineData: { mimeType: "image/jpeg", data: "SlBFRw==" }, thoughtSignature: "t" }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 17, candidatesTokenCount: 1120 } }));
+  const a = GEM.create({ provider: { id: "gemini", base: "https://generativelanguage.googleapis.com/v1beta/" }, key: K.gemini, fetchImpl: r.fetchImpl });
+  assert.equal(a.imageModel, "gemini-nano-banana-3");
+  const out = await a.image({ prompt: "  quiet dunes  " });
+  assert.equal(r.seen[0].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent");
+  const b = r.seen[0].body;
+  assert.deepEqual(b, { contents: [{ role: "user", parts: [{ text: "quiet dunes" }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "9:16", imageSize: "1K" } } });
+  for (const k of ["maxOutputTokens", "temperature", "topP", "topK", "seed", "responseLogprobs", "logprobs"]) assert.ok(!(k in b.generationConfig), k + " is not sent to Nano Banana 3");
+  assert.deepEqual(out, { mime: "image/jpeg", data: "SlBFRw==", model: "gemini-nano-banana-3" }, "no modelVersion → the requested model ID");
+  await a.image({ prompt: "x", size: "square" }); assert.deepEqual(r.seen[1].body.generationConfig.imageConfig, { aspectRatio: "1:1", imageSize: "1K" });
+  // a free-tier key (no quota for a Paid-Tier-only model) → quota, never rate
+  const code = async (status, body) => { try { await GEM.create({ provider: { id: "gemini" }, key: K.gemini, fetchImpl: async () => new Response(JSON.stringify(body), { status }) }).image({ prompt: "p" }); return "none"; } catch (e) { return e.code; } };
+  assert.equal(await code(429, { error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "You exceeded your current quota, please check your plan and billing details. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-nano-banana-3" } }), "quota");
+  assert.equal(await code(403, { error: { code: 403, status: "PERMISSION_DENIED", message: "Your project is not eligible for the free tier. Check your billing and tier status." } }), "quota");
 });
 test("A4 · errors map to the stable codes; a safety block is «blocked»; an empty answer is never an image", async () => {
   const mk = (id, base, status, body) => (id === "gemini" ? GEM : OAI).create({ provider: { id, base }, key: "k".repeat(20), fetchImpl: async () => new Response(JSON.stringify(body), { status }) });
@@ -214,6 +241,20 @@ test("C6 · provider errors reach the member as stable codes (no provider text);
   const c = await db().get("SELECT status FROM ai_provider_connections WHERE user_id=$1", [m.id]); assert.notEqual(c.status, "active");
   const s = await m.req("GET", "/api/ai/background"); assert.equal(s.used, 0, "failed attempts are not counted");
   assert.equal((await st().list(`pf-${m.id}-aibg-`)).length, 0, "nothing stored");
+});
+test("C6b · Gemini on a free-tier key (Nano Banana 3 is Paid Tier only) → 402 quota with a clear Arabic paid-key hint + remedy + billing link; no provider text; not counted", async () => {
+  for (const [mm, label] of [["freetier", "429 free-tier limit 0"], ["gem403", "403 billing/tier"]]) {
+    const m = await member(); await link(m, "gemini"); calls.length = 0;
+    mode = mm; const r = await gen(m, "بحر هادئ");
+    assert.equal(r.status, 402, label); assert.equal(r.code, "quota", label);
+    assert.match(r.error, /Nano Banana 3/); assert.match(r.error, /مفتاح Gemini مدفوع/); assert.match(r.remedy, /الفوترة/);
+    assert.equal(r.href, "https://aistudio.google.com/billing");
+    assert.doesNotMatch(JSON.stringify(r), /exceeded your current quota|free_tier_requests|not eligible/);
+    assert.equal(calls.length, 1); assert.equal(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent");
+    const c = await db().get("SELECT status FROM ai_provider_connections WHERE user_id=$1", [m.id]); assert.equal(c.status, "quota");
+    const u = await db().get("SELECT status, model_key FROM ai_usage_records WHERE user_id=$1", [m.id]); assert.notEqual(u.status, "ok");
+    assert.equal((await m.req("GET", "/api/ai/background")).used, 0);
+  }
 });
 test("C7 · daily limit (10 successful per day) → image_limit; one generation at a time per member", async () => {
   const m = await member(); await link(m, "xai");
