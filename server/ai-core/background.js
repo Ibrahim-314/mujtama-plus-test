@@ -22,6 +22,9 @@ const IMG = require("../lib/images");
 const DAILY_LIMIT = 10; // successful AI backgrounds per member per day — the ONE place this limit is set
 const RECENT_MAX = 6, PROMPT_MIN = 3, PROMPT_MAX = 300, MAX_BYTES = 350 * 1024, MAX_INPUT = 25 * 1024 * 1024;
 const FEATURE = "background";
+/* v2.233.2 — Gemini backgrounds use Nano Banana 3, which has no free tier (https://aistudio.google.com/docs/models/gemini-nano-banana-3) */
+const GEMINI_PAID_HINT = "خلفيات Gemini تستخدم Nano Banana 3، وهو متاح بمفتاح Gemini مدفوع فقط (مشروع مفعّل فيه الفوترة). مفتاحك على الطبقة المجانية أو رصيده غير كافٍ.";
+const GEMINI_PAID_REMEDY = "فعّل الفوترة لمشروعك في Google AI Studio ‹Billing› ثم جرّب ثانية، أو اجعل مزوّداً آخر يولّد الصور اتصالك الافتراضي.";
 const NS = "aibg";
 const keyRe = (uid) => new RegExp(`^pf-${String(uid).replace(/[^a-z0-9_]/gi, "")}-aibg-[0-9a-f]{12}\\.webp$`);
 /** the provider brief around the member's description (English instructions read best by every image model; the description stays as written) */
@@ -112,6 +115,8 @@ module.exports = function createBackground({ db, registry, connections, perms, r
         if (code === "quota") await connections.setStatus(user.id, c.id, "quota");
         await connections.noteError(user.id, c.id, code);
         await usage.record(user.id, { connectionId: c.id, providerId: c.provider_id, model: ad.imageModel || null, feature: FEATURE, ok: false, code }).catch(() => { });
+        // v2.233.2: Nano Banana 3 (gemini-nano-banana-3) is Paid Tier only — a free-tier Gemini key lands here as `quota`
+        if (code === "quota" && c.provider_id === "gemini") throw fail(402, "quota", GEMINI_PAID_HINT, { remedy: GEMINI_PAID_REMEDY, href: "https://aistudio.google.com/billing" });
         throw e instanceof registry.ProviderError ? connections.mapErr(e) : fail(502, "provider_error", connections.MSG.provider_error); // never the provider's raw text
       }
       await connections.touch(user.id, c.id);
