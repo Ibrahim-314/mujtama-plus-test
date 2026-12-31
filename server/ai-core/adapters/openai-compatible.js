@@ -68,6 +68,19 @@ function priceFromList(pid, m) {
   return null;
 }
 
+/* v2.233 «خلفية من وصفك» — image generation, ONLY where the provider's own API reference documents POST /images/generations
+ * (verified 2026-12-31; docs/AI-PROVIDERS.md «توليد الصور»). The model is the documented image model, never the member's chat model:
+ *   openai  https://developers.openai.com/api/reference/resources/images/methods/generate — `gpt-image-2.6-flare` («quick iterations»),
+ *           size 1024x1536 (documented portrait size) or 1024x1024, quality medium, output_format webp → data[0].b64_json (GPT image
+ *           models always answer in base64; `response_format` is unsupported for them, so it is not sent)
+ *   xai     https://docs.grok.com/developers/rest-api-reference/inference/images — `grok-imagine-image-2.0`, aspect_ratio 9:16 or 1:1,
+ *           resolution 1k, response_format b64_json → data[0].b64_json (+ data[0].mime_type)
+ * DeepSeek / Mistral / Groq / OpenRouter: no image-generation endpoint verified for this connector → no image() at all. */
+const IMAGE = {
+  openai: { model: "gpt-image-2.6-flare", mime: "image/webp", body: (portrait) => ({ size: portrait ? "1024x1536" : "1024x1024", quality: "medium", output_format: "webp", n: 1 }) },
+  xai: { model: "grok-imagine-image-2.0", mime: "image/jpeg", body: (portrait) => ({ aspect_ratio: portrait ? "9:16" : "1:1", resolution: "1k", response_format: "b64_json", n: 1 }) }
+};
+const IMAGE_MIME = /^image\/(png|jpeg|webp)$/;
 /** @param {{ provider: any, key: string, model?: string, fetchImpl?: typeof fetch, timeoutMs?: number, referer?: string }} o */
 function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000, referer }) {
   const url = (path) => String(p.base || "").replace(/\/$/, "") + path;
@@ -87,8 +100,19 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000,
         caps, capsSource: caps ? "provider" : null, pricing: priceFromList(p.id, m), deprecated: m.archived === true || undefined };
     }).filter((m) => m.id && !(HIDE.test(m.id) && !m.caps)).slice(0, 400);
   }
+  const imgDef = IMAGE[p.id] || null;
+  /** v2.233: one image from a prompt → { mime, data (base64), model }. The prompt and the image are never logged. */
+  async function image({ prompt, size = "portrait" } = {}) {
+    const text = String(prompt || "").trim(); if (!text) throw new ProviderError("bad_request", 400);
+    const j = await request(fetchImpl, url("/images/generations"), { method: "POST", headers: headers(), body: JSON.stringify({ model: imgDef.model, prompt: text, ...imgDef.body(size !== "square") }) }, Math.max(timeoutMs, 120000));
+    if (j?.error) throw new ProviderError(classify(Number(j.error.code) || 400, String(j.error.code || "") + " " + String(j.error.message || "")), Number(j.error.code) || 400);
+    const d = Array.isArray(j?.data) ? j.data[0] : null, data = typeof d?.b64_json === "string" ? d.b64_json.replace(/\s+/g, "") : "";
+    if (!data) throw new ProviderError(j?.data && !d ? "blocked" : "provider_error", 200);
+    const mime = typeof d.mime_type === "string" && IMAGE_MIME.test(d.mime_type) ? d.mime_type : typeof j.output_format === "string" && IMAGE_MIME.test("image/" + j.output_format) ? "image/" + j.output_format : imgDef.mime;
+    return { mime, data, model: typeof j?.model === "string" && j.model.trim() ? j.model.trim().slice(0, 200) : imgDef.model };
+  }
   return {
-    name: p.id, model: model || p.defaultModel, models,
+    name: p.id, model: model || p.defaultModel, models, ...(imgDef ? { image, imageModel: imgDef.model } : {}),
     /** the free key check (no tokens): { expiresAt?, limitRemaining? } — throws ProviderError */
     async verify() {
       if (p.keyCheck) {
@@ -152,4 +176,4 @@ function create({ provider: p, key, model, fetchImpl = fetch, timeoutMs = 45000,
     }
   };
 }
-module.exports = { create, ProviderError, capsFromList, priceFromList, toWire };
+module.exports = { create, ProviderError, capsFromList, priceFromList, toWire, IMAGE };

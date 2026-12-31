@@ -137,5 +137,5 @@ module.exports = function createRouter({ db, registry, connections, perms, usage
       ...(mapped ? { error: { status: mapped.status, code: mapped.code || code, message: mapped.message, remedy: mapped.details?.remedy || null } } : {}),
       ...(outcome === "empty" ? { error: { status: 502, code: "empty", message: "لم يرسل النموذج رداً. جرّب نموذجاً آخر.", remedy: null } } : {}) };
   }
-  return { complete, stream, prepare, resolve, SYS };
+  return { complete, stream, prepare, resolve, pick, SYS };
 };

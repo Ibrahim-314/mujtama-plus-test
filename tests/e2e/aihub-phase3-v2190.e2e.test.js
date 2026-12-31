@@ -116,12 +116,12 @@ test("provider error: reason + remedy in Arabic; the capability list is honest; 
   assert.ok(await p.isVisible(".ah-msg.bad [data-retry]"), "a retry button");
   assert.equal(chats.length, 1, "no fallback to the other connection"); assert.ok(chats[0].key.includes("POOR"));
   // capabilities: streaming supported; since v2.191 (phase 4) image input is implemented (GPT-6 Luna states image input) and file input
-  // is «partial» for it (no PDF claim → extracted text only); generation stays «needs later work»
+  // is «partial» for it (no PDF claim → extracted text only); image generation is supported since v2.233 (own image model)
   await p.click("#ah-caps summary"); await p.waitForSelector('#ah-caps [data-feature="streaming"]', { timeout: 5000 });
   assert.equal(await p.getAttribute('#ah-caps [data-feature="streaming"] [data-cap]', "data-cap"), "supported");
   assert.equal(await p.getAttribute('#ah-caps [data-feature="image_input"] [data-cap]', "data-cap"), "supported");
   assert.equal(await p.getAttribute('#ah-caps [data-feature="file_input"] [data-cap]', "data-cap"), "partial");
-  assert.equal(await p.getAttribute('#ah-caps [data-feature="image_generation"] [data-cap]', "data-cap"), "later");
+  assert.equal(await p.getAttribute('#ah-caps [data-feature="image_generation"] [data-cap]', "data-cap"), "supported"); // v2.233: OpenAI Images API («خلفية من وصفك»)
   await noOverflow(p, "390 error + caps");
   await shot(p, "390-ar-error-caps");
   await p.locator("#ah-caps").scrollIntoViewIfNeeded(); await shot(p, "390-ar-caps");

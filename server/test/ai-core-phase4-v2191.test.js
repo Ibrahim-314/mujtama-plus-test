@@ -362,7 +362,8 @@ test("13 · capability layer and costs: statuses are honest; files cost nothing 
   for (const id of ["openai", "anthropic", "gemini", "openrouter"]) { assert.equal(by[id].image_input.status, "supported"); assert.equal(by[id].file_input.status, "supported"); }
   for (const id of ["deepseek", "mistral", "groq", "xai"]) { assert.equal(by[id].image_input.status, "supported"); assert.equal(by[id].file_input.status, "partial", id + ": extracted text only"); }
   assert.ok(Object.values(by.chatgpt).every((x) => x.status === "unsupported"));
-  for (const k of ["audio_input", "video_input", "image_generation", "audio_generation", "video_generation"]) assert.ok(["later", "unsupported"].includes(by.openai[k].status), "out of scope stays not claimed: " + k);
+  for (const k of ["audio_input", "video_input", "audio_generation", "video_generation"]) assert.ok(["later", "unsupported"].includes(by.openai[k].status), "out of scope stays not claimed: " + k);
+  assert.equal(by.openai.image_generation.status, "supported", "v2.233: OpenAI Images API («خلفية من وصفك»)");
   // per model: Groq text-only → image «unsupported»; OpenRouter vision model without file → file «partial»
   const g = await m.req("GET", `/api/ai-core/connections/${await link(m, "groq")}/capabilities?model=openai/gpt-oss-120b`); assert.equal(g.features.image_input.effective, "unsupported");
   const o = await m.req("GET", `/api/ai-core/connections/${await orConn(m)}/capabilities?model=vendor/vision`); assert.equal(o.features.image_input.effective, "supported"); assert.equal(o.features.file_input.effective, "partial");

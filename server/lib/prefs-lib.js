@@ -30,11 +30,15 @@ const SEASONS = ["ramadan", "eid", "national", "founding"];
 const SHAPE_KINDS = { avatar: ["circle", "squircle", "rounded", "square"], icon: ["circle", "squircle", "rounded", "square"], button: ["pill", "rounded", "soft", "sharp"], card: ["round", "medium", "soft", "sharp"], media: ["round", "medium", "soft", "sharp"] };
 const HEX = /^#[0-9a-f]{6}$/i;
 /* v2.230/2.231 background catalogue ids (mirror of prefs-bgs.js) */
-const BG_IDS = ["plain", "pattern", "dots", "gradient", "circuit", "nodes", "code", "pixel", "signal", "blueprint", "hex", "neon", "pi", "pidigits", "mining", "chain", "coins", "orbit", "stars", "dunes", "asir", "redsea", "aurora", "leaves", "mesh", "blobs", "lines", "andalus", "glass",
+const BG_IDS = ["plain", /* v2.233 the member's own AI background (ui.bgCustom / ui.chatBgCustom) */ "custom", "pattern", "dots", "gradient", "circuit", "nodes", "code", "pixel", "signal", "blueprint", "hex", "neon", "pi", "pidigits", "mining", "chain", "coins", "orbit", "stars", "dunes", "asir", "redsea", "aurora", "leaves", "mesh", "blobs", "lines", "andalus", "glass",
   /* v2.231 seasons */ "lanterns", "crescent", "star8", "mashrabiya", "eid", "hajj", "qadr", "kufic", "national", "sadu", "qatt", "skyline", "dates", "winter", "spring", "summer", "autumn", "rain", "newyear", "xmas", "halloween", "hearts", "thanks"];
 const UI_ENUMS = { gradStyle: ["theme", "solid"], cardStyle: ["shadow", "border", "flat"], font: ["default", "naskh", "modern", "compact"], weight: ["normal", "medium", "bold"], leading: ["tight", "comfortable", "loose"],
   /* v2.229 stage 2b */ darkLevel: ["navy", "grey"], iconStyle: ["outline", "duo", "filled"], iconStroke: ["thin", "normal", "bold"], iconColor: ["theme", "neutral", "colorful"], iconSize: ["s", "m", "l"],
   navStyle: ["float", "attached", "icons"], heroStyle: ["auto", "minimal"], bg: BG_IDS, chatBg: BG_IDS, bgLevel: ["soft", "mid", "strong"], bubble: ["round", "rounded", "sharp"] };
+/* v2.233 «خلفية من وصفك»: the shape of a member's AI background url (/media/ or the CDN, pf-<uid>-aibg-<12 hex>.webp). Shape only:
+ * services/prefs.js then requires it to be THIS member's own stored file (ai-core/background.js ownUrl) — never an external url. */
+const AIBG_URL = /^(?:\/media\/|https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/[A-Za-z0-9._~-]+)*\/)pf-u_[a-z0-9_]{1,40}-aibg-[0-9a-f]{12}\.webp$/;
+const AIBG_KEYS = ["bgCustom", "chatBgCustom"];
 const TIME = "(?:[01][0-9]|2[0-3]):[0-5][0-9]", DARK_AT = new RegExp(`^${TIME}-${TIME}$`);
 /** a custom app icon: «c» + the user's colour; drawn like the catalogue icons (colour → lighter colour, white «+») */
 const mixHex = (a, b, t) => "#" + [1, 3, 5].map((i) => { const x = parseInt(a.slice(i, i + 2), 16), y = parseInt(b.slice(i, i + 2), 16); return Math.round(x + (y - x) * t).toString(16).padStart(2, "0"); }).join("");
@@ -76,6 +80,7 @@ function checkUi(key, v) {
     case "warm": return Number.isInteger(v) && v >= 0 && v <= 40 && v % 5 === 0 ? null : "قيمة غير صالحة";
     case "bubbleHex": return v === "" || (typeof v === "string" && HEX.test(v)) ? null : "لون غير صالح";
     case "oled": case "bgMotion": case "bgSeasonAuto": case "bgWestern": return isBool(v) ? null : "قيمة غير صالحة";
+    case "bgCustom": case "chatBgCustom": return v === "" || (typeof v === "string" && v.length <= 300 && AIBG_URL.test(v)) ? null : "خلفية غير صالحة";
     case "density": return DENSITIES.includes(v) ? null : "كثافة عرض غير معروفة";
     case "icon": return findIcon(v) ? null : "أيقونة غير معروفة";
     case "nav": return Array.isArray(v) && v.length === NAV.length && new Set(v).size === NAV.length && v.every((x) => NAV.includes(x)) ? null : "ترتيب شريط التنقل غير صالح";
@@ -130,4 +135,4 @@ function catalog() {
   };
 }
 
-module.exports = { MODES, DENSITIES, NAV, normUi, PALETTES, ICONS, SIZES, checkUi, findIcon, iconPng, iconHref, manifest, catalog, crc32 };
+module.exports = { MODES, DENSITIES, NAV, normUi, BG_IDS, AIBG_URL, AIBG_KEYS, PALETTES, ICONS, SIZES, checkUi, findIcon, iconPng, iconHref, manifest, catalog, crc32 };

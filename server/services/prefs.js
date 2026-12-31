@@ -23,7 +23,7 @@ function defaultManifest() {
 }
 
 const NS_RE = /^[a-z][a-z0-9_]{1,23}$/, KEY_RE = /^[a-zA-Z][a-zA-Z0-9_.-]{0,47}$/;
-const RESERVED = ["a11y"];
+const RESERVED = ["a11y", "aibg"]; // v2.233: «aibg» (the member's recent AI backgrounds) is written only by ai-core/background.js
 const MAX_NS = 16, MAX_KEYS = 64, MAX_VALUE = 4096;
 
 /** @param {any} ctx @param {{ now?: () => Date }} [opts] */
@@ -75,6 +75,15 @@ module.exports = (ctx, opts = {}) => {
     if (out.length > MAX_KEYS) throw fail(400, "too_many", "إعدادات كثيرة في طلب واحد");
     return out;
   }
+  /** v2.233: an AI background url must be the member's OWN stored file (ai-core/background.js) — never someone else's, never external */
+  async function checkOwn(uid, list) {
+    for (const w of list) {
+      if (w.ns !== "ui" || !L.AIBG_KEYS.includes(w.key) || w.value === null) continue;
+      const v = JSON.parse(w.value);
+      if (v !== "" && !(await ctx.aiCore?.background?.ownUrl(uid, v))) throw fail(400, "bad_pref", "هذه الخلفية ليست من خلفياتك");
+    }
+    return list;
+  }
   async function write(uid, list) {
     const at = nowIso();
     for (const w of list) {
@@ -102,7 +111,7 @@ module.exports = (ctx, opts = {}) => {
     const b = req.body || {};
     const batch = b.prefs !== undefined ? b.prefs : { [b.ns]: b.values };
     if (b.prefs === undefined) checkNs(b.ns);
-    await write(req.user.id, validate(batch));
+    await write(req.user.id, await checkOwn(req.user.id, validate(batch)));
     const out = await read(req.user.id);
     ping(req.user.id, out.rev);
     return out;

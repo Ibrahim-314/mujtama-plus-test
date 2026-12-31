@@ -16,6 +16,7 @@ const CODES = ["bad_key", "quota", "permission", "model_not_found", "rate", "out
 const QUOTA_RE = /insufficient[_ ]quota|exceeded your current quota|credit[_ ]balance|spend[_ ]limit|enforced_spend_limit_reached|insufficient[_ ]balance|payment[_ ]required|billing|prepay|out of credits|insufficient credits|outstanding balance|payment needed/i;
 const BADKEY_RE = /api[_ ]?key[_ ]?invalid|api key not valid|invalid[_ ]api[_ ]key|incorrect api key|invalid x-api-key|reported as leaked|key (?:is|was) (?:revoked|disabled|expired)|invalid credentials|authentication/i;
 const MODEL_RE = /model[^.]{0,60}(?:not found|does not exist|not exist|is not supported|unknown|invalid|retired|decommissioned)|unknown model|invalid model/i;
+const BLOCKED_RE = /moderation|content[_ ]policy|safety[_ ]system/i; // matched words only (no provider code is assumed)
 /** @param {number} status @param {string} text raw response body (never logged, only matched) */
 function classify(status, text = "") {
   const t = String(text || "").slice(0, 4000);
@@ -30,6 +31,7 @@ function classify(status, text = "") {
     if (BADKEY_RE.test(t)) return "bad_key";
     if (QUOTA_RE.test(t) || /failed_precondition|FAILED_PRECONDITION/.test(t)) return "quota";
     if (MODEL_RE.test(t)) return "model_not_found";
+    if (BLOCKED_RE.test(t)) return "blocked"; // v2.233: an image prompt refused by the provider's safety system
     return "bad_request";
   }
   return status >= 400 && status < 500 ? "bad_request" : "provider_error";

@@ -2,7 +2,7 @@
  * Every background is a tiny SVG or CSS gradient (well under 1 KB each, no image downloads) drawn in the user's own accent
  * colour, so it follows the palette and the dark mode; prefs-ui.js turns the chosen one into CSS that the core caches.
  * Entry: [id, group, Arabic name, (c) => {img, size, pos?, rep?}] with c = {a: accent, g: gold, o: opacity 0..1}.
- * The id list is mirrored in server/lib/prefs-lib.js (BG_IDS). */
+ * The id list is mirrored in server/lib/prefs-lib.js (BG_IDS), «custom» included (v2.233). */
 (function PrefsBG() {
   const S = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${body}</svg>`)}")`;
   /* the four from v2.229, unchanged */
@@ -61,11 +61,12 @@
 ["hearts","western","يوم الحب",c=>({img:S(64,64,`<g fill='#e0567a' fill-opacity='${c.o*1.6}'><path d='M16 26c-8-6-10-12-6-16 3-3 6-2 6 1 0-3 3-4 6-1 4 4 2 10-6 16z'/><path d='M48 56c-5-4-6-8-4-10 2-2 4-1 4 1 0-2 2-3 4-1 2 2 1 6-4 10z' fill='${c.a}'/></g>`),size:"64px 64px"})],
 ["thanks","western","عيد الشكر",c=>({img:S(90,90,`<path d='M30 12l4 10 9-4-3 10 9 3-10 5 3 8-12-5-12 5 3-8-10-5 9-3-3-10 9 4z' fill='#c8641e' fill-opacity='${c.o*1.6}'/><path d='M30 38v12' stroke='#7a4a20' stroke-opacity='${c.o*1.6}'/><circle cx='70' cy='70' r='6' fill='#b8862b' fill-opacity='${c.o*1.6}'/>`),size:"90px 90px"})]
   ]);
-  const GROUPS = [["basic", "الأساسية"], ["tech", "تقنية"], ["pi", "Pi"], ["nature", "طبيعة وفضاء"], ["art", "فنية"], ["islamic", "مواسم إسلامية"], ["saudi", "مواسم سعودية"], ["neutral", "فصول"], ["western", "أعياد عالمية"]];
+  const GROUPS = [["ai", "بالذكاء"], ["basic", "الأساسية"], ["tech", "تقنية"], ["pi", "Pi"], ["nature", "طبيعة وفضاء"], ["art", "فنية"], ["islamic", "مواسم إسلامية"], ["saudi", "مواسم سعودية"], ["neutral", "فصول"], ["western", "أعياد عالمية"]];
   const BY = Object.fromEntries(LIST.map((x) => [x[0], x]));
+  /* v2.233 «خلفية من وصفك»: «custom» = the member's own AI image (ui.bgCustom / ui.chatBgCustom, drawn by prefs-ui.js under a veil) */
   window.PrefsBG = {
-    ids: ["plain", ...LIST.map((x) => x[0])], groups: GROUPS, list: LIST, has: (id) => id === "plain" || !!BY[id],
-    group: (id) => (BY[id] ? BY[id][1] : "basic"), name: (id) => (BY[id] ? BY[id][2] : "سادة"),
+    ids: ["plain", "custom", ...LIST.map((x) => x[0])], groups: GROUPS, list: LIST, has: (id) => id === "plain" || id === "custom" || !!BY[id],
+    group: (id) => (id === "custom" ? "ai" : BY[id] ? BY[id][1] : "basic"), name: (id) => (id === "custom" ? "خلفيتي بالذكاء" : BY[id] ? BY[id][2] : "سادة"),
     /** {img, size, pos, rep} for one background in one colour set, or null for «plain» / unknown */
     look: (id, c) => { const v = BY[id] ? BY[id][3](c) : null; if (v) v.img = v.img.replace(/(\d+\.\d{3,})/g, (n) => String(+(+n).toFixed(3))); return v; }
   };

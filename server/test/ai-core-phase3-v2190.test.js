@@ -350,7 +350,9 @@ test("9 · capability layer: connector status ≠ model claim; nothing shown as 
   for (const id of EIGHT) {
     const f = by[id].features;
     assert.equal(f.text_chat.status, "supported", id); assert.equal(f.streaming.status, "supported", id + " streams");
-    for (const k of ["tool_calling", "audio_input", "video_input", "image_generation", "audio_generation", "video_generation"]) assert.ok(["later", "unsupported"].includes(f[k].status), `${id}.${k} is not claimed (${f[k].status})`);
+    for (const k of ["tool_calling", "audio_input", "video_input", "audio_generation", "video_generation"]) assert.ok(["later", "unsupported"].includes(f[k].status), `${id}.${k} is not claimed (${f[k].status})`);
+    // v2.233: image generation is implemented (mock-tested) on OpenAI / Gemini / xAI only («خلفية من وصفك»); nowhere else claimed
+    assert.equal(f.image_generation.status, ["openai", "gemini", "xai"].includes(id) ? "supported" : f.image_generation.status === "unsupported" ? "unsupported" : "later", `${id}.image_generation`);
     // v2.191 (phase 4) implemented image + file input: supported, or partial (extracted text only) — never claimed beyond that
     assert.equal(f.image_input.status, "supported", id + " image input (phase 4)"); assert.ok(["supported", "partial"].includes(f.file_input.status), id + " file input (phase 4)");
     for (const k of Object.keys(f)) { assert.ok(["supported", "partial", "later", "unsupported"].includes(f[k].status)); assert.ok(Array.isArray(f[k].note) && f[k].note.length === 2, `${id}.${k} note ar+en`); }
