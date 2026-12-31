@@ -178,13 +178,17 @@ test("auth: App Studio non-200 → 401 pi_invalid (Arabic); network error / malf
   assert.equal((await new H.Client().req("POST", "/api/auth/pi", { accessToken: "nope" })).status, 401);
 });
 
-test("CSRF: only the Pi login endpoints accept a request without X-Requested-With; link:true and every other route still need it", async () => {
+test("CSRF: the Pi login endpoints, link:true and every other route need X-Requested-With", async () => {
   const noHdr = { "X-Requested-With": "" };
   const anon = new H.Client();
   const si = await anon.req("POST", "/api/pi/auth", { accessToken: TOKEN("a1", "alice_pi") }, noHdr);
-  assert.equal(si.status, 200); assert.equal(si.user.id, alice.id, "Pi sign-in without the header (Pi Browser / sandbox frame)");
+  assert.equal(si.status, 403, "Pi sign-in without the header is refused (login CSRF)"); assert.equal(si.headers.get("set-cookie"), null);
+  const siOk = await new H.Client().req("POST", "/api/pi/auth", { accessToken: TOKEN("a1", "alice_pi") });
+  assert.equal(siOk.status, 200); assert.equal(siOk.user.id, alice.id, "Pi sign-in with the header still works");
   assert.equal((await alice.req("POST", "/api/pi/auth", { accessToken: TOKEN("a1", "alice_pi"), link: true }, noHdr)).status, 403, "linking acts on the session: header required");
-  assert.equal((await new H.Client().req("POST", "/api/auth/pi", { accessToken: TOKEN("l1", "legacy_pi") }, noHdr)).status, 200, "legacy Pi login exempt too");
+  const lg = await new H.Client().req("POST", "/api/auth/pi", { accessToken: TOKEN("l1", "legacy_pi") }, noHdr);
+  assert.equal(lg.status, 403, "legacy Pi login needs the header too"); assert.equal(lg.headers.get("set-cookie"), null);
+  assert.equal((await new H.Client().req("POST", "/api/auth/pi", { accessToken: TOKEN("l1", "legacy_pi") })).status, 200, "legacy Pi login with the header still works");
   assert.equal((await alice.req("POST", "/api/pi/payments", { amount: 1, memo: "x", purpose: "donation" }, noHdr)).status, 403);
   assert.equal((await alice.req("DELETE", "/api/pi/link", null, noHdr)).status, 403);
   assert.equal((await new H.Client().req("POST", "/api/auth/login", { handle: "pi_alice", password: "secret123" }, noHdr)).status, 403);

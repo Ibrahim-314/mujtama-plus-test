@@ -262,10 +262,12 @@ async function createApp(overrides = {}) {
       if (!route) throw E.nf("المسار غير موجود"); // v2.68: malformed %-escapes now resolve to 404 instead of 500
       // CSRF defence: state-changing requests must be same-origin JSON (or raw upload) with our header
       // (beacon telemetry routes are append-only and exempt: sendBeacon cannot set headers)
-      // (Pi sign-in, route opt piLogin: authenticated by the Pi accessToken itself, so the header is not required there;
-      //  the handler still requires it for anything that acts on an existing session, e.g. link:true)
+      // (Pi sign-in, route opt piLogin: the header IS required too — a valid Pi token proves who the token belongs to, not
+      //  that this browser's user sent it; without the header a cross-site form/fetch signs the victim in as the attacker.
+      //  Pi sign-in bodies must also be JSON; /api/pi/diag stays exempt as a beacon)
       req.csrfOk = req.headers["x-requested-with"] === "mujtama";
-      if (req.method !== "GET" && !route.opts.beacon && !route.opts.piLogin && !route.opts.apiToken && !req.csrfOk) throw E.forbid("طلب مرفوض");
+      if (req.method !== "GET" && !route.opts.beacon && !route.opts.apiToken && !req.csrfOk) throw E.forbid("طلب مرفوض");
+      if (route.opts.piLogin && !route.opts.beacon && !/^application\/json\s*(;|$)/i.test(String(req.headers["content-type"] || ""))) throw new HttpError(415, "نوع المحتوى غير مدعوم", "unsupported_media_type");
       /* v2.154.1 (security): resolve the session BEFORE reading any body. Raw upload routes (up to 210 MB, read into memory)
        * used to buffer the whole body first, so anonymous requests could exhaust the server's memory. Raw routes now refuse
        * an anonymous caller with 401 before a single body byte is read, except beacon/webhook raw routes (mail unsubscribe,

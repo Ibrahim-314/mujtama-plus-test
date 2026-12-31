@@ -129,6 +129,8 @@ module.exports = (ctx) => {
    * the server verifies it with Pi Platform API GET /v2/me — never trust the client's uid. */
   async function piAuth(req, res) {
     const pi = ctx.services.pi;
+    // this route only signs in / creates; linking a Pi account to the current session is POST /api/pi/auth {link:true}
+    if (!req.__piVerified && req.body?.link) throw E.bad("ربط حساب Pi يتم من الإعدادات، وليس من هذا المسار");
     let me; // { uid, username } — from the server-side App Studio exchange only (phase 36b), never from the request
     if (req.__piVerified) me = req.__piVerified; // v2.149.11: one-tap create from POST /api/pi/auth (already verified + rate-counted)
     else if (pi?.verify) {
