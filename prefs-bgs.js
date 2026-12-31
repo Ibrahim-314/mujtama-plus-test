@@ -11,7 +11,13 @@
     ["dots", "basic", "نقاط", (c) => ({ img: `radial-gradient(color-mix(in srgb,${c.a} ${c.o * 100}%,transparent) 1.5px,transparent 2px)`, size: "14px 14px" })],
     ["gradient", "basic", "تدرّج", () => ({ img: "linear-gradient(180deg,var(--accent2),var(--bg) 70%)", size: "100% 100%" })]
   ];
-  const LIST = BASIC.concat([
+  /* v2.233 «صور»: real photos / artwork (webp in assets/bg, loaded only when chosen; tiles use the small copy in assets/bg/t;
+   * sources in assets/bg/CREDITS.md). VEIL = one veil in the page colour shared with the member's AI background (prefs-ui.js) so
+   * text stays readable: soft = heavy veil, strong = light veil (o is 0.10..0.30). */
+  const VEIL = (o) => { const n = Math.round(Math.min(85, Math.max(25, (1 - o * 2.2) * 100))), c = `color-mix(in srgb,var(--bg) ${n}%,transparent)`; return `linear-gradient(${c},${c})`; };
+  const PH = (id, name) => [id, "photo", name, (c) => ({ img: `${VEIL(c.o)},url("/assets/bg/${id}.webp")`, size: "cover", pos: "center", rep: "no-repeat", thumb: `url("/assets/bg/t/${id}.webp")` })];
+  const PHOTO = [PH("milkyway", "درب التبانة"), PH("starfield", "ليل النجوم"), PH("asirphoto", "جبال عسير"), PH("oasis", "واحة صحراوية"), PH("pisilk", "حرير Pi")];
+  const LIST = BASIC.concat(PHOTO, [
 ["circuit","tech","لوحة دوائر",c=>({img:S(60,60,`<g fill='none' stroke='${c.a}' stroke-opacity='${c.o}' stroke-width='1.4'><path d='M0 15h20l8 8v22M60 40H40l-6-6V0M15 60V48h18'/></g><g fill='${c.a}' fill-opacity='${c.o*1.4}'><circle cx='28' cy='45' r='2.6'/><circle cx='34' cy='34' r='2.6'/><circle cx='33' cy='48' r='2.6'/></g>`),size:"60px 60px"})],
 ["nodes","tech","شبكة عقد",c=>({img:S(90,90,`<g fill='none' stroke='${c.a}' stroke-opacity='${c.o}' stroke-width='1'><path d='M10 12L48 30L80 8M48 30L30 70L72 62L48 30M72 62L88 88M30 70L4 86'/></g><g fill='${c.a}' fill-opacity='${c.o*1.6}'><circle cx='10' cy='12' r='3'/><circle cx='48' cy='30' r='4'/><circle cx='80' cy='8' r='2.5'/><circle cx='30' cy='70' r='3'/><circle cx='72' cy='62' r='3.5'/></g>`),size:"90px 90px"})],
 ["code","tech","مطر الكود",c=>({img:S(48,96,`<g font-family='monospace' font-size='11' fill='${c.a}'><text x='4' y='12' fill-opacity='${c.o*1.6}'>1</text><text x='4' y='26' fill-opacity='${c.o*1.1}'>0</text><text x='4' y='40' fill-opacity='${c.o*.7}'>1</text><text x='4' y='54' fill-opacity='${c.o*.4}'>1</text><text x='28' y='50' fill-opacity='${c.o*1.6}'>0</text><text x='28' y='64' fill-opacity='${c.o*1.1}'>1</text><text x='28' y='78' fill-opacity='${c.o*.7}'>0</text><text x='28' y='92' fill-opacity='${c.o*.4}'>0</text></g>`),size:"48px 96px"})],
@@ -61,13 +67,13 @@
 ["hearts","western","يوم الحب",c=>({img:S(64,64,`<g fill='#e0567a' fill-opacity='${c.o*1.6}'><path d='M16 26c-8-6-10-12-6-16 3-3 6-2 6 1 0-3 3-4 6-1 4 4 2 10-6 16z'/><path d='M48 56c-5-4-6-8-4-10 2-2 4-1 4 1 0-2 2-3 4-1 2 2 1 6-4 10z' fill='${c.a}'/></g>`),size:"64px 64px"})],
 ["thanks","western","عيد الشكر",c=>({img:S(90,90,`<path d='M30 12l4 10 9-4-3 10 9 3-10 5 3 8-12-5-12 5 3-8-10-5 9-3-3-10 9 4z' fill='#c8641e' fill-opacity='${c.o*1.6}'/><path d='M30 38v12' stroke='#7a4a20' stroke-opacity='${c.o*1.6}'/><circle cx='70' cy='70' r='6' fill='#b8862b' fill-opacity='${c.o*1.6}'/>`),size:"90px 90px"})]
   ]);
-  const GROUPS = [["ai", "بالذكاء"], ["basic", "الأساسية"], ["tech", "تقنية"], ["pi", "Pi"], ["nature", "طبيعة وفضاء"], ["art", "فنية"], ["islamic", "مواسم إسلامية"], ["saudi", "مواسم سعودية"], ["neutral", "فصول"], ["western", "أعياد عالمية"]];
+  const GROUPS = [["ai", "بالذكاء"], ["basic", "الأساسية"], ["photo", "صور"], ["tech", "تقنية"], ["pi", "Pi"], ["nature", "طبيعة وفضاء"], ["art", "فنية"], ["islamic", "مواسم إسلامية"], ["saudi", "مواسم سعودية"], ["neutral", "فصول"], ["western", "أعياد عالمية"]];
   const BY = Object.fromEntries(LIST.map((x) => [x[0], x]));
   /* v2.233 «خلفية من وصفك»: «custom» = the member's own AI image (ui.bgCustom / ui.chatBgCustom, drawn by prefs-ui.js under a veil) */
   window.PrefsBG = {
-    ids: ["plain", "custom", ...LIST.map((x) => x[0])], groups: GROUPS, list: LIST, has: (id) => id === "plain" || id === "custom" || !!BY[id],
+    ids: ["plain", "custom", ...LIST.map((x) => x[0])], groups: GROUPS, list: LIST, veil: VEIL, has: (id) => id === "plain" || id === "custom" || !!BY[id],
     group: (id) => (id === "custom" ? "ai" : BY[id] ? BY[id][1] : "basic"), name: (id) => (id === "custom" ? "خلفيتي بالذكاء" : BY[id] ? BY[id][2] : "سادة"),
-    /** {img, size, pos, rep} for one background in one colour set, or null for «plain» / unknown */
+    /** {img, size, pos, rep, thumb?} for one background in one colour set, or null for «plain» / unknown */
     look: (id, c) => { const v = BY[id] ? BY[id][3](c) : null; if (v) v.img = v.img.replace(/(\d+\.\d{3,})/g, (n) => String(+(+n).toFixed(3))); return v; }
   };
 })();

@@ -3,7 +3,7 @@
  * as the custom background of «المظهر والتخصيص».
  *   • connection: the same choice as every AI request (router.pick: the connection routed to this feature → the member's default → the
  *     member's only connection). Several and no default → 409 choose_default. None → 409 no_ai_connection. Never another provider.
- *   • provider: only connectors whose adapter implements image() (capabilities.js «image_generation»: OpenAI, Gemini, xAI) — any other
+ *   • provider: only connectors whose adapter implements image() (capabilities.js «image_generation»: OpenAI, Gemini, xAI, OpenRouter) — any other
  *     → 409 image_unsupported naming the providers that work. Vault + active Plus are checked first, like every AI use (perms.requireUse).
  *   • prompt: the member's description (3..300 characters) wrapped in a fixed brief: portrait phone wallpaper, calm, no text / logos /
  *     watermark. Neither the description nor the image is ever logged; the key travels only in the adapter's request headers.

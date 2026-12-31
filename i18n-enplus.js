@@ -2598,7 +2598,7 @@
 "شريحة": "Slide",
 "مصغّرات الصور": "Photo thumbnails",
 "الصورة {n} من {n}": "Photo {n} of {n}",
-"صور": "Photos of",
+"صور": "Photos",
 "هذا إعلانك.": "This is your listing.",
 "الإعلان": "Listing",
 "· السوق · مجتمع بلس": "· Market · Mujtama Plus",
@@ -4409,6 +4409,11 @@
 /* v2.233 «خلفية من وصفك» (AI background) */
 "بالذكاء": "AI",
 "خلفيتي بالذكاء": "My AI background",
+/* v2.233 «صور» background group */
+"درب التبانة": "Milky Way",
+"ليل النجوم": "Starry night",
+"واحة صحراوية": "Desert oasis",
+"حرير Pi": "Pi silk",
 "جبال عسير وقت الغروب": "Asir mountains at sunset",
 "مجرة بنفسجية وذهبية": "A purple and gold galaxy",
 "صحراء ونجوم": "Desert and stars",

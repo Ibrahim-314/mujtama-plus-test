@@ -7,7 +7,8 @@
       "items": [
         "تبويب جديد «بالذكاء» في المظهر ← الخلفيات: اكتب وصف خلفيتك أو اختر اقتراحاً، والذكاء يرسمها لك",
         "تشوف المعاينة قبل التطبيق، وتقدر تجرّب ثانية أو ترجع لآخر خلفياتك بضغطة، للتطبيق أو للمحادثات",
-        "تُرسم باتصالك أنت في مركز الذكاء (OpenAI أو Gemini أو Grok) وتُحتسب على حسابك لدى المزوّد، بحد 10 خلفيات في اليوم"
+        "تُرسم باتصالك أنت في مركز الذكاء (OpenAI أو Gemini أو Grok أو OpenRouter) وتُحتسب على حسابك لدى المزوّد، بحد 10 خلفيات في اليوم",
+        "مجموعة جديدة «صور» في الخلفيات: 5 خلفيات من صور حقيقية (درب التبانة، ليل النجوم، جبال عسير، واحة صحراوية، حرير Pi) تحت طبقة ناعمة تحافظ على وضوح النص"
       ]
     },
     "en": {
@@ -15,7 +16,8 @@
       "items": [
         "New «AI» tab in Appearance → Backgrounds: describe your background or pick a suggestion, and AI draws it for you",
         "Preview it before applying, try again, or reapply one of your recent backgrounds in a tap — for the app or for chats",
-        "Drawn with your own AI Center connection (OpenAI, Gemini or Grok) and billed to your account at the provider, up to 10 backgrounds a day"
+        "Drawn with your own AI Center connection (OpenAI, Gemini, Grok or OpenRouter) and billed to your account at the provider, up to 10 backgrounds a day",
+        "New «Photos» group in Backgrounds: 5 real photo backgrounds (Milky Way, Starry night, Asir mountains, Desert oasis, Pi silk) under a soft veil that keeps text readable"
       ]
     }
   },

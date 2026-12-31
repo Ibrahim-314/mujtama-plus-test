@@ -70,7 +70,7 @@
   /* v2.229 darkness levels: «navy» is theme.css's own dark; «grey» a neutral, softer dark */
   const GREY = { bg: "#16181d", "bg-2": "#1c1f25", card: "#22252c", elev: "#2a2e36", line: "#32363f", "line-2": "#3e434d", glass: "rgba(28,31,37,.86)" };
   /* v2.230: the background catalogue (prefs-bgs.js, same chunk) */
-  const BG = window.PrefsBG || { ids: ["plain", "pattern", "dots", "gradient"], groups: [], list: [], has: () => false, group: () => "basic", look: () => null };
+  const BG = window.PrefsBG || { ids: ["plain", "pattern", "dots", "gradient"], groups: [], list: [], has: () => false, group: () => "basic", look: () => null, veil: () => "none" };
   const BGIDS = BG.ids;
   const DEF = { theme: "system", palette: "violet", oled: false, density: "comfortable", nav: NAV, icon: "classic",
     accentHex: "", secondary: "", gradStyle: "theme", season: "", seasonAuto: false, shapes: {}, cardStyle: "shadow", fontScale: 100, font: "default", weight: "normal", leading: "comfortable",
@@ -178,11 +178,10 @@
   }
   const effBg = (s) => (s.bgSeasonAuto && BG.has(bgSeasonAt(new Date(), s.bgWestern)) && bgSeasonAt(new Date(), s.bgWestern)) || s.bg;
   /* v2.233: the member's AI image under a veil of the page colour (stronger veil = softer background), cover, centred, light and dark */
-  const veil = (o) => Math.round(Math.min(85, Math.max(25, (1 - o * 2.2) * 100)));
   function customRule(s, url, sel, page) {
     if (!url || !AIBG.test(url)) return "";
     const [ol, od] = BGO[s.bgLevel] || BGO.mid;
-    const one = (o) => { const c = `color-mix(in srgb,var(--bg) ${veil(o)}%,transparent)`; return `background-image:linear-gradient(${c},${c}),url("${url}");background-size:cover;background-position:center;background-repeat:no-repeat${page ? ";background-attachment:fixed" : ""}`; };
+    const one = (o) => `background-image:${BG.veil(o)},url("${url}");background-size:cover;background-position:center;background-repeat:no-repeat${page ? ";background-attachment:fixed" : ""}`;
     const L = one(ol), D = one(od);
     return `html:root:root ${sel}{${L}}html:root:root[data-theme=dark] ${sel}{${D}}@media (prefers-color-scheme:dark){html:root:root:not([data-theme=light]) ${sel}{${D}}}`;
   }
@@ -397,7 +396,7 @@
    * /api/ai/background, image providers only, daily limit), a preview, «طبّقها» / «جرّب ثانية», and the last few images to reapply. */
   const AI_SUG = ["جبال عسير وقت الغروب", "مجرة بنفسجية وذهبية", "صحراء ونجوم", "تجريدي ناعم بألوان Pi"];
   const ai = { draft: { bg: "", chatBg: "" }, busy: "", res: { bg: "", chatBg: "" }, err: { bg: null, chatBg: null }, info: null, loading: false, focus: "" };
-  const aiNames = () => (ai.info?.providers?.length ? ai.info.providers.map((p) => p.name) : ["OpenAI API", "Gemini", "Grok"]).join(" · ");
+  const aiNames = () => (ai.info?.providers?.length ? ai.info.providers.map((p) => p.name) : ["OpenAI API", "Gemini", "Grok", "OpenRouter"]).join(" · ");
   const aLink = (href, t) => `<a href="${esc(href)}">${esc(t)}</a>`;
   /** one plain-Arabic line (+ link) per refusal; separate text nodes so the English UI translates each part */
   function aiErr(e) {
@@ -470,7 +469,7 @@
     const P = effPal(st), dark = document.documentElement.dataset.theme === "dark", o = (BGO[st.bgLevel] || BGO.mid)[dark ? 1 : 0];
     box.querySelectorAll("[data-pfbgv]").forEach((e) => {
       const id = e.dataset.pfbgv, v = BG.look(id, { a: BG.group(id) === "basic" ? "var(--accent)" : dark ? P[3][2] : P[2][0], g: "#e0a800", o });
-      if (!v) return; e.style.backgroundImage = v.img; e.style.backgroundSize = v.size.replace(/(\d+)px/g, (_, n) => Math.round(n * 0.6) + "px"); e.style.backgroundPosition = v.pos || "0 0"; e.style.backgroundRepeat = v.rep || "repeat";
+      if (!v) return; e.style.backgroundImage = v.thumb || v.img; e.style.backgroundSize = v.size.replace(/(\d+)px/g, (_, n) => Math.round(n * 0.6) + "px"); e.style.backgroundPosition = v.pos || "0 0"; e.style.backgroundRepeat = v.rep || "repeat";
     });
   }
   /* «مشاركة مظهري»: every look option in one pasteable code (not the nav order, the app icon or sync) */

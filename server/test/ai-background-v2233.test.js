@@ -1,6 +1,7 @@
 /* v2.233 — «خلفية من وصفك»: an AI phone wallpaper from the member's description, on the member's OWN AI connection (BYOK). ALL MOCK: no
  * real key, no network, no paid request — a fake fetch answers in each provider's documented wire format and records what it received.
- *   A adapters: request shape + parse for OpenAI (Images API), Gemini (generateContent + responseModalities IMAGE), xAI (/images/generations);
+ *   A adapters: request shape + parse for OpenAI (Images API), Gemini (generateContent + responseModalities IMAGE), xAI (/images/generations),
+ *     OpenRouter (Image API POST /api/v1/images, inline base64 / data URL, 402/403 billing);
  *     key only in headers; documented error mapping; thought images skipped; no image() on connectors without a verified endpoint
  *   B capabilities: image_generation «supported» only where implemented (effective = connector status, not the chat model's claim)
  *   C route POST /api/ai/background: auth, CSRF header, prompt validation (3..300), Plus, no connection, unsupported provider (names the
@@ -23,13 +24,14 @@ let mode = "ok";
 const MODELS = { "https://api.openai.com/v1/models": { data: [{ id: "gpt-6-luna" }] }, "https://api.x.ai/v1/models": { data: [{ id: "grok-4.3" }] }, "https://api.deepseek.com/models": { data: [{ id: "deepseek-flash" }] } };
 async function fakeFetch(url, o = {}) {
   const u = String(url), body = o.body ? JSON.parse(o.body) : null;
-  if (/\/images\/generations$|:generateContent$/.test(u)) {
+  if (/\/images\/generations$|:generateContent$|openrouter\.ai\/api\/v1\/images$/.test(u)) {
     calls.push({ url: u, body, headers: o.headers || {} });
     if (mode === "slow") await new Promise((r) => setTimeout(r, 300));
     if (mode === "badkey") return new Response(JSON.stringify({ error: { message: "Incorrect API key provided" } }), { status: 401 });
     if (mode === "quota") return new Response(JSON.stringify({ error: { message: "You exceeded your current quota", code: "insufficient_quota" } }), { status: 429 });
     if (mode === "junk") return okJson({ data: [{ b64_json: Buffer.from("not an image at all").toString("base64") }] });
     if (u.includes("googleapis.com")) return okJson({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: PNG64 } }] }, finishReason: "STOP" }], modelVersion: "gemini-nano-banana-2.1" });
+    if (u.includes("openrouter.ai")) return okJson({ created: 1, data: [{ b64_json: PNG64, media_type: "image/png" }], usage: { cost: 0.04 } });
     if (u.includes("x.ai")) return okJson({ data: [{ b64_json: PNG64, mime_type: "image/png" }] });
     return okJson({ created: 1, data: [{ b64_json: PNG64 }], output_format: "png", model: "gpt-image-2.6-flare" });
   }
@@ -106,18 +108,52 @@ test("A4 · errors map to the stable codes; a safety block is «blocked»; an em
   assert.equal(await code(mk("gemini", "https://g", 200, { candidates: [{ content: { parts: [{ text: "no" }] }, finishReason: "IMAGE_SAFETY" }] })), "blocked");
   assert.equal(await code(mk("gemini", "https://g", 400, { error: { status: "INVALID_ARGUMENT", message: "API key not valid. API_KEY_INVALID" } })), "bad_key");
 });
-test("A5 · no image() where no image endpoint was verified for the connector (DeepSeek, Mistral, Groq, OpenRouter, Claude)", () => {
-  for (const id of ["deepseek", "mistral", "groq", "openrouter", "anthropic"]) assert.equal(typeof core().registry.adapter(id, "probe").image, "undefined", id);
-  for (const id of ["openai", "gemini", "xai"]) assert.equal(typeof core().registry.adapter(id, "probe").image, "function", id);
+test("A5 · no image() where no image endpoint was verified for the connector (DeepSeek, Mistral, Groq, Claude)", () => {
+  for (const id of ["deepseek", "mistral", "groq", "anthropic"]) assert.equal(typeof core().registry.adapter(id, "probe").image, "undefined", id);
+  for (const id of ["openai", "gemini", "xai", "openrouter"]) assert.equal(typeof core().registry.adapter(id, "probe").image, "function", id);
+});
+
+/* v2.233 · OpenRouter Image API (https://openrouter.ai/docs/features/multimodal/image-generation): POST /api/v1/images, never chat */
+test("A6 · OpenRouter: request shape on POST /api/v1/images, inline base64 + data URL parsed, a signed url never fetched", async () => {
+  const seen = [];
+  const mk = (answer) => OAI.create({ provider: { id: "openrouter", base: "https://openrouter.ai/api/v1" }, key: "sk-or-" + "r".repeat(40), referer: "https://mp.test",
+    fetchImpl: async (url, o) => { seen.push({ url: String(url), body: JSON.parse(o.body), headers: o.headers }); return typeof answer === "function" ? answer() : okJson(answer); } });
+  const a = mk({ created: 1, data: [{ b64_json: PNG64, media_type: "image/png" }], usage: { cost: 0.04 } });
+  assert.equal(a.imageModel, "openai/gpt-image-2");
+  const r = await a.image({ prompt: "  جبال عسير  " });
+  assert.equal(seen[0].url, "https://openrouter.ai/api/v1/images", "the dedicated Image API, not /chat/completions");
+  assert.deepEqual(seen[0].body, { model: "openai/gpt-image-2", prompt: "جبال عسير", aspect_ratio: "9:16", quality: "medium", output_format: "webp", n: 1 });
+  assert.equal("response_format" in seen[0].body, false, "omitted → inline base64 (documented default)");
+  assert.equal(seen[0].headers.Authorization, "Bearer sk-or-" + "r".repeat(40));
+  assert.equal(seen[0].headers["HTTP-Referer"], "https://mp.test"); assert.equal(seen[0].headers["X-Title"], "Mujtama Plus");
+  assert.deepEqual(r, { mime: "image/png", data: PNG64, model: "openai/gpt-image-2" });
+  await mk({ data: [{ b64_json: PNG64 }] }).image({ prompt: "x", size: "square" }); assert.equal(seen[1].body.aspect_ratio, "1:1");
+  const d = await mk({ data: [{ b64_json: "data:image/webp;base64," + PNG64 }] }).image({ prompt: "x" }); assert.equal(d.mime, "image/webp"); assert.equal(d.data, PNG64);
+  const u = await mk({ data: [{ url: "data:image/jpeg;base64," + PNG64 }] }).image({ prompt: "x" }); assert.equal(u.mime, "image/jpeg"); assert.equal(u.data, PNG64);
+  const n0 = seen.length; let code = "none";
+  try { await mk({ data: [{ url: "https://storage.googleapis.com/openrouter-generated-media-us/v1/x" }] }).image({ prompt: "x" }); } catch (e) { code = e.code; }
+  assert.equal(code, "provider_error"); assert.equal(seen.length, n0 + 1, "the signed https url is not fetched");
+  const w = await mk({ data: [{ b64_json: PNG64 }] }).image({ prompt: "x" }); assert.equal(w.mime, "image/webp", "no media_type → the requested webp");
+});
+test("A7 · OpenRouter billing errors: 402 credits → quota, 403 key limit → quota, 402 in-flight budget → rate, 401 → bad_key", async () => {
+  const mk = (status, body) => OAI.create({ provider: { id: "openrouter", base: "https://openrouter.ai/api/v1" }, key: "sk-or-" + "r".repeat(40), fetchImpl: async () => new Response(JSON.stringify(body), { status }) });
+  const code = async (a) => { try { await a.image({ prompt: "p" }); return "none"; } catch (e) { return e.code; } };
+  assert.equal(await code(mk(402, { error: { code: 402, message: "Insufficient credits", metadata: { limit_source: "openrouter_credits" } } })), "quota");
+  assert.equal(await code(mk(403, { error: { code: 403, message: "Key limit exceeded", metadata: { limit_source: "openrouter_key_limit" } } })), "quota");
+  assert.equal(await code(mk(403, { error: { code: 403, message: "Forbidden" } })), "permission");
+  assert.equal(await code(mk(402, { error: { code: 402, message: "Budget", metadata: { limit_source: "openrouter_in_flight_budget" } } })), "rate");
+  assert.equal(await code(mk(401, { error: { code: 401, message: "No auth credentials found" } })), "bad_key");
+  assert.equal(await code(mk(502, { error: { code: 502, message: "Generation failed" } })), "outage");
+  assert.equal(await code(mk(200, { error: { code: 402, message: "Insufficient credits" } })), "quota", "an error inside a 200 body");
 });
 
 /* ---------------- B · capabilities ---------------- */
-test("B · image_generation «supported» for OpenAI / Gemini / xAI only (ar + en note); effective ignores the chat model's own output", async () => {
+test("B · image_generation «supported» for OpenAI / Gemini / xAI / OpenRouter only (ar + en note); effective ignores the chat model's own output", async () => {
   const m = await member();
   const r = await m.req("GET", "/api/ai-core/capabilities"); assert.equal(r.status, 200, r.error);
   const by = Object.fromEntries(r.connectors.map((x) => [x.provider, x.features.image_generation]));
-  for (const id of ["openai", "gemini", "xai"]) { assert.equal(by[id].status, "supported", id); assert.equal(by[id].note.length, 2); assert.match(by[id].note[0], /خلفية/); }
-  for (const id of ["deepseek", "mistral", "groq", "openrouter", "anthropic", "chatgpt"]) assert.ok(["later", "unsupported"].includes(by[id].status), id);
+  for (const id of ["openai", "gemini", "xai", "openrouter"]) { assert.equal(by[id].status, "supported", id); assert.equal(by[id].note.length, 2); assert.match(by[id].note[0], /خلفية/); }
+  for (const id of ["deepseek", "mistral", "groq", "anthropic", "chatgpt"]) assert.ok(["later", "unsupported"].includes(by[id].status), id);
   const cid = await link(m, "openai");
   const c = await m.req("GET", `/api/ai-core/connections/${cid}/capabilities?model=gpt-6-luna`); assert.equal(c.status, 200, c.error);
   assert.equal(c.features.image_generation.effective, "supported", "the documented image model draws, not the text model");
@@ -143,22 +179,22 @@ test("C3 · Plus required (the existing AI rule) and no connection → no_ai_con
   const p = await gen(free, "مجرة بنفسجية"); assert.equal(p.status, 402); assert.equal(p.code, "plus_required");
   const m = await member();
   const r = await gen(m, "مجرة بنفسجية"); assert.equal(r.status, 409); assert.equal(r.code, "no_ai_connection"); assert.equal(r.href, "#/aihub");
-  assert.deepEqual(r.providers.map((x) => x.id).sort(), ["gemini", "openai", "xai"]);
+  assert.deepEqual(r.providers.map((x) => x.id).sort(), ["gemini", "openai", "openrouter", "xai"]);
   assert.equal(calls.length, 0);
 });
 test("C4 · a default connection that cannot draw images → image_unsupported naming the providers that work; never moved to another connection", async () => {
   const m = await member(); const ds = await link(m, "deepseek"); await link(m, "openai");
   await m.req("PUT", "/api/ai-core/defaults", { connectionId: ds });
   const r = await gen(m, "صحراء ونجوم"); assert.equal(r.status, 409); assert.equal(r.code, "image_unsupported");
-  assert.match(r.error, /DeepSeek/); assert.match(r.error, /OpenAI API/); assert.match(r.error, /Gemini/); assert.match(r.error, /Grok/);
+  assert.match(r.error, /DeepSeek/); assert.match(r.error, /OpenAI API/); assert.match(r.error, /Gemini/); assert.match(r.error, /Grok/); assert.match(r.error, /OpenRouter/);
   assert.equal(calls.length, 0, "the OpenAI connection is NOT used instead");
   const s = await m.req("GET", "/api/ai/background"); assert.equal(s.connection.provider, "deepseek"); assert.equal(s.connection.images, false);
 });
-test("C5 · success on OpenAI / Gemini / xAI: the provider gets the wallpaper brief + description; a portrait WebP ≤ 350 KB is stored under the member", async () => {
-  for (const pid of ["openai", "gemini", "xai"]) {
-    const m = await member(); await link(m, pid); calls.length = 0;
+test("C5 · success on OpenAI / Gemini / xAI / OpenRouter: the provider gets the wallpaper brief + description; a portrait WebP ≤ 350 KB is stored under the member", async () => {
+  for (const pid of ["openai", "gemini", "xai", "openrouter"]) {
+    const m = await member(); if (pid === "openrouter") await core().connections.insert(m.id, "openrouter", "oauth", "sk-or-" + "r".repeat(40)); else await link(m, pid); calls.length = 0;
     const r = await gen(m, "جبال عسير وقت الغروب"); assert.equal(r.status, 200, pid + ": " + r.error);
-    assert.equal(calls.length, 1, pid);
+    assert.equal(calls.length, 1, pid); if (pid === "openrouter") assert.equal(calls[0].url, "https://openrouter.ai/api/v1/images");
     const sent = pid === "gemini" ? calls[0].body.contents[0].parts[0].text : calls[0].body.prompt;
     assert.match(sent, /portrait \(9:16\) phone wallpaper/); assert.match(sent, /no text, letters/); assert.match(sent, /watermarks/); assert.ok(sent.endsWith("جبال عسير وقت الغروب"));
     assert.match(r.url, new RegExp(`^/media/pf-${m.id}-aibg-[0-9a-f]{12}\\.webp$`));
