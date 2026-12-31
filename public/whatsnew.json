@@ -1,5 +1,23 @@
 [
   {
+    "v": "2.232.2",
+    "date": "2026-12-31",
+    "ar": {
+      "title": "حماية أقوى لتسجيل الدخول بـ Pi",
+      "items": [
+        "تسجيل الدخول بحساب Pi صار يُقبل من التطبيق نفسه فقط، فما يقدر أي موقع ثاني يدخّلك بحساب غيرك",
+        "ربط حساب Pi يتم من الإعدادات فقط"
+      ]
+    },
+    "en": {
+      "title": "Stronger Pi sign-in protection",
+      "items": [
+        "Signing in with Pi is now accepted only from the app itself, so another site can't sign you in to someone else's account",
+        "Linking a Pi account is done from Settings only"
+      ]
+    }
+  },
+  {
     "v": "2.232.1",
     "date": "2026-12-30",
     "ar": {
