@@ -1,5 +1,25 @@
 [
   {
+    "v": "2.233.3",
+    "date": "2027-01-01",
+    "ar": {
+      "title": "إصلاح تفعيل Plus بعد الدفع",
+      "items": [
+        "لو وقّعت دفعة Plus في المحفظة وأكّدتها شبكة Pi، تتفعّل لك Plus حتى لو ظهر الإلغاء قبلها",
+        "ما نلغي أي دفعة صار لها معاملة على شبكة Pi؛ نكمّلها بدل ما نلغيها",
+        "الدفعات اللي ضاعت بهالطريقة تنصلح تلقائياً مرة وحدة عند التسوية"
+      ]
+    },
+    "en": {
+      "title": "Plus now activates after payment",
+      "items": [
+        "If you signed a Plus payment in your wallet and Pi confirmed it, Plus now activates even if a cancel showed up first",
+        "A payment that already has a transaction on the Pi network is never cancelled; it is completed instead",
+        "Payments lost this way are repaired automatically, once, by reconciliation"
+      ]
+    }
+  },
+  {
     "v": "2.233.2",
     "date": "2026-12-31",
     "ar": {
