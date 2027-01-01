@@ -1,5 +1,23 @@
 [
   {
+    "v": "2.233.4",
+    "date": "2027-01-01",
+    "ar": {
+      "title": "رسالة إلغاء الدفع صارت دقيقة",
+      "items": [
+        "لو ألغيت الدفع بعد ما وقّعته في المحفظة، ما نقول لك «لم يُخصم شيء»؛ نوضّح إن الدفعة قيد التأكيد على شبكة Pi وبتكتمل تلقائياً",
+        "لو ما قدرنا نتأكد من الإلغاء، نقول لك إننا بنراجع حالة الدفعة تلقائياً بدل ما نأكد إنه ما انخصم شيء"
+      ]
+    },
+    "en": {
+      "title": "Accurate message when you cancel a payment",
+      "items": [
+        "If you cancel after signing in your wallet, we no longer say nothing was charged; we tell you the payment is being confirmed on the Pi blockchain and will complete automatically",
+        "If we can't confirm the cancel, we say we'll check the payment's status automatically instead of claiming nothing was charged"
+      ]
+    }
+  },
+  {
     "v": "2.233.3",
     "date": "2027-01-01",
     "ar": {

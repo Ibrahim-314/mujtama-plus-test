@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.233.4 — 2027-01-01 (honest message after a refused Pi cancel; draft PR, not merged, not deployed)
+- Client only (pi-ui.js + English strings). No server change, no migration, no new dependency, no env change. No change to prices, memberships/tiers, AI Core or MJT.
+- `MPPi.pay()` now waits for `POST /api/pi/payments/cancel` before telling the member anything: 200 → unchanged «أُلغيت عملية الدفع، لم يُخصم شيء.»; 409 (Pi already has a txid, refused since 2.233.3) → pending error `pi_tx_in_flight` «الدفعة قيد التأكيد على شبكة Pi وستكتمل تلقائياً، وستجد نتيجتها في سجل مدفوعاتك.» with no "nothing charged" claim; any other failure → `pi_cancel_unconfirmed` «تعذّر التأكد من إلغاء الدفعة. سنراجع حالتها تلقائياً ونحدّثها في سجل مدفوعاتك.». `onError` with a refused cancel also reports the pending message.
+- Unified pay button: pending → «قيد التحقق» state with a receipt link (button stays disabled); unconfirmed → neutral note. Purpose screens (tips, paid posts, market, cart, ads, Plus) already gate «لم يُخصم شيء» on `e.cancelled`, so they now show the new message through their usual error path.
+- Tests: tests/unit/pi-cancel-message-v2233-4.test.js.
+
 ## 2.233.3 — 2027-01-01 (Plus payment lost after a local cancel; draft PR, not merged, not deployed)
 - No migration, no new dependency, no env change. No change to prices, memberships/tiers, AI Core, MJT or the client.
 - pi.js `cancel`: a local cancel is refused (409) whenever Pi reports ANY txid for the payment (verified or not), for every payment purpose. Pi's guidance: cancel only a payment not linked with a blockchain transaction; otherwise complete it.

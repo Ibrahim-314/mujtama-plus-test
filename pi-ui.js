@@ -105,6 +105,8 @@
   };
 
   /* ---------- payment flow ---------- */
+  const PAY_PENDING = "الدفعة قيد التأكيد على شبكة Pi وستكتمل تلقائياً، وستجد نتيجتها في سجل مدفوعاتك.";
+  const PAY_UNSURE = "تعذّر التأكد من إلغاء الدفعة. سنراجع حالتها تلقائياً ونحدّثها في سجل مدفوعاتك.";
   let authed = false;
   async function pay({ amount, memo, purpose: pp, refId = null, intent: mkIntent = null }) { // mkIntent: feature intent endpoint (tips/support) → pi intent
     const av = await availability(); if (!av.ok) throw new Error(av.reason);
@@ -115,7 +117,13 @@
     const intent = mkIntent ? await mkIntent() : await api("POST", "/api/pi/payments", { amount: n, memo, purpose: pp, refId });
     return new Promise((resolve, reject) => {
       let pid = null;
-      const cancel = (id) => api("POST", "/api/pi/payments/cancel", (id || pid) ? { paymentId: id || pid } : { intentId: intent.id }).catch(() => { });
+      // v2.233.4: what the member is told follows the server's cancel answer. Only an accepted cancel means nothing was charged;
+      // a 409 means Pi already holds a blockchain transaction (refused since v2.233.3), so the payment is still being confirmed.
+      const cancel = (id) => api("POST", "/api/pi/payments/cancel", (id || pid) ? { paymentId: id || pid } : { intentId: intent.id })
+        .then(() => "cancelled", (e) => (e?.status === 409 ? "in_flight" : "unknown"));
+      const notCancelled = (r) => r === "in_flight"
+        ? Object.assign(new Error(PAY_PENDING), { code: "pi_tx_in_flight", pending: true, intentId: intent.id })
+        : Object.assign(new Error(PAY_UNSURE), { code: "pi_cancel_unconfirmed", intentId: intent.id });
       const complete = async (id, txid, tries = 0) => {
         try { return await api("POST", "/api/pi/payments/complete", { paymentId: id, txid }); }
         catch (e) { if (e.code === "pi_unverified" && tries < 3) { await new Promise(r => setTimeout(r, (MPPi._retryMs ?? 2500) * (tries + 1))); return complete(id, txid, tries + 1); } throw e; }
@@ -126,8 +134,8 @@
           pid = id; const go = (n) => api("POST", "/api/pi/payments/approve", { paymentId: id }).catch((e) => n < 2 && !(e?.status >= 400 && e?.status < 500 && e?.status !== 429) ? new Promise(r => setTimeout(r, (MPPi._retryMs ?? 2500) * (n + 1))).then(() => go(n + 1)) : (cancel(id), reject(e)));
           go(0); },
         onReadyForServerCompletion: (id, txid) => { pid = id; complete(id, txid).then((r) => resolve({ ...(r || {}), id: intent.id, paymentId: id, txid }), (e) => reject(Object.assign(e, { paid: true, intentId: intent.id }))); },
-        onCancel: (id) => { cancel(id); reject(Object.assign(new Error("أُلغيت عملية الدفع."), { cancelled: true })); },
-        onError: (err, p) => { cancel(p?.identifier); reject(new Error("تعذّرت عملية الدفع" + (err?.message ? ": " + err.message : "."))); }
+        onCancel: (id) => { cancel(id).then((r) => reject(r === "cancelled" ? Object.assign(new Error("أُلغيت عملية الدفع."), { cancelled: true }) : notCancelled(r))); },
+        onError: (err, p) => { cancel(p?.identifier).then((r) => reject(r === "in_flight" ? notCancelled(r) : new Error("تعذّرت عملية الدفع" + (err?.message ? ": " + err.message : ".")))); }
       });
     });
   }
@@ -158,6 +166,8 @@
         toast("تمّ الدفع بعملة Pi"); opts.onDone?.(r);
       } catch (e) {
         if (e.cancelled) set("idle", "أُلغيت عملية الدفع، لم يُخصم شيء.");
+        else if (e.pending) set("done", friendly(e) + ` <a href="#/receipt/${encodeURIComponent(e.intentId)}" data-pi-rc>الإيصال</a>`, "", "قيد التحقق");
+        else if (e.code === "pi_cancel_unconfirmed") set("idle", friendly(e));
         else if (e.paid && e.code === "pi_unverified") set("done", friendly(e) + ` <a href="#/receipt/${encodeURIComponent(e.intentId)}" data-pi-rc>الإيصال</a>`, "", "قيد التحقق");
         else set("error", friendly(e), "err", "إعادة المحاولة");
         opts.onError?.(e);
