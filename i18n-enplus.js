@@ -393,6 +393,8 @@
 "تم تمويل الحملة": "Campaign funded",
 ". يمكن تمويل الحملة فور تفعيلها.": ". The campaign can be funded once it’s activated.",
 "أُلغيت عملية الدفع، لم يُخصم شيء.": "Payment canceled, nothing was charged.",
+"الدفعة قيد التأكيد على شبكة Pi وستكتمل تلقائياً، وستجد نتيجتها في سجل مدفوعاتك.": "Your payment is being confirmed on the Pi blockchain and will complete automatically. You’ll find the result in your payment history.",
+"تعذّر التأكد من إلغاء الدفعة. سنراجع حالتها تلقائياً ونحدّثها في سجل مدفوعاتك.": "We couldn’t confirm the payment was canceled. We’ll check its status automatically and update it in your payment history.",
 "إظهار إعلانات": "Show Ads from",
 "لم تُخفِ أي معلن.": "You haven’t hidden any advertisers.",
 "فُعّلت الإعلانات حسب الاهتمامات": "Interest-based ads turned on",
