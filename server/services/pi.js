@@ -462,7 +462,9 @@ module.exports = (ctx, opts = {}) => {
     if (tx.status !== "created" && tx.status !== "approved") throw E.conflict("لا يمكن إلغاء هذه الدفعة (" + tx.status + ")");
     if (tx.payment_id) {
       const p = await getPayment(tx.payment_id, { allowMissing: true });
-      if (p && verifiedTxid(p)) throw E.conflict("وصلت المعاملة إلى شبكة Pi؛ لا يمكن إلغاؤها الآن");
+      // v2.233.3: any txid (even not yet verified) means the wallet signed and funds may have moved. Pi's own guidance: cancel
+      // only payments not linked with a blockchain transaction, otherwise complete them. Applies to every payment purpose.
+      if (p && (verifiedTxid(p) || p.transaction?.txid)) throw E.conflict("وصلت المعاملة إلى شبكة Pi؛ لا يمكن إلغاؤها الآن");
       if (p && !piCancelled(p) && !p.status?.developer_completed) await postPayment(tx.payment_id, "cancel").catch(() => null);
     }
     await move(tx, "cancelled", ["created", "approved"], "client");
@@ -481,6 +483,7 @@ module.exports = (ctx, opts = {}) => {
     if (tx.status === "completed" || tx.status === "refunded") return { ok: true, id: tx.id, status: tx.status, txid: tx.txid || null };
     const v = verifiedTxid(p);
     if (tx.status === "cancelled" && v && p.status?.developer_completed) {
+      const bad = mismatch(p, tx, l); if (bad) throw E.conflict(MISMATCH_MSG[bad]); // v2.233.3: owner/amount before repairing a local cancel
       tx = await finish(tx, p, v, "incomplete");
       return { ok: true, id: tx.id, status: tx.status, txid: tx.txid || v };
     }
@@ -564,7 +567,7 @@ module.exports = (ctx, opts = {}) => {
       const runId = id("pirc"), started = now();
       await db.run("INSERT INTO pi_reconciliation(id,date,kind,by_user,status,started_at) VALUES($1,$2,$3,$4,'running',$5)", [runId, date, trigger, by, started]);
       const [from, to] = dayRange(date);
-      const rows = await db.all("SELECT * FROM pi_transactions WHERE payment_id IS NOT NULL AND direction='out' AND ((created_at >= $1 AND created_at < $2) OR (status IN ('created','approved') AND created_at < $2) OR (status='completed' AND purpose='ai' AND created_at < $2 AND EXISTS (SELECT 1 FROM ai_payments a WHERE a.intent_id=pi_transactions.id AND a.status='pending')) OR (status='completed' AND purpose='market' AND created_at < $2 AND EXISTS (SELECT 1 FROM market_orders o LEFT JOIN market_escrow e ON e.order_id=o.id WHERE o.intent_id=pi_transactions.id AND o.status IN ('pending_payment','cancelled') AND e.order_id IS NULL))) ORDER BY created_at", [from, to]);
+      const rows = await db.all("SELECT * FROM pi_transactions WHERE payment_id IS NOT NULL AND direction='out' AND ((created_at >= $1 AND created_at < $2) OR (status IN ('created','approved') AND created_at < $2) OR (status='completed' AND purpose='ai' AND created_at < $2 AND EXISTS (SELECT 1 FROM ai_payments a WHERE a.intent_id=pi_transactions.id AND a.status IN ('pending','cancelled'))) OR (status='completed' AND purpose='market' AND created_at < $2 AND EXISTS (SELECT 1 FROM market_orders o LEFT JOIN market_escrow e ON e.order_id=o.id WHERE o.intent_id=pi_transactions.id AND o.status IN ('pending_payment','cancelled') AND e.order_id IS NULL))) ORDER BY created_at", [from, to]);
       let checked = 0, matched = 0, fixed = 0; const mismatched = [];
       // REPO-P1.3: an administrator's run is staff on each payment's account; the job's run is system "pi.reconcile"
       const runBy = (t) => (staffBy ? ACT.staff(staffBy, t.user_id) : ACT.system(PI_SYSTEM.reconcile, t.user_id, { via: "job" }));
@@ -627,7 +630,7 @@ module.exports = (ctx, opts = {}) => {
   async function replayMissingCompletion(t) {
     let pending = false;
     if (t.purpose === "ai") {
-      pending = !!(await db.get("SELECT id FROM ai_payments WHERE intent_id=$1 AND status='pending'", [t.id]));
+      pending = !!(await db.get("SELECT id FROM ai_payments WHERE intent_id=$1 AND status IN ('pending','cancelled')", [t.id])); // v2.233.3: a local cancel lost a Pi-verified completion
     } else if (t.purpose === "market") {
       pending = !!(await db.get("SELECT o.id FROM market_orders o LEFT JOIN market_escrow e ON e.order_id=o.id WHERE o.intent_id=$1 AND o.status IN ('pending_payment','cancelled') AND e.order_id IS NULL", [t.id]));
     }

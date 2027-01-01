@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.233.3 — 2027-01-01 (Plus payment lost after a local cancel; draft PR, not merged, not deployed)
+- No migration, no new dependency, no env change. No change to prices, memberships/tiers, AI Core, MJT or the client.
+- pi.js `cancel`: a local cancel is refused (409) whenever Pi reports ANY txid for the payment (verified or not), for every payment purpose. Pi's guidance: cancel only a payment not linked with a blockchain transaction; otherwise complete it.
+- ai.js `onCompleted`: a Plus payment is activated from `pending` OR `cancelled`, only when its own `pi_transactions` row is `completed` with a txid, purpose `ai`, same user — checked in the same conditional UPDATE (SQLite + PostgreSQL). Repeats never extend twice (one `ai:pay:<id>` journal).
+- pi.js `incomplete` (sign-in recovery): owner/amount are checked before repairing a locally cancelled payment.
+- pi.js reconciliation + completion replay: Plus `ai_payments` in `pending` OR `cancelled` are picked up, so an already-lost record is repaired once.
+- Tests: server/test/plus-pay-cancel-after-sign-v2233-3.test.js (Pi stub refuses /cancel once a transaction exists).
+
 ## Unreleased — security phase 1 (branch fix/phase2-security-v2214; not merged, not deployed)
 - No change to Pi Payments, prices, escrow, memberships, the MJT ledger, stock or orders. **No migration**, no new dependency.
 - **New env for production:** `WEBHOOK_SECRET_KEY` (32 bytes, base64url/base64/hex; or `WEBHOOK_SECRET_KEY_FILE`; rotation via `WEBHOOK_SECRET_KEY_PREVIOUS`). Without it, in production, webhook registration answers 503 and deliveries are refused (never sent unsigned or in clear). `PUBLIC_ORIGIN` (https origin, no path) is now **required in production** for reset/verify mails: without it `/api/auth/forgot` answers 503 `origin_not_configured` instead of trusting the request Host.

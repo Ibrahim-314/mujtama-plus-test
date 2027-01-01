@@ -160,7 +160,12 @@ module.exports = (ctx, opts = {}) => {
     if (e.amount !== undefined && Math.abs(toUnits(e.amount) - Number(p.amount)) > 1) { logger.warn?.("ai amount mismatch; not activated", { payment: p.id }); return; }
     const plan = await planById(p.plan_id); if (!plan) return;
     const out = await db.tx(async (t) => {
-      const r = await t.run("UPDATE ai_payments SET status='completed', completed_at=$1, period=$2 WHERE id=$3 AND status='pending'", [nowIso(), periodOf(), p.id]);
+      // v2.233.3: a Plus payment cancelled locally (client onCancel/onError after the wallet signed) is still activated when Pi
+      // later confirms it, but only from a Pi-verified completion of this same user's "ai" payment. Check + update are one
+      // conditional statement (atomic on SQLite and PG); the status guard keeps repeats idempotent (never a second extension).
+      const r = await t.run("UPDATE ai_payments SET status='completed', completed_at=$1, period=$2 WHERE id=$3 AND status IN ('pending','cancelled')"
+        + " AND EXISTS (SELECT 1 FROM pi_transactions x WHERE x.id=ai_payments.intent_id AND x.status='completed' AND x.txid IS NOT NULL AND x.txid<>'' AND x.purpose='ai' AND x.user_id=ai_payments.user_id)",
+        [nowIso(), periodOf(), p.id]);
       if (!r.changes) return null;
       const x = await extend(t, p.user_id, plan, Number(plan.period_days) || cfg.periodDays, "pi");
       await t.run("UPDATE ai_payments SET subscription_id=$1, period_start=$2, period_end=$3 WHERE id=$4", [x.sub.id, new Date(x.from).toISOString(), new Date(x.end).toISOString(), p.id]);
