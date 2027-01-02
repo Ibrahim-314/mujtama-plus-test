@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.234.1 — 2027-01-02 (an image refusal no longer disables the AI connection; not merged, not deployed)
+- No migration, no new dependency, no env change. No change to prices, memberships or MJT.
+- AI background: a `quota` refusal from the image model is recorded (last error + usage) but no longer sets the connection to `quota`, so chat keeps working. Chat and «test connection» still mark an exhausted account.
+- Background picker: shows the server's explanation and remedy for `quota` instead of a generic line; `Remote.api` keeps `remedy` on errors.
+- Tests: tests/unit/ai-image-quota-message-v2234-1.test.js; server/test/ai-background-v2233.test.js C6b now expects the connection to stay `active`.
+
 ## 2.234.0 — 2027-01-02 (M1: MJT paused via a code flag; draft PR, not merged, not deployed)
 - The switch is `mjt.pause.on` in server/config/app-defaults.js (ships `true`). Not an env variable (no Render change) and not a DB row (the live DB can be wiped; `ensureSources()` rewrote rows at boot). Resume = set `on: false` in a PR. Tests inject it with `createApp({ mjtPause })`. New module server/lib/mjt-pause.js. No migration, no new dependency, no env change. No change to Pi Payments, prices, memberships/Plus.
 - While paused nothing is deleted or zeroed; balances, ledger, reward journal, mining sessions, held rewards, held transfers and entitlements are kept; reads (wallet, history, verify) stay open. Every refused write answers 409 `mjt_paused` with «مجتمع كوين موقوف مؤقتاً — رصيدك وسجلك وكل حقوقك محفوظة كما هي…».

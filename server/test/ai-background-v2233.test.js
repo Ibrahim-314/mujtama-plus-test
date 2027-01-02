@@ -251,7 +251,8 @@ test("C6b · Gemini on a free-tier key (Nano Banana 3 is Paid Tier only) → 402
     assert.equal(r.href, "https://aistudio.google.com/billing");
     assert.doesNotMatch(JSON.stringify(r), /exceeded your current quota|free_tier_requests|not eligible/);
     assert.equal(calls.length, 1); assert.equal(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent");
-    const c = await db().get("SELECT status FROM ai_provider_connections WHERE user_id=$1", [m.id]); assert.equal(c.status, "quota");
+    // v2.234.1: an image refusal must not disable the connection — chat on the same free-tier key still works
+    const c = await db().get("SELECT status, last_error_code FROM ai_provider_connections WHERE user_id=$1", [m.id]); assert.equal(c.status, "active"); assert.equal(c.last_error_code, "quota");
     const u = await db().get("SELECT status, model_key FROM ai_usage_records WHERE user_id=$1", [m.id]); assert.notEqual(u.status, "ok");
     assert.equal((await m.req("GET", "/api/ai/background")).used, 0);
   }
