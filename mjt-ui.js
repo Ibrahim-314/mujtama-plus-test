@@ -30,7 +30,7 @@
   const STAGE = "رصيد مكافآت داخل التطبيق — بلا قيمة نقدية، ولا يُشترى ولا يُباع ولا يُسحب.";
   const ST_CLS = { posted: "ok", pending: "warn", rejected: "bad" };
   /* v2.234.0 (M1): MJT paused (server/config/app-defaults.js mjt.pause) — the balance and history stay visible, nothing moves */
-  const pauseNote = (p) => (p && p.paused ? `<p class="notice warn mj-pause" role="status">${ic("lock")}<span><b>موقوف مؤقتاً — رصيدك محفوظ.</b> <span>${h(p.message || "")}</span></span></p>` : "");
+  const pauseNote = (p) => (p && p.paused ? `<p class="notice warn mj-pause" role="status">${ic("lock")}<span><b>موقوف مؤقتاً — رصيدك محفوظ.</b> <span>سجلك وكل حقوقك محفوظة كما هي، ولا كسب ولا صرف ولا تحويل حتى ينتهي الإيقاف.</span></span></p>` : "");
   const links = () => `<nav class="mj-links" aria-label="روابط مجتمع كوين"><a class="btn outline sm" href="#/mjt/earn">${ic("award")}كيف أكسب</a><a class="btn outline sm" href="#/mjt/services">${ic("bag")}خدمات مجتمع كوين</a><a class="btn outline sm" href="#/mjt/terms">${ic("doc")}الشروط</a></nav>`;
 
   /* ---------- #/mjt ---------- */
