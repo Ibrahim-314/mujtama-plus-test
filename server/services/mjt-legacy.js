@@ -32,16 +32,24 @@ const KEYS = PATHS.map((p) => p.key);
 const MEMBER_KEYS = ["transfers", "tips", "mining", "checkin"]; // the flags a member's UI reads
 const CODE = "mjt_legacy_disabled";
 
-/** @param {any} _ctx */
-module.exports = (_ctx) => {
-  const on = (key) => DEF.mjt.legacy[key] !== false;
+/** @param {any} ctx */
+module.exports = (ctx) => {
+  /* v2.234.0 (M1): while MJT is paused (app-defaults mjt.pause, server/lib/mjt-pause.js) every legacy path is off and its refusal
+   * is the pause message (409 mjt_paused) — mining.start, checkin, transfers, tips, conversion, pointRewards, ownerGrant and
+   * communityRewards all read this one answer. Nothing is deleted; flipping the pause off restores every path as it was. */
+  const P = () => ctx?.mjtPause;
+  const paused = () => !!P()?.on();
+  const on = (key) => !paused() && DEF.mjt.legacy[key] !== false;
   async function isOn(key) { return KEYS.includes(key) ? on(key) : false; }
   async function flags(keys = KEYS) { const out = {}; for (const k of keys) out[k] = await isOn(k); return out; }
   const label = (key) => PATHS.find((p) => p.key === key) || { ar: key, en: key };
-  const note = (key) => `«${label(key).ar}» غير متاح`;
-  function error(key) { return Object.assign(new HttpError(409, note(key), CODE), { details: { path: key, messageEn: `${label(key).en} is not available` } }); }
+  const note = (key) => (paused() ? P().MESSAGE : `«${label(key).ar}» غير متاح`);
+  function error(key) {
+    if (paused()) { const e = P().error(label(key).ar); e.details = { ...(e.details || {}), path: key }; return e; }
+    return Object.assign(new HttpError(409, note(key), CODE), { details: { path: key, messageEn: `${label(key).en} is not available` } });
+  }
   async function guard(key) { if (!(await isOn(key))) throw error(key); }
-  async function state() { return { paths: PATHS.map((p) => ({ key: p.key, label: p.ar, labelEn: p.en, subs: p.subs, stored: on(p.key), enabled: on(p.key) })), fixed: FIXED.map((p) => ({ key: p.key, label: p.ar, labelEn: p.en, subs: p.subs, enabled: false, fixed: true })), updatedAt: null, note: "كل المسارات تعمل تلقائياً — لا مفاتيح إدارية (v2.167)." }; }
+  async function state() { return { paths: PATHS.map((p) => ({ key: p.key, label: p.ar, labelEn: p.en, subs: p.subs, stored: DEF.mjt.legacy[p.key] !== false, enabled: on(p.key) })), fixed: FIXED.map((p) => ({ key: p.key, label: p.ar, labelEn: p.en, subs: p.subs, enabled: false, fixed: true })), updatedAt: null, note: paused() ? P().MESSAGE : "كل المسارات تعمل تلقائياً — لا مفاتيح إدارية (v2.167).", paused: paused() }; }
   return { PATHS, FIXED, KEYS, MEMBER_KEYS, CODE, isOn, flags, guard, error, note, state, invalidate: () => {} };
 };
 module.exports.PATHS = PATHS;

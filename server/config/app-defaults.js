@@ -42,6 +42,13 @@ const D = {
 
   /* ---------- مجتمع كوين (MJT): internal rewards balance, testnet app, no cash value ---------- */
   mjt: {
+    /** v2.234.0 (M1) — «إيقاف مجتمع كوين مؤقتاً» (owner decision 2027-01-02). While on: no MJT balance moves at all — no earning
+     *  (events are dropped, not accrued), no spending / purchases / «تقدير», no transfers or tips, mining claims wait, held
+     *  rewards and held transfers are not released or cancelled (their 72 h / 14-day clocks do not run). Nothing is deleted or
+     *  zeroed; reads stay open; entitlements already owned keep working until they expire. Resume = set on:false in a PR.
+     *  `since` is informational only (the day the owner decided); pause time is measured from the windows the server records
+     *  (server/lib/mjt-pause.js). */
+    pause: { on: true, since: "2027-01-02" },
     /** legacy paths: every one stays ON (owner: hide nothing). Mining and the daily sign-in reward are counted inside the
      *  overall caps and pass the identity checks (v2.167). Buy-MJT-with-Pi stays as it is (501). */
     legacy: { transfers: true, tips: true, mining: true, checkin: true, conversion: true, pointRewards: true, ownerGrant: true, communityRewards: true },

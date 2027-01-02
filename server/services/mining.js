@@ -38,6 +38,10 @@ module.exports = (ctx, opts = {}) => {
   /* v2.163 legacy switches (services/mjt-legacy.js, default ON): mining → no NEW session; checkin → no new +1 MJT.
    * A session started before the switch can still be claimed (its amount was fixed at start; nothing is lost). */
   const legacyOn = async (k) => { const l = ctx.services.mjtLegacy; return l ? l.isOn(k) : true; };
+  /* v2.234.0 (M1) pause (server/lib/mjt-pause.js): a finished session is NOT claimed while paused — the claim answers 409
+   * mjt_paused and the session stays 'active' with the amount fixed at its start, so it pays exactly that after the pause.
+   * No new session starts (the legacy guard answers the pause message) and the daily sign-in reward is not earned (dropped). */
+  const paused = () => !!ctx.mjtPause?.on();
 
   async function settings() { return { ...DEFAULTS }; } // v2.167: fixed (app-defaults)
   const SF = () => ctx.services.mjtSafety, RW = () => ctx.services.mjtRewards;
@@ -83,6 +87,7 @@ module.exports = (ctx, opts = {}) => {
   }
 
   async function claim(user) {
+    if (paused()) throw ctx.mjtPause.error("استلام التعدين");
     const s = await active(user.id);
     if (!s) throw fail(409, "no_session", "لا يوجد تعدين نشط");
     if (Date.parse(s.ends_at) > clock().getTime()) throw fail(409, "not_ready", "لم تكتمل دورة التعدين بعد");
@@ -112,6 +117,8 @@ module.exports = (ctx, opts = {}) => {
   async function checkin(user) {
     const S = await settings();
     if (!S.checkinOn) return { credited: false, reason: "off", state: await checkinState(user.id) };
+    // v2.234.0 (M1): the client asks once a day on its own (sync.js) — a quiet answer, nothing written, nothing earned
+    if (paused()) return { credited: false, reason: "mjt_paused", paused: true, note: ctx.mjtPause.MESSAGE, amount: format(S.checkin), state: await checkinState(user.id) };
     if (!(await legacyOn("checkin"))) throw ctx.services.mjtLegacy.error("checkin");
     const d = day(), acc = userAcc(user.id);
     if (await db.get("SELECT 1 x FROM mjt_checkins WHERE user_id=$1 AND day=$2", [user.id, d])) return { credited: false, reason: "done", amount: format(S.checkin), state: await checkinState(user.id) };
@@ -166,7 +173,8 @@ module.exports = (ctx, opts = {}) => {
       session: sessionOut(s, now), balance: format(w.balance), frozen: w.status !== "active",
       totals: { mined: format(tot?.s || 0), sessions: Number(tot?.n || 0), streak: streakOf(days, day()) },
       recent: recent.map((r) => ({ amount: format(r.amount), startedAt: r.started_at, claimedAt: r.claimed_at })),
-      checkin: await checkinState(user.id)
+      checkin: await checkinState(user.id),
+      pause: ctx.mjtPause?.info() || { paused: false } // v2.234.0 (M1): a paused session shows as waiting, its amount kept
     };
   }
 

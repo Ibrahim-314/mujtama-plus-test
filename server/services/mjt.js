@@ -45,6 +45,7 @@ function forAccount(actor, accountId) {
   return actor;
 }
 const DEF = require("../config/app-defaults");
+const PAUSE = require("../lib/mjt-pause");
 
 const DAY = 864e5, HOUR = 3600e3;
 const RATE = UNIT; // minor units per contribution point: 1 point = 1 MJT
@@ -74,7 +75,9 @@ module.exports = (ctx, opts = {}) => {
   const parse = (v, d) => { if (v && typeof v === "object") return v; try { return JSON.parse(v) ?? d; } catch { return d; } };
   const int = (v, d, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
   const linked = () => opts.linkPoints !== false;
-  const led = L.createMjtLedger(db, { now: nowIso });
+  const PZ = () => ctx.mjtPause; // v2.234.0 (M1): the MJT pause (server/lib/mjt-pause.js); absent in old unit wiring → never paused
+  const paused = () => !!PZ()?.on();
+  const led = L.createMjtLedger(db, { now: nowIso, paused, pauseError: () => PZ().error() });
   const notify = async (uid, kind, o) => { try { await ctx.services.notify?.notify(uid, kind, o); } catch { /* best effort */ } };
   const minorSet = async (ids) => { try { return (await ctx.services.minors?.minorIds?.(ids)) || new Set(); } catch (e) { return failClosed("minor")(e); } };
   const isMinor = async (uid) => (await minorSet([uid])).has(uid);
@@ -129,12 +132,20 @@ module.exports = (ctx, opts = {}) => {
   async function onAward(a) {
     if (!linked() || !a || !EARN_KINDS.includes(a.kind) || !(Number(a.points) > 0) || a.status === "reversed") return { minted: false, reason: "not_eligible" };
     if (a.created_at < (await launchAt())) return { minted: false, reason: "before_launch" }; // the conversion covers it
+    /* v2.234.0 (M1) pause: an award made WHILE paused is dropped for good (link 'skipped', reason mjt_paused — owner: no new MJT is
+     * earned during the pause). An award from BEFORE the pause is left untouched (no link) so reconcile() pays it after the pause. */
+    let pauseDrop = false;
+    if (paused()) {
+      const since = PAUSE.openSince(await PAUSE.observe(db, true, nowIso()));
+      if (!since || String(a.created_at) < since) return { minted: false, reason: "mjt_paused_deferred" };
+      pauseDrop = true;
+    }
     const S = await settings(), uid = a.user_id, acc = userAcc(uid), lgOn = await legacyOn("pointRewards"); // v2.163: read before the transaction
     return db.tx(async (t) => {
       const w = (await led.lock(t, [acc])).get(acc), at = nowIso(), lid = id("ml");
       const ins = await t.run("INSERT INTO mjt_point_links(id,award_id,user_id,pts,amount,clawed,source,tx_id,status,created_at,updated_at) VALUES($1,$2,$3,$4,0,0,'reward',NULL,'pending',$5,$5) ON CONFLICT DO NOTHING", [lid, a.id, uid, Number(a.points), at]);
       if (!ins.changes) return { minted: false, reason: "duplicate" };
-      const why = !S.rewards.enabled ? "rewards_off" : !lgOn ? "legacy_off" : w.status !== "active" ? "frozen" : null;
+      const why = pauseDrop || paused() ? "mjt_paused" : !S.rewards.enabled ? "rewards_off" : !lgOn ? "legacy_off" : w.status !== "active" ? "frozen" : null;
       if (why) { await t.run("UPDATE mjt_point_links SET status='skipped', updated_at=$1 WHERE id=$2", [at, lid]); return { minted: false, reason: why }; }
       const room = Math.max(0, S.rewards.dailyCap - (await earnedToday(uid, t)));
       const amount = Math.min(Number(a.points) * RATE, room);
@@ -147,6 +158,7 @@ module.exports = (ctx, opts = {}) => {
   /** the award behind a live link was reversed (content removed / staff): burn what was minted for it, never below 0 */
   async function onAwardReversed(awardId) {
     if (!linked()) return { clawed: 0 };
+    if (paused()) return { clawed: 0, deferred: "mjt_paused" }; // v2.234.0 (M1): no balance moves while paused — the link stays 'active' and reconcile() claws it back after the pause
     const l0 = await db.get("SELECT * FROM mjt_point_links WHERE award_id=$1 AND status='active'", [String(awardId)]);
     if (!l0 || !(Number(l0.amount) > 0)) return { clawed: 0 };
     const acc = userAcc(l0.user_id);
@@ -165,6 +177,7 @@ module.exports = (ctx, opts = {}) => {
   const reconcile = () => (reconciling ||= (async () => {
     const out = { minted: 0, clawed: 0, skipped: 0 };
     if (!linked()) return out;
+    if (paused()) return { ...out, paused: true }; // v2.234.0 (M1): nothing is minted, skipped or clawed while paused (pre-pause rights are paid after it)
     const L0 = await launchAt();
     const missing = await db.all(`SELECT a.* FROM points_awards a WHERE a.status='active' AND a.points > 0 AND a.kind IN (${EARN_KINDS.map((k) => `'${k}'`).join(",")}) AND a.created_at >= $1
       AND NOT EXISTS (SELECT 1 FROM mjt_point_links l WHERE l.award_id=a.id AND l.status <> 'rolled_back') ORDER BY a.created_at LIMIT 500`, [L0]);
@@ -205,6 +218,7 @@ module.exports = (ctx, opts = {}) => {
   class Empty extends Error { }
   /** apply: one DB transaction for the whole run. Idempotent: users already converted (or awards already linked) are skipped. */
   async function convert(actorId = "system") {
+    if (paused()) { if (actorId === "system") return { applied: false, reason: "mjt_paused" }; throw PZ().error("تحويل نقاط المساهمة"); } // v2.234.0 (M1): runs at the first boot after the pause
     if (!(await legacyOn("conversion"))) { if (actorId === "system") return { applied: false, reason: "legacy_off" }; throw LG().error("conversion"); } // v2.163: rollback / dry run stay available
     const cutoff = await launchAt(), bid = id("mb");
     try {
@@ -246,6 +260,7 @@ module.exports = (ctx, opts = {}) => {
   async function rollback(batchId, actorId, { dryRun = false } = {}) {
     const b = await db.get("SELECT * FROM mjt_conversion_batches WHERE id=$1", [String(batchId).slice(0, 64)]); if (!b) throw E.nf();
     if (b.status !== "applied") throw fail(409, "already_rolled_back", "أُلغي هذا التحويل من قبل");
+    if (!dryRun && paused()) throw PZ().error("إلغاء تحويل النقاط"); // v2.234.0 (M1)
     const run = async (t) => {
       const convs = await t.all("SELECT * FROM mjt_conversions WHERE batch_id=$1 AND status='applied' ORDER BY user_id", [b.id]);
       const locks = dryRun ? new Map(await Promise.all(convs.map(async (c) => [userAcc(c.user_id), await walletOf(c.user_id, t)]))) : await led.lock(t, convs.map((c) => userAcc(c.user_id)));
@@ -362,6 +377,7 @@ module.exports = (ctx, opts = {}) => {
   /** v2.165: post a transfer an admin approved from the review queue (services/mjt-safety.js). Same ledger entry and
    *  idempotency key as the member's original request; re-checks the wallets at approval time (409 → the hold stays pending). */
   async function executeHold(h) {
+    if (paused()) throw PZ().error("إرسال تحويل محجوز"); // v2.234.0 (M1): the hold stays pending, nothing moves
     const from = userAcc(h.from_id), to = userAcc(h.to_id), amount = Number(h.amount);
     const r = await db.tx(async (t) => {
       const w = await led.lock(t, [from, to]);
@@ -472,11 +488,13 @@ module.exports = (ctx, opts = {}) => {
   /* ---------- internal spend / refund (store integration point for a later stage) ---------- */
   async function spend(uid, units, { ikey, refType = "purchase", refId = null, memo = null, to = SYS.treasury, actor } = {}) {
     if (!ikey) throw new Error("MJT spend: ikey required");
+    if (paused()) throw PZ().error("استخدام الرصيد"); // v2.234.0 (M1)
     const acc = userAcc(uid), who = forAccount(actor, uid);
     return db.tx(async (t) => { await led.lock(t, [acc]); return led.post(t, { ikey: "spend:" + ikey, kind: "spend", ...(who ? { actor: who } : {}), userId: uid, refType, refId, memo, lines: [{ account: acc, amount: -units }, { account: to, amount: units }] }); });
   }
   async function refund(spendTxId, { ikey, actor } = {}) {
     const s = await db.get("SELECT * FROM mjt_tx WHERE id=$1 AND kind='spend'", [spendTxId]); if (!s) throw E.nf();
+    if (paused()) throw PZ().error("الاسترداد"); // v2.234.0 (M1): deferred, nothing is lost (the spend row stays)
     const who = forAccount(actor, s.user_id) || ACT.system(SN.spendRefund, s.user_id);
     return db.tx(async (t) => {
       await led.lock(t, [userAcc(s.user_id)]);
@@ -487,6 +505,7 @@ module.exports = (ctx, opts = {}) => {
 
   /* ---------- staff ---------- */
   async function adjust(user, b = {}) {
+    if (paused()) throw PZ().error("تعديل الرصيد"); // v2.234.0 (M1)
     const ikeyIn = String(b.ikey || ""); if (!IKEY_RE.test(ikeyIn)) throw fail(400, "ikey_required", "مفتاح العملية مطلوب");
     const u = await db.get("SELECT id, handle FROM users WHERE LOWER(handle)=LOWER($1)", [String(b.handle || "").replace(/^@/, "").slice(0, 60)]); if (!u) throw E.nf("الحساب غير موجود");
     const amount = parseAmount(b.amount, { allowNegative: true });
@@ -525,7 +544,8 @@ module.exports = (ctx, opts = {}) => {
     return { token: TOKEN, balance: money(w.balance), verified: derived === w.balance, frozen: w.status !== "active", receive: w.receive, minor: await isMinor(user.id),
       today: { earned: format(await earnedToday(user.id)), cap: format(S.rewards.dailyCap), sent: format(d.sum), sendLimit: format(S.transfers.maxDaily) },
       conversion: conv ? { pts: Number(conv.pts), mjt: format(conv.amount), at: conv.created_at } : null,
-      send: { allowed: !why, reason: why?.code || null, note: why?.msg || null }, tip: { allowed: !tipWhy, reason: tipWhy?.code || null, note: tipWhy?.msg || null }, legacy };
+      send: { allowed: !why, reason: why?.code || null, note: why?.msg || null }, tip: { allowed: !tipWhy, reason: tipWhy?.code || null, note: tipWhy?.msg || null }, legacy,
+      pause: PZ()?.info() || { paused: false } }; // v2.234.0 (M1)
   }
   async function history(user, q = {}) {
     const lim = int(q.limit, 30, 1, 100), args = [userAcc(user.id)]; let w = "";
@@ -561,7 +581,7 @@ module.exports = (ctx, opts = {}) => {
       transfers: { enabled: !!S.transfers.enabled, maxSingle: format(S.transfers.maxSingle), maxDaily: format(S.transfers.maxDaily), maxPerHour: S.transfers.maxPerHour, minAccountDays: S.transfers.minAccountDays },
       buy: { available: false, disabled: true, reason: piOn() ? "later_stage" : "pi_off", note: BUY_OFF }, // v2.164: no buy entry in the UI; field kept for old clients
       table: earnTable(), // v2.167: the fixed earn table (server/config/app-defaults.js → mjt.sources + safety.caps)
-      signedIn: !!user };
+      signedIn: !!user, pause: PZ()?.info() || { paused: false } }; // v2.234.0 (M1)
   }
   async function publicSupply() {
     const s = await led.supply();
@@ -597,7 +617,7 @@ module.exports = (ctx, opts = {}) => {
   // v2.167: the admin MJT API (/api/admin/mjt…) was removed — every value is fixed in server/config/app-defaults.js
 
   /* ---------- boot ---------- */
-  const ready = (async () => { await led.ensureSystem(); await launchAt(); })().catch((e) => logger.error?.("mjt init failed", { err: e?.message }));
+  const ready = (async () => { await led.ensureSystem(); await launchAt(); if (PZ()) await PAUSE.observe(db, paused(), nowIso()); })() // v2.234.0 (M1): record the pause window at boot.catch((e) => logger.error?.("mjt init failed", { err: e?.message }));
   if (opts.autoConvert !== false && env.MJT_AUTO_CONVERT !== "0" && linked()) {
     const tm = setTimeout(async () => {
       try { await ready; const s = await settings(); if (s.conversion.auto === false) return; const r = await convert("system"); if (r.applied) logger.info?.("mjt conversion applied", { batch: r.batch.id, users: r.batch.users, amount: r.batch.amount }); }
@@ -611,6 +631,7 @@ module.exports = (ctx, opts = {}) => {
   async function ownerGrant(spec) {
     const m = /^(\d{1,7}):([A-Za-z0-9_-]{3,40})(?::@?([A-Za-z0-9_.]{2,60}))?$/.exec(String(spec || "").trim()); if (!m) return null;
     const amount = Number(m[1]) * UNIT; if (!(amount > 0)) return null;
+    if (paused()) { logger.info?.("mjt owner grant skipped: MJT paused"); return { skipped: true, reason: "mjt_paused" }; } // v2.234.0 (M1): applied at the first boot after the pause (idempotent by key)
     if (!(await legacyOn("ownerGrant"))) { logger.info?.("mjt owner grant skipped: legacy path switched off"); return { skipped: true, reason: "legacy_off" }; } // v2.163
     // v2.74.2: an explicit handle (3rd part) names the owner's own account; without it, the oldest admin
     const owner = m[3] ? await db.get("SELECT id, handle FROM users WHERE LOWER(handle)=LOWER($1) AND status='active'", [m[3]])
@@ -624,6 +645,7 @@ module.exports = (ctx, opts = {}) => {
   async function ownerGrantUndo(key) {
     if (!/^[A-Za-z0-9_-]{3,40}$/.test(String(key || ""))) return null;
     const g = await db.get("SELECT * FROM mjt_tx WHERE ikey=$1", [`owner-grant:${key}`]); if (!g) return null;
+    if (paused()) return { skipped: true, reason: "mjt_paused" }; // v2.234.0 (M1)
     const r = await db.tx(async (t) => { await led.lock(t, [userAcc(g.user_id)]); return led.post(t, { ikey: `owner-grant-undo:${key}`, kind: "adjustment", actor: ACT.system(SN.ownerGrantUndo, g.user_id), userId: g.user_id, refType: "staff", reverses: g.id, memo: "إلغاء رصيد تجربة أُضيف لحساب خاطئ", allowFrozen: true, lines: await led.reversalLines(t, g.id) }); });
     if (!r.replayed) logger.info?.("mjt owner grant undone", { key });
     return { replayed: r.replayed };

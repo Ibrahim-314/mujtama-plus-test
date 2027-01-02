@@ -22,6 +22,7 @@
  *    the same way after 7 days, and so are reported job posts (upheld → removed, otherwise reopened) (v2.167). */
 "use strict";
 const DEF = require("../config/app-defaults");
+const PAUSE = require("../lib/mjt-pause");
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const SYS = { id: "system", role: "admin", handle: "system", name: "النظام" };
@@ -45,13 +46,23 @@ module.exports = (ctx, opts = {}) => {
   const due = async (author, createdAt, at) => (author && (await levelOf(author)) >= A.trustedLevel) || String(createdAt || "") <= ago(A.publishAfterHours * HOUR, at);
 
   /* ---------- 1. held MJT ---------- */
+  /* v2.234.0 (M1) MJT pause (server/lib/mjt-pause.js): while paused this rule decides NOTHING — no held reward is released, no
+   * held transfer is sent or cancelled. Pause time does not count toward either clock: a hold's age is now − created_at − the
+   * time inside recorded pause windows, so after the pause the 72 h and the 14 days continue from where they stopped (a transfer
+   * held 13 days before a 10-day pause still has 1 day left). The hold rows are never rewritten. */
   async function releaseHolds(at) {
     const out = { earns: 0, transfers: 0, cancelled: 0, kept: 0 };
-    const cutoff = ago(A.holdReleaseHours * HOUR, at);
+    const P = ctx.mjtPause, atIso = at.toISOString();
+    const win = P ? await PAUSE.observe(db, P.on(), atIso) : [];
+    if (P?.on()) return { ...out, paused: true };
+    const iso = (v) => (v instanceof Date ? v.toISOString() : new Date(v).toISOString());
+    const age = (created) => PAUSE.effectiveAgeMs(win, iso(created), atIso); // raw age when no pause was ever recorded
+    const cutoff = ago(A.holdReleaseHours * HOUR, at); // raw age ≥ 72 h is necessary (effective age ≤ raw age); age() decides
     const RW = S().mjtRewards, SF = S().mjtSafety;
     if (RW) {
-      const rows = await db.all("SELECT p.id, p.user_id FROM mjt_reward_entries p WHERE p.status='pending' AND p.kind='earn' AND p.decides IS NULL AND p.created_at <= $1 AND NOT EXISTS (SELECT 1 FROM mjt_reward_entries d WHERE d.decides=p.id) ORDER BY p.created_at LIMIT 200", [cutoff]);
+      const rows = await db.all("SELECT p.id, p.user_id, p.created_at FROM mjt_reward_entries p WHERE p.status='pending' AND p.kind='earn' AND p.decides IS NULL AND p.created_at <= $1 AND NOT EXISTS (SELECT 1 FROM mjt_reward_entries d WHERE d.decides=p.id) ORDER BY p.created_at LIMIT 200", [cutoff]);
       for (const r of rows) {
+        if (age(r.created_at) < A.holdReleaseHours * HOUR) { out.kept++; continue; } // v2.234.0: pause time is not counted
         if ((await suspended(r.user_id)) || (await reportedRecently(r.user_id, at))) { out.kept++; continue; }
         const ok = await safe("earn_release", () => RW.decide(SYS, r.id, { reason: "إفراج تلقائي بعد 72 ساعة دون بلاغ" }, true));
         if (ok) out.earns++;
@@ -60,10 +71,11 @@ module.exports = (ctx, opts = {}) => {
     if (SF?.decideHold) {
       const holds = await db.all("SELECT id, from_id, created_at FROM mjt_transfer_holds WHERE status='pending' AND created_at <= $1 ORDER BY created_at LIMIT 200", [cutoff]);
       for (const h of holds) {
+        if (age(h.created_at) < A.holdReleaseHours * HOUR) { out.kept++; continue; } // v2.234.0: pause time is not counted
         if ((await suspended(h.from_id)) || (await reportedRecently(h.from_id, at))) { out.kept++; continue; }
         try { await SF.decideHold(SYS, h.id, { reason: "إرسال تلقائي بعد 72 ساعة دون بلاغ" }, true); out.transfers++; }
         catch (e) {
-          if (String(h.created_at) <= ago(A.transferHoldExpireDays * DAY, at)) {
+          if (age(h.created_at) >= A.transferHoldExpireDays * DAY) { // v2.234.0: 14 days of NON-paused time
             const ok = await safe("transfer_cancel", () => SF.decideHold(SYS, h.id, { reason: "أُلغي تلقائياً: تعذّر الإرسال خلال 14 يوماً (" + String(e?.message || "").slice(0, 120) + ")" }, false));
             if (ok) out.cancelled++;
           } else out.kept++;
