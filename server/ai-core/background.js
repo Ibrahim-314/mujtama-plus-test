@@ -112,7 +112,8 @@ module.exports = function createBackground({ db, registry, connections, perms, r
       catch (e) {
         const code = e instanceof registry.ProviderError ? e.code : "provider_error";
         if (code === "bad_key") await connections.markBadCredential(user.id, c.id, c.method);
-        if (code === "quota") await connections.setStatus(user.id, c.id, "quota");
+        // v2.234.1: an image refusal is recorded but never changes the connection status — an image model can be paid-only while
+        // chat on the same key still works. A really exhausted account is marked by the chat path and by «test connection».
         await connections.noteError(user.id, c.id, code);
         await usage.record(user.id, { connectionId: c.id, providerId: c.provider_id, model: ad.imageModel || null, feature: FEATURE, ok: false, code }).catch(() => { });
         // v2.233.2: Nano Banana 3 (gemini-nano-banana-3) is Paid Tier only — a free-tier Gemini key lands here as `quota`

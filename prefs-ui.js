@@ -406,7 +406,7 @@
     if (c === "choose_default") return `<span>عندك أكثر من اتصال.</span> ${aLink("#/aihub/defaults", "اختر اتصالك الافتراضي")}`;
     if (c === "plus_required") return `<span>الخلفيات بالذكاء من مركز الذكاء لأعضاء Plus.</span> ${aLink("#/membership", "تفاصيل Plus")}`;
     if (c === "image_limit") { const count = ai.info?.limit || 10; return `<span>وصلت حد اليوم (${count} خلفيات). جرّب بكرة.</span>`; }
-    if (c === "quota") return `<span>رصيدك لدى المزوّد ما يكفي. اشحنه هناك وجرّب ثانية.</span>`;
+    if (c === "quota") return e.message ? `<span>${esc(e.message)}</span>${e.remedy ? ` <span>${esc(e.remedy)}</span>` : ""}` : `<span>رصيدك لدى المزوّد ما يكفي. اشحنه هناك وجرّب ثانية.</span>`;
     if (c === "bad_key" || c === "needs_relink") return `<span>مفتاحك لدى المزوّد ما عاد يشتغل.</span> ${aLink("#/aihub", "أعد الربط من مركز الذكاء")}`;
     if (c === "blocked") return `<span>المزوّد رفض هذا الوصف حسب سياسته. غيّر الصياغة وجرّب.</span>`;
     if (c === "rate_limited" || c === "rate" || c === "image_busy") return `<span>شوي شوي، انتظر لحظات وجرّب.</span>`;
@@ -459,7 +459,7 @@
       ai.res[key] = r.url; ai.info = { ...(ai.info || {}), used: r.used, limit: r.limit, recent: r.recent };
       ai.focus = `[data-pfaiapply="${key}"]`;
     } catch (e) {
-      ai.err[key] = { code: e?.code || "", message: e?.message || "", status: e?.status };
+      ai.err[key] = { code: e?.code || "", message: e?.message || "", remedy: e?.remedy || "", status: e?.status };
       if (e?.code === "image_limit" && ai.info) ai.info.used = ai.info.limit;
       ai.focus = `#pf-ai-h-${key}`;
     } finally { ai.busy = ""; render(); }

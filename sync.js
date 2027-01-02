@@ -23,7 +23,7 @@ const Remote = {
     const { method, path, body, raw } = req;
     const r = await fetch(path, { method, credentials: "same-origin", headers: { "X-Requested-With": "mujtama", ...(raw ? { "Content-Type": raw.type || "application/octet-stream" } : body ? { "Content-Type": "application/json" } : {}), ...(req.headers || {}) }, body: raw || (body ? JSON.stringify(body) : undefined) }).catch((err) => { if (err?.name === "AbortError") throw err; /* v2.55: a network failure reads as Arabic, not «Failed to fetch» */ const e = new Error("لا يوجد اتصال بالإنترنت — تحقق من الشبكة ثم أعد المحاولة"); e.status = 0; e.code = "offline"; e.cause = err; throw e; });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const e = new Error(j.error || "تعذر الاتصال بالخادم"); e.status = r.status; e.code = j.code; throw e; }
+    if (!r.ok) { const e = new Error(j.error || "تعذر الاتصال بالخادم"); e.status = r.status; e.code = j.code; e.remedy = j.remedy || null; throw e; }
     return j;
   },
   run(req, i) { if (i < 0) return Remote.base(req); const fn = Remote.mw[i]; return Promise.resolve().then(() => fn(req, (r) => Remote.run(r || req, i - 1))); },

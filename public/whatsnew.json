@@ -1,5 +1,23 @@
 [
   {
+    "v": "2.234.1",
+    "date": "2027-01-02",
+    "ar": {
+      "title": "فشل الصورة ما يوقف المحادثة",
+      "items": [
+        "إذا رفض المزوّد توليد الصورة، تبقى محادثة الذكاء شغالة",
+        "تظهر لك رسالة أوضح بالسبب وطريقة حله"
+      ]
+    },
+    "en": {
+      "title": "A failed image no longer stops chat",
+      "items": [
+        "If your provider refuses an image, AI chat keeps working",
+        "A clearer message tells you why and how to fix it"
+      ]
+    }
+  },
+  {
     "v": "2.234.0",
     "date": "2027-01-02",
     "ar": {
