@@ -29,6 +29,8 @@
   const KIND_ICO = { reward: "award", conversion: "swap", conversion_reversal: "swap", transfer: "send", tip: "gift", adjustment: "shield", clawback: "flag", spend: "bag", refund: "refresh" };
   const STAGE = "رصيد مكافآت داخل التطبيق — بلا قيمة نقدية، ولا يُشترى ولا يُباع ولا يُسحب.";
   const ST_CLS = { posted: "ok", pending: "warn", rejected: "bad" };
+  /* v2.234.0 (M1): MJT paused (server/config/app-defaults.js mjt.pause) — the balance and history stay visible, nothing moves */
+  const pauseNote = (p) => (p && p.paused ? `<p class="notice warn mj-pause" role="status">${ic("lock")}<span><b>موقوف مؤقتاً — رصيدك محفوظ.</b> <span>${h(p.message || "")}</span></span></p>` : "");
   const links = () => `<nav class="mj-links" aria-label="روابط مجتمع كوين"><a class="btn outline sm" href="#/mjt/earn">${ic("award")}كيف أكسب</a><a class="btn outline sm" href="#/mjt/services">${ic("bag")}خدمات مجتمع كوين</a><a class="btn outline sm" href="#/mjt/terms">${ic("doc")}الشروط</a></nav>`;
 
   /* ---------- #/mjt ---------- */
@@ -47,6 +49,7 @@
         <p class="mj-stage">${ic("lock", "xs")}<span>${h(STAGE)} <a href="#/mjt/terms">الشروط</a></span></p>
         <div class="mj-today"><label for="mj-prog">مكافآت المساهمات اليوم: ${amt(me.today.earned)} من ${amt(me.today.cap)} MJT</label><progress id="mj-prog" max="${cap}" value="${Math.min(earned, cap)}"></progress></div>
         <div class="mj-acts"><a class="btn" href="#/mjt?tab=send">${ic("send")}إرسال</a></div></section>
+      ${pauseNote(cfg.pause || me.pause)}
       ${links()}
       ${me.conversion ? `<p class="notice">${ic("swap")}<span>حوّلنا ${amt(me.conversion.pts)} نقطة مساهمة إلى ${amt(me.conversion.mjt)} MJT بسعر ${h(cfg.rate.text)}. نقاطك ومستواك باقية كما هي.</span></p>` : ""}
       ${me.frozen ? `<p class="notice warn">${ic("lock")}<span>محفظتك موقوفة مؤقتاً للمراجعة: يمكنك الاستلام فقط. <a href="#/tickets">تواصل مع الدعم</a>.</span></p>` : ""}
@@ -92,7 +95,7 @@
     const sec = (icon, title, body) => `<section class="card mj-sec"><h3 class="f-h">${ic(icon)}${title}</h3>${body}</section>`;
     const out = [];
     const T = cfg.table; // v2.167: the fixed earn table — the same values for everyone, set in the app (no admin changes them)
-    if (T && T.sources && T.sources.length) {
+    if (T && T.sources && T.sources.length && !(cfg.pause && cfg.pause.paused)) { // v2.234.0: no earning while paused
       const win = (x) => [x.daily != null ? `${amt(x.daily)} مرات يومياً` : "", x.weekly != null ? `${amt(x.weekly)} مرات أسبوعياً` : "", x.monthly != null ? `${amt(x.monthly)} مرات شهرياً` : ""].filter(Boolean).join(" · ");
       out.push(sec("coin", "جدول الكسب", `<ul class="list mj-kinds mj-table">${T.sources.map((x) => `<li class="li"><span class="t"><b>${h(x.label)}</b><small>${x.perLesson != null ? `${amt(x.perLesson)} MJT لكل درس (من ${amt(x.min)} إلى ${amt(x.max)}) · ` : ""}حتى ${win(x)}</small></span><span class="sbadge role">${amt("+" + x.amount + " MJT")}</span></li>`).join("")}</ul>
         <p class="f-hint">الحد الأعلى لكل المكافآت معاً: ${amt(T.caps.daily)} MJT يومياً، و${amt(T.caps.weekly)} أسبوعياً، و${amt(T.caps.monthly)} شهرياً.${T.caps.byLevel ? ` الحد اليومي حسب مستوى سمعتك: ${amt(T.caps.byLevel["1-2"])} للمستويين 1–2، و${amt(T.caps.byLevel["3-4"])} للمستويين 3–4، و${amt(T.caps.byLevel["5+"])} من المستوى 5.` : ""}</p>
@@ -109,7 +112,7 @@
     out.push(sec("users", "مكافآت المجتمعات", `<p>بعض المجتمعات يكافئ مالكها الأعضاء على المنشورات والإجابات المقبولة من رصيده هو، بحدود يومية. تظهر داخل المجتمع إذا فعّلها مالكه.</p>`));
     const recv = [lg.transfers !== false && cfg.transfers.enabled ? "تحويل من عضو آخر" : "", lg.tips !== false ? "إكرامية على لقطتك أو منشورك أو بثّك المباشر" : ""].filter(Boolean);
     if (recv.length) out.push(sec("gift", "ما يصلك من الأعضاء", `<ul class="mj-facts">${recv.map((x) => `<li>${h(x)}</li>`).join("")}</ul><p class="f-hint">هذا نقل رصيد بين الأعضاء وليس مكافأة جديدة. من هم دون ١٨ سنة يكسبون ولا يحوّلون.</p>`));
-    box.innerHTML = (out.length ? out.join("") : UI.empty({ title: "لا توجد طرق كسب مفعّلة الآن", text: "تعلن الإدارة عنها عند تفعيلها." }))
+    box.innerHTML = pauseNote(cfg.pause) + (out.length ? out.join("") : UI.empty({ title: "لا توجد طرق كسب مفعّلة الآن", text: "تعلن الإدارة عنها عند تفعيلها." }))
       + `<p class="mj-stage">${ic("lock", "xs")}<span>${h(STAGE)} <a href="#/mjt/terms">شروط مجتمع كوين</a></span></p>`
       + (signed() ? `<p><a class="btn" href="#/mjt">${ic("wallet")}رصيدك وسجلّك</a></p>` : "");
   }
@@ -167,6 +170,6 @@
     return { mjt: () => walletView() };
   });
   MPRoutes.add("mjt", (a, b, next) => (a === "earn" ? earnView() : a === "terms" ? termsView() : next()));
-  window.MPMjt = { walletView, earnView, termsView, version: "2.167.0" };
+  window.MPMjt = { walletView, earnView, termsView, version: "2.234.0" };
   if (/^#\/mjt\b/.test(location.hash) && typeof DB !== "undefined" && DB.onboarded) route();
 })();

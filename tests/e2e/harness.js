@@ -49,6 +49,7 @@ async function startStack(extra = {}) {
     storageDir: path.join(tmp, "st"),
     webRoot: path.join(ROOT, "dist"),
     seedDemo: false,
+    mjtPause: false, // v2.234.0 (M1): production pauses MJT (app-defaults mjt.pause); the existing UI suites test it un-paused
     ...extra
   });
   await new Promise(r => app.server.listen(0, "127.0.0.1", r));

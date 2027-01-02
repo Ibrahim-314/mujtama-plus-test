@@ -6,7 +6,11 @@ async function boot(extra = {}) {
     const { Client } = require("pg"); const c = new Client({ connectionString: process.env.TEST_DATABASE_URL });
     await c.connect(); await c.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public"); await c.end();
   }
-  const app = await createApp({ databaseUrl: process.env.TEST_DATABASE_URL || "sqlite::memory:", storageDir: require("os").tmpdir() + "/mp-st-" + Date.now() + Math.random(), fakeVideoMs: 200, seedDemo: false, testFirstAccountAdmin: true, adaptiveRateLimits: process.env.TEST_ADAPTIVE_RL === "1", ...extra });
+  const app = await createApp({ databaseUrl: process.env.TEST_DATABASE_URL || "sqlite::memory:", storageDir: require("os").tmpdir() + "/mp-st-" + Date.now() + Math.random(), fakeVideoMs: 200, seedDemo: false, testFirstAccountAdmin: true, adaptiveRateLimits: process.env.TEST_ADAPTIVE_RL === "1",
+    /* v2.234.0 (M1): production ships with MJT paused (app-defaults mjt.pause.on = true). The existing suites test the MJT paths
+     * themselves, i.e. the pause lifted, so the harness boots un-paused unless a suite asks otherwise (mjtPause: true, a
+     * function, or `undefined` for the code default — server/test/mjt-pause-v2234.test.js). */
+    mjtPause: false, ...extra });
   await new Promise(r => app.server.listen(0, r));
   const base = "http://127.0.0.1:" + app.server.address().port;
   class Client {

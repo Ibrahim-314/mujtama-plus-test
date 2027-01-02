@@ -31,6 +31,7 @@ const L = require("../lib/mjt-ledger");
 const { UNIT, SYS, userAcc, format, MJT_SYSTEM: SN } = L;
 const ACT = require("../lib/actor");
 const DEF = require("../config/app-defaults");
+const PAUSE = require("../lib/mjt-pause");
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
 /* achievement types (services/achievements.js) that may become reward sources; saved_search_created and collection_created
@@ -72,6 +73,11 @@ module.exports = (ctx, opts = {}) => {
   const member = (fn) => A(async (req, res) => { if (!rl.hit("mjt_wallet", req.user.id)) throw E.rate(); return fn(req, res); });
   const audit = (q, action, actor, target, txId, detail) => q.run("INSERT INTO mjt_audit(action,actor_id,target,tx_id,detail,created_at) VALUES($1,$2,$3,$4,$5,$6)", [action, actor || null, target || null, txId || null, JSON.stringify(detail || {}), nowIso()]);
   const OPEN = "NOT EXISTS (SELECT 1 FROM mjt_reward_entries d WHERE d.decides=p.id)";
+  /* v2.234.0 (M1) pause (server/lib/mjt-pause.js). Checked in the ENGINE (move / onAchievement / offer), never in the source
+   * rows: ensureSources() writes nothing while paused, so the rows and reward_since stay exactly as they were, and no event of
+   * the pause period is paid afterwards (offer() drops an event whose time falls inside a recorded pause window). */
+  const PZ = () => ctx.mjtPause;
+  const paused = () => !!PZ()?.on();
 
   /* ---------- engine settings (velocity) — v2.167: fixed (app-defaults mjt.engine) ---------- */
   async function engineSettings() { return { ...ENGINE_DEFAULTS, ...(opts.testEngine || {}) }; } // testEngine: test harness only (server/test), never set in production
@@ -81,6 +87,7 @@ module.exports = (ctx, opts = {}) => {
    *  synced at boot; a source switched on now pays only for events from this moment (no back-pay). Sources outside the table
    *  (team_created) keep their stored state (no approved amount → nothing pays). */
   async function ensureSources() {
+    if (paused()) return { paused: true }; // v2.234.0 (M1): no INSERT, no enable, no markSince while paused (a boot must not undo the pause)
     const at = nowIso();
     for (const [key, label] of Object.entries(REWARDABLE)) { const c = SEED_CAPS[key] || [null, null, null]; await db.run("INSERT INTO mjt_reward_sources(key,label,amount,daily_cap,weekly_cap,monthly_cap,max_per_ref,requires_approval,enabled,updated_by,created_at,updated_at) VALUES($1,$2,NULL,$4,$5,$6,1,0,0,'system',$3,$3) ON CONFLICT DO NOTHING", [key, label, at, c[0], c[1], c[2]]); }
     for (const [key, d] of Object.entries(DEF.mjt.sources)) {
@@ -128,6 +135,7 @@ module.exports = (ctx, opts = {}) => {
     return db.tx(async (t) => {
       const w = (await led().lock(t, [acc])).get(acc); // creates the wallet lazily, row-locked on PostgreSQL
       const prev = await t.get("SELECT * FROM mjt_reward_entries WHERE idempotency_key=$1", [o.ikey]);
+      if (!prev && paused()) throw PZ().error(); // v2.234.0 (M1): no new earn / spend / refund / correction (a replay still answers)
       if (prev) {
         // An idempotency key identifies one immutable operation, not merely "some prior success".
         // Guarded earns may have had their amount reduced by a cap, so compare the amount only
@@ -202,6 +210,7 @@ module.exports = (ctx, opts = {}) => {
   }
   async function onAchievement(e) {
     if (!e || typeof e.user !== "string" || !REWARDABLE[e.type] || !e.ref) return { paid: false, reason: "not_rewardable" };
+    if (paused()) return { paid: false, reason: "mjt_paused" }; // v2.234.0 (M1): dropped, not accrued — nothing is written
     const src = await db.get("SELECT * FROM mjt_reward_sources WHERE key=$1", [e.type]);
     if (!src) return { paid: false, reason: "no_source" };
     if (!Number(src.enabled)) return { paid: false, reason: "disabled" };
@@ -239,7 +248,9 @@ module.exports = (ctx, opts = {}) => {
   /** an app event that may pay `type`. o.at = when it happened: an event before the source was switched on never pays. */
   async function offer(type, uid, ref, o = {}) {
     if (!REWARDABLE[type] || typeof uid !== "string" || !uid || ref === null || ref === undefined || ref === "") return { paid: false, reason: "invalid" };
+    if (paused()) return { paid: false, reason: "mjt_paused" }; // v2.234.0 (M1)
     if (!(await wants(type))) return { paid: false, reason: "disabled" };
+    if (o.at && PAUSE.inWindow(await PAUSE.windows(db), new Date(o.at).toISOString())) return { paid: false, reason: "during_pause" }; // v2.234.0 (M1): an event of the pause period never pays later
     if (o.at) { const since = (await sinceMap())[type] || (await db.get("SELECT updated_at FROM mjt_reward_sources WHERE key=$1", [type]))?.updated_at; if (since && String(new Date(o.at).toISOString()) < String(since)) return { paid: false, reason: "before_enabled" }; }
     return onAchievement({ user: uid, type, ref: String(ref), counterpart: o.counterpart === undefined ? null : o.counterpart });
   }
@@ -279,6 +290,7 @@ module.exports = (ctx, opts = {}) => {
 
   /* ---------- decisions on pending entries (append-only) ---------- */
   async function decide(user, entryId, b = {}, approve) {
+    if (paused()) throw PZ().error(approve ? "إضافة مكافأة معلّقة" : "رفض مكافأة معلّقة"); // v2.234.0 (M1): the entry stays pending
     const p = await db.get(`SELECT p.* FROM mjt_reward_entries p WHERE p.id=$1 AND p.status='pending' AND p.decides IS NULL`, [String(entryId)]);
     if (!p) throw E.nf("لا توجد حركة معلّقة بهذا الرقم");
     if (await db.get("SELECT id FROM mjt_reward_entries WHERE decides=$1", [p.id])) throw fail(409, "decided", "سبق البت في هذه الحركة");
@@ -334,7 +346,7 @@ module.exports = (ctx, opts = {}) => {
     const w = await walletOf(user.id, { create: true });
     const recent = await memberHistory(user, { limit: 5 });
     const sources = (await db.all("SELECT key, label FROM mjt_reward_sources WHERE enabled=1 AND amount IS NOT NULL ORDER BY key")).map((s) => ({ key: s.key, label: s.label }));
-    return { wallet: w, recent: recent.items, ways: sources, note: NOTE };
+    return { wallet: w, recent: recent.items, ways: paused() ? [] : sources, note: NOTE, pause: PZ()?.info() || { paused: false } }; // v2.234.0 (M1): no earning way is live while paused
   }
 
   /* ---------- routes ---------- */

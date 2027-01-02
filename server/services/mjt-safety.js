@@ -200,6 +200,7 @@ module.exports = (ctx, opts = {}) => {
     return (await db.all("SELECT * FROM mjt_transfer_holds WHERE from_id=$1 AND status IN ('pending','rejected','failed') ORDER BY created_at DESC LIMIT 20", [uid])).map((h) => ({ id: h.id, kind: "transfer_hold", label: "تحويل قيد التحقق التلقائي", amount: format(h.amount), reason: null, status: h.status === "pending" ? "pending" : "rejected", statusLabel: STATUS_AR[h.status], createdAt: h.created_at }));
   }
   async function decideHold(user, hid, b, approve) {
+    if (ctx.mjtPause?.on()) throw ctx.mjtPause.error(approve ? "إرسال تحويل محجوز" : "إلغاء تحويل محجوز"); // v2.234.0 (M1): the hold stays pending — nothing sent, nothing cancelled
     const h = await db.get("SELECT * FROM mjt_transfer_holds WHERE id=$1", [String(hid)]); if (!h) throw E.nf("لا يوجد تحويل معلّق بهذا الرقم");
     if (h.status !== "pending") throw fail(409, "decided", "سبق البت في هذا التحويل");
     const reason = approve ? str(b.reason, 300) || null : str(b.reason, 300, { required: true, min: 5 });

@@ -1,5 +1,27 @@
 [
   {
+    "v": "2.234.0",
+    "date": "2027-01-02",
+    "ar": {
+      "title": "إيقاف مؤقت لمجتمع كوين — رصيدك محفوظ",
+      "items": [
+        "أوقفنا مجتمع كوين مؤقتاً: ما فيه كسب ولا صرف ولا تحويل ولا إكراميات خلال فترة الإيقاف",
+        "رصيدك وسجلك وكل حقوقك محفوظة كما هي، وتقدر تشوف محفظتك وسجلك في أي وقت",
+        "جلسة التعدين اللي خلصت تنتظرك بنفس مبلغها، والمكافآت والتحويلات المعلّقة تبقى معلّقة، ومدة الإيقاف ما تنحسب عليها",
+        "الخدمات اللي اشتريتها بمجتمع كوين (مثل الدورات وتحليلات الاستوديو) تبقى مفتوحة حتى نهاية مدتها"
+      ]
+    },
+    "en": {
+      "title": "Mujtama Coin paused for now — your balance is safe",
+      "items": [
+        "Mujtama Coin is paused: no earning, spending, transfers or tips while the pause lasts",
+        "Your balance, history and rights are kept exactly as they are, and your wallet and history stay visible",
+        "A finished mining session waits for you with the same amount; held rewards and transfers stay held, and the pause doesn't count against their deadlines",
+        "Services you bought with Mujtama Coin (courses, extended Studio analytics) stay open until they end"
+      ]
+    }
+  },
+  {
     "v": "2.233.4",
     "date": "2027-01-01",
     "ar": {

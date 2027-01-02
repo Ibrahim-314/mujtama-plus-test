@@ -73,8 +73,11 @@ const reqHash = (j) => sha(JSON.stringify([j.kind, j.userId || null, j.otherId |
 /** user accounts first, then system accounts; each group sorted — the global lock order */
 const lockOrder = (a, b) => { const ua = isUserAcc(a) ? 0 : 1, ub = isUserAcc(b) ? 0 : 1; return ua - ub || (a < b ? -1 : a > b ? 1 : 0); };
 
-/** @param {any} db @param {{ now: () => string }} opts */
-function createMjtLedger(db, { now }) {
+/** @param {any} db @param {{ now: () => string, paused?: () => boolean, pauseError?: () => Error }} opts
+ *  v2.234.0 (M1): `paused` is the last line of defence of the MJT pause (server/lib/mjt-pause.js) — while it answers true, a NEW
+ *  transaction is refused (409 mjt_paused) and its DB transaction rolls back; a replay of an existing idempotency key still
+ *  answers the original transaction (nothing moves). Every service also refuses before it gets here, with its own message. */
+function createMjtLedger(db, { now, paused, pauseError }) {
   const pg = db.dialect === "postgres";
   async function ensureAccount(t, account, at = now()) {
     if (isUserAcc(account)) await t.run("INSERT INTO mjt_accounts(id,kind,user_id,balance,allow_negative,status,receive,created_at,updated_at) VALUES($1,'user',$2,0,0,'active',1,$3,$3) ON CONFLICT DO NOTHING", [account, account.slice(5), at]);
@@ -133,6 +136,7 @@ function createMjtLedger(db, { now }) {
       if (prev.req_hash !== hash) throw fail(409, "idempotency_conflict", "مفتاح العملية مستخدم لطلب مختلف");
       return { tx: prev, replayed: true };
     }
+    if (paused && paused()) throw (pauseError ? pauseError() : fail(409, "mjt_paused", "مجتمع كوين موقوف مؤقتاً — رصيدك محفوظ"));
     for (const l of [...lines].sort((a, b) => lockOrder(a.account, b.account))) {
       await ensureAccount(t, l.account, at);
       const r = await t.get(

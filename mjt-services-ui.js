@@ -50,6 +50,7 @@
       box.removeAttribute("aria-busy");
       // v2.164: the balance lives on one page (#/mjt); here a link to it, the confirmation sheet still shows balance before / after
       box.innerHTML = `<a class="card li sv-wal" href="#/mjt"><span class="ico">${ic("wallet")}</span><span class="t"><b>رصيدك ومحفظتك في «مجتمع كوين»</b><small>${h(d.note || NOTE)}</small></span><span class="chev" aria-hidden="true">←</span></a>
+        ${d.pause && d.pause.paused ? `<p class="notice warn sv-pause" role="status">${ic("lock")}<span><b>موقوف مؤقتاً — رصيدك محفوظ.</b> <span>${h(d.pause.message || "")}</span> <span>ما اشتريته من قبل يبقى فعّالاً حتى نهاية مدته.</span></span></p>` : ""}
         ${d.wallet.frozen ? `<p class="notice warn">${ic("lock")}<span>محفظة مكافآتك موقوفة مؤقتاً للمراجعة، فلا يمكن استخدام الرصيد الآن. <a href="#/tickets">تواصل مع الدعم</a>.</span></p>` : ""}
         <nav class="seg mj-seg" aria-label="خدمات مجتمع كوين"><a href="#/mjt/services" ${tab === "home" ? 'aria-current="page"' : ""}>الخدمات</a><a href="#/mjt/services?tab=mine" ${tab === "mine" ? 'aria-current="page"' : ""}>خدماتي</a><a href="#/mjt/services?tab=history" ${tab === "history" ? 'aria-current="page"' : ""}>السجل</a></nav>
         <div id="sv-tab"></div>`;

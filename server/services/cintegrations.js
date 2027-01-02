@@ -197,8 +197,9 @@ module.exports = (ctx, opts = {}) => {
   async function blocked(c, uid) {
     const m = mjt(); if (!m) return "mjt_off";
     const S = await m.settings(); if (!S.rewards.enabled) return "rewards_off";
-    if (ctx.services.mjtLegacy && !(await ctx.services.mjtLegacy.isOn("communityRewards"))) return "legacy_off"; // v2.163 legacy switch (reversals keep working)
     if (uid === c.owner) return "self";
+    if (ctx.mjtPause?.on()) return "mjt_paused"; // v2.234.0 (M1): no new MJT while paused — recorded 'skipped', never paid later
+    if (ctx.services.mjtLegacy && !(await ctx.services.mjtLegacy.isOn("communityRewards"))) return "legacy_off"; // v2.163 legacy switch (reversals keep working)
     const mem = await db.get("SELECT m.role, u.role urole, u.status, u.created_at FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.community=$1 AND m.user_id=$2", [c.id, uid]);
     if (!mem || !["member", "moderator", "admin"].includes(mem.role)) return "not_member";
     if (mem.urole === "bot" || mem.status !== "active") return "inactive";
@@ -242,6 +243,7 @@ module.exports = (ctx, opts = {}) => {
   }
   /** take a paid reward back to the owner, up to the member's balance (never below 0); the shortfall is kept on the row */
   async function reverse(rowId, reason) {
+    if (ctx.mjtPause?.on()) return { reversed: 0, deferred: "mjt_paused" }; // v2.234.0 (M1): no balance moves while paused — the row stays 'paid' and the nightly reconcileRewards() reverses it after the pause
     const r0 = await db.get("SELECT * FROM community_mjt_rewards WHERE id=$1", [rowId]); if (!r0 || r0.status !== "paid" || !(Number(r0.amount) > 0)) return { reversed: 0 };
     const led = mjt()?.ledger; if (!led) return { reversed: 0 };
     const payer = M.userAcc(r0.payer_id), acc = M.userAcc(r0.user_id);

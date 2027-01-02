@@ -143,6 +143,7 @@ module.exports = (ctx, opts = {}) => {
   const courseCost = (lessons) => DEF.mjt.services.course.tiers.find((t) => lessons <= t.maxLessons).cost;
   /** every published paid course is listed (creator consent = publishing it as a paid course); size decides the tier */
   async function syncCourses() {
+    if (ctx.mjtPause?.on()) return { listed: 0, paused: true }; // v2.234.0 (M1): no NEW course is listed for MJT while paused (existing rows and entitlements untouched)
     const rows = await db.all("SELECT c.id, c.title, c.subtitle, (SELECT COUNT(*) FROM course_lessons l WHERE l.course_id=c.id AND l.status='published') n FROM courses c WHERE c.access='product' AND c.status='published'").catch(() => []);
     let n = 0;
     for (const c of rows) {
@@ -203,10 +204,10 @@ module.exports = (ctx, opts = {}) => {
       out.push({ id: s.id, key: s.key, kind: s.kind, title: s.title, benefit: s.benefit || "", href: v.href, accessMode: s.access_mode, accessModeLabel: MODE_AR[s.access_mode],
         cost: purchasable(s.access_mode) && s.cost !== null && s.cost !== undefined ? format(s.cost) : null, priceVersion: Number(s.price_version), term: s.term || null, durationDays: s.duration_days === null || s.duration_days === undefined ? null : Number(s.duration_days), termLabel: termText(s.term, s.duration_days),
         hasAccess: !!reason, accessReason: reason, accessReasonLabel: reason ? REASON_AR[reason] : null, expiresAt: ent?.expires_at || null,
-        canBuy: !reason && !needsPlus && purchasable(s.access_mode) && s.cost !== null && s.cost !== undefined && !!s.term, needsPlus });
+        canBuy: !ctx.mjtPause?.on() && !reason && !needsPlus && purchasable(s.access_mode) && s.cost !== null && s.cost !== undefined && !!s.term, needsPlus });
     }
     const A2 = DEF.mjt.services.appreciation;
-    return { services: out, wallet: await wallet(user.id), plus: isPlus, note: NOTE,
+    return { services: out, wallet: await wallet(user.id), plus: isPlus, note: NOTE, pause: ctx.mjtPause?.info() || { paused: false }, // v2.234.0 (M1)
       appreciation: { amounts: A2.amounts, minLevel: A2.minLevel, howTo: "من قائمة «⋯» على أي منشور عام: «تقدير» بـ 5 أو 10 أو 25. يُحرق المبلغ، ويكسب صاحب المنشور سمعة (+1 لكل تقدير، حتى +10 يومياً)." } };
   }
   async function mine(user) {
@@ -239,6 +240,7 @@ module.exports = (ctx, opts = {}) => {
     const ikeyIn = String(b.ikey || ""); if (!IKEY_RE.test(ikeyIn)) throw fail(400, "ikey_required", "مفتاح العملية مطلوب");
     const prior = await db.get("SELECT p.*, s.title FROM mjt_service_purchases p JOIN mjt_services s ON s.id=p.service_id WHERE p.user_id=$1 AND p.idempotency_key=$2", [user.id, ikeyIn]);
     if (prior) { if (prior.service_id !== s.id) throw fail(409, "ikey_reused", "مفتاح العملية مستخدم لعملية أخرى"); return { purchased: true, replayed: true, purchase: purchaseClient(prior), wallet: await wallet(user.id) }; }
+    if (ctx.mjtPause?.on()) throw ctx.mjtPause.error("شراء خدمة بمجتمع كوين"); // v2.234.0 (M1): new MJT purchases are refused; what a member already owns keeps working (allows())
     const reason = await accessReason(user, s);
     if (reason) return { purchased: false, alreadyHasAccess: true, reason, message: REASON_AR[reason], wallet: await wallet(user.id) };
     if (s.access_mode === "plus") throw fail(402, "plus_required", "هذه الخدمة مشمولة في عضوية Plus فقط");
@@ -288,6 +290,7 @@ module.exports = (ctx, opts = {}) => {
 
   /** v2.167: the course creator receives 50% of the confirmed price as MJT (idempotent per purchase) */
   async function creatorShare(s, p) {
+    if (ctx.mjtPause?.on()) return null; // v2.234.0 (M1): unreachable while paused (no purchase can complete); kept explicit
     const c = await db.get("SELECT author FROM courses WHERE id=$1", [s.target]); if (!c?.author || c.author === p.user_id) return null;
     const amount = Math.floor(Number(p.cost) * DEF.mjt.services.course.creatorShare); if (!(amount > 0)) return null;
     return RW().credit(c.author, { amount, source: "course_sale", ref: p.id, reason: `بيع دورة «${s.title}» بمجتمع كوين`, ikey: "coursesale:" + p.id });
@@ -295,6 +298,7 @@ module.exports = (ctx, opts = {}) => {
 
   /* ---------- «تقدير» (v2.167): burn 5 / 10 / 25 MJT to appreciate a post; the author gains reputation ---------- */
   async function appreciate(user, pid, b = {}) {
+    if (ctx.mjtPause?.on()) throw ctx.mjtPause.error("«تقدير»"); // v2.234.0 (M1)
     const A2 = DEF.mjt.services.appreciation;
     const amount = Number(b.amount);
     if (!A2.amounts.includes(amount)) throw fail(400, "bad_amount", `اختر ${A2.amounts.join(" أو ")} من مجتمع كوين`);
